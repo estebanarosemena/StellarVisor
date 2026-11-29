@@ -720,7 +720,7 @@ async function openBrowserFile(file, o = {}) {
   else if (kind === 'zip') { try { doc.zip = await openZip(await file.arrayBuffer()); } catch (e) { toast('No se pudo leer el archivo', { sub: `${file.name}: ${docxErr(e)}`, sound: 'error' }); return; } }
   else if (kind === 'docx') { try { doc.docx = await R.docx.toHtml(await file.arrayBuffer()); } catch (e) { toast('No se pudo leer el documento', { sub: `${file.name}: ${docxErr(e)}`, sound: 'error' }); return; } }
   else if (BIN(kind)) { doc.url = URL.createObjectURL(file); if (kind === 'pdf') doc.pages = pdfPages(await file.arrayBuffer()); } else doc.src = await file.text();
-  if (tok !== openTok) { if (doc.url) URL.revokeObjectURL(doc.url); if (doc.docx) doc.docx.urls.forEach(u => URL.revokeObjectURL(u)); return; }
+  if (tok !== openTok) { if (doc.url) URL.revokeObjectURL(doc.url); [doc.docx, doc.book].forEach(x => x && x.urls.forEach(u => URL.revokeObjectURL(u))); return; }
   openMd(doc, o);
 }
 function openMd(doc, o = {}) {
@@ -1004,20 +1004,28 @@ function renderZip() {
   const saved = zv.total ? Math.max(0, Math.round((1 - zv.packed / zv.total) * 100)) : 0;
   md.stats = [[zv.files.length.toLocaleString('es'), zv.files.length === 1 ? 'archivo' : 'archivos'], [R.bytes(zv.total), 'sin comprimir'], [`${saved} %`, 'ahorrado']];
 }
-const zipPath = (zv, name) => name.split('/').filter(p => p && p !== '.' && p !== '..').map(p => p.replace(/[<>:"|?*\u0000-\u001f]/g, '_')).join('/');
+/* a name inside an archive made safe for the disk: no climbing out ('..'), no drive or root, no characters Windows
+   refuses, no trailing dots or spaces, and no device names (CON, NUL, COM1...) */
+const zipPath = (zv, name) => name.split('/').filter(p => p && p !== '.' && p !== '..').map(p => p.replace(/[<>:"|?*\u0000-\u001f]/g, '_').replace(/[. ]+$/, '')).filter(Boolean)
+  .map(p => /^(con|prn|aux|nul|com\d|lpt\d|conin\$|conout\$)(\.|$)/i.test(p) ? `_${p}` : p).join('/');
 async function openInZip(name, zd = md.doc) {
+  const key = `zip:${docKey(zd)}:${zipPath(null, name)}`;
+  if (drafts.has(key)) { reopenDraft(key); return; }
+  const tok = ++openTok;
   const zv = zd.zip, f = zv.files.find(x => x.name === name); if (!f) return;
   const base = name.split('/').pop(), kind = R.kindFor(base);
   if (f.locked) { toast('Este archivo tiene contraseña', { sub: 'StellarReader todavía no abre archivos comprimidos protegidos.', sound: 'unavailable' }); return; }
   if (!kind) { const m = R.modFor(base); toast(m ? `${m.later || m.name}, pronto` : `StellarReader todavía no abre archivos .${R.ext(base) || '?'}`, { sub: NATIVE ? 'Puedes guardarlo con el botón de su fila.' : base, sound: 'unavailable' }); return; }
   let data;
-  try { data = await zv.z.read(f.raw); } catch (e) { toast('No se pudo leer', { sub: `${base}: ${docxErr(e)}`, sound: 'error' }); return; }
-  const doc = { name: base, node: null, kind, key: `zip:${docKey(zd)}:${name}`, inZip: { doc: zd, path: name }, size: R.bytes(f.full) };
+  try { data = await zv.z.read(f.raw); } catch (e) { if (tok === openTok) toast('No se pudo leer', { sub: `${base}: ${docxErr(e)}`, sound: 'error' }); return; }
+  if (tok !== openTok) return;
+  const doc = { name: base, node: null, kind, key, inZip: { doc: zd, path: name }, size: R.bytes(f.full) };
   if (kind === 'docx') { try { doc.docx = await R.docx.toHtml(data.slice().buffer); } catch (e) { toast('No se pudo leer el documento', { sub: docxErr(e), sound: 'error' }); return; } }
   else if (kind === 'epub') { try { doc.book = await R.epub.open(data.slice().buffer); } catch (e) { toast('No se pudo leer el libro', { sub: docxErr(e), sound: 'error' }); return; } }
   else if (kind === 'zip') { try { doc.zip = await openZip(data.slice().buffer); } catch (e) { toast('No se pudo leer', { sub: docxErr(e), sound: 'error' }); return; } }
-  else if (BIN(kind)) { doc.url = URL.createObjectURL(new Blob([data], { type: mimeOf(base) })); if (kind === 'pdf') doc.pages = pdfPages(data.buffer); }
+  else if (BIN(kind)) { doc.url = URL.createObjectURL(new Blob([data], { type: mimeOf(base) })); if (kind === 'pdf') doc.pages = pdfPages(data); }
   else doc.src = new TextDecoder().decode(data).replace(/^﻿/, '').replace(/\r\n?/g, '\n');
+  if (tok !== openTok) { if (doc.url) URL.revokeObjectURL(doc.url); [doc.docx, doc.book].forEach(x => x && x.urls.forEach(u => URL.revokeObjectURL(u))); return; }
   openMd(doc, { focus });
 }
 async function saveFromZip(name) {
@@ -1077,6 +1085,7 @@ function renderBook() {
   const mins = Math.max(1, Math.round(b.words / 230)), time = mins < 60 ? `${mins} min` : `${Math.floor(mins / 60)} h ${mins % 60 ? `${mins % 60} min` : ''}`.trim();
   md.stats = [[b.words.toLocaleString('es'), 'palabras'], [time, 'de lectura'], [b.chapters, b.chapters === 1 ? 'capítulo' : 'capítulos']];
   /* back where you left it */
+  if (d.restored) return; d.restored = true;
   const pos = R.load('sr.books', {})[bookKey(d)];
   if (pos && pos.p > .002) requestAnimationFrame(() => requestAnimationFrame(() => { mdScroll.scrollTop = pos.p * (mdScroll.scrollHeight - mdScroll.clientHeight); if (!d.posToast) { d.posToast = true; toast('Sigues donde lo dejaste', { sub: `${Math.round(pos.p * 100)} % del libro`, sound: false, action: 'Al principio', onAction: () => mdScroll.scrollTo({ top: 0, behavior: 'smooth' }) }); } }));
 }
@@ -1088,7 +1097,7 @@ function renderDocx() {
   const pages = $$('.pg', mdBody).length;
   md.stats = [[x.words.toLocaleString('es'), 'palabras'], [pages, pages === 1 ? 'página' : 'páginas'], [x.toc.length, 'secciones']];
 }
-const docxErr = e => ({ bad_epub: 'El libro está dañado o no es un EPUB.', locked: 'Está protegido con contraseña.', not_zip: 'No es un documento .docx válido (quizá es un .doc antiguo con otro nombre).', bad_docx: 'El documento está dañado.', zip64: 'El documento es demasiado grande (ZIP64).', too_big_part: 'Una parte del documento es demasiado grande para abrirla.', zip_method: 'El documento usa una compresión que StellarReader no lee.' })[e && e.message] || errText(e);
+const docxErr = e => ({ bad_crc: 'El archivo comprimido está dañado (no coincide su comprobación).', bad_epub: 'El libro está dañado o no es un EPUB.', locked: 'Está protegido con contraseña.', not_zip: 'No es un documento .docx válido (quizá es un .doc antiguo con otro nombre).', bad_docx: 'El documento está dañado.', zip64: 'El documento es demasiado grande (ZIP64).', too_big_part: 'Una parte del documento es demasiado grande para abrirla.', zip_method: 'El documento usa una compresión que StellarReader no lee.' })[e && e.message] || errText(e);
 /* PDF: the system's own viewer (WebView2's on Windows) inside the desk; it brings pages, zoom, find, rotate and print */
 function renderPdf() {
   const d = md.doc;
@@ -1192,7 +1201,11 @@ mdBody.addEventListener('click', e => {
   e.preventDefault();
   const href = a.getAttribute('href');
   if (href === '#') return;
-  if (href.startsWith('#')) { const want = safeDecode(href.slice(1)).replace(/^-+/, ''); if (!want) return; const t = tocTarget(href.slice(1)); if (t) jumpTo(t); return; }
+  if (href.startsWith('#')) {
+    const want = safeDecode(href.slice(1)).replace(/^-+/, ''); if (!want) return;
+    if (md.doc && md.doc.kind === 'epub') { const el = document.getElementById(href.slice(1)); if (el && mdBody.contains(el)) { mdScroll.scrollTo({ top: mdScroll.scrollTop + el.getBoundingClientRect().top - mdScroll.getBoundingClientRect().top - 24, behavior: 'smooth' }); return; } }
+    const t = tocTarget(href.slice(1)); if (t) jumpTo(t); return;
+  }
   if (/^(https?:|mailto:)/i.test(href)) { if (NATIVE) N.openUrl(href).catch(() => {}); else window.open(href, '_blank', 'noopener'); return; }
   const n = md.doc.node;
   if (NATIVE && n && n.real && n.parent) {
@@ -1321,7 +1334,7 @@ async function saveDoc(o = {}) {
   try {
     const oldKey = docKey(d), snap = d.src, e = await N.write(path, snap, !!(d.enc && d.enc.bom), !!(d.enc && d.enc.crlf));
     if (d.enc && d.enc.lossy) d.enc = { lossy: false, bom: false, crlf: d.enc.crlf };
-    const n = fsNode(e); d.node = n; d.name = n.name; d.real = true;
+    const n = fsNode(e); d.node = n; d.name = n.name; d.real = true; delete d.inZip;
     if (n.parent && n.parent.children && !n.parent.children.includes(n)) n.parent.children.push(n);
     if (md.doc === d && d.src === snap) md.dirty = false;
     for (const k of new Set([oldKey, n.id])) { const dr = drafts.get(k); if (!dr) continue; if (dr.src === snap) drafts.delete(k); else if (k !== n.id) { drafts.delete(k); drafts.set(n.id, dr); } }

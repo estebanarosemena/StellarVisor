@@ -12,6 +12,13 @@ patches (1.0.x), new things and medium changes are minor versions (1.x.0).
   is rebuilt with a short list of harmless tags: no styles, scripts or events from a book ever run. Bookmarks and
   highlights come later.
 
+### Fixed
+- Archives: a damaged archive is caught by its checksum instead of giving damaged files; names are made safe for
+  Windows (no device names such as `CON` or `NUL`, no trailing dots or spaces); a text file you edited inside an
+  archive keeps your changes when you open it again; the last file you click is the one that opens.
+- Books: links to notes and chapters jump to them; the place you got to is restored once, when the book opens; a
+  chapter that cannot be read is skipped instead of failing the whole book.
+
 ## [1.5.0] - 2026-11-29
 
 ### New

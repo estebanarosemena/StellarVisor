@@ -23,13 +23,13 @@ async function unzip(buf) {
     if (dv.getUint32(p, true) !== 0x02014b50) break;
     const flags = dv.getUint16(p + 8, true), method = dv.getUint16(p + 10, true), time = dv.getUint16(p + 12, true), date = dv.getUint16(p + 14, true);
     const size = dv.getUint32(p + 20, true), full = dv.getUint32(p + 24, true), nlen = dv.getUint16(p + 28, true);
-    const xlen = dv.getUint16(p + 30, true), clen = dv.getUint16(p + 32, true), off = dv.getUint32(p + 42, true);
+    const xlen = dv.getUint16(p + 30, true), clen = dv.getUint16(p + 32, true), off = dv.getUint32(p + 42, true), crc = dv.getUint32(p + 16, true);
     /* names are UTF-8 when the flag says so (bit 11), and most often even when it does not; what is not valid UTF-8
        comes from an old archive in the DOS code page, read here as Latin-1 */
     const nb = b.subarray(p + 46, p + 46 + nlen);
     let name; try { name = new TextDecoder('utf-8', { fatal: !(flags & 0x800) }).decode(nb); } catch { name = new TextDecoder('latin1').decode(nb); }
     const when = !date ? 0 : new Date(1980 + (date >> 9), ((date >> 5) & 15) - 1, date & 31, time >> 11, (time >> 5) & 63, (time & 31) * 2).getTime();
-    files.set(norm(name), { name: name.replace(/\\/g, '/'), method, size, full, off, when, locked: !!(flags & 1) });
+    files.set(norm(name), { name: name.replace(/\\/g, '/'), method, size, full, off, when, crc, locked: !!(flags & 1) });
     p += 46 + nlen + xlen + clen;
   }
   const read = async name => {
@@ -37,13 +37,17 @@ async function unzip(buf) {
     if (f.full > PART_MAX || f.size === 0xFFFFFFFF) throw new Error('too_big_part');
     if (f.locked) throw new Error('locked');
     const start = f.off + 30 + dv.getUint16(f.off + 26, true) + dv.getUint16(f.off + 28, true), data = b.subarray(start, start + f.size);
-    if (f.method === 0) return data;
-    if (f.method !== 8) throw new Error('zip_method');
-    return new Uint8Array(await new Response(new Blob([data]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).arrayBuffer());
+    if (f.method !== 0 && f.method !== 8) throw new Error('zip_method');
+    const out = f.method === 0 ? data : new Uint8Array(await new Response(new Blob([data]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).arrayBuffer());
+    /* a damaged archive is caught here instead of giving damaged files */
+    if (crc32(out) !== f.crc) throw new Error('bad_crc');
+    return out;
   };
   const text = async name => { const d = await read(name); return d ? new TextDecoder().decode(d) : null; };
   return { files, read, text };
 }
+const CRC_T = new Uint32Array(256).map((_, n) => { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320 ^ (c >>> 1) : c >>> 1; return c >>> 0; });
+const crc32 = b => { let c = 0xFFFFFFFF; for (let i = 0; i < b.length; i++) c = CRC_T[(c ^ b[i]) & 255] ^ (c >>> 8); return (c ^ 0xFFFFFFFF) >>> 0; };
 const xml = s => s ? new DOMParser().parseFromString(s, 'application/xml') : null;
 const kids = (el, name) => el ? [...el.children].filter(c => !name || c.tagName === name) : [];
 const kid = (el, name) => el ? [...el.children].find(c => c.tagName === name) || null : null;

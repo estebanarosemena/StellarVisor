@@ -30,12 +30,14 @@ async function open(buf) {
   const container = xml(await z.text('META-INF/container.xml'));
   const rootfile = byLocal(container, 'rootfile')[0];
   const opfPath = rootfile ? dec(rootfile.getAttribute('full-path') || '') : [...z.files.values()].map(f => f.name).find(n => /\.opf$/i.test(n));
-  const opf = xml(await z.text(opfPath || ''));
+  let opf = xml(await z.text(opfPath || '').catch(() => null));
+  let opfP = opfPath;
+  if (!opf) { opfP = [...z.files.values()].map(f => f.name).find(n => /\.opf$/i.test(n)); opf = opfP ? xml(await z.text(opfP).catch(() => null)) : null; }
   if (!opf) throw new Error('bad_epub');
   const meta = n => { const e = byLocal(opf, n)[0]; return e ? e.textContent.trim() : ''; };
   const title = meta('title'), author = meta('creator');
   const items = {}, urls = [], ids = {}, imgs = new Map();
-  for (const it of byLocal(opf, 'item')) items[it.getAttribute('id')] = { href: join(opfPath, dec(it.getAttribute('href') || '')), type: it.getAttribute('media-type') || '', props: it.getAttribute('properties') || '' };
+  for (const it of byLocal(opf, 'item')) items[it.getAttribute('id')] = { href: join(opfP, dec(it.getAttribute('href') || '')), type: it.getAttribute('media-type') || '', props: it.getAttribute('properties') || '' };
   const spineEl = byLocal(opf, 'spine')[0];
   const spine = byLocal(spineEl, 'itemref').filter(r => r.getAttribute('linear') !== 'no').map(r => items[r.getAttribute('idref')]).filter(it => it && /x?html/i.test(it.type || it.href));
   if (!spine.length) throw new Error('bad_epub');
@@ -100,7 +102,7 @@ async function open(buf) {
   };
   let html = '';
   for (let i = 0; i < spine.length; i++) {
-    const it = spine[i], src = await z.text(it.href); if (!src) continue;
+    const it = spine[i]; let src = null; try { src = await z.text(it.href); } catch { src = null; } if (!src) continue;
     const doc = xml(src, 'application/xhtml+xml') || new DOMParser().parseFromString(src, 'text/html');
     const body = doc.body || byLocal(doc, 'body')[0]; if (!body) continue;
     html += `<section class="bk-ch" id="c${i}">${await walk(body, it.href, `c${i}`)}</section>`;
@@ -120,7 +122,8 @@ async function open(buf) {
     if (ncx) pts(byLocal(ncx, 'navMap')[0], 1);
   }
   /* the TOC points at chapters or anchors that exist on the sheet; otherwise the headings */
-  toc = toc.filter(t => t.text && (/^c\d+$/.test(t.id) || ids[t.id] || html.includes(`id="${t.id}"`)));
+  const anchors = new Set([...html.matchAll(/ id="([^"]+)"/g)].map(m => m[1]));
+  toc = toc.filter(t => t.text && anchors.has(t.id));
   if (!toc.length) toc = heads.map(h => ({ ...h, lv: Math.min(h.lv, 3) }));
   return { title, author, html, toc: toc.slice(0, 400), words, urls, chapters: spine.length };
 }
