@@ -1,0 +1,126 @@
+/* StellarReader · saved e-mails (.eml).
+   An .eml is the message as it travelled: headers, then a body that may be split into MIME parts (text, HTML,
+   pictures shown inside it, attachments), each in base64 or quoted-printable, in its own character set. The HTML
+   body is rebuilt with a short list of harmless tags and no attributes of its own: no styles, scripts, forms or
+   tracking pixels; pictures from the internet are not fetched (they would tell the sender you opened it). */
+(() => {
+const R = window.R = window.R || {};
+const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+const latin1 = b => { let s = ''; for (let i = 0; i < b.length; i += 8192) s += String.fromCharCode(...b.subarray(i, i + 8192)); return s; };
+const bytesOf = s => { const u = new Uint8Array(s.length); for (let i = 0; i < s.length; i++) u[i] = s.charCodeAt(i) & 255; return u; };
+const decodeText = (bytes, cs) => { try { return new TextDecoder((cs || 'utf-8').trim().toLowerCase().replace(/^(us-ascii|ascii)$/, 'utf-8')).decode(bytes); } catch { return new TextDecoder().decode(bytes); } };
+const b64 = s => { try { return bytesOf(atob(s.replace(/[^A-Za-z0-9+/=]/g, ''))); } catch { return new Uint8Array(0); } };
+const qp = (s, header) => bytesOf((header ? s.replace(/_/g, ' ') : s).replace(/=\r?\n/g, '').replace(/=([0-9A-Fa-f]{2})/g, (_, h) => String.fromCharCode(parseInt(h, 16))));
+
+/* =?utf-8?B?...?= and =?iso-8859-1?Q?...?= in headers */
+/* a header written as raw UTF-8 (read here byte by byte) is read again as UTF-8 */
+const raw8 = s => { if (!/[-ÿ]/.test(s)) return s; try { return new TextDecoder('utf-8', { fatal: true }).decode(bytesOf(s)); } catch { return s; } };
+const words = s => raw8(String(s || '')).replace(/\?=\s+=\?/g, '?==?').replace(/=\?([^?]+)\?([BbQq])\?([^?]*)\?=/g, (_, cs, enc, t) => decodeText(/b/i.test(enc) ? b64(t) : qp(t, true), cs.replace(/\*.*/, '')));
+
+/* headers (a header can go on over several lines) and the body, of a whole message or of one part */
+function split(raw) {
+  const m = /\r?\n\r?\n/.exec(raw), head = m ? raw.slice(0, m.index) : raw, body = m ? raw.slice(m.index + m[0].length) : '';
+  const h = {};
+  for (const line of head.replace(/\r?\n[ \t]+/g, ' ').split(/\r?\n/)) { const i = line.indexOf(':'); if (i > 0) { const k = line.slice(0, i).trim().toLowerCase(); if (!(k in h)) h[k] = line.slice(i + 1).trim(); } }
+  return { h, body };
+}
+const param = (v, name) => { const m = new RegExp(`(?:^|;)\\s*${name}\\*?=\\s*(?:"([^"]*)"|([^;\\s]*))`, 'i').exec(v || ''); if (!m) return ''; let t = m[1] ?? m[2] ?? ''; const ext = /^([^']*)'[^']*'(.*)$/.exec(t); if (ext) { try { t = decodeURIComponent(ext[2]); } catch {} } return words(t); };
+
+/* every leaf part of the message, in order */
+function parts(raw, out = [], depth = 0) {
+  const { h, body } = split(raw), ct = h['content-type'] || 'text/plain', type = ct.split(';')[0].trim().toLowerCase();
+  if (type.startsWith('multipart/') && depth < 12) {
+    const b = param(ct, 'boundary');
+    if (b) { const pieces = body.split(new RegExp(`\\r?\\n?--${b.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?:--)?[ \\t]*\\r?\\n?`)); for (const p of pieces.slice(1)) if (p.trim()) parts(p, out, depth + 1); return out; }
+  }
+  if (type === 'message/rfc822' && depth < 12) { out.push({ type, h, data: bytesOf(body), name: 'Mensaje adjunto.eml' }); return out; }
+  const enc = (h['content-transfer-encoding'] || '').toLowerCase();
+  const data = enc === 'base64' ? b64(body) : enc === 'quoted-printable' ? qp(body) : bytesOf(body);
+  const disp = h['content-disposition'] || '';
+  out.push({ type, h, data, charset: param(ct, 'charset'), name: param(disp, 'filename') || param(ct, 'name'), cid: (h['content-id'] || '').replace(/[<>]/g, ''), attach: /^attachment/i.test(disp) });
+  return out;
+}
+
+const KEEP = new Set(['p', 'h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'em', 'i', 'strong', 'b', 'u', 's', 'sub', 'sup', 'br', 'hr', 'blockquote', 'ul', 'ol', 'li', 'pre', 'code', 'table', 'thead', 'tbody', 'tfoot', 'tr', 'th', 'td', 'small', 'mark', 'q', 'cite']);
+const DROP = new Set(['script', 'style', 'head', 'title', 'meta', 'link', 'iframe', 'object', 'embed', 'form', 'input', 'button', 'select', 'textarea', 'template', 'svg', 'math', 'noscript', 'audio', 'video', 'canvas', 'map', 'area']);
+const BLOCKY = /<(p|h\d|ul|ol|blockquote|table|pre|hr|div)\b/;
+
+function clean(html, cidUrl) {
+  const doc = new DOMParser().parseFromString(html, 'text/html');
+  let blocked = 0;
+  const walk = node => {
+    let out = '';
+    for (const n of node.childNodes) {
+      if (n.nodeType === 3) { out += esc(n.nodeValue); continue; }
+      if (n.nodeType !== 1) continue;
+      const tag = n.localName;
+      if (DROP.has(tag)) continue;
+      if (tag === 'img') {
+        const src = n.getAttribute('src') || '', alt = n.getAttribute('alt') || '';
+        const w = +n.getAttribute('width') || 0, h = +n.getAttribute('height') || 0;
+        if (/^cid:/i.test(src)) { const u = cidUrl(src.slice(4)); if (u) { out += `<img src="${u}" alt="${esc(alt)}" draggable="false">`; continue; } }
+        if (/^https?:/i.test(src)) { if (w > 2 && h > 2 || !w) { blocked++; out += `<span class="img-off" title="${esc(src)}"><span>${esc(alt || 'Imagen de internet')}</span></span>`; } continue; }
+        continue;
+      }
+      if (tag === 'a') {
+        const href = n.getAttribute('href') || '', inner = walk(n);
+        out += /^(https?:|mailto:)/i.test(href) ? `<a href="${esc(href)}" target="_blank" rel="noopener">${inner}</a>` : inner;
+        continue;
+      }
+      if (KEEP.has(tag)) {
+        if (tag === 'br' || tag === 'hr') { out += `<${tag}>`; continue; }
+        const span = (tag === 'td' || tag === 'th') && +n.getAttribute('colspan') > 1 ? ` colspan="${Math.min(63, +n.getAttribute('colspan') | 0)}"` : '';
+        out += `<${tag}${span}>${walk(n)}</${tag}>`;
+        continue;
+      }
+      const inner = walk(n);
+      out += tag === 'div' || tag === 'center' || tag === 'section' || tag === 'article' ? (BLOCKY.test(inner) ? inner : inner.trim() ? `<p>${inner}</p>` : '') : inner;
+    }
+    return out;
+  };
+  return { html: walk(doc.body || doc), blocked };
+}
+/* plain text: paragraphs, links that can be clicked, quoted lines as a quote */
+function plain(text) {
+  const link = s => esc(s).replace(/\bhttps?:\/\/[^\s<>"']+[^\s<>"'.,;:)]/g, u => `<a href="${u}" target="_blank" rel="noopener">${u}</a>`);
+  return text.replace(/\r\n?/g, '\n').split(/\n{2,}/).map(p => /^>/.test(p) ? `<blockquote><p>${p.split('\n').map(l => link(l.replace(/^>\s?/, ''))).join('<br>')}</p></blockquote>` : `<p>${p.split('\n').map(link).join('<br>')}</p>`).join('');
+}
+
+function open(buf) {
+  const raw = latin1(new Uint8Array(buf));
+  const { h } = split(raw), all = parts(raw), urls = [];
+  const blob = p => { const u = URL.createObjectURL(new Blob([p.data], { type: p.type })); urls.push(u); return u; };
+  const byCid = new Map(all.filter(p => p.cid).map(p => [p.cid, p]));
+  const usedCid = new Set();
+  const cidUrl = id => { const p = byCid.get(id); if (!p || !/^image\//.test(p.type)) return null; usedCid.add(p); return blob(p); };
+  const html = all.find(p => p.type === 'text/html' && !p.attach), text = all.find(p => p.type === 'text/plain' && !p.attach);
+  let body = '', blocked = 0;
+  if (html) { const c = clean(decodeText(html.data, html.charset), cidUrl); body = c.html; blocked = c.blocked; }
+  else if (text) body = plain(decodeText(text.data, text.charset));
+  const files = all.filter(p => p !== html && p !== text && !usedCid.has(p) && (p.attach || p.name || !/^text\/(plain|html)$/.test(p.type)))
+    .map((p, i) => ({ name: p.name || `adjunto-${i + 1}.${(p.type.split('/')[1] || 'bin').replace(/[^\w]/g, '')}`, type: p.type, data: p.data }));
+  const date = h.date ? new Date(h.date) : null;
+  return {
+    subject: words(h.subject) || '(Sin asunto)', from: words(h.from), to: words(h.to), cc: words(h.cc), date: date && !isNaN(date) ? date : null,
+    html: body, blocked, files, urls,
+    words: (body.replace(/<[^>]+>/g, ' ').match(/[\p{L}\p{N}]+/gu) || []).length,
+  };
+}
+
+/* the preview's sample message */
+function sample() {
+  const boundary = 'sr-sample-1', img = btoa('<svg xmlns="http://www.w3.org/2000/svg" width="480" height="120"><rect width="480" height="120" rx="14" fill="#1B2A4A"/><text x="32" y="74" font-family="sans-serif" font-size="34" fill="#FF7A66">Factura 0042</text></svg>');
+  const html = '<html><body><p>Hola,</p><p>Te enviamos la <b>factura 0042</b> del mes de noviembre. El importe es de <b>128,40 €</b> y se cargará el día 5.</p><p><img src="cid:logo@sr"></p><ul><li>Plan: Estándar</li><li>Periodo: 1 al 30 de noviembre</li></ul><p>Puedes ver tu cuenta en <a href="https://example.com/cuenta">example.com/cuenta</a>.</p><p>Un saludo,<br>El equipo de facturación</p><img src="https://example.com/pixel.gif" width="1" height="1"></body></html>';
+  const csv = 'Concepto,Importe\nPlan Estándar,106,12\nIVA (21 %),22,28\nTotal,128,40\n';
+  const raw = [
+    'From: =?utf-8?Q?Facturaci=C3=B3n?= <facturas@example.com>', 'To: Tú <tu@example.com>', 'Subject: =?utf-8?B?' + btoa(unescape(encodeURIComponent('Tu factura de noviembre'))) + '?=',
+    'Date: Fri, 27 Nov 2026 09:30:00 +0100', 'MIME-Version: 1.0', `Content-Type: multipart/mixed; boundary="${boundary}"`, '',
+    `--${boundary}`, 'Content-Type: multipart/related; boundary="rel"', '', '--rel', 'Content-Type: text/html; charset=utf-8', 'Content-Transfer-Encoding: base64', '', btoa(unescape(encodeURIComponent(html))),
+    '--rel', 'Content-Type: image/svg+xml', 'Content-ID: <logo@sr>', 'Content-Transfer-Encoding: base64', '', img, '--rel--',
+    `--${boundary}`, 'Content-Type: text/csv; charset=utf-8; name="detalle.csv"', 'Content-Disposition: attachment; filename="detalle.csv"', 'Content-Transfer-Encoding: base64', '', btoa(unescape(encodeURIComponent(csv))),
+    `--${boundary}--`, ''].join('\r\n');
+  return new TextEncoder().encode(raw).buffer;
+}
+
+R.mail = { open, sample };
+})();

@@ -50,10 +50,10 @@ R.MODS = [
     blurb: 'Lectura cómoda, y recuerda por dónde ibas.',
     long: 'Lee libros EPUB en una hoja continua con tipografía de libro, en Noche, Papel o Sepia, con el índice del libro y su portada. Al volver, sigues donde lo dejaste. Marcadores y subrayados llegarán en una próxima versión.',
     feats: ['Tipografía de libro, en Noche, Papel o Sepia', 'El índice del libro', 'Sigue donde lo dejaste', 'Buscar en el libro (Ctrl F)'] },
-  { id: 'mail', name: 'Correos', ic: 'mail', tone: 'ice', cat: 'docs', size: .5, ver: '1.1.0', soon: true, ext: ['eml', 'msg'], kind: 'Correo',
-    blurb: 'Abre ese .msg que nadie puede abrir.',
-    long: 'Abre correos guardados de Outlook (.msg) y de cualquier programa (.eml), con sus adjuntos.',
-    feats: ['.msg de Outlook y .eml', 'Adjuntos con vista previa', 'Copiar o guardar el texto', 'Sin cuenta ni conexión'] },
+  { id: 'mail', name: 'Correos', short: 'Correo', ic: 'mail', tone: 'ice', cat: 'docs', size: .1, ver: '1.8.0', builtin: true, hot: 'Nuevo', ext: ['eml', 'msg'], later: '.msg de Outlook', kind: 'Correo',
+    blurb: 'Lee un correo guardado, con sus adjuntos.',
+    long: 'Abre correos guardados (.eml) de cualquier programa: asunto, remitente, destinatarios y fecha, el mensaje limpio de rastreadores (las imágenes de internet no se cargan) y sus adjuntos, que se abren con los demás módulos o se guardan. Los .msg de Outlook llegarán en una próxima versión.',
+    feats: ['Correos .eml de cualquier programa', 'Adjuntos que se abren o se guardan', 'Sin rastreadores ni imágenes de internet', 'Sin cuenta ni conexión'] },
   { id: 'log', name: 'Registros', ic: 'log', tone: 'steel', cat: 'code', size: .3, ver: '1.1.0', soon: true, ext: ['log'], kind: 'Registro',
     blurb: 'Archivos de varios GB, filtrados al vuelo.',
     long: 'Abre registros enormes sin cargarlos enteros, filtra por texto o nivel y sigue en vivo lo que se va escribiendo.',
@@ -103,8 +103,8 @@ R.HERO = [
   { mod: 'img', eyebrow: 'Incluido', title: 'Tus fotos, al instante', sub: 'PNG, JPG, WebP, AVIF y SVG. Pasa de una a otra con las flechas.', shot: 'photo' },
 ];
 R.SHELVES = [
-  { t: 'Incluidos', p: 'Vienen con StellarReader, listos para abrir', ids: ['md', 'pdf', 'doc', 'book', 'code', 'json', 'sheet', 'img', 'zip', 'font'] },
-  { t: 'Muy pronto', p: 'Los siguientes módulos en llegar', ids: ['mail', 'sqlite', 'log', '3d'] },
+  { t: 'Incluidos', p: 'Vienen con StellarReader, listos para abrir', ids: ['md', 'pdf', 'doc', 'book', 'mail', 'code', 'json', 'sheet', 'img', 'zip', 'font'] },
+  { t: 'Muy pronto', p: 'Los siguientes módulos en llegar', ids: ['sqlite', 'log', '3d'] },
   { t: 'Imágenes y medios', p: 'Mira antes de abrir otro programa', ids: ['img', '3d', 'font', 'book', 'mail'] },
 ];
 R.TOP = ['md', 'code', 'json', 'sheet', 'img', 'pdf', 'doc', 'zip', 'mail'];
@@ -121,6 +121,7 @@ R.kindFor = name => {
   if (m.id === 'zip') return e === 'zip' ? 'zip' : null;
   if (m.id === 'book') return 'epub';
   if (m.id === 'font') return 'font';
+  if (m.id === 'mail') return e === 'eml' ? 'mail' : null;
   if (m.id === 'sheet') return ['csv', 'tsv'].includes(e) ? 'table' : null;
   if (m.id === 'json') return e === 'json' || e === 'jsonc' ? 'json' : 'code';
   return 'code';
@@ -156,7 +157,7 @@ R.TREE = d('Este equipo', [
     f('Contrato de alquiler.docx', '96 KB', 'lun'), f('Presupuesto 2027.xlsx', '180 KB', 'ayer'), f('ventas-noviembre.csv', '740 KB', 'ayer'),
     f('config.json', '3 KB', 'hoy'), f('fotos-viaje.zip', '212 MB', 'sáb'),
   ], 'docs'),
-  d('Descargas', [f('Manual de usuario.pdf', '8,4 MB', 'hoy'), f('Cuentos del faro.epub', '1,1 MB', 'dom'), f('Factura 0042.msg', '220 KB', 'vie'),
+  d('Descargas', [f('Manual de usuario.pdf', '8,4 MB', 'hoy'), f('Cuentos del faro.epub', '1,1 MB', 'dom'), f('Factura 0042.eml', '220 KB', 'vie'),
     f('Unbounded.woff2', '48 KB', 'jue'), f('servidor.log', '1,6 GB', 'hoy'), f('inventario.sqlite', '18 MB', 'mié'),
     f('engranaje.stl', '3,9 MB', 'mié'), f('datos-abiertos.csv', '96 MB', 'mar')], 'down'),
   d('Imágenes', [f('Atardecer en la playa.jpg', '4,2 MB', 'sáb'), f('Nebulosa.png', '7,9 MB', 'vie'), f('Montañas.heic', '2,6 MB', 'vie'),
@@ -182,7 +183,7 @@ R.DOCS = {
 
 Un lector y editor **muy ligero** para tus archivos. Todo empieza en modo lectura; cuando quieras cambiar algo, pulsa **Editar** o \`Ctrl E\`, y guarda con \`Ctrl S\`.
 
-> Cada formato es un módulo. Diez vienen incluidos y el resto está en camino. Todo funciona sin conexión.
+> Cada formato es un módulo. Once vienen incluidos y el resto está en camino. Todo funciona sin conexión.
 
 ## Cómo funciona
 
@@ -204,7 +205,8 @@ Un lector y editor **muy ligero** para tus archivos. Todo empieza en modo lectur
 | Comprimidos | .zip | Incluido: mira dentro y extrae |
 | Libros | .epub | Incluido: recuerda por dónde ibas |
 | Fuentes | .ttf, .otf, .woff2 | Incluido: con tu texto |
-| Correos, bases de datos | .msg, .sqlite | Pronto |
+| Correos | .eml | Incluido: con sus adjuntos |
+| Bases de datos, modelos 3D | .sqlite, .stl | Pronto |
 
 ## Código con colores
 

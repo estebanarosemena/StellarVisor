@@ -3,6 +3,17 @@
 All notable changes to StellarReader. Versions follow [Semantic Versioning](https://semver.org): small fixes are
 patches (1.0.x), new things and medium changes are minor versions (1.x.0).
 
+## [1.8.0] - 2026-11-29
+
+### New
+- **E-mails** (`.eml`) are a built-in module: the subject, who sent it, to whom and when, the message as a letter on
+  the sheet, and its attachments, which open with the other modules (a button takes you back to the message) or are
+  saved. The HTML is rebuilt with a short list of harmless tags: no styles, scripts, forms or tracking pixels, and
+  pictures from the internet are not fetched, so the sender never learns you opened it. Outlook's `.msg` comes later.
+
+### Fixed
+- Narrow windows: the outline column only opens for the kinds that have one.
+
 ## [1.7.0] - 2026-11-29
 
 ### New
