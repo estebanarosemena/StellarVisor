@@ -1,0 +1,17 @@
+# Rust / Tauri build output
+src-tauri/target/
+src-tauri/gen/schemas/
+
+# Node (the Tauri CLI runs through npx; nothing is installed in the repo)
+node_modules/
+
+# editors and system
+.vscode/
+.idea/
+Thumbs.db
+desktop.ini
+.DS_Store
+
+# local data
+*.log
+!src/**/*.log

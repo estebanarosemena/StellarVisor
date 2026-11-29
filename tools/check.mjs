@@ -1,0 +1,58 @@
+// Interface checks, run by CI before every build and locally with `node tools/check.mjs`:
+// - every script parses;
+// - every file index.html, the CSS and the icon map point to exists;
+// - the version is the same in tauri.conf.json, Cargo.toml and the interface (js/core.js R.VERSION);
+// - no hex colours in reader.css outside the token sets (the design system's rule: tokens only);
+// - every sound the code plays is a file in src/sounds.
+import { readFileSync, existsSync, readdirSync } from 'node:fs';
+import { join, dirname } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { execFileSync } from 'node:child_process';
+
+const root = join(dirname(fileURLToPath(import.meta.url)), '..');
+const src = join(root, 'src');
+const fails = [];
+const fail = m => fails.push(m);
+const read = p => readFileSync(join(root, p), 'utf8');
+
+// scripts parse
+for (const f of readdirSync(join(src, 'js')).filter(f => f.endsWith('.js'))) {
+  try { execFileSync(process.execPath, ['--check', join(src, 'js', f)], { stdio: 'pipe' }); }
+  catch (e) { fail(`js/${f} does not parse:\n${e.stderr}`); }
+}
+
+// files referenced by the page and the stylesheets
+const html = read('src/index.html');
+for (const [, ref] of html.matchAll(/(?:src|href)="([^"#:]+)"/g)) if (!existsSync(join(src, ref))) fail(`index.html points to a missing file: ${ref}`);
+for (const css of ['css/stellar.css', 'css/reader.css']) {
+  for (const [, ref] of read(`src/${css}`).matchAll(/url\(([^)'"]+)\)/g)) if (!ref.startsWith('data:') && !existsSync(join(src, 'css', ref))) fail(`${css} points to a missing file: ${ref}`);
+}
+
+// the icon map
+const map = read('src/icons/map.js');
+const ids = new Set([...map.matchAll(/:"([a-z0-9_-]+)"/g)].map(m => m[1]));
+for (const id of ids) if (!existsSync(join(src, 'icons', 'svg', `${id}.svg`))) fail(`icons/map.js names a missing icon: ${id}.svg`);
+
+// one version everywhere
+const conf = JSON.parse(read('src-tauri/tauri.conf.json')).version;
+const cargo = /^version = "([^"]+)"/m.exec(read('src-tauri/Cargo.toml'))[1];
+const ui = /R\.VERSION = '([^']+)'/.exec(read('src/js/core.js'));
+if (!ui) fail('js/core.js has no R.VERSION');
+else if (new Set([conf, cargo, ui[1]]).size !== 1) fail(`versions differ: tauri.conf.json ${conf}, Cargo.toml ${cargo}, core.js ${ui[1]}`);
+
+// tokens only in the app's stylesheet (hex colours are allowed inside the sheet themes and the thumbnails' art)
+const css = read('src/css/reader.css').replace(/\/\*[\s\S]*?\*\//g, '');
+for (const rule of css.split('}')) {
+  if (/data-paper=(paper|sepia)|\.pp\.sepia|\.thumb|mask-image/.test(rule)) continue;
+  const hex = rule.match(/#[0-9a-fA-F]{3,8}\b/g);
+  if (hex) fail(`reader.css uses a hex colour outside the token sets: ${hex[0]} in "${rule.trim().slice(0, 80)}"`);
+}
+
+// sounds
+const used = new Set();
+for (const f of ['js/core.js']) for (const [, ev] of read(`src/${f}`).matchAll(/^\s+(\w+): \{ g:/gm)) used.add(ev);
+const files = new Set(readdirSync(join(src, 'sounds')).map(f => f.replace(/\.ogg$/, '')));
+for (const ev of used) if (!files.has(ev) && !files.has(`${ev}_1`) && ev !== 'navigate') fail(`sound ${ev} has no file`);
+
+if (fails.length) { console.error(fails.map(f => `✗ ${f}`).join('\n')); process.exit(1); }
+console.log(`✓ interface checks passed (version ${conf})`);
