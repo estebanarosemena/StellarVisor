@@ -294,15 +294,16 @@ function card(n) {
     <span class="tw">${iconOf(n, 'xl')}${need ? `<em class="nb-dl">${ic('clock')}</em>` : ''}</span><b>${esc(dispName(n))}</b><em class="ty">${esc(kind)}</em><span class="mt">${esc(meta)}</span></button>`;
 }
 const GRID_MAX = 600;
-function renderEx(animate) {
+function renderEx(animate, keepScroll) {
   if (!ex.cur) return;
+  const y = grid.scrollTop;
   thumbUrls.forEach(u => URL.revokeObjectURL(u)); thumbUrls = []; thumbQ.length = 0;
   const all = exItems(), items = all.slice(0, GRID_MAX);
   grid.classList.toggle('list', ex.view === 'list');
   grid.innerHTML = items.length ? items.map(card).join('') + (all.length > GRID_MAX ? `<p class="ex-more">Y ${all.length - GRID_MAX} elementos más. Usa la búsqueda para encontrarlos.</p>` : '')
     : ex.searching ? '<div class="es es-sm"><b>Buscando…</b><p>En tu carpeta personal y sus carpetas.</p></div>'
     : `<div class="es es-sm"><b>Nada por aquí</b><p>${ex.q ? `Ningún archivo se llama “${esc(ex.q)}”.` : 'Esta carpeta está vacía.'}</p></div>`;
-  grid.scrollTop = 0;
+  grid.scrollTop = keepScroll ? y : 0;
   if (animate) assemble(grid, 0, 14, '.fi');
   watchThumbs(grid);
   $('#exBack').disabled = !ex.back.length; $('#exFwd').disabled = !ex.fwd.length; $('#exUp').disabled = !ex.cur.parent || !!ex.q;
@@ -363,7 +364,12 @@ $('#exView').addEventListener('click', e => {
   ex.view = b.dataset.v; R.save('sr.exView', ex.view); sound('tab_switch'); setOn($('#exView'), b); renderEx(true);
 });
 /* back on Home (or back in the window): a folder listed a while ago is read again, so new files show up */
-const freshen = () => { if (NATIVE && view === 'home' && ex.cur && !ex.q && Date.now() - (ex.cur.loaded || 0) > 4000) loadDir(ex.cur, true).then(() => { if (view === 'home' && !ex.q) renderEx(false); }, () => {}); };
+const listSig = n => (n.children || []).map(c => `${c.name}|${c.mtime || 0}|${c.bytes || 0}`).join('/');
+const freshen = () => {
+  if (!NATIVE || view !== 'home' || !ex.cur || ex.q || Date.now() - (ex.cur.loaded || 0) < 4000) return;
+  const before = listSig(ex.cur), cur = ex.cur;
+  loadDir(cur, true).then(() => { if (view === 'home' && !ex.q && ex.cur === cur && listSig(cur) !== before) renderEx(false, true); }, () => {});
+};
 enter.home = () => { sideOn(); paintRecents(); freshen(); };
 addEventListener('focus', freshen);
 
@@ -441,7 +447,7 @@ function shelf(s) {
 function pgDiscover() {
   const today = new Date().toLocaleDateString('es', { weekday: 'long', day: 'numeric', month: 'long' });
   const hero = `<div class="hero-c" data-asm>${R.HERO.map((h, i) => { const m = R.modById(h.mod);
-    return `<div class="hs${i === st.slide ? ' on' : ''}" style="--tone:${R.TONE[m.tone]}"><div class="hs-t"><span class="chip acc">${h.eyebrow}</span><h2>${h.title}</h2><p>${h.sub}</p>
+    return `<div class="hs${i === st.slide ? ' on' : ''}" style="--tone:${R.TONE[m.tone]}"><div class="hs-t"><span class="chip ${inst.has(m.id) ? 'ok' : 'acc'}">${h.eyebrow}</span><h2>${h.title}</h2><p>${h.sub}</p>
       <div class="hs-app">${appIcon(m, 'sm')}<span><b>${m.name}</b><small>${R.CAT[m.cat].t}</small></span>${gb(m)}<button class="lnk" data-detail="${m.id}">Ver más</button></div></div>
       <div class="hs-art">${winMock(h.shot)}</div></div>`; }).join('')}
     <div class="hc-dots">${R.HERO.map((_, i) => `<button data-slide="${i}" class="${i === st.slide ? 'on' : ''}" aria-label="Destacado ${i + 1}"><i></i></button>`).join('')}</div></div>`;
