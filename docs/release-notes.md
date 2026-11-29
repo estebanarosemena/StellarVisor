@@ -1,9 +1,10 @@
-StellarReader 1.10.0: SQLite databases and logs; every module is now included.
+StellarReader 1.10.1: Windows knows every kind StellarReader opens, and many small fixes.
 
-- **SQLite** (`.sqlite`, `.db`): every table, its rows sortable by any column, and how it is made. Read only.
-- **Logs** (`.log`): each line in its level's colour, with filters by level and by text.
-- From 1.9.0: **3D models**; 1.8.0: **e-mails**; 1.7.0: **fonts**; 1.6.0: **books**; 1.5.0: **ZIP**; 1.4.0: **Word** and
-  **PDF**.
+- *Open with StellarReader* is offered for PDF, Word, books, e-mails, archives, databases, 3D models, fonts, logs and
+  images.
+- `Ctrl P` prints the document of any kind; read-only kinds no longer offer to edit; find follows the page as it
+  changes.
+- 1.10.0 brought **SQLite** and **logs**: all fourteen modules are included.
 
-**Install:** `StellarReader_1.10.0_x64-setup.exe` (Windows, no administrator needed) or the `.msi`; `.deb` or
+**Install:** `StellarReader_1.10.1_x64-setup.exe` (Windows, no administrator needed) or the `.msi`; `.deb` or
 `.AppImage` for Linux. Everything is in [CHANGELOG.md](https://github.com/estebanarosemena/StellarReader/blob/main/CHANGELOG.md).

@@ -3,6 +3,21 @@
 All notable changes to StellarReader. Versions follow [Semantic Versioning](https://semver.org): small fixes are
 patches (1.0.x), new things and medium changes are minor versions (1.x.0).
 
+## [1.10.1] - 2026-11-29
+
+### Fixed
+- Windows offers StellarReader for every kind it opens: PDF, Word, books, e-mails, archives, databases, 3D models,
+  fonts, logs and images, besides Markdown, text and data.
+- `Ctrl P` prints the document for every kind (a PDF points to its own print button, a 3D model saves a picture)
+  and never the whole window.
+- Logs, books, databases and the rest of the read-only kinds no longer offer to edit; zoom keys do nothing where the
+  page is not zoomed; the image arrows only show where they can move.
+- Find follows the page when a folder, a table, a sort, a log filter or the font sample is drawn again, and finds
+  folder and table names.
+- Errors read the same plain way wherever a file is opened from; pictures and PDFs inside archives and e-mails show
+  their size; a message or archive stays whole while an edited file inside it can bring you back to it.
+- The preview's *Abrir* buttons open every module's sample.
+
 ## [1.10.0] - 2026-11-29
 
 ### New
