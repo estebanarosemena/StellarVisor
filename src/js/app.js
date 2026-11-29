@@ -1383,7 +1383,9 @@ async function saveDocx() {
   }
   let path; try { path = await N.saveDialog(d.node && d.node.real ? d.node.path.replace(/[^\\/]+$/, name) : name, [{ name: 'Documento de Word', extensions: ['docx'] }]); } catch (e) { toast('No se pudo abrir el diálogo', { sub: errText(e), sound: 'error' }); return; }
   if (!path) return;
-  if (d.node && d.node.real && path.toLowerCase() === d.node.path.toLowerCase()) { toast('Elige otro nombre', { sub: 'StellarReader guarda los cambios en una copia y no reemplaza el documento original.', sound: 'warning' }); return; }
+  /* the same file however its path is written (slashes, case, a trailing dot): never the original */
+  const samePath = (a, b) => { const n = p => String(p).replace(/[\\/]+/g, '/').replace(/[. ]+$/, '').toLowerCase(); return n(a) === n(b); };
+  if (d.node && d.node.real && samePath(path, d.node.path)) { toast('Elige otro nombre', { sub: 'StellarReader guarda los cambios en una copia y no reemplaza el documento original.', sound: 'warning' }); return; }
   try { const e = await N.writeBytes(path, bytes, true); md.dirty = false; drafts.delete(docKey(d)); syncTools(); paintInfo(); paintDock(); toast('Guardado como copia', { sub: path, sound: 'success', action: 'Abrir la copia', onAction: () => openPath(e.path || path) }); }
   catch (e) { toast('No se pudo guardar', { sub: errText(e), sound: 'error' }); }
 }
