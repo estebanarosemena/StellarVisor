@@ -43,7 +43,7 @@ else if (new Set([conf, cargo, ui[1]]).size !== 1) fail(`versions differ: tauri.
 // tokens only in the app's stylesheet (hex colours are allowed inside the sheet themes and the thumbnails' art)
 const css = read('src/css/reader.css').replace(/\/\*[\s\S]*?\*\//g, '');
 for (const rule of css.split('}')) {
-  if (/data-paper=(paper|sepia)|\.pp\.sepia|\.thumb|mask-image/.test(rule)) continue;
+  if (/data-paper=(paper|sepia)|\.pp\.sepia|\.thumb|mask-image|printing|@media print/.test(rule)) continue;
   const hex = rule.match(/#[0-9a-fA-F]{3,8}\b/g);
   if (hex) fail(`reader.css uses a hex colour outside the token sets: ${hex[0]} in "${rule.trim().slice(0, 80)}"`);
 }

@@ -792,3 +792,32 @@ body.focus .md-doc:is([data-kind=code],[data-kind=table],[data-kind=image]) .md-
 .img-off span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .md-body [align=center]{text-align:center}
 .md-body table:not(.tv) img{max-width:100%}
+/* find in the document */
+.findbar{position:absolute;z-index:5;top:62px;left:50%;transform:translateX(-50%);display:flex;align-items:center;gap:4px;padding:4px 4px 4px 14px;border-radius:var(--r-pill);
+  background:color-mix(in oklab,var(--deep) 97%,var(--accent2));border:1px solid var(--line2);box-shadow:var(--rim),0 16px 36px -18px color-mix(in srgb,var(--shade) 90%,transparent)}
+.findbar>svg{width:15px;height:15px;color:var(--mute)}
+.findbar input{width:220px;height:30px;background:none;border:0;outline:0;color:var(--ink);font-size:var(--fs-sm)}
+.findbar input::placeholder{color:var(--faint)}
+.findbar #findN{font-size:var(--fs-cap);color:var(--faint);white-space:nowrap;min-width:64px;text-align:right;margin-right:4px;font-variant-numeric:tabular-nums}
+.findbar.none #findN{color:var(--bad)}
+body.focus .findbar{top:66px}
+mark.hit{background:color-mix(in oklab,var(--warn) 34%,transparent);color:inherit;border-radius:3px;box-shadow:0 0 0 1px color-mix(in oklab,var(--warn) 40%,transparent)}
+mark.hit.cur{background:var(--accent);color:var(--on-accent);box-shadow:0 0 0 2px color-mix(in oklab,var(--accent) 40%,transparent)}
+/* printing (Ctrl P, or Export > Print or save as PDF): only the document, on white paper */
+@media print{
+  html,body{height:auto!important;overflow:visible!important;background:#fff!important}
+  body.printing>*:not(main){display:none!important}
+  body.printing #views{position:static!important;inset:auto!important}
+  body.printing .view:not(#v-md),body.printing .md-bar,body.printing .md-out,body.printing .dtools,body.printing .findbar{display:none!important}
+  body.printing #v-md,body.printing .md-doc,body.printing .md-main,body.printing .md-read,body.printing .md-scroll{position:static!important;display:block!important;overflow:visible!important;inset:auto!important;height:auto!important;
+    background:none!important;border:0!important;box-shadow:none!important;visibility:visible!important;content-visibility:visible!important;transform:none!important;opacity:1!important}
+  body.printing .desk{zoom:1!important;padding:0!important;width:auto!important;min-width:0!important;display:block!important}
+  body.printing .pg{--deep:#FFFFFF;--void:#F3F0E8;--ink:#141A2A;--mute:#454C5E;--faint:#5A6072;--accent:#BE3F2F;--accent2:#0E71A7;--ok:#18794E;--warn:#8F5C00;
+    --raise:rgba(38,48,78,.045);--raise2:rgba(38,48,78,.08);--line:rgba(38,48,78,.13);--line2:rgba(38,48,78,.23);--sheet-bg:#FFFFFF;
+    width:auto!important;max-width:none!important;min-height:0!important;height:auto!important;padding:0!important;margin:0!important;background:#fff!important;border:0!important;box-shadow:none!important;color:#141A2A}
+  body.printing .pages{display:block!important}
+  body.printing .pages.paged .pg{break-after:page}
+  body.printing .pn,body.printing mark.hit{all:unset}
+  body.printing .md-body pre{white-space:pre-wrap;break-inside:avoid}
+  body.printing .md-body h1,body.printing .md-body h2,body.printing .md-body h3{break-after:avoid}
+}

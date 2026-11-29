@@ -23,7 +23,7 @@ R.native = {
   reveal: path => invoke('reveal', { path }),
   startup: () => invoke('startup_file'),
   openDialog: () => invoke('plugin:dialog|open', { options: { multiple: false, directory: false, filters: FILTERS, title: 'Abrir con StellarReader' } }),
-  saveDialog: name => invoke('plugin:dialog|save', { options: { defaultPath: name, title: 'Guardar como', filters: [{ name: 'Markdown', extensions: ['md'] }, { name: 'Texto', extensions: ['txt'] }] } }),
+  saveDialog: (name, filters) => invoke('plugin:dialog|save', { options: { defaultPath: name, title: 'Guardar como', filters: filters || [{ name: 'Markdown', extensions: ['md'] }, { name: 'Texto', extensions: ['txt'] }] } }),
   openUrl: url => invoke('plugin:opener|open_url', { url }),
   win: {
     min: () => W && W.minimize(),

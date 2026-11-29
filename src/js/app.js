@@ -682,6 +682,7 @@ function renderDoc(animate) {
   else if (k === 'table') renderTable(d.src);
   else if (k === 'image') renderImage();
   paintToc(); paintStats(); paintInfo();
+  if (!fb.hidden && fq.value) requestAnimationFrame(() => runFind(true));
   if (animate) assemble(mdBody, 160, 26, '.pg:first-child .pg-in > *, .pg.cont > *, .pg.wide, .imgv');
   requestAnimationFrame(spy);
 }
@@ -918,6 +919,7 @@ function setMode(mode, quiet) {
     mdScroll.scrollTop = ratio * (mdScroll.scrollHeight - mdScroll.clientHeight);
     anim(mdBody, [{ opacity: 0, transform: 'translate3d(0,8px,0)' }, { opacity: 1, transform: 'none' }], { d: 360, e: EASE.out, clear: true });
   }
+  if (!fb.hidden && fq.value) requestAnimationFrame(() => runFind(true));
   paintRail(); requestAnimationFrame(spy);
 }
 dtools.addEventListener('click', e => { const b = e.target.closest('#modeSeg button'); if (b) setMode(b.dataset.mode); });
@@ -985,14 +987,13 @@ async function saveDoc() {
     toast('Guardado', { sub: n.path, sound: 'success' });
   } catch (e) { toast('No se pudo guardar', { sub: errText(e), sound: 'error' }); }
 }
-const exportSoon = () => toast('Exportar llega con el módulo de conversión', { sub: 'A PDF, HTML y Word, sin salir de la app.' });
 /* the tools: the floating bar, the focus info panel */
 document.addEventListener('click', e => {
   const p = e.target.closest('[data-paper]'); if (p) return setPaper(p.dataset.paper);
   const b = e.target.closest('[data-t]'); if (!b) return;
   const t = b.dataset.t;
   if (t === 'zin') zoomStep(1); else if (t === 'zout') zoomStep(-1); else if (t === 'zreset') setZoom(1);
-  else if (t === 'pages') togglePages(); else if (t === 'toc') toggleOut(); else if (t === 'save') saveDoc(); else if (t === 'export') exportSoon();
+  else if (t === 'pages') togglePages(); else if (t === 'toc') toggleOut(); else if (t === 'save') saveDoc(); else if (t === 'export') exportMenu(b);
   else if (t === 'fit') toggleFit(); else if (t === 'prev') stepImage(-1); else if (t === 'next') stepImage(1);
   else if (t === 'reveal' && md.doc && md.doc.node && md.doc.node.real) N.reveal(md.doc.node.path).catch(err => toast('No se pudo mostrar', { sub: errText(err), sound: 'error' }));
 });
@@ -1001,6 +1002,125 @@ function newDoc() {
   untitled++;
   openMd({ name: untitled > 1 ? `Sin título ${untitled}.md` : 'Sin título.md', node: null, kind: 'md', key: `new:${untitled}`, src: '# Sin título\n\nEscribe aquí. Usa **negrita**, *cursiva*, listas y `código`.\n' }, { focus });
   setTimeout(() => setMode('edit'), 420);
+}
+
+/* ---------- find in the document (Ctrl F): every match marked, the current one in the accent; in edit mode the
+   matches are selected in the source ---------- */
+const fb = $('#findbar'), fq = $('#findQ');
+let hits = [], hitI = -1, srcHits = [];
+function clearHits() {
+  if (!hits.length) return;
+  const parents = new Set();
+  hits.forEach(m => { if (m.isConnected) { parents.add(m.parentNode); m.replaceWith(document.createTextNode(m.textContent)); } });
+  parents.forEach(p => p.normalize());
+  hits = []; hitI = -1;
+}
+function runFind(keep) {
+  clearHits(); srcHits = [];
+  const q = fq.value, nq = norm(q);
+  if (q && md.doc) {
+    if (md.mode === 'edit') {
+      const low = norm(mdSrc.value); let i = low.indexOf(nq);
+      while (i >= 0 && srcHits.length < 5000) { srcHits.push(i); i = low.indexOf(nq, i + nq.length); }
+    } else {
+      const walker = document.createTreeWalker(mdBody, NodeFilter.SHOW_TEXT, { acceptNode: t => t.parentElement.closest('.cb-lang, .pn, .ln, button') ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT });
+      const texts = []; while (walker.nextNode()) texts.push(walker.currentNode);
+      for (const t of texts) {
+        const txt = t.nodeValue, low = norm(txt); let i = low.indexOf(nq);
+        if (i < 0) continue;
+        const frag = document.createDocumentFragment(); let from = 0;
+        while (i >= 0 && hits.length < 3000) {
+          frag.append(txt.slice(from, i));
+          const m = document.createElement('mark'); m.className = 'hit'; m.textContent = txt.slice(i, i + nq.length); frag.append(m); hits.push(m);
+          from = i + nq.length; i = low.indexOf(nq, from);
+        }
+        frag.append(txt.slice(from)); t.replaceWith(frag);
+      }
+    }
+  }
+  const n = md.mode === 'edit' ? srcHits.length : hits.length;
+  hitI = n ? Math.min(keep ? Math.max(hitI, 0) : 0, n - 1) : -1;
+  paintFind(true);
+}
+function paintFind(scroll) {
+  const n = md.mode === 'edit' ? srcHits.length : hits.length;
+  $('#findN').textContent = n ? `${hitI + 1} de ${n.toLocaleString('es')}` : fq.value ? 'Sin resultados' : '';
+  fb.classList.toggle('none', !!fq.value && !n);
+  if (!n || !scroll) return;
+  const st0 = mdScroll.getBoundingClientRect().top;
+  if (md.mode === 'edit') {
+    const at = srcHits[hitI], line = mdSrc.value.slice(0, at).split('\n').length - 1;
+    mdSrc.setSelectionRange(at, at + fq.value.length);
+    mdScroll.scrollBy({ top: mdSrc.getBoundingClientRect().top - st0 + line * 25.4 * md.ez - mdScroll.clientHeight / 3, behavior: 'smooth' });
+    return;
+  }
+  hits.forEach((m, i) => m.classList.toggle('cur', i === hitI));
+  const el = hits[hitI];
+  for (let d = el.parentElement.closest('details'); d; d = d.parentElement.closest('details')) d.open = true;
+  mdScroll.scrollBy({ top: el.getBoundingClientRect().top - st0 - mdScroll.clientHeight / 3, behavior: 'smooth' });
+}
+function stepFind(d) {
+  const n = md.mode === 'edit' ? srcHits.length : hits.length; if (!n) return;
+  hitI = (hitI + d + n) % n; sound('focus_move'); paintFind(true);
+}
+function openFind() {
+  if (!md.doc || md.doc.kind === 'image') return;
+  const sel = String(getSelection() || '').trim();
+  if (sel && sel.length < 80 && !sel.includes('\n')) fq.value = sel;
+  if (fb.hidden) { fb.hidden = false; sound('dropdown'); anim(fb, [{ opacity: 0, transform: 'translate3d(-50%,-6px,0) scale(.97)' }, { opacity: 1, transform: 'translate3d(-50%,0,0)' }], { d: 380, e: EASE.spring, clear: true }); }
+  fq.focus(); fq.select(); if (fq.value) runFind();
+}
+function closeFind() { if (fb.hidden) return; fb.hidden = true; clearHits(); srcHits = []; if (md.mode === 'edit') mdSrc.focus({ preventScroll: true }); }
+let fT = 0;
+fq.addEventListener('input', () => { clearTimeout(fT); fT = setTimeout(() => runFind(), 120); });
+fq.addEventListener('keydown', e => {
+  if (e.key === 'Enter') { e.preventDefault(); stepFind(e.shiftKey ? -1 : 1); }
+  else if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); closeFind(); }
+});
+fb.addEventListener('click', e => { const b = e.target.closest('[data-find]'); if (!b) return; const a = b.dataset.find; if (a === 'close') closeFind(); else stepFind(a === 'next' ? 1 : -1); });
+
+/* ---------- export: the system's print dialog (which also saves a PDF), or a page of HTML ---------- */
+const EXPORT_CSS = `body{margin:0;background:#f3f0e8;color:#1d2433;font:16px/1.75 "Onest",system-ui,-apple-system,"Segoe UI",sans-serif}
+main{max-width:760px;margin:48px auto;padding:72px 84px;background:#fff;border-radius:6px;box-shadow:0 1px 2px rgba(46,40,30,.06),0 30px 60px -30px rgba(40,42,62,.3)}
+h1,h2,h3{line-height:1.2;color:#141a2a}h1{font-size:2.1em;margin:0 0 .6em}h2{font-size:1.45em;margin:1.8em 0 .6em}h3{font-size:1.15em;margin:1.5em 0 .5em}
+a{color:#0e71a7}code{font:.88em "Cascadia Mono",Consolas,monospace;background:#f1f2f6;padding:2px 6px;border-radius:6px;color:#be3f2f}
+pre{background:#f6f7fa;border:1px solid #e6e8ee;border-radius:12px;padding:16px 18px;overflow:auto}pre code{background:none;padding:0;color:#141a2a}
+.cb-lang{float:right;font-size:12px;color:#5a6072}blockquote{margin:0 0 1em;padding:10px 18px;border-left:3px solid #be3f2f;background:#fbf3f1;border-radius:0 8px 8px 0}
+table{border-collapse:collapse;width:100%;margin:0 0 1.2em}th,td{text-align:left;padding:8px 12px;border-bottom:1px solid #e3e5ea}th{background:#f6f7fa}
+li.task{list-style:none;margin-left:-1.4em}li.task input{margin-right:.6em}img{max-width:100%}hr{border:0;border-top:1px solid #e3e5ea;margin:2em 0}
+.tk-k{color:#be3f2f}.tk-s{color:#18794e}.tk-n{color:#8f5c00}.tk-f{color:#0e71a7}.tk-t{color:#2a5c86}.tk-c{color:#5a6072;font-style:italic}
+@media print{body{background:#fff}main{box-shadow:none;margin:0;max-width:none;padding:0}}`;
+function exportHtml() {
+  const d = md.doc, title = d.name.replace(/\.[^.]+$/, '');
+  const body = R.md.render(d.src).html
+    .replace(/<button class="check( on)?"[^>]*>[\s\S]*?<\/button>/g, (_, on) => `<input type="checkbox" disabled${on ? ' checked' : ''}>`)
+    .replace(/data-src=/g, 'src=');
+  return `<!doctype html>\n<html lang="es">\n<head>\n<meta charset="utf-8">\n<meta name="viewport" content="width=device-width,initial-scale=1">\n<title>${esc(title)}</title>\n<meta name="generator" content="StellarReader ${R.VERSION}">\n<style>\n${EXPORT_CSS}\n</style>\n</head>\n<body>\n<main>\n${body}\n</main>\n</body>\n</html>\n`;
+}
+async function saveHtml() {
+  const d = md.doc, name = d.name.replace(/\.[^.]+$/, '') + '.html', html = exportHtml();
+  if (!NATIVE) {
+    const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([html], { type: 'text/html' })); a.download = name; a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 4000); toast('HTML listo', { sub: name, sound: 'success' }); return;
+  }
+  let path;
+  try { path = await N.saveDialog(d.node && d.node.real ? d.node.path.replace(/\.[^.\\/]+$/, '.html') : name, [{ name: 'Página web', extensions: ['html'] }]); } catch (e) { toast('No se pudo abrir el diálogo', { sub: errText(e), sound: 'error' }); return; }
+  if (!path) return;
+  try { const e = await N.write(path, html); toast('Guardado como HTML', { sub: e.path, sound: 'success', action: 'Mostrar en la carpeta', onAction: () => N.reveal(e.path) }); }
+  catch (e) { toast('No se pudo guardar', { sub: errText(e), sound: 'error' }); }
+}
+function printDoc() {
+  if (md.mode === 'edit') setMode('read', true);
+  document.body.classList.add('printing');
+  setTimeout(() => { window.print(); }, 60);
+}
+addEventListener('afterprint', () => document.body.classList.remove('printing'));
+function exportMenu(btn) {
+  const r = btn.getBoundingClientRect();
+  showMenu(r.left - 150, r.bottom + 8, [
+    ['share', 'Imprimir o guardar como PDF', printDoc, 'Con el diálogo de impresión del sistema'],
+    ['code', 'Guardar como HTML', saveHtml, 'Una página que se abre en cualquier navegador'],
+  ]);
 }
 
 /* ================= focus mode ================= */
@@ -1022,6 +1142,7 @@ function paintFmenu() {
     <div class="fm-acts">
       <button class="fm-a" data-f="open">${ic('open')}<span>Abrir otro archivo</span><kbd>Ctrl O</kbd></button>
       <button class="fm-a" data-f="search">${ic('search')}<span>Buscar</span><kbd>Ctrl K</kbd></button>
+      ${d.kind === 'md' ? `<button class="fm-a" data-f="print">${ic('share')}<span>Imprimir o guardar como PDF</span><kbd>Ctrl P</kbd></button><button class="fm-a" data-f="html">${ic('code')}<span>Guardar como HTML</span></button>` : ''}
       ${d.node && d.node.real && NATIVE ? `<button class="fm-a" data-f="reveal">${ic('folder')}<span>Mostrar en la carpeta</span></button>` : ''}
       <button class="fm-a acc" data-f="full">${ic('collapse')}<span>Abrir StellarReader completo</span></button>
     </div>`;
@@ -1046,6 +1167,8 @@ function onFocusAct(f) {
   if (f === 'open') { closeFmenu(true); return pickFile(); }
   if (f === 'search') { closeFmenu(true); return openPal(); }
   if (f === 'reveal') { closeFmenu(true); return N.reveal(md.doc.node.path); }
+  if (f === 'print') { closeFmenu(true); return printDoc(); }
+  if (f === 'html') { closeFmenu(true); return saveHtml(); }
 }
 rail.addEventListener('click', e => { const b = e.target.closest('[data-f]'); if (b) onFocusAct(b.dataset.f); });
 fmenu.addEventListener('click', e => {
@@ -1085,6 +1208,11 @@ function openCtx(x, y, n) {
     m && ['store', inst.has(m.id) ? `Ver el módulo ${m.name}` : `${m.name}: llega pronto`, () => openDetail(m, { file: n })],
     ['copy', 'Copiar la ruta', () => { if (navigator.clipboard) navigator.clipboard.writeText(full).catch(() => {}); sound('copy'); toast('Ruta copiada', { sub: full, sound: false }); }],
   ].filter(Boolean);
+  showMenu(x, y, ctxActs);
+}
+/* one menu for every list of actions: [icon, label, run, hint, class] or 'sep' */
+function showMenu(x, y, acts) {
+  ctxActs = acts;
   ctx.innerHTML = ctxActs.map((a, i) => a === 'sep' ? '<div class="cx-sep"></div>' : `<button class="cx-i ${a[4] || ''}" data-i="${i}" role="menuitem">${ic(a[0])}<span>${esc(a[1])}${a[3] ? `<small>${esc(a[3])}</small>` : ''}</span></button>`).join('');
   ctx.hidden = false;
   const w = ctx.offsetWidth, h = ctx.offsetHeight;
@@ -1235,6 +1363,7 @@ addEventListener('keydown', e => {
     if (R.settingsOpen()) return R.closeSettings();
     if (palOpen) return closePal();
     if (fmOpen) return closeFmenu();
+    if (!fb.hidden) return closeFind();
     if (view === 'store' && st.page === 'detail' && !typing(e)) return storeBack();
   }
   if (palOpen) return;
@@ -1243,6 +1372,8 @@ addEventListener('keydown', e => {
   if (e.key === 'F5' || (NATIVE && mod && k === 'r')) { e.preventDefault(); if (view === 'home') exRefresh(); return; }
   if (view === 'md' && md.doc) {
     if (mod && k === 'e') { e.preventDefault(); setMode(md.mode === 'read' ? 'edit' : 'read'); return; }
+    if (mod && k === 'f') { e.preventDefault(); openFind(); return; }
+    if (mod && k === 'p' && md.doc.kind === 'md') { e.preventDefault(); printDoc(); return; }
     if (mod && k === 's') { e.preventDefault(); saveDoc(); return; }
     if (mod && (k === '+' || k === '=')) { e.preventDefault(); zoomStep(1); return; }
     if (mod && k === '-') { e.preventDefault(); zoomStep(-1); return; }
