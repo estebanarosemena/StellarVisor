@@ -4,8 +4,8 @@
 // own, in focus mode.
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
-use serde::Serialize;
-use std::collections::VecDeque;
+use serde::{Deserialize, Serialize};
+use std::collections::{HashSet, VecDeque};
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicUsize, Ordering};
@@ -19,6 +19,42 @@ const MAX_TEXT: u64 = 64 * 1024 * 1024;
 const MAX_BYTES: u64 = 256 * 1024 * 1024;
 
 struct Startup(Mutex<Option<String>>);
+
+/// Where the engine may write: files read in this session (what the person opened), paths the person chose in a save
+/// dialog, and folders the person chose to extract into. Nothing else can be written, even by a script in the page.
+#[derive(Default)]
+struct Allowed {
+    files: Mutex<HashSet<String>>,
+    folders: Mutex<Vec<String>>,
+}
+
+/// One spelling per path (Windows paths are compared without case and with backslashes).
+fn key(p: &str) -> String {
+    let s = p.trim_end_matches(['\\', '/']).to_string();
+    if cfg!(windows) { s.replace('/', "\\").to_lowercase() } else { s }
+}
+
+impl Allowed {
+    fn allow_file(&self, p: &str) {
+        if let Ok(mut f) = self.files.lock() {
+            f.insert(key(p));
+        }
+    }
+    fn may_write(&self, p: &str) -> bool {
+        let k = key(p);
+        if self.files.lock().map(|f| f.contains(&k)).unwrap_or(false) {
+            return true;
+        }
+        let sep = if cfg!(windows) { "\\" } else { "/" };
+        self.folders.lock().map(|d| d.iter().any(|dir| k.starts_with(&format!("{dir}{sep}")))).unwrap_or(false)
+    }
+}
+
+#[derive(Deserialize)]
+struct Filter {
+    name: String,
+    extensions: Vec<String>,
+}
 static WINDOWS: AtomicUsize = AtomicUsize::new(1);
 static SAVES: AtomicUsize = AtomicUsize::new(1);
 
@@ -147,7 +183,8 @@ fn stat(path: String) -> Result<Entry, String> {
 }
 
 #[tauri::command(async)]
-fn read_text(path: String) -> Result<Text, String> {
+fn read_text(path: String, allowed: State<'_, Allowed>) -> Result<Text, String> {
+    allowed.allow_file(&path);
     let md = fs::metadata(&path).map_err(err)?;
     if md.len() > MAX_TEXT {
         return Err("too_big".into());
@@ -185,8 +222,11 @@ fn read_bytes(path: String) -> Result<tauri::ipc::Response, String> {
 /// full disk never leaves half a file. The file keeps its BOM, its CRLF line ends and its permissions; a link is
 /// written through to the file it points to.
 #[tauri::command(async)]
-fn write_text(path: String, text: String, bom: Option<bool>, crlf: Option<bool>) -> Result<Entry, String> {
+fn write_text(path: String, text: String, bom: Option<bool>, crlf: Option<bool>, allowed: State<'_, Allowed>) -> Result<Entry, String> {
     use std::io::Write;
+    if !allowed.may_write(&path) {
+        return Err("not_allowed".into());
+    }
     let asked = PathBuf::from(&path);
     let link = fs::symlink_metadata(&asked).map(|m| m.file_type().is_symlink()).unwrap_or(false);
     let p = if link { fs::canonicalize(&asked).unwrap_or_else(|_| asked.clone()) } else { asked.clone() };
@@ -242,9 +282,12 @@ fn pct_decode(s: &str) -> Option<String> {
 /// Writes a file from the bytes sent as the request's body (a file taken out of an archive), with its folders; over a
 /// file that is already there only when asked (the save dialog has asked the person first).
 #[tauri::command]
-async fn write_bytes(request: tauri::ipc::Request<'_>) -> Result<Entry, String> {
+async fn write_bytes(request: tauri::ipc::Request<'_>, allowed: State<'_, Allowed>) -> Result<Entry, String> {
     let raw = request.headers().get("x-path").and_then(|v| v.to_str().ok()).ok_or("bad_path")?;
     let path = pct_decode(raw).ok_or("bad_path")?;
+    if !allowed.may_write(&path) {
+        return Err("not_allowed".into());
+    }
     let tauri::ipc::InvokeBody::Raw(data) = request.body() else {
         return Err("bad_body".into());
     };
@@ -271,6 +314,42 @@ async fn write_bytes(request: tauri::ipc::Request<'_>) -> Result<Entry, String> 
     })
     .await
     .map_err(err)?
+}
+
+/// The save dialog, in the engine: the path the person chooses becomes writable.
+#[tauri::command(async)]
+fn pick_save(app: AppHandle, name: String, filters: Option<Vec<Filter>>, title: Option<String>, allowed: State<'_, Allowed>) -> Result<Option<String>, String> {
+    use tauri_plugin_dialog::DialogExt;
+    let mut d = app.dialog().file().set_title(title.unwrap_or_else(|| "Guardar como".into()));
+    let p = PathBuf::from(&name);
+    match (p.parent().filter(|d| !d.as_os_str().is_empty()), p.file_name()) {
+        (Some(dir), Some(file)) => d = d.set_directory(dir).set_file_name(file.to_string_lossy()),
+        _ => d = d.set_file_name(&name),
+    }
+    for f in filters.unwrap_or_default() {
+        let ext: Vec<&str> = f.extensions.iter().map(String::as_str).collect();
+        d = d.add_filter(&f.name, &ext);
+    }
+    let Some(chosen) = d.blocking_save_file().and_then(|f| f.into_path().ok()) else {
+        return Ok(None);
+    };
+    let chosen = chosen.to_string_lossy().into_owned();
+    allowed.allow_file(&chosen);
+    Ok(Some(chosen))
+}
+
+/// The folder dialog, in the engine: what goes inside the folder the person chooses becomes writable.
+#[tauri::command(async)]
+fn pick_folder(app: AppHandle, title: Option<String>, allowed: State<'_, Allowed>) -> Result<Option<String>, String> {
+    use tauri_plugin_dialog::DialogExt;
+    let Some(chosen) = app.dialog().file().set_title(title.unwrap_or_default()).blocking_pick_folder().and_then(|f| f.into_path().ok()) else {
+        return Ok(None);
+    };
+    let chosen = chosen.to_string_lossy().into_owned();
+    if let Ok(mut f) = allowed.folders.lock() {
+        f.push(key(&chosen));
+    }
+    Ok(Some(chosen))
 }
 
 /// Lower case without accents, so "imagenes" finds "Imágenes".
@@ -447,7 +526,8 @@ fn main() {
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_opener::init())
         .manage(Startup(Mutex::new(file)))
-        .invoke_handler(tauri::generate_handler![startup_file, places, list_dir, stat, read_text, read_bytes, write_text, write_bytes, search, reveal])
+        .manage(Allowed::default())
+        .invoke_handler(tauri::generate_handler![startup_file, places, list_dir, stat, read_text, read_bytes, write_text, write_bytes, pick_save, pick_folder, search, reveal])
         .setup(|app| {
             if let Some(w) = app.get_webview_window("main") {
                 show_later(w);

@@ -8,7 +8,7 @@ const { $, $$, esc, ic, fic, anim, assemble, EASE, sound, toast } = R;
 const N = R.native, NATIVE = !!N;
 const norm = s => String(s).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
 const safeDecode = s => { try { return decodeURIComponent(s); } catch { return s; } };
-const ERRS = { read_only: 'El archivo es de solo lectura.', too_big: 'El archivo es demasiado grande.', bad_path: 'La ruta no es válida.' };
+const ERRS = { not_allowed: 'StellarReader solo guarda donde tú eliges o en lo que abriste.', read_only: 'El archivo es de solo lectura.', too_big: 'El archivo es demasiado grande.', bad_path: 'La ruta no es válida.' };
 const errText = e => { const t = (typeof e === 'string' ? e : e && e.message) || 'Error desconocido'; return ERRS[t] || t; };
 const PLANET = '<svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M1.8 12.6A10.2 3 0 0 1 22.2 12.6" transform="rotate(-20 12 12.6)" style="stroke:var(--brand2)" stroke-opacity=".55" stroke-width="1.6"/><circle cx="12" cy="12.6" r="5.2" style="fill:var(--brand)"/><path d="M22.2 12.6A10.2 3 0 0 1 1.8 12.6" transform="rotate(-20 12 12.6)" style="stroke:var(--brand2)" stroke-width="1.6"/><circle cx="19.6" cy="4.4" r="1.5" style="fill:var(--brand2)"/></svg>';
 

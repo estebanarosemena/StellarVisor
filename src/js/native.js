@@ -21,12 +21,13 @@ R.native = {
   write: (path, text, bom = false, crlf = false) => invoke('write_text', { path, text, bom, crlf }),
   /* bytes go as the raw body (no JSON array of numbers); the path as an ASCII header */
   writeBytes: (path, bytes, replace = false) => invoke('write_bytes', bytes, { headers: { 'x-path': encodeURIComponent(path), 'x-replace': replace ? '1' : '0' } }),
-  pickFolder: title => invoke('plugin:dialog|open', { options: { directory: true, multiple: false, title } }),
+  /* the save and folder dialogs run in the engine, which then lets StellarReader write there (and nowhere else new) */
+  pickFolder: title => invoke('pick_folder', { title }),
   search: (root, query, limit = 200) => invoke('search', { root, query, limit }),
   reveal: path => invoke('reveal', { path }),
   startup: () => invoke('startup_file'),
   openDialog: () => invoke('plugin:dialog|open', { options: { multiple: false, directory: false, filters: FILTERS, title: 'Abrir con StellarReader' } }),
-  saveDialog: (name, filters) => invoke('plugin:dialog|save', { options: { defaultPath: name, title: 'Guardar como', filters: filters || [{ name: 'Markdown', extensions: ['md'] }, { name: 'Texto', extensions: ['txt'] }] } }),
+  saveDialog: (name, filters) => invoke('pick_save', { name, title: 'Guardar como', filters: filters || [{ name: 'Markdown', extensions: ['md'] }, { name: 'Texto', extensions: ['txt'] }] }),
   openUrl: url => invoke('plugin:opener|open_url', { url }),
   win: {
     min: () => W && W.minimize(),

@@ -3,6 +3,14 @@
 All notable changes to StellarReader. Versions follow [Semantic Versioning](https://semver.org): small fixes are
 patches (1.0.x), new things and medium changes are minor versions (1.x.0).
 
+## [1.11.1] - 2026-11-29
+
+### Security
+- StellarReader only writes where you decided: a file you opened, a path you chose in a *Save* dialog, or inside a
+  folder you chose to extract into. The save and folder dialogs now run in the engine, which keeps that list; any
+  other write is refused, so not even a script that got into the page could place a file anywhere else (for example
+  in Windows' startup folder).
+
 ## [1.11.0] - 2026-11-29
 
 ### New
