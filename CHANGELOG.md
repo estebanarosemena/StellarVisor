@@ -3,6 +3,26 @@
 All notable changes to StellarVisor. Versions follow [Semantic Versioning](https://semver.org): small fixes are
 patches (1.0.x), new things and medium changes are minor versions (1.x.0).
 
+## [1.15.0] - 2026-11-29
+
+### Added
+- **Community viewers.** *Viewers > Community* lists viewers other people make, from a public catalog on GitHub
+  (estebanarosemena/StellarVisor-Community), with their stars and comments; *Get* installs one after checking every file
+  against the catalog's SHA-256. A community viewer is one HTML file that runs in a sandboxed frame of its own: it gets
+  the file you open with it and nothing else (no disk, no network, no StellarVisor). Files no official viewer opens go
+  to the one installed for their extension, and the right-click menu offers *Open with* each one that reads a file.
+  The first two: Hex (any file as bytes) and GPX tracks.
+- **A Windows installer like StellarHub's** (Inno Setup, its dark wizard and artwork, eight languages): for you only
+  without administrator rights, or for every user; it can make StellarVisor the app for its kinds of file, each with
+  an icon of its own that shows what it is and carries StellarVisor's planet. Releases also carry the portable program.
+
+### Changed
+- Sounds are played by StellarVisor itself, so Windows' volume mixer shows them under StellarVisor instead of
+  "Microsoft Edge WebView2".
+
+### Fixed
+- A store page that arrives while the previous one fades out is no longer covered by it.
+
 ## [1.14.0] - 2026-11-29
 
 ### Changed

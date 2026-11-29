@@ -1,0 +1,834 @@
+"""Draws what the Windows installer needs, into build/installer-assets/ (git-ignored):
+
+    python tools/make_installer_assets.py        (from the repository root; packaging/build-installer.ps1 runs it)
+
+  StellarVisor.ico          the app icon: 16 to 40 px drawn by hand (pixel-aligned, as StellarHub draws its small
+                            sizes), 48 px and up from src-tauri/icons/icon.png
+  wizard-*.png              the installer artwork, at every size Inno Setup asks for (100 to 250 % scaling), drawn
+                            the same way as StellarHub's (packaging/make_assets.py there)
+  icons/<kind>.ico          one icon per kind of file StellarVisor opens: a white sheet with a folded corner, the
+                            kind's mark in its colour and the StellarVisor tile as a badge in the lower right corner
+                            (16, 20, 24, 32, 40, 48, 64 and 256 px, each drawn at its own size)
+  icons-preview.png         every file icon at 256, 48 and 16 px, on a light and a dark background, for review
+
+Needs Python 3 and Pillow. Nothing here is a binary to keep in sync: change a drawing and run it again."""
+import math
+import os
+import random
+
+from PIL import Image, ImageChops, ImageDraw, ImageFilter, ImageFont
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+OUT = os.path.join(ROOT, "build", "installer-assets")
+FONTS = os.path.join(ROOT, "src", "fonts")
+LOGO_PNG = os.path.join(ROOT, "src-tauri", "icons", "icon.png")
+
+CORAL, ICE = (255, 122, 102), (158, 214, 255)
+NAVY = (10, 17, 34)
+
+
+# ---------------------------------------------------------------- helpers (as in StellarHub's stellarhub/tray.py)
+
+def _field(w, h, fn, res=96):
+    """a smooth RGBA field: fn(u, v) -> (r, g, b, a) evaluated on a small grid, then scaled up"""
+    gw, gh = res, max(2, round(res * h / w))
+    small = Image.new("RGBA", (gw, gh))
+    small.putdata([fn((x + .5) / gw, (y + .5) / gh) for y in range(gh) for x in range(gw)])
+    return small.resize((w, h), Image.BICUBIC)
+
+
+def _mix(a, b, t):
+    t = 0.0 if t < 0 else 1.0 if t > 1 else t
+    return tuple(round(x + (y - x) * t) for x, y in zip(a, b))
+
+
+def _layer(s, color, mask):
+    im = Image.new("RGBA", (s, s) if isinstance(s, int) else s, color + (0,))
+    im.putalpha(mask)
+    return im
+
+
+def _hex(h):
+    h = h.lstrip("#")
+    return tuple(int(h[i:i + 2], 16) for i in (0, 2, 4))
+
+
+def _font(name, size, weight):
+    f = ImageFont.truetype(os.path.join(FONTS, name), size)
+    try:
+        f.set_variation_by_axes([weight])
+    except (OSError, AttributeError):
+        pass
+    return f
+
+
+# ---------------------------------------------------------------- the logo
+
+def logo(size=64, tile=True, moon=True):
+    """The StellarVisor icon, drawn: StellarHub's tile, coral planet and ice ring (stellarhub/tray.py there), with the
+    moon turned into a small sheet of paper, as in src/img/logo.svg. Small sizes use a simplified, pixel-aligned
+    drawing; from 48 px up it gets the shading, the ring's shadow and a few stars.
+    tile=False draws only the planet, ring and sheet (the installer artwork puts them on its own sky);
+    moon=False leaves the sheet out (the badge on the file icons)."""
+    tier = 0 if size <= 20 else 1 if size <= 40 else 2
+    k = 16 if size <= 40 else 8 if size <= 128 else max(2, min(4, 2400 // size))  # drawn large, then scaled down
+    s = size * k
+    img = Image.new("RGBA", (s, s), (0, 0, 0, 0))
+
+    # --- the tile
+    inset = (0, .03, .04)[tier] * s
+    radius = (.22, .22, .225)[tier] * s
+    box = (inset, inset, s - inset - 1, s - inset - 1)
+    clip = Image.new("L", (s, s), 0)
+    ImageDraw.Draw(clip).rounded_rectangle(box, radius=radius, fill=255)
+    if tile:
+        top, bottom = (27, 42, 78), (7, 11, 22)
+        warm = (58, 30, 44)
+
+        def bg(u, v):
+            c = _mix(top, bottom, v ** .85)
+            d = math.hypot(u - .48, v - .6) / .5
+            c = _mix(c, warm, (1 - d) * .55 if d < 1 else 0)
+            d2 = math.hypot(u - .82, v - .12) / .45
+            c = _mix(c, (30, 52, 84), (1 - d2) * .5 if d2 < 1 else 0)
+            return c + (255,)
+        space = _field(s, s, bg, res=48)
+        if tier == 2:  # a few faint stars
+            rnd = random.Random(11)
+            sd = ImageDraw.Draw(space)
+            for _ in range(18):
+                x, y = rnd.uniform(.1, .9) * s, rnd.uniform(.08, .92) * s
+                if math.hypot(x / s - .5, y / s - .53) < .3:
+                    continue
+                r = s * rnd.choice((.0045, .0045, .006, .008))
+                sd.ellipse((x - r, y - r, x + r, y + r),
+                           fill=_mix((40, 60, 100), (230, 242, 255), rnd.uniform(.4, 1)) + (255,))
+        img.paste(space, (0, 0), clip)
+        rim = Image.new("L", (s, s), 0)
+        ImageDraw.Draw(rim).rounded_rectangle(box, radius=radius, outline=255,
+                                              width=max(1, round(s * (.012, .01, .007)[tier])))
+        fade = Image.linear_gradient("L").resize((s, s)).point(
+            lambda v: int((70, 90, 120)[tier] * max(0, 1 - v / 160) ** 1.5))
+        img.alpha_composite(_layer(s, (200, 228, 255), ImageChops.multiply(rim, fade)))
+
+    # --- geometry (fractions of the canvas)
+    cx, cy = .5 * s, (.53, .53, .53)[tier] * s
+    pr = (.25, .225, .2)[tier] * s
+    rx, ry = (.42, .41, .385)[tier] * s, (.15, .145, .135)[tier] * s
+    rw = (.1, .08, .064)[tier] * s
+    tilt = 16 if tier == 0 else 20
+    if tier == 0:  # pixel-align the planet: integer diameter, centered on the grid
+        px = size / 16
+        cx, cy = 8 * px * k, 8 * px * k
+        pr = 4 * px * k
+
+    ring = Image.new("L", (s, s), 0)
+    ImageDraw.Draw(ring).ellipse((cx - rx, cy - ry, cx + rx, cy + ry), outline=255, width=round(rw))
+    upper = Image.new("L", (s, s), 0)
+    ImageDraw.Draw(upper).rectangle((0, 0, s, cy), fill=255)
+    ring = ring.rotate(tilt, resample=Image.BICUBIC, center=(cx, cy))
+    upper = upper.rotate(tilt, resample=Image.NEAREST, center=(cx, cy))
+    big = size >= 200
+    if big:
+        upper = upper.filter(ImageFilter.GaussianBlur(s * .035))
+
+    def hint(m):
+        """small sizes: snap each shape's edge pixels toward fully on or off, so lines stay crisp"""
+        if tier == 2:
+            return m
+        lo, hi = (45, 175) if tier == 0 else (35, 220)
+        return m.resize((size, size), Image.BOX).point(
+            lambda v: 0 if v < lo else 255 if v > hi else int((v - lo) * 255 / (hi - lo))).resize((s, s), Image.NEAREST)
+    ring = hint(ring)
+    back = ImageChops.multiply(ring, upper)
+    front = ImageChops.subtract(ring, back)
+    if tier:
+        g = s * .011
+        wide = Image.new("L", (s, s), 0)
+        ImageDraw.Draw(wide).ellipse((cx - rx - g, cy - ry - g, cx + rx + g, cy + ry + g), outline=255,
+                                     width=round(rw + 2 * g))
+        wide = wide.rotate(tilt, resample=Image.BICUBIC, center=(cx, cy))
+        wide = ImageChops.subtract(hint(wide), upper)
+
+    def ring_color(dim):
+        def f(u, v):
+            c = _mix((226, 244, 255), ICE, u * 1.3) if not dim else _mix((150, 200, 240), (104, 158, 214), u)
+            return c + (255,)
+        return _field(s, s, f, res=24)
+    b = ring_color(True) if tier else _layer(s, (120, 176, 230), back)
+    b.putalpha(back)
+    img.alpha_composite(b)
+
+    disc = Image.new("L", (s, s), 0)
+    ImageDraw.Draw(disc).ellipse((cx - pr, cy - pr, cx + pr, cy + pr), fill=255)
+    disc = hint(disc)
+    lx, ly = (cx - pr * .45) / s, (cy - pr * .5) / s
+    pn = pr / s
+
+    def sphere(u, v):
+        d = math.hypot(u - lx, v - ly) / (pn * 1.9)
+        if tier == 0:
+            return _mix((255, 150, 128), (232, 98, 82), d) + (255,)
+        c = _mix((255, 186, 166), CORAL, d * 1.5)
+        c = _mix(c, (178, 56, 62), (d - .55) * 2.1)
+        return c + (255,)
+    pl = _field(s, s, sphere, res=64)
+    pl.putalpha(disc)
+    img.alpha_composite(pl)
+    if tier == 2:
+        sh = front.transform((s, s), Image.AFFINE, (1, 0, 0, 0, 1, s * .028)).filter(
+            ImageFilter.GaussianBlur(s * (.022 if big else .008)))
+        sh = ImageChops.multiply(sh, disc).point(lambda v: int(v * (.36 if big else .5)))
+        img.alpha_composite(_layer(s, (90, 16, 34), sh))
+        edge = Image.new("L", (s, s), 0)
+        ImageDraw.Draw(edge).ellipse((cx - pr, cy - pr, cx + pr, cy + pr), outline=255, width=round(s * .008))
+        lit = _field(s, s, lambda u, v: (0, 0, 0, max(0, min(255, int(255 * (1 - (u + v - .55) * 2.2))))),
+                     res=32).getchannel("A")
+        img.alpha_composite(_layer(s, (255, 214, 200), ImageChops.multiply(edge, lit).point(lambda v: int(v * .7))))
+
+    if tier:
+        gap = ImageChops.multiply(ImageChops.subtract(wide, front), disc).point(lambda v: int(v * (.45 if big else .85)))
+        if big:
+            gap = gap.filter(ImageFilter.GaussianBlur(s * .004))
+        img.alpha_composite(_layer(s, (24, 20, 40), gap))
+    f = ring_color(False) if tier else _layer(s, (196, 234, 255), front)
+    f.putalpha(front)
+    img.alpha_composite(f)
+
+    # the sheet of paper where StellarHub has its moon (src/img/logo.svg: centre 198.4, 52 of 256, turned 14°)
+    if tier and moon:
+        u = s / 256
+        mx, my = 198.4 * u, 53 * u
+        if tier == 2 and tile:
+            glow = Image.new("L", (s, s), 0)
+            ImageDraw.Draw(glow).ellipse((mx - 34 * u, my - 34 * u, mx + 34 * u, my + 34 * u), fill=62)
+            img.alpha_composite(_layer(s, ICE, glow.filter(ImageFilter.GaussianBlur(13 * u))))
+        sheet = Image.new("RGBA", (s, s), (0, 0, 0, 0))
+        sd = ImageDraw.Draw(sheet)
+        if tier == 2:
+            x0, y0, x1, y1, fo = 181.6 * u, 32.5 * u, 213.2 * u, 73.5 * u, 8.4 * u
+            sd.polygon([(x0, y0), (x1 - fo, y0), (x1, y0 + fo), (x1, y1), (x0, y1)], fill=(226, 242, 255, 255))
+            sd.polygon([(x1 - fo, y0), (x1 - fo, y0 + fo), (x1, y0 + fo)], fill=ICE + (255,))
+            for yy, xe in ((48.6, 206.4), (55, 206.4), (61.4, 199.6)):
+                sd.line((187.8 * u, yy * u, xe * u, yy * u), fill=(108, 159, 210, 255), width=round(3 * u))
+        else:  # 24 to 40 px: a plain little sheet, a notch for the fold
+            x0, y0, x1, y1 = 184 * u, 30 * u, 214 * u, 72 * u
+            fo = 10 * u
+            sd.polygon([(x0, y0), (x1 - fo, y0), (x1, y0 + fo), (x1, y1), (x0, y1)], fill=(226, 242, 255, 255))
+        sheet = sheet.rotate(-14, resample=Image.BICUBIC, center=(198.4 * u, 52 * u))
+        if tier == 1:
+            a = hint(sheet.getchannel("A"))
+            sheet.putalpha(a)
+        img.alpha_composite(sheet)
+
+    if tile:
+        img.putalpha(ImageChops.multiply(img.getchannel("A"), clip))
+    return img.resize((size, size), Image.LANCZOS if k <= 8 else Image.BOX)
+
+
+_PNG = None
+
+
+def app_icon(size):
+    """16 to 40 px drawn for their size; 48 px and up are the app's own icon (src-tauri/icons/icon.png) scaled down"""
+    global _PNG
+    if size <= 40:
+        return logo(size)
+    if _PNG is None:
+        _PNG = Image.open(LOGO_PNG).convert("RGBA")
+    return _PNG.resize((size, size), Image.LANCZOS)
+
+
+def save_ico(path, frames):
+    sizes = sorted(frames)
+    imgs = [frames[s] for s in sizes]
+    imgs[-1].save(path, format="ICO", sizes=[(s, s) for s in sizes], append_images=imgs[:-1], bitmap_format="png")
+
+
+# ---------------------------------------------------------------- the installer artwork (as StellarHub's)
+
+SPACE_TOP, SPACE_BOTTOM = (6, 10, 20), (14, 22, 42)
+
+
+def _space(w, h, seed):
+    m = Image.linear_gradient("L").resize((w, h), Image.BICUBIC)
+    img = Image.composite(Image.new("RGBA", (w, h), SPACE_BOTTOM + (255,)),
+                          Image.new("RGBA", (w, h), SPACE_TOP + (255,)), m)
+    for col, alpha, (gx, gy), gr in ((CORAL, 30, (.1, .95), .7), (ICE, 18, (.95, .05), .6), (CORAL, 22, (.5, .4), .45)):
+        glow = Image.new("RGBA", (w, h), (0, 0, 0, 0))
+        r = w * gr
+        ImageDraw.Draw(glow).ellipse((w * gx - r, h * gy - r, w * gx + r, h * gy + r), fill=col + (alpha,))
+        img = Image.alpha_composite(img, glow.filter(ImageFilter.GaussianBlur(r * .5)))
+    rnd = random.Random(seed)
+    stars = Image.new("RGBA", (w, h), (0, 0, 0, 0))
+    sd = ImageDraw.Draw(stars)
+    for _ in range(int(w * h / 1500)):
+        x, y = rnd.random() * w, rnd.random() * h
+        s = rnd.choice((.6, .6, .8, 1, 1.3)) * w / 202
+        a = rnd.randint(50, 210)
+        col = ICE if rnd.random() < .25 else (255, 255, 255)
+        sd.ellipse((x - s / 2, y - s / 2, x + s / 2, y + s / 2), fill=col + (a,))
+    return Image.alpha_composite(img, stars)
+
+
+def wizard_large(w, h):
+    """Welcome and finish pages: the planet large, faint orbits around it, the name below."""
+    k = 2
+    W, H = w * k, h * k
+    img = _space(W, H, seed=7)
+    cx, cy = W * .5, H * .38
+    orbits = Image.new("L", (W, H), 0)
+    od = ImageDraw.Draw(orbits)
+    lw = max(1, round(W / 202 * 1.1))
+    for rx, ry, a in ((.62, .19, 60), (.86, .27, 40), (1.18, .37, 26)):
+        od.ellipse((cx - W * rx, cy - W * ry, cx + W * rx, cy + W * ry), outline=a, width=lw)
+    orbits = orbits.rotate(20, resample=Image.BICUBIC, center=(cx, cy))
+    layer = Image.new("RGBA", (W, H), ICE + (0,))
+    layer.putalpha(orbits)
+    img = Image.alpha_composite(img, layer)
+    md = ImageDraw.Draw(img)
+    t, a = math.radians(130), math.radians(20)
+    ox, oy = W * (.62 - .0055) * math.cos(t), W * (.19 - .0055) * math.sin(t)
+    mx, my, mr = cx + ox * math.cos(a) + oy * math.sin(a), cy - ox * math.sin(a) + oy * math.cos(a), W * .018
+    md.ellipse((mx - mr, my - mr, mx + mr, my + mr), fill=(255, 196, 182, 230))
+    halo = Image.new("RGBA", (W, H), (0, 0, 0, 0))
+    r = W * .3
+    ImageDraw.Draw(halo).ellipse((cx - r, cy - r, cx + r, cy + r), fill=CORAL + (50,))
+    img = Image.alpha_composite(img, halo.filter(ImageFilter.GaussianBlur(W * .12)))
+    g = logo(int(W * 1.1), tile=False)
+    img.alpha_composite(g, (int(cx - g.width * .5), int(cy - g.height * .53)))
+    f = _font("unbounded-latin.woff2", int(W * .1), 560)
+    text = "StellarVisor"
+    tw = f.getlength(text)
+    if tw > W * .9:  # a longer name than StellarHub's: keep a margin on both sides
+        f = _font("unbounded-latin.woff2", int(W * .1 * W * .9 / tw), 560)
+        tw = f.getlength(text)
+    ty = H * .79
+    ImageDraw.Draw(img).text((cx - tw / 2, ty), text, font=f, fill=(238, 242, 249, 255))
+    lw2, lh = W * .16, max(2, round(W * .011))
+    bar = Image.linear_gradient("L").rotate(90).resize((int(lw2), lh))
+    line = Image.composite(Image.new("RGBA", bar.size, ICE + (255,)), Image.new("RGBA", bar.size, CORAL + (255,)), bar)
+    img.alpha_composite(line, (int(cx - lw2 / 2), int(ty + W * .175)))
+    return img.resize((w, h), Image.LANCZOS).convert("RGB")
+
+
+def wizard_small(size):
+    return app_icon(size)
+
+
+def wizard_back(w, h):
+    """Background of every wizard page: the app's navy, barely-there stars and glows, one faint orbit."""
+    m = Image.linear_gradient("L").resize((w, h), Image.BICUBIC)
+    img = Image.composite(Image.new("RGBA", (w, h), (6, 10, 20, 255)), Image.new("RGBA", (w, h), (11, 18, 36, 255)), m)
+    for col, alpha, (gx, gy), gr in ((CORAL, 16, (.02, 1.0), .42), (ICE, 10, (1.0, .0), .4)):
+        glow = Image.new("RGBA", (w, h), (0, 0, 0, 0))
+        r = w * gr
+        ImageDraw.Draw(glow).ellipse((w * gx - r, h * gy - r, w * gx + r, h * gy + r), fill=col + (alpha,))
+        img = Image.alpha_composite(img, glow.filter(ImageFilter.GaussianBlur(r * .5)))
+    k = 2
+    orbit = Image.new("L", (w * k, h * k), 0)
+    ox, oy, rx, ry, a = w * k * .98, h * k * 1.02, w * k * .62, h * k * .3, math.radians(14)
+    pts = [(ox + rx * math.cos(t) * math.cos(a) + ry * math.sin(t) * math.sin(a),
+            oy - rx * math.cos(t) * math.sin(a) + ry * math.sin(t) * math.cos(a))
+           for t in (i * math.pi / 180 for i in range(361))]
+    ImageDraw.Draw(orbit).line(pts, fill=24, width=max(1, round(k * w / 596)))
+    orbit = orbit.resize((w, h), Image.LANCZOS)
+    layer = Image.new("RGBA", (w, h), ICE + (0,))
+    layer.putalpha(orbit)
+    img = Image.alpha_composite(img, layer)
+    rnd = random.Random(5)
+    stars = Image.new("RGBA", (w, h), (0, 0, 0, 0))
+    sd = ImageDraw.Draw(stars)
+    for _ in range(int(w * h / 5200)):
+        x, y = rnd.random() * w, rnd.random() * h
+        r = rnd.choice((.5, .5, .7, .9)) * w / 596
+        col = ICE if rnd.random() < .3 else (255, 255, 255)
+        sd.ellipse((x - r, y - r, x + r, y + r), fill=col + (rnd.randint(30, 110),))
+    return Image.alpha_composite(img, stars).convert("RGB")
+
+
+# ---------------------------------------------------------------- file icons
+
+# kind -> colour: the app's tones, a little deeper so they read on a white sheet
+KINDS = {
+    "markdown": "#3B7CEB",  # blue
+    "word": "#2457C5",      # Word blue
+    "pdf": "#E0393F",       # red
+    "json": "#E49A10",      # amber
+    "yaml": "#DB8A0C",      # the JSON family
+    "toml": "#D38F1A",
+    "xml": "#E5A219",
+    "table": "#EE7424",     # orange
+    "code": "#F26450",      # coral
+    "text": "#8792A6",      # grey
+    "log": "#566683",       # slate
+    "book": "#DD4C78",      # rose
+    "mail": "#2C9FE3",      # sky
+    "font": "#E0509F",      # pink
+    "model": "#13A9C2",     # cyan
+    "database": "#4F64C4",  # slate blue
+    "zip": "#AE7330",       # amber brown
+    "image": "#23A46A",     # green
+}
+ICO_SIZES = (16, 20, 24, 32, 40, 48, 64, 256)
+WHITE = (255, 255, 255)
+SUN = (244, 183, 64)
+
+# Each tier is drawn on its own grid (G units across the icon): the sheet, its folded corner, where the kind's mark
+# goes (a square of side `glyph` around its centre, the mark drawn on a 24-unit grid inside it) and the badge.
+TIERS = {
+    #      G    sheet (x0, y0, x1, y1)  radius fold border  mark centre, side   badge (x, y, size, gap)
+    "S": (16, (1, 0, 14, 16), 1, 4, 1, (7.5, 6.5), 11, (10, 10, 6, 1)),
+    "M": (32, (4, 1, 27, 31), 2, 7, 1, (15.5, 13), 19, (19, 19, 13, 1.5)),
+    "L": (256, (42, 14, 214, 242), 16, 56, 3.5, (126, 112), 132, (162, 162, 90, 8)),
+}
+
+# 16 px: each mark drawn pixel by pixel. '#' the kind's colour, '+' a light tint of it, 'o' a darker shade,
+# 'y' the sun of the image icon. (column, row) of its top-left pixel, then the rows.
+PIXELS = {
+    "markdown": (2, 4, ["#...#..#..",
+                        "##.##..#..",
+                        "#.#.#..#..",
+                        "#...#.###.",
+                        "#...#..#.."]),
+    "word": (3, 4, ["#.......#",
+                    "#.......#",
+                    ".#..#..#.",
+                    ".#.#.#.#.",
+                    "..#...#.."]),
+    "pdf": (2, 4, ["##..##..###",
+                   "#.#.#.#.#..",
+                   "##..#.#.##.",
+                   "#...#.#.#..",
+                   "#...##..#.."]),
+    "json": (3, 4, [".##...##.",
+                    ".#.....#.",
+                    "#...#...#",
+                    ".#.....#.",
+                    ".##...##."]),
+    "yaml": (3, 4, ["###.+++++",
+                    ".........",
+                    "..##.++++",
+                    ".........",
+                    "..###.++."]),
+    "toml": (3, 4, ["##.....##",
+                    "#.+++++.#",
+                    "#.......#",
+                    "#.++++..#",
+                    "##.....##"]),
+    "xml": (3, 4, ["..#...#..",
+                   ".#.....#.",
+                   "#...+...#",
+                   ".#.....#.",
+                   "..#...#.."]),
+    "code": (2, 4, ["..#...#.#..",
+                    ".#....#..#.",
+                    "#....#....#",
+                    ".#..#....#.",
+                    "..#.#...#.."]),
+    "table": (2, 4, ["##########",
+                     "#+++#++++#",
+                     "##########",
+                     "#...#....#",
+                     "##########"]),
+    "text": (3, 4, ["#########",
+                    ".........",
+                    "#########",
+                    ".........",
+                    "#######.."]),
+    "log": (3, 4, ["++.######",
+                   ".........",
+                   "++.####..",
+                   ".........",
+                   "++.######"]),
+    "book": (3, 3, ["o######",
+                    "o######",
+                    "o#+++##",
+                    "o######",
+                    "o######",
+                    ".++++++"]),
+    "mail": (3, 4, ["#########",
+                    "#w#####w#",
+                    "##w###w##",
+                    "###www###",
+                    "#########"]),
+    "font": (2, 4, [a + "." + b for a, b in zip(["..#..", ".#.#.", "#...#", "#####", "#...#"],
+                                                [".##.", "...#", ".###", "#..#", ".###"])]),
+    "model": (2, 3, ["...+...",
+                     ".+++++.",
+                     "##+++oo",
+                     "####ooo",
+                     "####ooo",
+                     ".###oo.",
+                     "...o..."]),
+    "database": (3, 3, [".+++++.",
+                        "#+++++#",
+                        "#######",
+                        "ooooooo",
+                        "#######",
+                        ".#####."]),
+    "zip": (3, 3, ["###+###",
+                   "###o###",
+                   "###+###",
+                   "##+++##",
+                   "##+o+##",
+                   "#######"]),
+    "image": (2, 4, ["+++++++yy+",
+                     "+++#+++yy+",
+                     "++###+++++",
+                     "+#####+#++",
+                     "##########"]),
+}
+
+# the badge below 12 px, pixel by pixel: N navy, L / C / c the lit, middle and shaded planet, I the ring in front of
+# it, j the ring's far ends
+BADGE_PIXELS = {
+    6: [".NNNN.",
+        "NNLCNN",
+        "NLCCCN",
+        "IIIIII",
+        "NNccNN",
+        ".NNNN."],
+    8: [".NNNNNN.",
+        "NNNLCNNN",
+        "NNLCCCNN",
+        "NNCCCCNN",
+        "jIIIIIIj",
+        "NNNccNNN",
+        "NNNNNNNN",
+        ".NNNNNN."],
+    10: [".NNNNNNNN.",
+         "NNNNNNNNNN",
+         "NNNNLCNNNN",
+         "NNNLCCCNNN",
+         "NNNCCCCCNN",
+         "jjIIIIIIjj",
+         "NNNcccccNN",
+         "NNNNccNNNN",
+         "NNNNNNNNNN",
+         ".NNNNNNNN."],
+}
+BADGE_COLORS = {"N": (17, 27, 52), "L": (255, 178, 156), "C": (250, 122, 100), "c": (196, 74, 72),
+                "I": (200, 236, 255), "j": (112, 164, 216)}
+
+
+def badge(n):
+    if n not in BADGE_PIXELS:
+        return logo(n, moon=False)
+    img = Image.new("RGBA", (n, n), (0, 0, 0, 0))
+    for y, row in enumerate(BADGE_PIXELS[n]):
+        for x, ch in enumerate(row):
+            if ch in BADGE_COLORS:
+                img.putpixel((x, y), BADGE_COLORS[ch] + (255,))
+    return img
+
+
+class Pen:
+    """Draws a mark designed on a 24-unit grid into a square of the canvas. Below 128 px every edge is snapped to the
+    icon's pixel grid and line widths are whole pixels, so the small sizes stay crisp."""
+
+    def __init__(self, d, k, cx, cy, side, snap):
+        self.d, self.k, self.snap = d, k, snap
+        self.u = side / 24
+        self.ox, self.oy = cx - side / 2, cy - side / 2
+
+    def X(self, u):
+        return self.ox + u * self.u
+
+    def Y(self, v):
+        return self.oy + v * self.u
+
+    def sn(self, v):
+        return round(v / self.k) * self.k if self.snap else v
+
+    def width(self, units):
+        w = units * self.u
+        return max(self.k, round(w / self.k) * self.k) if self.snap else w
+
+    def box(self, u0, v0, u1, v1):
+        return (self.sn(self.X(u0)), self.sn(self.Y(v0)), self.sn(self.X(u1)) - 1, self.sn(self.Y(v1)) - 1)
+
+    def rect(self, u0, v0, u1, v1, col, r=0):
+        b = self.box(u0, v0, u1, v1)
+        if r:
+            self.d.rounded_rectangle(b, radius=max(1, r * self.u), fill=col)
+        else:
+            self.d.rectangle(b, fill=col)
+
+    def frame(self, u0, v0, u1, v1, w, col, r=0):
+        b = self.box(u0, v0, u1, v1)
+        self.d.rounded_rectangle(b, radius=max(0, r * self.u), outline=col, width=round(self.width(w)))
+
+    def _pt(self, u, v, wpx):
+        x, y = self.X(u), self.Y(v)
+        if not self.snap:
+            return x, y
+        odd = round(wpx / self.k) % 2 == 1  # an odd number of pixels: the line's centre sits on a pixel centre
+        f = (lambda t: (math.floor(t / self.k) + .5) * self.k) if odd else self.sn
+        return f(x), f(y)
+
+    def line(self, pts, w, col, cap=True):
+        wpx = self.width(w)
+        p = [self._pt(u, v, wpx) for u, v in pts]
+        self.d.line(p, fill=col, width=round(wpx), joint="curve")
+        if cap:
+            r = wpx / 2
+            for x, y in (p[0], p[-1]):
+                self.d.ellipse((x - r, y - r, x + r, y + r), fill=col)
+
+    def poly(self, pts, col):
+        self.d.polygon([(self.X(u), self.Y(v)) for u, v in pts], fill=col)
+
+    def ellipse(self, u0, v0, u1, v1, col):
+        self.d.ellipse((self.X(u0), self.Y(v0), self.X(u1), self.Y(v1)), fill=col)
+
+    def text(self, t, cu, cv, h, font, weight, col):
+        """t centred on (cu, cv), its ink `h` units tall"""
+        hp = h * self.u
+        f = _font(font, 200, weight)
+        b = f.getbbox(t)
+        f = _font(font, max(4, round(200 * hp / (b[3] - b[1]))), weight)
+        b = f.getbbox(t)
+        self.d.text((self.X(cu) - (b[0] + b[2]) / 2, self.Y(cv) - (b[1] + b[3]) / 2), t, font=f, fill=col)
+
+
+def _mark(kind, p, col, tier):
+    """The kind's mark, on the 24-unit grid of the Pen (its content mostly between y 5 and 19)."""
+    tint, dark = _mix(col, WHITE, .55), _mix(col, (0, 0, 0), .25)
+    c, t, dk, w = col + (255,), tint + (255,), dark + (255,), WHITE + (255,)
+    sw = 2.3 if tier == "L" else 2.0
+    if kind == "markdown":
+        p.frame(1, 5, 23, 19.5, 1.7, c, r=3)
+        p.line([(5.5, 15.5), (5.5, 9), (8.75, 12.25), (12, 9), (12, 15.5)], sw, c, cap=False)
+        p.line([(17.5, 9), (17.5, 13)], sw, c, cap=False)
+        p.poly([(14.3, 12.2), (20.7, 12.2), (17.5, 16)], c)
+    elif kind == "word":
+        p.line([(2.5, 6), (6.6, 18.5), (12, 8.5), (17.4, 18.5), (21.5, 6)], 2.8, c)
+    elif kind == "pdf":
+        if tier == "L":
+            p.rect(0, 6, 24, 18, c, r=2.5)
+            p.text("PDF", 12, 12, 6.5, "unbounded-latin.woff2", 760, w)
+        else:
+            p.text("PDF", 12, 12, 8.5, "unbounded-latin.woff2", 700, c)
+    elif kind == "json":
+        for m in (1, -1):
+            x = (lambda u: u) if m == 1 else (lambda u: 24 - u)
+            p.line([(x(9.5), 4.5), (x(7.6), 5.6), (x(7.4), 10.4), (x(4.6), 12), (x(7.4), 13.6), (x(7.6), 18.4),
+                    (x(9.5), 19.5)], sw, c)
+        if tier == "L":
+            p.ellipse(10.6, 10.6, 13.4, 13.4, t)
+    elif kind == "yaml":
+        for y, (a, b), (e, f) in ((6.5, (2.5, 9), (11.5, 21.5)), (12, (6.5, 12), (14.5, 21.5)),
+                                  (17.5, (6.5, 10.5), (13, 19))):
+            p.line([(a, y), (b, y)], sw, c)
+            p.line([(e, y), (f, y)], sw, t)
+    elif kind == "toml":
+        p.line([(6.5, 4.5), (3.5, 4.5), (3.5, 19.5), (6.5, 19.5)], sw, c, cap=False)
+        p.line([(17.5, 4.5), (20.5, 4.5), (20.5, 19.5), (17.5, 19.5)], sw, c, cap=False)
+        p.line([(8, 9), (16, 9)], sw, c)
+        p.line([(8, 15), (13.5, 15)], sw, t)
+    elif kind == "xml":
+        p.line([(8, 6.5), (2.5, 12), (8, 17.5)], sw + .3, c)
+        p.line([(16, 6.5), (21.5, 12), (16, 17.5)], sw + .3, c)
+        p.ellipse(10.4, 10.4, 13.6, 13.6, t)
+    elif kind == "code":
+        p.line([(7.5, 6.5), (2.5, 12), (7.5, 17.5)], sw + .3, c)
+        p.line([(16.5, 6.5), (21.5, 12), (16.5, 17.5)], sw + .3, c)
+        p.line([(13.6, 5.5), (10.4, 18.5)], sw + .3, c)
+    elif kind == "table":
+        p.rect(1.5, 5, 22.5, 10, t)
+        p.frame(1.5, 5, 22.5, 19.5, 1.7, c, r=2)
+        p.line([(1.5, 10), (22.5, 10)], 1.7, c, cap=False)
+        p.line([(1.5, 14.75), (22.5, 14.75)], 1.7, c, cap=False)
+        p.line([(8.5, 5), (8.5, 19.5)], 1.7, c, cap=False)
+        p.line([(15.5, 5), (15.5, 19.5)], 1.7, c, cap=False)
+    elif kind == "text":
+        for y, x1 in ((5.5, 21), (10, 21), (14.5, 21), (19, 14.5)):
+            p.line([(3, y), (x1, y)], sw, c)
+    elif kind == "log":
+        for y, x1 in ((5.5, 21), (10, 17), (14.5, 21), (19, 15)):
+            p.line([(3, y), (5.5, y)], sw, t)
+            p.line([(8.5, y), (x1, y)], sw, c)
+    elif kind == "book":
+        p.rect(5, 18, 19.5, 21, t, r=1.2)
+        p.rect(4.5, 3, 19.5, 19.2, c, r=1.6)
+        p.rect(4.5, 3, 7.4, 19.2, dk, r=1.2)
+        p.rect(9.5, 6.5, 17, 9, t, r=.6)
+        if tier == "L":
+            p.rect(9.5, 10.6, 15, 11.8, t, r=.6)
+    elif kind == "mail":
+        p.rect(1.5, 5.5, 22.5, 18.5, c, r=2)
+        p.line([(2.6, 6.8), (12, 13.4), (21.4, 6.8)], 1.8 if tier == "L" else 1.6, w)
+    elif kind == "font":
+        p.text("Aa", 12, 12.3, 12.5, "onest-latin.woff2", 640, c)
+    elif kind == "model":
+        top, ur, lr, bot, ll, ul, mid = (12, 3.5), (20, 8), (20, 16.5), (12, 21), (4, 16.5), (4, 8), (12, 12.5)
+        p.poly([top, ur, mid, ul], t)
+        p.poly([ul, mid, bot, ll], c)
+        p.poly([mid, ur, lr, bot], dk)
+    elif kind == "database":
+        p.ellipse(4.5, 15, 19.5, 20.5, c)
+        p.rect(4.5, 7, 19.5, 17.75, c)
+        p.ellipse(4.5, 9.6, 19.5, 15.1, dk)
+        p.ellipse(4.5, 9, 19.5, 14.4, c)
+        p.ellipse(4.5, 3.5, 19.5, 9.4, t)
+    elif kind == "zip":
+        p.rect(3.5, 3.5, 20.5, 20.5, c, r=2.5)
+        for i in range(5):
+            y = 3.5 + i * 2.2
+            p.rect(10 if i % 2 == 0 else 12, y, 12 if i % 2 == 0 else 14, y + 2.2, t)
+        p.rect(9.5, 14.5, 14.5, 19.5, w, r=1.2)
+        p.rect(11, 16.4, 13, 17.6, c, r=.4)
+    elif kind == "image":
+        p.rect(1.5, 5, 22.5, 19.5, t, r=2)
+        p.poly([(1.5, 19.5), (8.5, 10.5), (13.5, 16.2), (16.3, 13.2), (22.5, 19.5)], c)
+        p.ellipse(15.2, 6.8, 19.2, 10.8, SUN + (255,))
+
+
+def _sheet_poly(x0, y0, x1, y1, r, f, d=0.0):
+    """The outline of a sheet with its top-right corner folded, inset by d"""
+    c = x1 - f - y0 - d * math.sqrt(2)  # the fold's diagonal (inside: x - y <= c), moved in by d
+    x0, y0, x1, y1 = x0 + d, y0 + d, x1 - d, y1 - d
+    r = max(0.0, r - d)
+    pts = []
+
+    def arc(cx, cy, a0, a1):
+        for i in range(13):
+            a = math.radians(a0 + (a1 - a0) * i / 12)
+            pts.append((cx + r * math.cos(a), cy + r * math.sin(a)))
+    arc(x0 + r, y0 + r, 180, 270)
+    pts += [(c + y0, y0), (x1, x1 - c)]
+    arc(x1 - r, y1 - r, 0, 90)
+    arc(x0 + r, y1 - r, 90, 180)
+    return pts
+
+
+def file_icon(kind, n):
+    """A white sheet with a folded corner, the kind's mark in its colour, and StellarVisor's tile as a badge."""
+    tier = "S" if n <= 16 else "M" if n <= 40 else "L"
+    G, (sx0, sy0, sx1, sy1), rad, fold, border, (gcx, gcy), gside, (bx, by, bs, bgap) = TIERS[tier]
+    k = 16 if n <= 40 else 8 if n <= 64 else 4
+    s = n * k
+    q = s / G                          # canvas px per grid unit
+    snap = n < 128
+
+    def S(v):                          # a grid value on the canvas, on a whole icon pixel when snapping
+        return round(v * q / k) * k if snap else v * q
+    col = _hex(KINDS[kind])
+    img = Image.new("RGBA", (s, s), (0, 0, 0, 0))
+    x0, y0, x1, y1 = S(sx0), S(sy0), S(sx1), S(sy1)
+    r, f = rad * q, S(fold)
+    bw = max(k, S(border)) if snap else border * q
+
+    if tier == "L":  # a soft shadow under the sheet
+        sh = Image.new("L", (s, s), 0)
+        ImageDraw.Draw(sh).polygon(_sheet_poly(x0, y0 + 3 * q, x1, y1 + 3 * q, r, f), fill=58)
+        sh = sh.filter(ImageFilter.GaussianBlur(5 * q))
+        img.alpha_composite(_layer(s, (14, 24, 48), sh))
+
+    d = ImageDraw.Draw(img)
+    edge = (176, 189, 209) if tier == "L" else (166, 178, 199)
+    d.polygon(_sheet_poly(x0, y0, x1, y1, r, f), fill=edge + (255,))
+    body = Image.new("L", (s, s), 0)
+    ImageDraw.Draw(body).polygon(_sheet_poly(x0, y0, x1, y1, r, f, bw), fill=255)
+    paper = _field(s, s, lambda u, v: _mix((255, 255, 255), (236, 241, 248), (v - .1) * 1.1) + (255,), res=16)
+    paper.putalpha(body)
+    img.alpha_composite(paper)
+
+    # the folded corner: a flap with its own edge and, when large, a faint shadow under it
+    fx = x1 - f
+    if tier == "L":
+        fs = Image.new("L", (s, s), 0)
+        ImageDraw.Draw(fs).polygon([(fx, y0), (fx - 2 * q, y0 + f + 4 * q), (x1, y0 + f)], fill=60)
+        fs = ImageChops.multiply(fs.filter(ImageFilter.GaussianBlur(4 * q)), body)
+        img.alpha_composite(_layer(s, (20, 34, 62), fs))
+    d = ImageDraw.Draw(img)
+    rf = r * .6 if tier == "L" else 0
+    d.polygon([(fx, y0), (fx, y0 + f - rf), (fx + rf, y0 + f), (x1, y0 + f)], fill=edge + (255,))
+    if tier == "L":
+        inner = [(fx + bw, y0 + bw * 2.4), (fx + bw, y0 + f - bw - rf * .7), (fx + bw + rf * .7, y0 + f - bw),
+                 (x1 - bw * 2.4, y0 + f - bw)]
+    else:
+        inner = [(fx + bw, y0 + bw * 2), (fx + bw, y0 + f - bw), (x1 - bw * 2, y0 + f - bw)]
+    d.polygon(inner, fill=(218, 227, 240, 255))
+
+    # the mark
+    if tier == "S":
+        c0, r0, rows = PIXELS[kind]
+        u = s / 16
+        cmap = {"#": col, "+": _mix(col, WHITE, .5), "o": _mix(col, (0, 0, 0), .25), "y": SUN, "w": WHITE}
+        for j, row in enumerate(rows):
+            for i, ch in enumerate(row):
+                if ch in cmap:
+                    d.rectangle(((c0 + i) * u, (r0 + j) * u, (c0 + i + 1) * u - 1, (r0 + j + 1) * u - 1),
+                                fill=cmap[ch] + (255,))
+    else:
+        _mark(kind, Pen(d, k, gcx * q, gcy * q, gside * q, snap), col, tier)
+
+    img = img.resize((n, n), Image.BOX if k >= 8 else Image.LANCZOS)
+
+    # the badge: StellarVisor's tile, with a clear gap cut around it
+    bpx = round(bs * n / G)
+    bx_, by_ = min(round(bx * n / G), n - bpx), min(round(by * n / G), n - bpx)
+    gp = bgap * n / G
+    m = 8
+    cut = Image.new("L", (n * m, n * m), 0)
+    ImageDraw.Draw(cut).rounded_rectangle(((bx_ - gp) * m, (by_ - gp) * m, (bx_ + bpx + gp) * m - 1,
+                                           (by_ + bpx + gp) * m - 1), radius=(bpx * .22 + gp) * m, fill=255)
+    cut = cut.resize((n, n), Image.BOX)
+    img.putalpha(ImageChops.subtract(img.getchannel("A"), cut))
+    img.alpha_composite(badge(bpx), (bx_, by_))
+    return img
+
+
+def preview(icons, app, path):
+    """Every file icon at each size (256, 48 and 16 px among them; the 16 px one again 4x, to judge its pixels),
+    on a light and on a dark background, plus the app icon."""
+    cols = [256, 64, 48, 40, 32, 24, 20, 16]
+    zoom = 4
+    label = 120
+    half = label + sum(cols) + 16 * zoom + 20 * len(cols) + 40
+    row_h = 276
+    rows = [("StellarVisor", app)] + list(icons.items())
+    W, H = half * 2, row_h * len(rows) + 20
+    img = Image.new("RGB", (W, H))
+    d = ImageDraw.Draw(img)
+    f = _font("onest-latin.woff2", 19, 500)
+    for side, (bg, fg) in enumerate((((243, 244, 247), (40, 44, 52)), ((30, 32, 38), (225, 230, 240)))):
+        d.rectangle((side * half, 0, (side + 1) * half, H), fill=bg)
+        for j, (name, frames) in enumerate(rows):
+            y = 10 + j * row_h
+            x = side * half + 16
+            d.text((x, y + 120), name, font=f, fill=fg)
+            x += label
+            for c in cols:
+                im = frames[c]
+                img.paste(im, (x, y + (256 - c) // 2), im)
+                x += c + 20
+            z = frames[16].resize((16 * zoom, 16 * zoom), Image.NEAREST)
+            img.paste(z, (x, y + (256 - 16 * zoom) // 2), z)
+    img.save(path, optimize=True)
+
+
+def main():
+    os.makedirs(os.path.join(OUT, "icons"), exist_ok=True)
+    app = {s: app_icon(s) for s in (16, 20, 24, 32, 40, 48, 64, 96, 128, 256)}
+    save_ico(os.path.join(OUT, "StellarVisor.ico"), app)
+    # sizes from the Inno Setup help: the image area at 100, 125, 150, 175 and 250 % scaling
+    for w, h in ((202, 386), (269, 515), (336, 643), (403, 772), (534, 1022)):
+        wizard_large(w, h).save(os.path.join(OUT, f"wizard-{w}.png"), optimize=True)
+    for s in (58, 77, 97, 116, 159):
+        wizard_small(s).save(os.path.join(OUT, f"wizard-small-{s}.png"), optimize=True)
+    # the page background, at the sizes the Inno Setup help lists for 100, 125, 150, 200 and 250 % scaling
+    for w, h in ((596, 432), (796, 576), (994, 720), (1272, 922), (1630, 1148)):
+        wizard_back(w, h).save(os.path.join(OUT, f"wizard-back-{w}.png"), optimize=True)
+    icons = {}
+    for kind in KINDS:
+        icons[kind] = {n: file_icon(kind, n) for n in ICO_SIZES}
+        save_ico(os.path.join(OUT, "icons", f"{kind}.ico"), icons[kind])
+    preview(icons, app, os.path.join(OUT, "icons-preview.png"))
+    print("installer assets ->", OUT)
+
+
+if __name__ == "__main__":
+    main()

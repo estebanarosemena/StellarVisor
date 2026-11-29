@@ -102,8 +102,10 @@ follows the Windows language by default and can be changed in *Settings > Langua
 ## 🚀 Getting started
 
 Download the installer from [Releases](https://github.com/estebanarosemena/StellarVisor/releases/latest):
-`StellarVisor_x.y.z_x64-setup.exe` (Windows, no administrator needed), the `.msi`, or the `.deb` / `.AppImage` for
-Linux.
+`StellarVisor_x.y.z_x64-setup.exe` for Windows (StellarHub's kind of installer, in eight languages: for you only, with
+no administrator rights, or for every user; it can make StellarVisor the app for your Markdown, text, data and log
+files, each with an icon of its own), `StellarVisor_x.y.z_x64-portable.exe` to run it without installing, or the
+`.deb` / `.AppImage` for Linux.
 
 To look at the interface without building anything, serve `src/` and open it in a browser (the disk is a sample one
 there):
@@ -145,7 +147,8 @@ npx @tauri-apps/cli@2 build    # installers in src-tauri/target/release/bundle
 ## 🔒 Privacy
 
 StellarVisor has **no account, no telemetry and no ads**, and it never goes online by itself: pictures from the
-internet in a document or an e-mail are not fetched. Your files are read and written only when you open and save
+internet in a document or an e-mail are not fetched. The one exception is a page you open: *Viewers > Community* reads
+the community catalog from GitHub while it is open. Your files are read and written only when you open and save
 them, and the engine writes only where you decided (a file you opened, a path you chose to save to, a folder you
 chose to extract into); the recent files list and your settings stay on your PC. See
 [PRIVACY.md](PRIVACY.md).
@@ -182,7 +185,8 @@ The design rules are in [DESIGN.md](DESIGN.md) and the product's in [PRODUCT.md]
 - [x] A left panel that follows the screen: a folder tree in the reader, what is open, pinned folders
 - [x] Eight languages, StellarHub's settings and themes
 - [x] Light mode with StellarHub's daylight sky
-- [ ] Viewers downloaded on demand, signed and verified (the store's *Get*); Community viewers with ratings and comments
+- [x] Community viewers: a public catalog, stars and comments on GitHub, checked downloads, a sandbox for each
+- [x] A Windows installer like StellarHub's, file-type icons, sounds that are StellarVisor's own in the volume mixer
 - [x] PDF: read
 - [ ] PDF: highlight, sign, merge
 - [x] Word documents: read `.docx`

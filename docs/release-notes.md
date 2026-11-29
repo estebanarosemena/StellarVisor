@@ -1,4 +1,10 @@
-StellarVisor 1.14.0: StellarReader is now StellarVisor, in eight languages.
+StellarVisor 1.15.0: the Community, and an installer like StellarHub's.
+
+- Community viewers made by other people, with stars and comments, each running in a sandbox.
+- A new Windows installer in eight languages, with an icon for each kind of file. A portable program too.
+- StellarVisor's sounds show under its own name in the volume mixer.
+
+From StellarVisor 1.14.0: StellarReader is now StellarVisor, in eight languages.
 
 - Modules are now viewers, and the store is the Viewer store.
 - English, Español, Português (Brasil), Italiano, Français, 简体中文, 日本語 and Русский, following Windows by default.
@@ -52,5 +58,5 @@ From 1.12.0: Markdown reads as GitHub shows it.
 - A malformed heading can no longer freeze the app.
 - From 1.11: edit Word documents, a content security policy, and StellarVisor writes only where you decided.
 
-**Install:** `StellarVisor_1.14.0_x64-setup.exe` (Windows, no administrator needed) or the `.msi`; `.deb` or
+**Install:** `StellarVisor_1.15.0_x64-setup.exe` (Windows, no administrator needed) or the `.msi`; `.deb` or
 `.AppImage` for Linux. Everything is in [CHANGELOG.md](https://github.com/estebanarosemena/StellarVisor/blob/main/CHANGELOG.md).

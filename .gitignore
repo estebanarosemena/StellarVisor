@@ -15,3 +15,7 @@ desktop.ini
 # local data
 *.log
 !src/**/*.log
+
+# Windows installer: artwork drawn by tools/make_installer_assets.py, and the installers built
+build/installer-assets/
+dist/
