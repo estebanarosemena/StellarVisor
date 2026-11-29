@@ -588,7 +588,7 @@ body.focus .fmenu-o.on{display:block}
     background:var(--sheen),color-mix(in oklab,var(--deep) 94%,transparent);border:1px solid var(--line2);box-shadow:var(--rim),var(--lift-hi)}
   body.focus .md-out-in{max-height:calc(100vh - 140px)}
   /* the outline open beside the sheet: the sheet moves over instead of being covered */
-  body.focus .md-doc.out-on:is([data-kind=md],[data-kind=json],[data-kind=docx]) .desk{padding-left:318px}
+  body.focus .md-doc.out-on:is([data-kind=md],[data-kind=json],[data-kind=docx],[data-kind=epub]) .desk{padding-left:318px}
 }
 .rail{position:fixed;z-index:50;left:12px;top:50%;transform:translateY(-50%);flex-direction:column;align-items:center;gap:4px;padding:6px;border-radius:var(--r-pill);
   background:color-mix(in oklab,var(--deep) 82%,transparent);border:1px solid var(--line);box-shadow:var(--rim),var(--lift);opacity:.32;transition:opacity calc(320ms*var(--f))}
@@ -753,7 +753,7 @@ body.focus #fdrag{display:block}
 .md-doc:is([data-kind=code],[data-kind=table],[data-kind=image],[data-kind=pdf],[data-kind=zip]) .md-main{grid-template-columns:minmax(0,1fr) 0px}
 .md-doc:is([data-kind=code],[data-kind=table],[data-kind=image],[data-kind=pdf],[data-kind=zip]) .md-out{border-left-color:transparent}
 .md-meta{font-size:var(--fs-cap);color:var(--faint);white-space:nowrap;margin-right:6px}
-.md-doc:is([data-kind=md],[data-kind=json],[data-kind=docx]).out-on .md-meta{display:none}
+.md-doc:is([data-kind=md],[data-kind=json],[data-kind=docx],[data-kind=epub]).out-on .md-meta{display:none}
 body.focus .md-doc:is([data-kind=code],[data-kind=table],[data-kind=image],[data-kind=pdf],[data-kind=zip]) .md-out{display:none}
 /* narrow windows: the sheet follows the width (A4's at most) instead of shrinking; wide sheets scroll sideways */
 .pg{max-width:var(--avail,none)}
@@ -906,3 +906,17 @@ body.focus .md-doc[data-kind=pdf] .desk{padding-bottom:16px}
 .zp-row:hover .zp-act .tb,.zp-act .tb:focus-visible{opacity:1}
 .dtools .tb-l{font-size:13px;white-space:nowrap}
 .dtools .tb[data-t=zipall]{display:inline-flex;flex-direction:row;align-items:center;gap:7px;width:auto;padding:0 13px}
+
+/* books: a book's type on the sheet (a serif, first lines indented, chapters that start apart) */
+.book{--bk-font:'Iowan Old Style','Palatino Linotype',Palatino,Georgia,'Times New Roman',serif}
+.book .md-body.cont{font-family:var(--bk-font);font-size:1.12em;line-height:1.72}
+.book p{margin:0;text-indent:1.5em;text-align:justify;hyphens:auto}
+.book :is(h1,h2,h3,h4)+p,.book .bk-ch>p:first-child,.book blockquote p,.book li p,.book figure p{text-indent:0}
+.book :is(h1,h2,h3){font-family:var(--bk-font);letter-spacing:0;text-align:center;margin:1.6em 0 1em}
+.book .bk-ch{padding-top:1.2em}
+.book .bk-ch+.bk-ch{margin-top:2.4em;padding-top:2.4em;border-top:1px solid var(--line)}
+.book .bk-title{text-align:center;padding:2.6em 0 2em;margin-bottom:1em;border-bottom:1px solid var(--line)}
+.book .bk-title .bk-t{font-size:2.3em;margin:0 0 .3em}
+.book .bk-title .bk-a{color:var(--mute);font-style:italic;text-indent:0;text-align:center}
+.book img{display:block;max-width:100%;height:auto;margin:1.2em auto;border-radius:2px}
+.book blockquote{margin:1em 1.5em}

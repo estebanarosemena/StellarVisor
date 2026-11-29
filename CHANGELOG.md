@@ -3,6 +3,15 @@
 All notable changes to StellarReader. Versions follow [Semantic Versioning](https://semver.org): small fixes are
 patches (1.0.x), new things and medium changes are minor versions (1.x.0).
 
+## [1.6.0] - 2026-11-29
+
+### New
+- **Books** (`.epub`) are a built-in module: one long sheet with a book's type (a serif, indented paragraphs,
+  chapters that start apart), the cover's title and author, the book's own table of contents (EPUB 3 or EPUB 2) as
+  the outline, its pictures, and links between chapters. When you come back, it opens where you left it. Each chapter
+  is rebuilt with a short list of harmless tags: no styles, scripts or events from a book ever run. Bookmarks and
+  highlights come later.
+
 ## [1.5.0] - 2026-11-29
 
 ### New

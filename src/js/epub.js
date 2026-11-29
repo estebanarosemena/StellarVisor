@@ -1,0 +1,143 @@
+/* StellarReader · books (.epub) as one long sheet.
+   An EPUB is a ZIP: META-INF/container.xml points to the package (.opf), whose spine lists the chapters (XHTML) in
+   reading order and whose navigation (nav.xhtml or the older toc.ncx) is the table of contents. Each chapter is
+   rebuilt from its DOM with a short list of harmless tags and no attributes of its own (no styles, no scripts, no
+   events); images are read from the book itself, links inside the book become jumps on the sheet. */
+(() => {
+const R = window.R = window.R || {};
+const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+const xml = (s, type = 'application/xml') => { if (!s) return null; const d = new DOMParser().parseFromString(s, type); return d.getElementsByTagName('parsererror').length ? null : d; };
+const byLocal = (root, name) => root ? [...root.getElementsByTagName('*')].filter(e => e.localName === name) : [];
+const MIME = { png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', gif: 'image/gif', webp: 'image/webp', svg: 'image/svg+xml', bmp: 'image/bmp' };
+
+/* "OEBPS/text/ch1.xhtml" + "../images/a.png" -> "OEBPS/images/a.png" */
+const join = (from, href) => {
+  const base = from.includes('/') ? from.slice(0, from.lastIndexOf('/') + 1) : '';
+  return (base + href).split('/').reduce((a, s) => (s === '..' ? a.pop() : s && s !== '.' && a.push(s), a), []).join('/');
+};
+const dec = s => { try { return decodeURIComponent(s); } catch { return s; } };
+const safeId = s => String(s).replace(/[^\w-]/g, '_').slice(0, 80);
+
+/* the tags kept, as they are; blocks the reader knows and the inline marks of a book */
+const KEEP = new Set(['p', 'h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'em', 'i', 'strong', 'b', 'u', 's', 'sub', 'sup', 'br', 'hr', 'blockquote', 'ul', 'ol', 'li',
+  'dl', 'dt', 'dd', 'pre', 'code', 'table', 'thead', 'tbody', 'tfoot', 'tr', 'th', 'td', 'caption', 'figure', 'figcaption', 'small', 'mark', 'cite', 'q', 'abbr', 'kbd']);
+/* the ones whose content stays and whose tag goes */
+const UNWRAP = new Set(['div', 'span', 'section', 'article', 'aside', 'header', 'footer', 'main', 'nav', 'body', 'html', 'font', 'center', 'big', 'tt', 'var', 'dfn', 'ins', 'bdi', 'bdo', 'label', 'a', 'picture', 'hgroup', 'address', 'time', 'samp', 'ruby', 'rb', 'rt', 'rp']);
+const VOID = new Set(['br', 'hr']);
+
+async function open(buf) {
+  const z = await R.zip.open(buf);
+  const container = xml(await z.text('META-INF/container.xml'));
+  const rootfile = byLocal(container, 'rootfile')[0];
+  const opfPath = rootfile ? dec(rootfile.getAttribute('full-path') || '') : [...z.files.values()].map(f => f.name).find(n => /\.opf$/i.test(n));
+  const opf = xml(await z.text(opfPath || ''));
+  if (!opf) throw new Error('bad_epub');
+  const meta = n => { const e = byLocal(opf, n)[0]; return e ? e.textContent.trim() : ''; };
+  const title = meta('title'), author = meta('creator');
+  const items = {}, urls = [], ids = {}, imgs = new Map();
+  for (const it of byLocal(opf, 'item')) items[it.getAttribute('id')] = { href: join(opfPath, dec(it.getAttribute('href') || '')), type: it.getAttribute('media-type') || '', props: it.getAttribute('properties') || '' };
+  const spineEl = byLocal(opf, 'spine')[0];
+  const spine = byLocal(spineEl, 'itemref').filter(r => r.getAttribute('linear') !== 'no').map(r => items[r.getAttribute('idref')]).filter(it => it && /x?html/i.test(it.type || it.href));
+  if (!spine.length) throw new Error('bad_epub');
+  /* each chapter file gets an anchor; a link to "file#frag" becomes "#c3-frag" */
+  const chapterOf = new Map(spine.map((it, i) => [it.href, `c${i}`]));
+  const target = (from, href) => {
+    if (/^(https?:|mailto:)/i.test(href)) return { ext: href };
+    const [file, frag] = href.split('#'), path = file ? join(from, dec(file)) : from, c = chapterOf.get(path);
+    if (!c) return null;
+    return { id: frag ? `${c}-${safeId(dec(frag))}` : c };
+  };
+  const image = async (from, src) => {
+    const path = join(from, dec(src)), e = (path.split('.').pop() || '').toLowerCase();
+    if (!MIME[e]) return null;
+    if (imgs.has(path)) return imgs.get(path);
+    let url = null;
+    try { const data = await z.read(path); if (data) { url = URL.createObjectURL(new Blob([data], { type: MIME[e] })); urls.push(url); } } catch { url = null; }
+    imgs.set(path, url);
+    return url;
+  };
+  let words = 0;
+  const heads = [];
+  /* a chapter's DOM rebuilt with the kept tags only */
+  const walk = async (node, from, cid) => {
+    let out = '';
+    for (const n of node.childNodes) {
+      if (n.nodeType === 3) { const t = n.nodeValue; out += esc(t); words += (t.match(/[\p{L}\p{N}]+/gu) || []).length; continue; }
+      if (n.nodeType !== 1) continue;
+      const tag = n.localName.toLowerCase();
+      if (tag === 'script' || tag === 'style' || tag === 'head' || tag === 'title' || tag === 'link' || tag === 'meta' || tag === 'iframe' || tag === 'object' || tag === 'embed' || tag === 'form' || tag === 'input' || tag === 'button' || tag === 'template') continue;
+      const own = n.getAttribute('id');
+      const anchor = own ? `<span id="${cid}-${safeId(own)}"></span>` : '';
+      if (tag === 'img' || tag === 'image') {
+        const src = n.getAttribute('src') || n.getAttribute('href') || n.getAttribute('xlink:href') || n.getAttributeNS('http://www.w3.org/1999/xlink', 'href');
+        const url = src ? await image(from, src) : null;
+        const alt = n.getAttribute('alt') || '';
+        out += anchor + (url ? `<img src="${url}" alt="${esc(alt)}" draggable="false" loading="lazy">` : alt ? `<span class="img-off"><span>${esc(alt)}</span></span>` : '');
+        continue;
+      }
+      if (tag === 'svg') { for (const im of byLocal(n, 'image')) { const href = im.getAttribute('xlink:href') || im.getAttributeNS('http://www.w3.org/1999/xlink', 'href') || im.getAttribute('href'); const url = href ? await image(from, href) : null; if (url) out += `<img src="${url}" alt="" draggable="false" loading="lazy">`; } continue; }
+      if (tag === 'a') {
+        const href = n.getAttribute('href') || n.getAttributeNS('http://www.w3.org/1999/xlink', 'href'), t = href ? target(from, href) : null, inner = await walk(n, from, cid);
+        if (t && t.ext) out += `${anchor}<a href="${esc(t.ext)}" target="_blank" rel="noopener">${inner}</a>`;
+        else if (t && t.id) out += `${anchor}<a href="#${esc(t.id)}">${inner}</a>`;
+        else out += anchor + inner;
+        continue;
+      }
+      if (KEEP.has(tag)) {
+        if (VOID.has(tag)) { out += `${anchor}<${tag}>`; continue; }
+        const inner = await walk(n, from, cid);
+        if (/^h[1-6]$/.test(tag)) {
+          const text = n.textContent.replace(/\s+/g, ' ').trim();
+          if (text) { const id = own ? `${cid}-${safeId(own)}` : `${cid}-h${heads.length}`; ids[id] = 1; heads.push({ id, lv: +tag[1], text }); out += `<${tag} id="${esc(id)}">${inner}</${tag}>`; continue; }
+        }
+        const span = (tag === 'td' || tag === 'th') && +n.getAttribute('colspan') > 1 ? ` colspan="${Math.min(63, +n.getAttribute('colspan') | 0)}"` : '';
+        out += `${anchor}<${tag}${span}>${inner}</${tag}>`;
+        continue;
+      }
+      if (UNWRAP.has(tag) || !KEEP.has(tag)) { const inner = await walk(n, from, cid); out += anchor + (tag === 'div' || tag === 'section' || tag === 'article' ? (/<(p|h\d|ul|ol|blockquote|table|figure|pre|dl|hr|div)\b/.test(inner) ? inner : inner.trim() ? `<p>${inner}</p>` : '') : inner); }
+    }
+    return out;
+  };
+  let html = '';
+  for (let i = 0; i < spine.length; i++) {
+    const it = spine[i], src = await z.text(it.href); if (!src) continue;
+    const doc = xml(src, 'application/xhtml+xml') || new DOMParser().parseFromString(src, 'text/html');
+    const body = doc.body || byLocal(doc, 'body')[0]; if (!body) continue;
+    html += `<section class="bk-ch" id="c${i}">${await walk(body, it.href, `c${i}`)}</section>`;
+  }
+  /* the table of contents: the book's own (EPUB 3 nav, or the EPUB 2 NCX), else the headings */
+  let toc = [];
+  const navItem = Object.values(items).find(it => /\bnav\b/.test(it.props));
+  if (navItem) {
+    const nav = xml(await z.text(navItem.href), 'application/xhtml+xml');
+    const tocNav = byLocal(nav, 'nav').find(n => /toc/.test(n.getAttribute('epub:type') || n.getAttributeNS('http://www.idpf.org/2007/ops', 'type') || '')) || byLocal(nav, 'nav')[0];
+    const lis = (ol, lv) => { for (const li of [...(ol ? ol.children : [])].filter(c => c.localName === 'li')) { const a = [...li.children].find(c => c.localName === 'a' || c.localName === 'span'); const href = a && a.getAttribute('href'); const t = href && target(navItem.href, href); if (a && t && t.id) toc.push({ id: t.id, lv, text: a.textContent.replace(/\s+/g, ' ').trim() }); lis([...li.children].find(c => c.localName === 'ol'), lv + 1); } };
+    lis(tocNav && [...tocNav.children].find(c => c.localName === 'ol'), 1);
+  }
+  if (!toc.length) {
+    const ncxItem = Object.values(items).find(it => /ncx/.test(it.type)), ncx = ncxItem && xml(await z.text(ncxItem.href));
+    const pts = (el, lv) => { for (const p of [...(el ? el.children : [])].filter(c => c.localName === 'navPoint')) { const label = byLocal(p, 'text')[0], content = byLocal(p, 'content')[0], t = content && target(ncxItem.href, content.getAttribute('src') || ''); if (label && t && t.id) toc.push({ id: t.id, lv, text: label.textContent.replace(/\s+/g, ' ').trim() }); pts(p, lv + 1); } };
+    if (ncx) pts(byLocal(ncx, 'navMap')[0], 1);
+  }
+  /* the TOC points at chapters or anchors that exist on the sheet; otherwise the headings */
+  toc = toc.filter(t => t.text && (/^c\d+$/.test(t.id) || ids[t.id] || html.includes(`id="${t.id}"`)));
+  if (!toc.length) toc = heads.map(h => ({ ...h, lv: Math.min(h.lv, 3) }));
+  return { title, author, html, toc: toc.slice(0, 400), words, urls, chapters: spine.length };
+}
+
+/* the preview's sample book: three short chapters written for StellarReader */
+function sample() {
+  const ch = (t, ps) => `<?xml version="1.0" encoding="utf-8"?><html xmlns="http://www.w3.org/1999/xhtml"><head><title>${t}</title></head><body><h1>${t}</h1>${ps.map(p => `<p>${p}</p>`).join('')}</body></html>`;
+  const chapters = [
+    ['El faro', ['En la punta del cabo había un faro que nadie recordaba haber visto apagado. Lo cuidaba Irene, que subía cada tarde los ciento doce escalones con una taza de té y un cuaderno.', 'En el cuaderno anotaba los barcos que pasaban, el color del mar y, a veces, una estrella que no estaba en los mapas.', 'Aquella noche la estrella volvió a aparecer, un poco más cerca del horizonte que la vez anterior.']],
+    ['La estrella', ['Irene abrió la ventana de la linterna y el viento le trajo olor a sal y a lluvia lejana. La estrella parpadeaba al ritmo del faro, como si respondiera.', '—¿Me estás contestando? —preguntó en voz alta, y se rió de sí misma.', 'Apagó la luz un instante, la volvió a encender, y la estrella hizo lo mismo.']],
+    ['La respuesta', ['Durante semanas se escribieron así: destellos largos y cortos, pausas, silencios. Irene llenó tres cuadernos con lo que creía entender.', 'Una mañana de niebla llegó al puerto un barco pequeño, sin nombre en el casco. Su capitana llevaba un cuaderno igual al suyo.', 'No hizo falta decir nada. Subieron juntas los ciento doce escalones, y esa noche el faro brilló más que nunca.']],
+  ];
+  const opf = `<?xml version="1.0" encoding="utf-8"?><package xmlns="http://www.idpf.org/2007/opf" version="3.0" unique-identifier="id"><metadata xmlns:dc="http://purl.org/dc/elements/1.1/"><dc:identifier id="id">stellarreader-sample</dc:identifier><dc:title>Cuentos del faro</dc:title><dc:creator>StellarReader</dc:creator><dc:language>es</dc:language></metadata><manifest><item id="nav" href="nav.xhtml" media-type="application/xhtml+xml" properties="nav"/>${chapters.map((_, i) => `<item id="c${i}" href="c${i}.xhtml" media-type="application/xhtml+xml"/>`).join('')}</manifest><spine>${chapters.map((_, i) => `<itemref idref="c${i}"/>`).join('')}</spine></package>`;
+  const nav = `<?xml version="1.0" encoding="utf-8"?><html xmlns="http://www.w3.org/1999/xhtml" xmlns:epub="http://www.idpf.org/2007/ops"><body><nav epub:type="toc"><ol>${chapters.map(([t], i) => `<li><a href="c${i}.xhtml">${t}</a></li>`).join('')}</ol></nav></body></html>`;
+  return R.zip.make([['mimetype', 'application/epub+zip'], ['META-INF/container.xml', '<?xml version="1.0"?><container version="1.0" xmlns="urn:oasis:names:tc:opendocument:xmlns:container"><rootfiles><rootfile full-path="OEBPS/content.opf" media-type="application/oebps-package+xml"/></rootfiles></container>'],
+    ['OEBPS/content.opf', opf], ['OEBPS/nav.xhtml', nav], ...chapters.map(([t, ps], i) => [`OEBPS/c${i}.xhtml`, ch(t, ps)])]);
+}
+
+R.epub = { open, sample };
+})();

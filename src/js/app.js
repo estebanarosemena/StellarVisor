@@ -238,7 +238,7 @@ function pumpThumbs() {
 }
 function watchThumbs(box) { if (!NATIVE || !thumbIO) return; $$('.thumb.lazy', box).forEach(t => thumbIO.observe(t)); }
 /* the kinds read as bytes and shown, never edited as text */
-const BIN = k => k === 'image' || k === 'pdf' || k === 'docx' || k === 'zip';
+const BIN = k => k === 'image' || k === 'pdf' || k === 'docx' || k === 'zip' || k === 'epub';
 const mimeOf = name => ({ pdf: 'application/pdf', png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', webp: 'image/webp', gif: 'image/gif', avif: 'image/avif', bmp: 'image/bmp', svg: 'image/svg+xml', ico: 'image/x-icon' })[R.ext(name)] || 'application/octet-stream';
 
 /* ================= the left panel: files ================= */
@@ -618,18 +618,18 @@ desk.dataset.paper = md.paper;
 dtools.innerHTML = `<div class="seg" id="modeSeg" data-k="md code json table"><i class="ind"></i><button data-mode="read" class="on">${ic('eye')}Leer</button><button data-mode="edit">${ic('edit')}Editar</button></div>
   <button class="tb" data-t="prev" data-k="image" title="Anterior (←)" aria-label="Imagen anterior">${ic('back')}</button><button class="tb" data-t="next" data-k="image" title="Siguiente (→)" aria-label="Imagen siguiente">${ic('fwd')}</button>
   <span class="dt-sep" data-k="image"></span>
-  <span class="zoom" data-k="md code json table image docx"><button class="tb" data-t="zout" title="Alejar (Ctrl −)" aria-label="Alejar">${ic('minus')}</button><button class="tb zv" data-t="zreset" title="Tamaño normal (Ctrl 0)" id="zv">100 %</button><button class="tb" data-t="zin" title="Acercar (Ctrl +)" aria-label="Acercar">${ic('plus')}</button></span>
+  <span class="zoom" data-k="md code json table image docx epub"><button class="tb" data-t="zout" title="Alejar (Ctrl −)" aria-label="Alejar">${ic('minus')}</button><button class="tb zv" data-t="zreset" title="Tamaño normal (Ctrl 0)" id="zv">100 %</button><button class="tb" data-t="zin" title="Acercar (Ctrl +)" aria-label="Acercar">${ic('plus')}</button></span>
   <button class="tb" data-t="zipall" data-k="zip" title="Extraer todo en una carpeta" aria-label="Extraer todo">${ic('down')}<span class="tb-l">Extraer todo</span></button>
   <span class="pdf-note" data-k="pdf">${ic('pdf')}<span>Zoom, buscar e imprimir en la barra del PDF</span></span>
   <span class="dt-sep" data-k="pdf"></span>
   <button class="tb" data-t="fit" data-k="image" id="tbFit" title="Ajustar a la ventana" aria-label="Ajustar a la ventana">${ic('expand')}</button>
-  <span class="dt-sep" data-k="md code json table docx"></span>
-  <span class="papers" data-k="md code json table docx">${[['night', 'Noche (clara en el modo claro)'], ['paper', 'Papel'], ['sepia', 'Sepia']].map(([k, t]) => `<button class="pp ${k}" data-paper="${k}" title="Hoja: ${t}" aria-label="Hoja ${t}"></button>`).join('')}</span>
+  <span class="dt-sep" data-k="md code json table docx epub"></span>
+  <span class="papers" data-k="md code json table docx epub">${[['night', 'Noche (clara en el modo claro)'], ['paper', 'Papel'], ['sepia', 'Sepia']].map(([k, t]) => `<button class="pp ${k}" data-paper="${k}" title="Hoja: ${t}" aria-label="Hoja ${t}"></button>`).join('')}</span>
   <button class="tb" data-t="pages" data-k="md" id="tbPages"></button>
   <span class="fmt-tools" data-k="md">${[['bold', 'Negrita (Ctrl B)', '<b>B</b>'], ['italic', 'Cursiva (Ctrl I)', '<i>I</i>'], ['h', 'Título', 'H'], ['ul', 'Lista', ic('list')], ['task', 'Tarea', ic('check')], ['link', 'Enlace', ic('share')], ['code', 'Código', ic('code')], ['quote', 'Cita', '<b>“</b>']]
     .map(([k, t, g]) => `<button class="tb ft" data-fmt="${k}" title="${t}" aria-label="${t}">${g}</button>`).join('')}</span>
-  <span class="dt-sep" data-k="md code json table docx"></span>
-  <button class="tb" data-t="toc" data-k="md json docx" id="tbToc" title="Índice" aria-label="Índice">${ic('toc')}</button>
+  <span class="dt-sep" data-k="md code json table docx epub"></span>
+  <button class="tb" data-t="toc" data-k="md json docx epub" id="tbToc" title="Índice" aria-label="Índice">${ic('toc')}</button>
   <button class="tb" data-t="zipback" id="tbZip" title="Volver al archivo comprimido" aria-label="Volver al archivo comprimido">${ic('zip')}</button>
   <button class="tb" data-t="reveal" id="tbReveal" title="Mostrar en la carpeta" aria-label="Mostrar en la carpeta">${ic('folder')}</button>
   <button class="tb save" data-t="save" data-k="md code json table" id="tbSave" title="Guardar (Ctrl S)" aria-label="Guardar">${ic('save')}<i></i></button>
@@ -686,12 +686,13 @@ async function openDoc(n, kind, o = {}) {
   /* the document already open, with changes: shown as it is, never read again over them */
   if (md.doc && md.doc.node === n && md.dirty) { if (o.focus && !focus) setFocus(true, o); else if (view !== 'md') go('md'); return; }
   const tok = ++openTok;
-  let src = null, url = null, enc = null, pages = 0, docx = null, zip = null;
+  let src = null, url = null, enc = null, pages = 0, docx = null, zip = null, book = null;
   const draft = drafts.get(n.id);
   if (n.real) {
     try {
       if (kind === 'docx') docx = await R.docx.toHtml(await N.bytes(n.path));
       else if (kind === 'zip') zip = await openZip(await N.bytes(n.path));
+      else if (kind === 'epub') book = await R.epub.open(await N.bytes(n.path));
       else if (BIN(kind)) { const buf = await N.bytes(n.path); url = URL.createObjectURL(new Blob([buf], { type: mimeOf(n.name) })); if (kind === 'pdf') pages = pdfPages(buf); }
       else if (draft) { src = draft.src; enc = draft.doc.enc; }
       else { const r = await N.read(n.path); src = r.text; enc = { lossy: r.lossy, bom: r.bom, crlf: r.crlf }; }
@@ -701,20 +702,22 @@ async function openDoc(n, kind, o = {}) {
       if (tok === openTok) toast(big ? 'El archivo es demasiado grande' : 'No se pudo abrir el archivo', { sub: big ? 'StellarReader abre textos de hasta 64 MB e imágenes de hasta 256 MB.' : `${n.name}: ${kind === 'docx' ? docxErr(e) : errText(e)}`, sound: 'error' });
       return;
     }
-    if (tok !== openTok) { if (url) URL.revokeObjectURL(url); if (docx) docx.urls.forEach(u => URL.revokeObjectURL(u)); return; }
+    if (tok !== openTok) { if (url) URL.revokeObjectURL(url); [docx, book].forEach(x => x && x.urls.forEach(u => URL.revokeObjectURL(u))); return; }
     addRecent(n);
-  } else if (kind === 'zip') { try { zip = await openZip(await sampleZip()); } catch (e) { toast('No se pudo leer el archivo', { sub: errText(e), sound: 'error' }); return; } if (tok !== openTok) return; }
+  } else if (kind === 'epub') { try { book = await R.epub.open(await R.epub.sample()); } catch (e) { toast('No se pudo leer el libro', { sub: docxErr(e), sound: 'error' }); return; } if (tok !== openTok) return; }
+  else if (kind === 'zip') { try { zip = await openZip(await sampleZip()); } catch (e) { toast('No se pudo leer el archivo', { sub: errText(e), sound: 'error' }); return; } if (tok !== openTok) return; }
   else if (kind === 'docx') { try { docx = await R.docx.toHtml(await R.docx.sample(n.name)); } catch (e) { toast('No se pudo leer el documento', { sub: errText(e), sound: 'error' }); return; } if (tok !== openTok) return; }
   else if (kind === 'pdf') { const buf = samplePdf(n.name); url = URL.createObjectURL(new Blob([buf], { type: 'application/pdf' })); pages = 1; }
   else if (kind !== 'image') src = draft ? draft.src : n.src ?? R.docFor(n.name);
-  openMd({ name: n.name, node: n, kind, src, url, enc, pages, docx, zip, dirty: !!draft }, o);
+  openMd({ name: n.name, node: n, kind, src, url, enc, pages, docx, zip, book, dirty: !!draft }, o);
   if (enc && enc.lossy) toast('Este archivo no está en UTF-8', { sub: 'Se muestra lo mejor posible; al guardarlo, StellarReader te preguntará antes de cambiar sus caracteres.', sound: 'warning' });
 }
 async function openBrowserFile(file, o = {}) {
   const kind = R.kindFor(file.name), tok = ++openTok;
   if (!kind) { const m = R.modFor(file.name); if (m) return openDetail(m, { file: { name: file.name } }); toast(`StellarReader todavía no abre archivos .${R.ext(file.name) || '?'}`, { sub: file.name, sound: 'unavailable' }); return; }
   const doc = { name: file.name, node: null, kind, real: true, key: `file:${file.name}` };
-  if (kind === 'zip') { try { doc.zip = await openZip(await file.arrayBuffer()); } catch (e) { toast('No se pudo leer el archivo', { sub: `${file.name}: ${docxErr(e)}`, sound: 'error' }); return; } }
+  if (kind === 'epub') { try { doc.book = await R.epub.open(await file.arrayBuffer()); } catch (e) { toast('No se pudo leer el libro', { sub: `${file.name}: ${docxErr(e)}`, sound: 'error' }); return; } }
+  else if (kind === 'zip') { try { doc.zip = await openZip(await file.arrayBuffer()); } catch (e) { toast('No se pudo leer el archivo', { sub: `${file.name}: ${docxErr(e)}`, sound: 'error' }); return; } }
   else if (kind === 'docx') { try { doc.docx = await R.docx.toHtml(await file.arrayBuffer()); } catch (e) { toast('No se pudo leer el documento', { sub: `${file.name}: ${docxErr(e)}`, sound: 'error' }); return; } }
   else if (BIN(kind)) { doc.url = URL.createObjectURL(file); if (kind === 'pdf') doc.pages = pdfPages(await file.arrayBuffer()); } else doc.src = await file.text();
   if (tok !== openTok) { if (doc.url) URL.revokeObjectURL(doc.url); if (doc.docx) doc.docx.urls.forEach(u => URL.revokeObjectURL(u)); return; }
@@ -729,7 +732,8 @@ function openMd(doc, o = {}) {
     if (!left.node || !left.node.real) toast(`“${left.name}” tiene cambios sin guardar`, { sub: 'Lo encuentras en la búsqueda (Ctrl K), en Sin guardar.', sound: false, action: 'Volver', onAction: () => reopenDraft(docKey(left)) });
   }
   if (md.doc && md.doc.url && md.doc !== doc) URL.revokeObjectURL(md.doc.url);
-  if (md.doc && md.doc !== doc && md.doc.docx && !drafts.has(docKey(md.doc))) md.doc.docx.urls.forEach(u => URL.revokeObjectURL(u));
+  if (md.doc && md.doc !== doc && !drafts.has(docKey(md.doc))) [md.doc.docx, md.doc.book].forEach(x => x && x.urls.forEach(u => URL.revokeObjectURL(u)));
+  if (md.doc && md.doc.book) saveBookPos();
   md.doc = doc; md.dirty = !!doc.dirty; md.mode = 'read'; md.table = null;
   if (doc.dirty) drafts.delete(docKey(doc));
   if (view !== 'md') go('md', o.focus || focus ? { instant: true, silent: true } : {});
@@ -768,6 +772,7 @@ function renderDoc(animate) {
   else if (k === 'pdf') renderPdf();
   else if (k === 'docx') renderDocx();
   else if (k === 'zip') renderZip();
+  else if (k === 'epub') renderBook();
   paintToc(); paintStats(); paintInfo();
   if (!fb.hidden && fq.value) requestAnimationFrame(() => runFind(true));
   if (animate) assemble(mdBody, 160, 26, '.pg:first-child .pg-in > *, .pg.cont > *, .pg.wide, .imgv, .pdfv');
@@ -1009,6 +1014,7 @@ async function openInZip(name, zd = md.doc) {
   try { data = await zv.z.read(f.raw); } catch (e) { toast('No se pudo leer', { sub: `${base}: ${docxErr(e)}`, sound: 'error' }); return; }
   const doc = { name: base, node: null, kind, key: `zip:${docKey(zd)}:${name}`, inZip: { doc: zd, path: name }, size: R.bytes(f.full) };
   if (kind === 'docx') { try { doc.docx = await R.docx.toHtml(data.slice().buffer); } catch (e) { toast('No se pudo leer el documento', { sub: docxErr(e), sound: 'error' }); return; } }
+  else if (kind === 'epub') { try { doc.book = await R.epub.open(data.slice().buffer); } catch (e) { toast('No se pudo leer el libro', { sub: docxErr(e), sound: 'error' }); return; } }
   else if (kind === 'zip') { try { doc.zip = await openZip(data.slice().buffer); } catch (e) { toast('No se pudo leer', { sub: docxErr(e), sound: 'error' }); return; } }
   else if (BIN(kind)) { doc.url = URL.createObjectURL(new Blob([data], { type: mimeOf(base) })); if (kind === 'pdf') doc.pages = pdfPages(data.buffer); }
   else doc.src = new TextDecoder().decode(data).replace(/^﻿/, '').replace(/\r\n?/g, '\n');
@@ -1051,6 +1057,29 @@ mdBody.addEventListener('click', e => {
   const dbtn = e.target.closest('[data-zd]'); if (dbtn) { md.doc.zip.cwd = dbtn.dataset.zd; sound('tab_switch'); renderZip(); mdScroll.scrollTop = 0; assemble(mdBody, 0, 18, '.zp-row'); return; }
   const r = e.target.closest('[data-zp]'); if (r) openInZip(r.dataset.zp);
 });
+/* books: one long sheet with a book's type; the place you got to is remembered (per file, on this PC) */
+const bookKey = d => d.node && d.node.real ? d.node.path : d.inZip ? `${docKey(d.inZip.doc)}:${d.inZip.path}` : d.name;
+function saveBookPos() {
+  const d = md.doc; if (!d || !d.book) return;
+  const max = mdScroll.scrollHeight - mdScroll.clientHeight; if (max <= 0) return;
+  const all = R.load('sr.books', {}); all[bookKey(d)] = { p: +(mdScroll.scrollTop / max).toFixed(4), t: Date.now() };
+  const keys = Object.keys(all).sort((a, b) => all[b].t - all[a].t); keys.slice(60).forEach(k => delete all[k]);
+  R.save('sr.books', all);
+}
+let bookT = 0;
+mdScroll.addEventListener('scroll', () => { if (md.doc && md.doc.book) { clearTimeout(bookT); bookT = setTimeout(saveBookPos, 600); } }, { passive: true });
+addEventListener('pagehide', saveBookPos);
+function renderBook() {
+  const d = md.doc, b = d.book;
+  layoutPages(`${b.title || b.author ? `<header class="bk-title">${b.title ? `<h1 class="bk-t">${esc(b.title)}</h1>` : ''}${b.author ? `<p class="bk-a">${esc(b.author)}</p>` : ''}</header>` : ''}${b.html}`, false);
+  mdBody.classList.add('book');
+  md.toc = b.toc; md.words = b.words;
+  const mins = Math.max(1, Math.round(b.words / 230)), time = mins < 60 ? `${mins} min` : `${Math.floor(mins / 60)} h ${mins % 60 ? `${mins % 60} min` : ''}`.trim();
+  md.stats = [[b.words.toLocaleString('es'), 'palabras'], [time, 'de lectura'], [b.chapters, b.chapters === 1 ? 'capítulo' : 'capítulos']];
+  /* back where you left it */
+  const pos = R.load('sr.books', {})[bookKey(d)];
+  if (pos && pos.p > .002) requestAnimationFrame(() => requestAnimationFrame(() => { mdScroll.scrollTop = pos.p * (mdScroll.scrollHeight - mdScroll.clientHeight); if (!d.posToast) { d.posToast = true; toast('Sigues donde lo dejaste', { sub: `${Math.round(pos.p * 100)} % del libro`, sound: false, action: 'Al principio', onAction: () => mdScroll.scrollTo({ top: 0, behavior: 'smooth' }) }); } }));
+}
 /* Word: the document turned into HTML when it opened, laid out on A4 pages (Word documents are always paged) */
 function renderDocx() {
   const x = md.doc.docx;
@@ -1059,7 +1088,7 @@ function renderDocx() {
   const pages = $$('.pg', mdBody).length;
   md.stats = [[x.words.toLocaleString('es'), 'palabras'], [pages, pages === 1 ? 'página' : 'páginas'], [x.toc.length, 'secciones']];
 }
-const docxErr = e => ({ locked: 'Está protegido con contraseña.', not_zip: 'No es un documento .docx válido (quizá es un .doc antiguo con otro nombre).', bad_docx: 'El documento está dañado.', zip64: 'El documento es demasiado grande (ZIP64).', too_big_part: 'Una parte del documento es demasiado grande para abrirla.', zip_method: 'El documento usa una compresión que StellarReader no lee.' })[e && e.message] || errText(e);
+const docxErr = e => ({ bad_epub: 'El libro está dañado o no es un EPUB.', locked: 'Está protegido con contraseña.', not_zip: 'No es un documento .docx válido (quizá es un .doc antiguo con otro nombre).', bad_docx: 'El documento está dañado.', zip64: 'El documento es demasiado grande (ZIP64).', too_big_part: 'Una parte del documento es demasiado grande para abrirla.', zip_method: 'El documento usa una compresión que StellarReader no lee.' })[e && e.message] || errText(e);
 /* PDF: the system's own viewer (WebView2's on Windows) inside the desk; it brings pages, zoom, find, rotate and print */
 function renderPdf() {
   const d = md.doc;
@@ -1120,7 +1149,7 @@ function paintInfo() {
     <div class="fi-stats">${md.stats.map(([v, l]) => `<div><b>${esc(v)}</b><span>${esc(l)}</span></div>`).join('')}<div><b id="fPct">0 %</b><span>${BIN(d.kind) ? 'recorrido' : 'leído'}</span></div></div>
     <i class="bar fi-bar"><span id="fBar"></span></i>
     ${editable ? `<div class="fi-state${md.dirty ? ' dirty' : ''}">${md.dirty ? `${ic('edit')}<span>Cambios sin guardar</span><button class="btn sm pri" data-t="save">Guardar</button>` : `${ic('check')}<span>${d.node ? 'Todo guardado' : 'Sin cambios'}</span>`}</div>` : ''}
-    <div class="fi-keys">${d.kind === 'image' ? '<span><kbd>← →</kbd>Otra imagen</span>' : d.kind === 'docx' ? '<span><kbd>Ctrl F</kbd>Buscar</span>' : d.kind === 'pdf' ? '<span><kbd>Ctrl F</kbd>Buscar en el PDF</span>' : '<span><kbd>Ctrl E</kbd>Editar</span>'}<span><kbd>Ctrl K</kbd>Buscar</span><span><kbd>Ctrl +</kbd>Acercar</span></div>`;
+    <div class="fi-keys">${d.kind === 'image' ? '<span><kbd>← →</kbd>Otra imagen</span>' : d.kind === 'docx' || d.kind === 'epub' ? '<span><kbd>Ctrl F</kbd>Buscar</span>' : d.kind === 'pdf' ? '<span><kbd>Ctrl F</kbd>Buscar en el PDF</span>' : '<span><kbd>Ctrl E</kbd>Editar</span>'}<span><kbd>Ctrl K</kbd>Buscar</span><span><kbd>Ctrl +</kbd>Acercar</span></div>`;
   spy();
 }
 /* the outline follows the reading position; the bar at the top shows how far you are */

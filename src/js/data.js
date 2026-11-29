@@ -46,10 +46,10 @@ R.MODS = [
     blurb: 'Mira dentro sin descomprimir.',
     long: 'Navega por un ZIP como si fuera una carpeta y abre lo que hay dentro con los demás módulos, sin extraer nada. Guarda solo el archivo que quieres o extrae todo en una carpeta nueva. 7z, RAR y TAR llegarán en una próxima versión.',
     feats: ['Navegar sin extraer', 'Abrir lo de dentro con los otros módulos', 'Guardar solo lo que eliges', 'Extraer todo en una carpeta nueva'] },
-  { id: 'book', name: 'Libros', ic: 'book', tone: 'rose', cat: 'docs', size: .7, ver: '1.1.0', soon: true, ext: ['epub'], kind: 'Libro electrónico',
-    blurb: 'Lectura cómoda, con tu tipografía.',
-    long: 'Lee libros EPUB con tipografía cuidada, modo nocturno, marcadores y el progreso guardado.',
-    feats: ['Tipografía y márgenes a tu gusto', 'Marcadores y subrayados', 'Progreso guardado', 'Modo nocturno'] },
+  { id: 'book', name: 'Libros', short: 'EPUB', ic: 'book', tone: 'rose', cat: 'docs', size: .1, ver: '1.6.0', builtin: true, hot: 'Nuevo', ext: ['epub'], kind: 'Libro electrónico',
+    blurb: 'Lectura cómoda, y recuerda por dónde ibas.',
+    long: 'Lee libros EPUB en una hoja continua con tipografía de libro, en Noche, Papel o Sepia, con el índice del libro y su portada. Al volver, sigues donde lo dejaste. Marcadores y subrayados llegarán en una próxima versión.',
+    feats: ['Tipografía de libro, en Noche, Papel o Sepia', 'El índice del libro', 'Sigue donde lo dejaste', 'Buscar en el libro (Ctrl F)'] },
   { id: 'mail', name: 'Correos', ic: 'mail', tone: 'ice', cat: 'docs', size: .5, ver: '1.1.0', soon: true, ext: ['eml', 'msg'], kind: 'Correo',
     blurb: 'Abre ese .msg que nadie puede abrir.',
     long: 'Abre correos guardados de Outlook (.msg) y de cualquier programa (.eml), con sus adjuntos.',
@@ -103,8 +103,8 @@ R.HERO = [
   { mod: 'img', eyebrow: 'Incluido', title: 'Tus fotos, al instante', sub: 'PNG, JPG, WebP, AVIF y SVG. Pasa de una a otra con las flechas.', shot: 'photo' },
 ];
 R.SHELVES = [
-  { t: 'Incluidos', p: 'Vienen con StellarReader, listos para abrir', ids: ['md', 'pdf', 'doc', 'code', 'json', 'sheet', 'img', 'zip'] },
-  { t: 'Muy pronto', p: 'Los siguientes módulos en llegar', ids: ['book', 'mail', 'sqlite', 'log', '3d', 'font'] },
+  { t: 'Incluidos', p: 'Vienen con StellarReader, listos para abrir', ids: ['md', 'pdf', 'doc', 'book', 'code', 'json', 'sheet', 'img', 'zip'] },
+  { t: 'Muy pronto', p: 'Los siguientes módulos en llegar', ids: ['mail', 'sqlite', 'log', '3d', 'font'] },
   { t: 'Imágenes y medios', p: 'Mira antes de abrir otro programa', ids: ['img', '3d', 'font', 'book', 'mail'] },
 ];
 R.TOP = ['md', 'code', 'json', 'sheet', 'img', 'pdf', 'doc', 'zip', 'mail'];
@@ -119,6 +119,7 @@ R.kindFor = name => {
   if (m.id === 'pdf') return 'pdf';
   if (m.id === 'doc') return e === 'docx' ? 'docx' : null;
   if (m.id === 'zip') return e === 'zip' ? 'zip' : null;
+  if (m.id === 'book') return 'epub';
   if (m.id === 'sheet') return ['csv', 'tsv'].includes(e) ? 'table' : null;
   if (m.id === 'json') return e === 'json' || e === 'jsonc' ? 'json' : 'code';
   return 'code';
@@ -154,7 +155,7 @@ R.TREE = d('Este equipo', [
     f('Contrato de alquiler.docx', '96 KB', 'lun'), f('Presupuesto 2027.xlsx', '180 KB', 'ayer'), f('ventas-noviembre.csv', '740 KB', 'ayer'),
     f('config.json', '3 KB', 'hoy'), f('fotos-viaje.zip', '212 MB', 'sáb'),
   ], 'docs'),
-  d('Descargas', [f('Manual de usuario.pdf', '8,4 MB', 'hoy'), f('El principito.epub', '1,1 MB', 'dom'), f('Factura 0042.msg', '220 KB', 'vie'),
+  d('Descargas', [f('Manual de usuario.pdf', '8,4 MB', 'hoy'), f('Cuentos del faro.epub', '1,1 MB', 'dom'), f('Factura 0042.msg', '220 KB', 'vie'),
     f('Inter-Variable.ttf', '804 KB', 'jue'), f('servidor.log', '1,6 GB', 'hoy'), f('inventario.sqlite', '18 MB', 'mié'),
     f('engranaje.stl', '3,9 MB', 'mié'), f('datos-abiertos.csv', '96 MB', 'mar')], 'down'),
   d('Imágenes', [f('Atardecer en la playa.jpg', '4,2 MB', 'sáb'), f('Nebulosa.png', '7,9 MB', 'vie'), f('Montañas.heic', '2,6 MB', 'vie'),
@@ -171,7 +172,7 @@ R.pathOf = n => { const p = []; for (let x = n; x; x = x.parent) p.unshift(x); r
 
 /* recent files: [name, when] */
 R.RECENT = [['Bienvenida.md', 'hace 5 min'], ['Informe trimestral.pdf', 'hace 1 h'], ['README.md', 'hace 1 h'],
-  ['Notas de reunión.md', 'hoy, 09:12'], ['Presupuesto 2027.xlsx', 'ayer'], ['main.rs', 'ayer'], ['El principito.epub', 'dom']];
+  ['Notas de reunión.md', 'hoy, 09:12'], ['Presupuesto 2027.xlsx', 'ayer'], ['main.rs', 'ayer'], ['Cuentos del faro.epub', 'dom']];
 
 /* ---------- sample documents ---------- */
 const T = '```';
@@ -180,7 +181,7 @@ R.DOCS = {
 
 Un lector y editor **muy ligero** para tus archivos. Todo empieza en modo lectura; cuando quieras cambiar algo, pulsa **Editar** o \`Ctrl E\`, y guarda con \`Ctrl S\`.
 
-> Cada formato es un módulo. Ocho vienen incluidos y el resto está en camino. Todo funciona sin conexión.
+> Cada formato es un módulo. Nueve vienen incluidos y el resto está en camino. Todo funciona sin conexión.
 
 ## Cómo funciona
 
@@ -200,7 +201,8 @@ Un lector y editor **muy ligero** para tus archivos. Todo empieza en modo lectur
 | PDF | .pdf | Incluido, para leer |
 | Word | .docx | Incluido, para leer |
 | Comprimidos | .zip | Incluido: mira dentro y extrae |
-| Libros, correos, bases de datos | .epub, .msg, .sqlite | Pronto |
+| Libros | .epub | Incluido: recuerda por dónde ibas |
+| Correos, bases de datos | .msg, .sqlite | Pronto |
 
 ## Código con colores
 
