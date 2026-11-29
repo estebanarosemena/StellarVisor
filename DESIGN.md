@@ -26,11 +26,25 @@ is StellarHub's `base.css`, unchanged; `src/css/reader.css` adds StellarReader's
 ## The desk and the sheet
 - A document is a sheet on a desk: 860 px wide (A4, a little larger), text at 16 px / 1.75.
 - Markdown is one endless sheet; *A4 pages* deals the blocks into pages of A4 proportion (a heading never stays alone
-  at a page's foot), numbered "1 de 3". Word documents will open as pages.
+  at a page's foot), numbered "1 de 3". Word documents always open as pages; a list or table longer than a page
+  goes on on the next one.
 - Three sheet colours, set as tokens on the sheet itself so code, tables and quotes follow: Night (the app's glass),
   Paper (StellarHub's Star chart day tokens), Sepia.
 - The tools float above the sheet in a pill: read / edit, zoom, the sheet's colour, endless / pages, the outline,
   save (a dot when there are changes), export. The sheet is scaled to fit a narrow window, on top of the zoom.
+
+## The viewers
+Every kind of file is drawn on the same desk, under the same floating tools, with the facts of the file in the
+header line and, in focus mode, in the info panel. Each keeps the sheet's language:
+- **Sheet kinds** (Markdown, Word, books, e-mails, code, JSON, tables, SQLite, logs, fonts): a sheet in Night, Paper
+  or Sepia; zoom and colour in the tools. Books use a serif and indented paragraphs; e-mails are a letter with its
+  header block and attachment chips; fonts show the font itself (its name, your text, sizes, characters).
+- **Desk kinds** (PDF, 3D models): a rounded panel that fills the desk under the tools; they bring their own controls
+  (the system's PDF bar; drag, wheel and double click for a model), so the tools only add what the app adds.
+- **Folder kinds** (archives): a list on a sheet, breadcrumbs above, one row per file, a save button on hover; what is
+  opened from inside gets a button back to its archive (or e-mail).
+- Editing is the sheet itself: a textarea for text kinds, the sheet as a rich editor for Word, with a format bar that
+  replaces the sheet colours while editing.
 
 ## Focus mode
 - Nothing but the document: the sheet in the middle, the outline outside it on the left, the document's facts on the
