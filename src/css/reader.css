@@ -750,11 +750,11 @@ body.focus .imgv.fit img{max-height:calc(100vh - 150px)}
 #fdrag{display:none;position:fixed;z-index:44;top:0;left:0;right:0;height:14px}
 body.focus #fdrag{display:block}
 /* the outline is for documents with sections (Markdown, JSON); the rest show their facts in the bar */
-.md-doc:is([data-kind=code],[data-kind=table],[data-kind=image],[data-kind=pdf],[data-kind=zip],[data-kind=font],[data-kind=mail],[data-kind=model]) .md-main{grid-template-columns:minmax(0,1fr) 0px}
-.md-doc:is([data-kind=code],[data-kind=table],[data-kind=image],[data-kind=pdf],[data-kind=zip],[data-kind=font],[data-kind=mail],[data-kind=model]) .md-out{border-left-color:transparent}
+.md-doc:is([data-kind=code],[data-kind=table],[data-kind=image],[data-kind=pdf],[data-kind=zip],[data-kind=font],[data-kind=mail],[data-kind=model],[data-kind=db]) .md-main{grid-template-columns:minmax(0,1fr) 0px}
+.md-doc:is([data-kind=code],[data-kind=table],[data-kind=image],[data-kind=pdf],[data-kind=zip],[data-kind=font],[data-kind=mail],[data-kind=model],[data-kind=db]) .md-out{border-left-color:transparent}
 .md-meta{font-size:var(--fs-cap);color:var(--faint);white-space:nowrap;margin-right:6px}
 .md-doc:is([data-kind=md],[data-kind=json],[data-kind=docx],[data-kind=epub]).out-on .md-meta{display:none}
-body.focus .md-doc:is([data-kind=code],[data-kind=table],[data-kind=image],[data-kind=pdf],[data-kind=zip],[data-kind=font],[data-kind=mail],[data-kind=model]) .md-out{display:none}
+body.focus .md-doc:is([data-kind=code],[data-kind=table],[data-kind=image],[data-kind=pdf],[data-kind=zip],[data-kind=font],[data-kind=mail],[data-kind=model],[data-kind=db]) .md-out{display:none}
 /* narrow windows: the sheet follows the width (A4's at most) instead of shrinking; wide sheets scroll sideways */
 .pg{max-width:var(--avail,none)}
 .pg.wide{max-width:none}
@@ -972,3 +972,15 @@ body.focus .md-doc[data-kind=pdf] .desk{padding-bottom:16px}
 .mdl.grab{cursor:grabbing}
 .mdl-hint{position:absolute;left:0;right:0;bottom:12px;margin:0;text-align:center;font-size:12.5px;color:var(--faint);pointer-events:none}
 .md-doc[data-kind=model] .desk{padding-bottom:24px}
+
+/* SQLite: the tables as tabs over the table */
+.db-bar{display:flex;flex-wrap:wrap;gap:6px;align-items:center;justify-content:center;max-width:min(var(--avail,960px),1100px);margin:0 auto 14px}
+.db-t{display:flex;align-items:center;gap:7px;height:32px;padding:0 12px;border-radius:var(--r-pill);border:1px solid var(--line);background:var(--raise);font:500 13px var(--text);color:var(--mute);transition:background-color calc(150ms*var(--f)),color calc(150ms*var(--f)),border-color calc(150ms*var(--f))}
+.db-t svg{width:15px;height:15px}
+.db-t:hover{color:var(--ink);background:var(--raise2)}
+.db-t.on{color:var(--ink);border-color:color-mix(in oklab,var(--accent) 55%,transparent);background:color-mix(in oklab,var(--accent) 14%,transparent)}
+.db-more{font-size:12.5px;color:var(--faint);margin-left:6px}
+.db-sql{max-width:min(var(--avail,960px),1100px);margin:16px auto 0;font-size:13px;color:var(--mute)}
+.db-sql summary{cursor:pointer;padding:6px 2px}
+.db-sql pre{margin:8px 0 0;padding:14px 16px;border-radius:var(--r-m);border:1px solid var(--line);background:color-mix(in oklab,var(--void) 66%,var(--deep));overflow:auto;white-space:pre-wrap}
+.db-sql code{font:400 12.5px 'Cascadia Mono',Consolas,monospace;color:var(--ink)}

@@ -58,10 +58,10 @@ R.MODS = [
     blurb: 'Archivos de varios GB, filtrados al vuelo.',
     long: 'Abre registros enormes sin cargarlos enteros, filtra por texto o nivel y sigue en vivo lo que se va escribiendo.',
     feats: ['Archivos de varios GB', 'Filtros por texto y nivel', 'Seguir en vivo', 'Colores por nivel'] },
-  { id: 'sqlite', name: 'SQLite', ic: 'db', tone: 'amber', cat: 'data', size: .9, ver: '1.1.0', soon: true, ext: ['db', 'sqlite', 'sqlite3'], kind: 'Base de datos',
-    blurb: 'Tablas y consultas, sin nada más.',
-    long: 'Abre bases de datos SQLite, recorre sus tablas y ejecuta consultas.',
-    feats: ['Ver tablas y esquemas', 'Consultas SQL', 'Exportar a CSV', 'Solo lectura por defecto'] },
+  { id: 'sqlite', name: 'Bases de datos', short: 'SQLite', ic: 'db', tone: 'steel', cat: 'data', size: .1, ver: '1.10.0', builtin: true, hot: 'Nuevo', ext: ['sqlite', 'sqlite3', 'db', 'db3'], kind: 'Base de datos',
+    blurb: 'Mira lo que hay en una base SQLite.',
+    long: 'Abre bases de datos SQLite sin instalar nada: sus tablas, sus filas (las primeras 5000, ordenables por cualquier columna) y cómo está hecha cada tabla. Solo lectura: no se ejecuta nada ni se cambia el archivo. Las consultas SQL llegarán en una próxima versión.',
+    feats: ['Todas sus tablas', 'Filas ordenables por columna', 'Cómo está hecha cada tabla', 'Solo lectura, sin instalar nada'] },
   { id: '3d', name: 'Modelos 3D', short: '3D', ic: 'cube', tone: 'ice', cat: 'media', size: .1, ver: '1.9.0', builtin: true, hot: 'Nuevo', ext: ['stl', 'obj', 'glb', 'gltf'], later: 'glTF', kind: 'Modelo 3D',
     blurb: 'Gira y mide modelos para imprimir.',
     long: 'Mira modelos STL y OBJ, gíralos con el ratón, acércate, míralos en alambre, conoce sus medidas y cuántos triángulos tienen, y guarda una imagen. glTF llegará en una próxima versión.',
@@ -85,7 +85,7 @@ const SHOTS = {
   book: [['Lectura cómoda', 'book'], ['En Noche, Papel o Sepia', 'bookNight']],
   mail: [['Correos .eml', 'mail'], ['Con sus adjuntos', 'mailAtt']],
   log: [['Archivos gigantes', 'log'], ['Filtra por nivel', 'logFilter'], ['Sigue en vivo', 'logLive']],
-  sqlite: [['Tus tablas', 'table'], ['Consultas SQL', 'sql'], ['El esquema', 'tree']],
+  sqlite: [['Tus tablas', 'table'], ['Cómo está hecha', 'sql']],
   '3d': [['Gira y acerca', 'model'], ['Modo alambre', 'modelWire'], ['Sus medidas', 'modelMeasure']],
   font: [['Sus caracteres', 'font'], ['Tu propio texto', 'fontText'], ['Los pesos de una variable', 'fontWeights']],
 };
@@ -106,8 +106,8 @@ R.HERO = [
   { mod: 'img', eyebrow: 'Incluido', title: 'Tus fotos, al instante', sub: 'PNG, JPG, WebP, AVIF y SVG. Pasa de una a otra con las flechas.', shot: 'photo' },
 ];
 R.SHELVES = [
-  { t: 'Incluidos', p: 'Vienen con StellarReader, listos para abrir', ids: ['md', 'pdf', 'doc', 'book', 'mail', 'code', 'json', 'sheet', 'img', 'zip', 'font', '3d'] },
-  { t: 'Muy pronto', p: 'Los siguientes módulos en llegar', ids: ['sqlite', 'log'] },
+  { t: 'Incluidos', p: 'Vienen con StellarReader, listos para abrir', ids: ['md', 'pdf', 'doc', 'book', 'mail', 'code', 'json', 'sheet', 'sqlite', 'img', 'zip', 'font', '3d'] },
+  { t: 'Muy pronto', p: 'Los siguientes módulos en llegar', ids: ['log'] },
   { t: 'Imágenes y medios', p: 'Mira antes de abrir otro programa', ids: ['img', '3d', 'font', 'book', 'mail'] },
 ];
 R.TOP = ['md', 'code', 'json', 'sheet', 'img', 'pdf', 'doc', 'zip', 'mail'];
@@ -126,6 +126,7 @@ R.kindFor = name => {
   if (m.id === 'font') return 'font';
   if (m.id === 'mail') return e === 'eml' ? 'mail' : null;
   if (m.id === '3d') return e === 'stl' || e === 'obj' ? 'model' : null;
+  if (m.id === 'sqlite') return 'db';
   if (m.id === 'sheet') return ['csv', 'tsv'].includes(e) ? 'table' : null;
   if (m.id === 'json') return e === 'json' || e === 'jsonc' ? 'json' : 'code';
   return 'code';
@@ -187,7 +188,7 @@ R.DOCS = {
 
 Un lector y editor **muy ligero** para tus archivos. Todo empieza en modo lectura; cuando quieras cambiar algo, pulsa **Editar** o \`Ctrl E\`, y guarda con \`Ctrl S\`.
 
-> Cada formato es un módulo. Doce vienen incluidos y el resto está en camino. Todo funciona sin conexión.
+> Cada formato es un módulo. Trece vienen incluidos y el resto está en camino. Todo funciona sin conexión.
 
 ## Cómo funciona
 
@@ -211,7 +212,8 @@ Un lector y editor **muy ligero** para tus archivos. Todo empieza en modo lectur
 | Fuentes | .ttf, .otf, .woff2 | Incluido: con tu texto |
 | Correos | .eml | Incluido: con sus adjuntos |
 | Modelos 3D | .stl, .obj | Incluido: gíralos y mídelos |
-| Bases de datos | .sqlite | Pronto |
+| Bases de datos | .sqlite, .db | Incluido: solo lectura |
+| Registros enormes | .log | Pronto |
 
 ## Código con colores
 

@@ -3,6 +3,13 @@
 All notable changes to StellarReader. Versions follow [Semantic Versioning](https://semver.org): small fixes are
 patches (1.0.x), new things and medium changes are minor versions (1.x.0).
 
+## [1.10.0] - 2026-11-29
+
+### New
+- **SQLite databases** (`.sqlite`, `.db`) are a built-in module, read only: every table as a tab, its first 5000 rows
+  as a table you can sort by any column, and how each table is made. StellarReader reads the file's own pages (long
+  values on overflow pages too); no SQL runs and the file is never changed. Queries come later.
+
 ## [1.9.0] - 2026-11-29
 
 ### New

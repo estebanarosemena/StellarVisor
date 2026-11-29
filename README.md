@@ -68,6 +68,7 @@ moment.
 | **E-mails** | `.eml` | The message without trackers, and its attachments opened or saved |
 | **3D models** | `.stl` `.obj` | Turn it, come closer, see its wire, its size, and save a picture |
 | **Fonts** | `.ttf` `.otf` `.woff` `.woff2` | Your text at several sizes, the characters, the weights and what the font says about itself |
+| **SQLite** | `.sqlite` `.db` | Its tables and rows, sortable, read only |
 | **Archives** | `.zip` | Walk through it like a folder, open what is inside, save one file or extract everything |
 | **Images** | `.png` `.jpg` `.webp` `.gif` `.svg` `.avif` `.bmp` | Fit, zoom, the next and previous picture in the folder |
 
@@ -159,7 +160,8 @@ The design rules are in [DESIGN.md](DESIGN.md) and the product's in [PRODUCT.md]
 - [x] Fonts: preview
 - [x] E-mails: `.eml`
 - [x] 3D models: `.stl`, `.obj`
-- [ ] Archives: 7z, RAR, TAR; Outlook `.msg`, SQLite, glTF; installing fonts
+- [x] SQLite: read
+- [ ] Archives: 7z, RAR, TAR; Outlook `.msg`, SQL queries, glTF; installing fonts
 - [ ] Conversion between formats (Markdown to PDF and HTML)
 - [ ] macOS build, the eight languages of StellarHub
 
