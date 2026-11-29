@@ -7,14 +7,22 @@
 ; LICENSE and the file-type icons to the user's own programs folder (%LOCALAPPDATA%\Programs, no administrator rights,
 ; no Windows prompt) or, if the user picks "for all users", to Program Files; adds a Start menu shortcut, downloads and
 ; installs the WebView2 runtime from Microsoft only if Windows lacks it, applies the choices made on the options page
-; (desktop shortcut, opening files with StellarVisor, opening it at the end) and registers a normal uninstaller.
+; (desktop shortcut, which kinds of files open with StellarVisor, opening it at the end) and registers a normal
+; uninstaller.
 ;
-; File types ("Open these files with StellarVisor"), under HKCU\Software\Classes, or HKLM\Software\Classes for an
-; all-users install: one ProgID per kind (StellarVisor.Markdown, ...) with its icon from {app}\icons; every extension
-; lists it under OpenWithProgids, so StellarVisor shows in "Open with". The kinds of src-tauri/tauri.conf.json also
-; become the extension's default, but only where nothing else is: an existing default is never overwritten. Word, PDF,
-; ZIP, fonts and images are only added to "Open with", so they keep their usual apps. Uninstalling (or installing again
-; with the option off) removes all of it; Explorer is told each time (ChangesAssociations).
+; The registry, under HKCU (per-user install) or HKLM (all users, 64-bit view); HKA in [Registry] is that root:
+; - always, whatever is ticked: StellarVisor as an application. Software\Classes\Applications\stellarvisor.exe
+;   (FriendlyAppName, DefaultIcon, shell\open\command, SupportedTypes = every extension below), so Windows offers it
+;   under "Open with" > "Choose another app" for all of them; and RegisteredApplications\StellarVisor ->
+;   Software\StellarVisor\Capabilities (name, description, icon, FileAssociations), so it is listed in Settings > Apps >
+;   Default apps.
+; - per kind, only if ticked on the options page (a list of the kinds, each with its icon; a first install ticks PDF,
+;   Word documents and Markdown, an upgrade keeps the previous choice): its ProgID StellarVisor.<Kind> (name in the
+;   wizard's language, icon from {app}\icons, open command), listed in each extension's OpenWithProgids and in
+;   Capabilities\FileAssociations; it also becomes the extension's default, but only where there is none yet (no
+;   default in HKCR and no UserChoice): an app the user or Windows already set is never replaced. An unticked kind gets
+;   nothing, and what an earlier install wrote for it is removed.
+; Uninstalling removes all of it; Explorer is told each time (ChangesAssociations).
 ;
 ; /ALLUSERS and /CURRENTUSER choose the mode from the command line (silent installs default to the current user); an
 ; existing all-users install is upgraded in place whichever is given (UsePreviousPrivileges).
@@ -22,7 +30,10 @@
 ; Russian); /LANG=spanish (english, portuguese, italian, french, chinesesimplified, japanese, russian) forces one.
 ; Silent installs keep the previous choices, or use the defaults on a first install (StellarVisor is not opened at the
 ; end). They can also set the options:
-;   /OPTIONS=desktop,files,run   (the ones listed are turned on, the rest off)
+;   /OPTIONS=desktop,run   (the ones listed are turned on, the rest off)
+;   /FILES=pdf,docx,md     (the kinds that open with StellarVisor, the rest get nothing; /FILES=all and /FILES=none
+;                          work too. Without /FILES: the previous choice, or pdf,docx,md on a first install.)
+;   The kinds: pdf docx md txt epub eml (documents), csv json yaml toml xml log sqlite (data), images fonts 3d zip.
 
 #ifndef AppVersion
   #error Pass the version: ISCC /DAppVersion=x.y.z /DAppExeSrc=<path of stellarvisor.exe> StellarVisor.iss
@@ -173,7 +184,7 @@ english.OptionsTitle=Choose your options
 english.OptionsDesc=A few choices before StellarVisor is installed.
 english.OptDesktop=Add a shortcut to the desktop
 english.OptFiles=Open these files with StellarVisor
-english.OptFilesHint=Markdown, text, JSON, YAML, CSV, logs, books, emails, SQLite and 3D models open with it when no other app does, and it is offered under "Open with" for them and for PDF, Word, ZIP, fonts and images. Apps you already chose stay as they are.
+english.OptFilesHint=A ticked kind opens with StellarVisor when no other app is set for it yet; apps you already chose stay as they are. StellarVisor is offered under "Open with" for every kind.
 english.OptRun=Open StellarVisor when the installation finishes
 english.RunWebView=Installing the Microsoft Edge WebView2 Runtime...
 english.UninstRemoveData=Also remove your StellarVisor settings?%n%nChoose No to keep them for a future installation.
@@ -193,6 +204,27 @@ english.TypePdf=PDF document
 english.TypeZip=ZIP archive
 english.TypeFont=Font
 english.TypeImage=Image
+english.TypeXml=XML document
+english.GroupDocs=Documents
+english.GroupData=Data
+english.GroupMore=Media and more
+english.KindPdf=PDF
+english.KindWord=Word documents
+english.KindMarkdown=Markdown
+english.KindText=Plain text
+english.KindBook=E-books
+english.KindMail=Emails
+english.KindTable=Tables (CSV)
+english.KindJson=JSON
+english.KindYaml=YAML
+english.KindToml=TOML
+english.KindXml=XML
+english.KindLog=Logs
+english.KindDatabase=SQLite databases
+english.KindImage=Images
+english.KindFont=Fonts
+english.KindModel=3D models
+english.KindZip=ZIP archives
 
 spanish.AppTagline=Un lector y editor muy ligero para tus archivos
 spanish.InfoInstalls=Instala StellarVisor. Si Windows aún no tiene Microsoft Edge WebView2 Runtime, también lo descarga de Microsoft y lo instala.
@@ -203,7 +235,7 @@ spanish.OptionsTitle=Elige tus opciones
 spanish.OptionsDesc=Unas pocas decisiones antes de instalar StellarVisor.
 spanish.OptDesktop=Crear un acceso directo en el escritorio
 spanish.OptFiles=Abrir estos archivos con StellarVisor
-spanish.OptFilesHint=Markdown, texto, JSON, YAML, CSV, registros, libros, correos, SQLite y modelos 3D se abren con él cuando ninguna otra aplicación lo hace, y aparece en «Abrir con» para ellos y para PDF, Word, ZIP, fuentes e imágenes. Las aplicaciones que ya elegiste no cambian.
+spanish.OptFilesHint=Un tipo marcado se abre con StellarVisor cuando aún no tiene otra aplicación asignada; las aplicaciones que ya elegiste no cambian. StellarVisor aparece en «Abrir con» para todos los tipos.
 spanish.OptRun=Abrir StellarVisor al terminar la instalación
 spanish.RunWebView=Instalando Microsoft Edge WebView2 Runtime...
 spanish.UninstRemoveData=¿Eliminar también tu configuración de StellarVisor?%n%nElige No para conservarla para una futura instalación.
@@ -223,6 +255,27 @@ spanish.TypePdf=Documento PDF
 spanish.TypeZip=Archivo ZIP
 spanish.TypeFont=Fuente
 spanish.TypeImage=Imagen
+spanish.TypeXml=Documento XML
+spanish.GroupDocs=Documentos
+spanish.GroupData=Datos
+spanish.GroupMore=Multimedia y más
+spanish.KindPdf=PDF
+spanish.KindWord=Documentos de Word
+spanish.KindMarkdown=Markdown
+spanish.KindText=Texto sin formato
+spanish.KindBook=Libros electrónicos
+spanish.KindMail=Correos
+spanish.KindTable=Tablas (CSV)
+spanish.KindJson=JSON
+spanish.KindYaml=YAML
+spanish.KindToml=TOML
+spanish.KindXml=XML
+spanish.KindLog=Registros
+spanish.KindDatabase=Bases de datos SQLite
+spanish.KindImage=Imágenes
+spanish.KindFont=Fuentes
+spanish.KindModel=Modelos 3D
+spanish.KindZip=Archivos ZIP
 
 portuguese.AppTagline=Um leitor e editor muito leve para os seus arquivos
 portuguese.InfoInstalls=Instala o StellarVisor. Se o Windows ainda não tiver o Microsoft Edge WebView2 Runtime, ele também é baixado da Microsoft e instalado.
@@ -233,7 +286,7 @@ portuguese.OptionsTitle=Escolha suas opções
 portuguese.OptionsDesc=Algumas escolhas antes de instalar o StellarVisor.
 portuguese.OptDesktop=Criar um atalho na área de trabalho
 portuguese.OptFiles=Abrir estes arquivos com o StellarVisor
-portuguese.OptFilesHint=Markdown, texto, JSON, YAML, CSV, logs, livros, e-mails, SQLite e modelos 3D abrem com ele quando nenhum outro aplicativo os abre, e ele aparece em "Abrir com" para esses e para PDF, Word, ZIP, fontes e imagens. Os aplicativos que você já escolheu continuam iguais.
+portuguese.OptFilesHint=Um tipo marcado abre com o StellarVisor quando ainda não há outro aplicativo definido para ele; os aplicativos que você já escolheu continuam iguais. O StellarVisor aparece em "Abrir com" para todos os tipos.
 portuguese.OptRun=Abrir o StellarVisor quando a instalação terminar
 portuguese.RunWebView=Instalando o Microsoft Edge WebView2 Runtime...
 portuguese.UninstRemoveData=Remover também as suas configurações do StellarVisor?%n%nEscolha Não para mantê-las para uma instalação futura.
@@ -253,6 +306,27 @@ portuguese.TypePdf=Documento PDF
 portuguese.TypeZip=Arquivo ZIP
 portuguese.TypeFont=Fonte
 portuguese.TypeImage=Imagem
+portuguese.TypeXml=Documento XML
+portuguese.GroupDocs=Documentos
+portuguese.GroupData=Dados
+portuguese.GroupMore=Mídia e mais
+portuguese.KindPdf=PDF
+portuguese.KindWord=Documentos do Word
+portuguese.KindMarkdown=Markdown
+portuguese.KindText=Texto simples
+portuguese.KindBook=Livros digitais
+portuguese.KindMail=E-mails
+portuguese.KindTable=Tabelas (CSV)
+portuguese.KindJson=JSON
+portuguese.KindYaml=YAML
+portuguese.KindToml=TOML
+portuguese.KindXml=XML
+portuguese.KindLog=Logs
+portuguese.KindDatabase=Bancos de dados SQLite
+portuguese.KindImage=Imagens
+portuguese.KindFont=Fontes
+portuguese.KindModel=Modelos 3D
+portuguese.KindZip=Arquivos ZIP
 
 italian.AppTagline=Un lettore ed editor leggerissimo per i tuoi file
 italian.InfoInstalls=Installa StellarVisor. Se Windows non ha ancora Microsoft Edge WebView2 Runtime, viene scaricato da Microsoft e installato.
@@ -263,7 +337,7 @@ italian.OptionsTitle=Scegli le tue opzioni
 italian.OptionsDesc=Qualche scelta prima di installare StellarVisor.
 italian.OptDesktop=Crea un collegamento sul desktop
 italian.OptFiles=Apri questi file con StellarVisor
-italian.OptFilesHint=Markdown, testo, JSON, YAML, CSV, log, libri, email, SQLite e modelli 3D si aprono con StellarVisor quando nessun'altra app lo fa, e compare in "Apri con" per questi e per PDF, Word, ZIP, font e immagini. Le app che hai già scelto restano come sono.
+italian.OptFilesHint=Un tipo selezionato si apre con StellarVisor quando non ha ancora un'altra app; le app che hai già scelto restano come sono. StellarVisor compare in "Apri con" per tutti i tipi.
 italian.OptRun=Apri StellarVisor al termine dell'installazione
 italian.RunWebView=Installazione di Microsoft Edge WebView2 Runtime...
 italian.UninstRemoveData=Vuoi rimuovere anche le impostazioni di StellarVisor?%n%nScegli No per conservarle per una futura installazione.
@@ -283,6 +357,27 @@ italian.TypePdf=Documento PDF
 italian.TypeZip=Archivio ZIP
 italian.TypeFont=Font
 italian.TypeImage=Immagine
+italian.TypeXml=Documento XML
+italian.GroupDocs=Documenti
+italian.GroupData=Dati
+italian.GroupMore=Media e altro
+italian.KindPdf=PDF
+italian.KindWord=Documenti di Word
+italian.KindMarkdown=Markdown
+italian.KindText=Testo semplice
+italian.KindBook=Libri elettronici
+italian.KindMail=Email
+italian.KindTable=Tabelle (CSV)
+italian.KindJson=JSON
+italian.KindYaml=YAML
+italian.KindToml=TOML
+italian.KindXml=XML
+italian.KindLog=Log
+italian.KindDatabase=Database SQLite
+italian.KindImage=Immagini
+italian.KindFont=Font
+italian.KindModel=Modelli 3D
+italian.KindZip=Archivi ZIP
 
 french.AppTagline=Un lecteur et éditeur très léger pour vos fichiers
 french.InfoInstalls=Installe StellarVisor. Si Windows n'a pas encore Microsoft Edge WebView2 Runtime, il est aussi téléchargé depuis Microsoft et installé.
@@ -293,7 +388,7 @@ french.OptionsTitle=Choisissez vos options
 french.OptionsDesc=Quelques choix avant d'installer StellarVisor.
 french.OptDesktop=Créer un raccourci sur le bureau
 french.OptFiles=Ouvrir ces fichiers avec StellarVisor
-french.OptFilesHint=Markdown, texte, JSON, YAML, CSV, journaux, livres, e-mails, SQLite et modèles 3D s'ouvrent avec StellarVisor quand aucune autre application ne le fait, et il est proposé dans « Ouvrir avec » pour ceux-ci et pour PDF, Word, ZIP, polices et images. Les applications que vous avez déjà choisies ne changent pas.
+french.OptFilesHint=Un type coché s'ouvre avec StellarVisor quand aucune autre application ne lui est encore attribuée ; les applications que vous avez déjà choisies ne changent pas. StellarVisor est proposé dans « Ouvrir avec » pour tous les types.
 french.OptRun=Ouvrir StellarVisor à la fin de l'installation
 french.RunWebView=Installation de Microsoft Edge WebView2 Runtime...
 french.UninstRemoveData=Supprimer également vos paramètres StellarVisor ?%n%nChoisissez Non pour les conserver en vue d'une future installation.
@@ -313,6 +408,27 @@ french.TypePdf=Document PDF
 french.TypeZip=Archive ZIP
 french.TypeFont=Police
 french.TypeImage=Image
+french.TypeXml=Document XML
+french.GroupDocs=Documents
+french.GroupData=Données
+french.GroupMore=Médias et plus
+french.KindPdf=PDF
+french.KindWord=Documents Word
+french.KindMarkdown=Markdown
+french.KindText=Texte brut
+french.KindBook=Livres numériques
+french.KindMail=E-mails
+french.KindTable=Tableaux (CSV)
+french.KindJson=JSON
+french.KindYaml=YAML
+french.KindToml=TOML
+french.KindXml=XML
+french.KindLog=Journaux
+french.KindDatabase=Bases SQLite
+french.KindImage=Images
+french.KindFont=Polices
+french.KindModel=Modèles 3D
+french.KindZip=Archives ZIP
 
 chinesesimplified.AppTagline=一款非常轻巧的文件阅读器和编辑器
 chinesesimplified.InfoInstalls=安装 StellarVisor。如果 Windows 尚未安装 Microsoft Edge WebView2 Runtime，也会从 Microsoft 下载并安装。
@@ -323,7 +439,7 @@ chinesesimplified.OptionsTitle=选择您的选项
 chinesesimplified.OptionsDesc=安装 StellarVisor 之前的几个选择。
 chinesesimplified.OptDesktop=创建桌面快捷方式
 chinesesimplified.OptFiles=使用 StellarVisor 打开这些文件
-chinesesimplified.OptFilesHint=没有其他应用打开的 Markdown、文本、JSON、YAML、CSV、日志、电子书、邮件、SQLite 和 3D 模型将由它打开；它还会出现在这些文件以及 PDF、Word、ZIP、字体和图片的“打开方式”中。您已选择的应用保持不变。
+chinesesimplified.OptFilesHint=勾选的类型在尚未设置其他应用时用 StellarVisor 打开；您已选择的应用保持不变。所有类型的“打开方式”中都会提供 StellarVisor。
 chinesesimplified.OptRun=安装完成后打开 StellarVisor
 chinesesimplified.RunWebView=正在安装 Microsoft Edge WebView2 Runtime...
 chinesesimplified.UninstRemoveData=是否同时删除 StellarVisor 的设置？%n%n选择“否”可将其保留，供以后安装时使用。
@@ -343,6 +459,27 @@ chinesesimplified.TypePdf=PDF 文档
 chinesesimplified.TypeZip=ZIP 压缩文件
 chinesesimplified.TypeFont=字体
 chinesesimplified.TypeImage=图片
+chinesesimplified.TypeXml=XML 文档
+chinesesimplified.GroupDocs=文档
+chinesesimplified.GroupData=数据
+chinesesimplified.GroupMore=媒体及其他
+chinesesimplified.KindPdf=PDF
+chinesesimplified.KindWord=Word 文档
+chinesesimplified.KindMarkdown=Markdown
+chinesesimplified.KindText=纯文本
+chinesesimplified.KindBook=电子书
+chinesesimplified.KindMail=电子邮件
+chinesesimplified.KindTable=表格 (CSV)
+chinesesimplified.KindJson=JSON
+chinesesimplified.KindYaml=YAML
+chinesesimplified.KindToml=TOML
+chinesesimplified.KindXml=XML
+chinesesimplified.KindLog=日志
+chinesesimplified.KindDatabase=SQLite 数据库
+chinesesimplified.KindImage=图片
+chinesesimplified.KindFont=字体
+chinesesimplified.KindModel=3D 模型
+chinesesimplified.KindZip=ZIP 压缩文件
 
 japanese.AppTagline=ファイルのためのとても軽いリーダー兼エディター
 japanese.InfoInstalls=StellarVisor をインストールします。Windows に Microsoft Edge WebView2 Runtime がまだない場合は、Microsoft からダウンロードしてインストールします。
@@ -353,7 +490,7 @@ japanese.OptionsTitle=オプションの選択
 japanese.OptionsDesc=StellarVisor をインストールする前に、いくつか選んでください。
 japanese.OptDesktop=デスクトップにショートカットを作成する
 japanese.OptFiles=これらのファイルを StellarVisor で開く
-japanese.OptFilesHint=Markdown、テキスト、JSON、YAML、CSV、ログ、電子書籍、メール、SQLite、3D モデルは、ほかに開くアプリがない場合に StellarVisor で開きます。これらと PDF、Word、ZIP、フォント、画像の「プログラムから開く」にも表示されます。すでに選んだアプリはそのままです。
+japanese.OptFilesHint=チェックした種類は、ほかのアプリがまだ設定されていない場合に StellarVisor で開きます。すでに選んだアプリはそのままです。StellarVisor はすべての種類の「プログラムから開く」に表示されます。
 japanese.OptRun=インストールの完了後に StellarVisor を開く
 japanese.RunWebView=Microsoft Edge WebView2 Runtime をインストールしています...
 japanese.UninstRemoveData=StellarVisor の設定も削除しますか?%n%n今後のインストールのために残す場合は「いいえ」を選んでください。
@@ -373,6 +510,27 @@ japanese.TypePdf=PDF ドキュメント
 japanese.TypeZip=ZIP アーカイブ
 japanese.TypeFont=フォント
 japanese.TypeImage=画像
+japanese.TypeXml=XML ドキュメント
+japanese.GroupDocs=ドキュメント
+japanese.GroupData=データ
+japanese.GroupMore=メディアなど
+japanese.KindPdf=PDF
+japanese.KindWord=Word 文書
+japanese.KindMarkdown=Markdown
+japanese.KindText=プレーン テキスト
+japanese.KindBook=電子書籍
+japanese.KindMail=電子メール
+japanese.KindTable=表 (CSV)
+japanese.KindJson=JSON
+japanese.KindYaml=YAML
+japanese.KindToml=TOML
+japanese.KindXml=XML
+japanese.KindLog=ログ
+japanese.KindDatabase=SQLite データベース
+japanese.KindImage=画像
+japanese.KindFont=フォント
+japanese.KindModel=3D モデル
+japanese.KindZip=ZIP アーカイブ
 
 russian.AppTagline=Очень лёгкая программа для чтения и правки ваших файлов
 russian.InfoInstalls=Устанавливает StellarVisor. Если в Windows ещё нет Microsoft Edge WebView2 Runtime, он тоже будет скачан с сайта Microsoft и установлен.
@@ -383,7 +541,7 @@ russian.OptionsTitle=Выберите параметры
 russian.OptionsDesc=Несколько настроек перед установкой StellarVisor.
 russian.OptDesktop=Создать ярлык на рабочем столе
 russian.OptFiles=Открывать эти файлы в StellarVisor
-russian.OptFilesHint=Markdown, текст, JSON, YAML, CSV, журналы, книги, письма, SQLite и 3D-модели будут открываться в StellarVisor, если для них нет другой программы; он также появится в меню «Открыть с помощью» для них и для PDF, Word, ZIP, шрифтов и изображений. Уже выбранные вами программы не изменятся.
+russian.OptFilesHint=Отмеченные типы будут открываться в StellarVisor, если для них ещё не выбрана другая программа; уже выбранные вами программы не изменятся. StellarVisor появится в меню «Открыть с помощью» для всех типов.
 russian.OptRun=Открыть StellarVisor после завершения установки
 russian.RunWebView=Установка Microsoft Edge WebView2 Runtime...
 russian.UninstRemoveData=Удалить также параметры StellarVisor?%n%nВыберите «Нет», чтобы сохранить их для будущей установки.
@@ -403,12 +561,34 @@ russian.TypePdf=Документ PDF
 russian.TypeZip=Архив ZIP
 russian.TypeFont=Шрифт
 russian.TypeImage=Изображение
+russian.TypeXml=Документ XML
+russian.GroupDocs=Документы
+russian.GroupData=Данные
+russian.GroupMore=Медиа и прочее
+russian.KindPdf=PDF
+russian.KindWord=Документы Word
+russian.KindMarkdown=Markdown
+russian.KindText=Обычный текст
+russian.KindBook=Электронные книги
+russian.KindMail=Письма
+russian.KindTable=Таблицы (CSV)
+russian.KindJson=JSON
+russian.KindYaml=YAML
+russian.KindToml=TOML
+russian.KindXml=XML
+russian.KindLog=Журналы
+russian.KindDatabase=Базы SQLite
+russian.KindImage=Изображения
+russian.KindFont=Шрифты
+russian.KindModel=3D-модели
+russian.KindZip=Архивы ZIP
 
 [Files]
+; the file-type icons (tools/make_installer_assets.py): the ProgIDs of the ticked kinds point at them, and the options
+; page shows them (ExtractTemporaryFile: first in the list, so the solid archive does not unpack the program to get them)
+Source: "{#A}icons\*.ico"; DestDir: "{app}\icons"; Flags: ignoreversion
 Source: "{#AppExeSrc}"; DestDir: "{app}"; DestName: "{#AppExe}"; Flags: ignoreversion
 Source: "..\LICENSE"; DestDir: "{app}"; DestName: "LICENSE.txt"; Flags: ignoreversion
-; the file-type icons (tools/make_installer_assets.py); the registry points at them only when files open with StellarVisor
-Source: "{#A}icons\*.ico"; DestDir: "{app}\icons"; Flags: ignoreversion
 ; the WebView2 bootstrapper comes straight from Microsoft, and only if Windows does not have the runtime yet
 Source: "https://go.microsoft.com/fwlink/p/?LinkId=2124703"; DestDir: "{tmp}"; DestName: "MicrosoftEdgeWebview2Setup.exe"; ExternalSize: 2097152; Flags: external download ignoreversion deleteafterinstall; Check: NeedsWebView2
 
@@ -417,74 +597,99 @@ Name: "{autoprograms}\{#AppName}"; Filename: "{app}\{#AppExe}"; AppUserModelID: 
 Name: "{autodesktop}\{#AppName}"; Filename: "{app}\{#AppExe}"; AppUserModelID: "{#AppId}"; Comment: "{cm:AppTagline}"; Check: WantDesktopIcon
 
 [Registry]
-; ---- file types (see the header). HKA is HKCU\Software\Classes for a per-user install, HKLM for all users.
-; "Open with" shows StellarVisor by this name
-Root: HKA; Subkey: "Software\Classes\Applications\{#AppExe}"; ValueType: string; ValueName: "FriendlyAppName"; ValueData: "{#AppName}"; Flags: uninsdeletekey; Check: WantFiles
-Root: HKA; Subkey: "Software\Classes\Applications\{#AppExe}\shell\open\command"; ValueType: string; ValueName: ""; ValueData: """{app}\{#AppExe}"" ""%1"""; Check: WantFiles
+; ---- see the header. HKA is HKCU for a per-user install, HKLM for all users (the 64-bit view, as the install is 64-bit)
+; StellarVisor as an application, whatever kinds are ticked: "Open with" offers it by this name and icon for every
+; extension in SupportedTypes (written per extension below)
+Root: HKA; Subkey: "Software\Classes\Applications\{#AppExe}"; ValueType: string; ValueName: "FriendlyAppName"; ValueData: "{#AppName}"; Flags: uninsdeletekey
+Root: HKA; Subkey: "Software\Classes\Applications\{#AppExe}\DefaultIcon"; ValueType: string; ValueName: ""; ValueData: "{app}\{#AppExe},0"
+Root: HKA; Subkey: "Software\Classes\Applications\{#AppExe}\shell\open\command"; ValueType: string; ValueName: ""; ValueData: """{app}\{#AppExe}"" ""%1"""
+; Settings > Apps > Default apps: RegisteredApplications points at the Capabilities key, in the same root
+Root: HKA; Subkey: "Software\{#AppName}"; Flags: uninsdeletekeyifempty
+Root: HKA; Subkey: "Software\{#AppName}\Capabilities"; ValueType: string; ValueName: "ApplicationName"; ValueData: "{#AppName}"; Flags: uninsdeletekey
+Root: HKA; Subkey: "Software\{#AppName}\Capabilities"; ValueType: string; ValueName: "ApplicationDescription"; ValueData: "{cm:AppTagline}"
+Root: HKA; Subkey: "Software\{#AppName}\Capabilities"; ValueType: string; ValueName: "ApplicationIcon"; ValueData: "{app}\{#AppExe},0"
+Root: HKA; Subkey: "Software\RegisteredApplications"; ValueType: string; ValueName: "{#AppName}"; ValueData: "Software\{#AppName}\Capabilities"; Flags: uninsdeletevalue
+#define Kinds 0
+#define Id ""
 #define Kind ""
-#define Msg ""
 #define Icon ""
-#define Claim 0
+#define Group 0
 #define Rest ""
 #define Ext ""
+#define ThisExts ""
 #define AllExts ""
-#define ProgIds ""
-; one extension (the first word of Rest): StellarVisor in its "Open with", in the types the app supports, and its
-; default only where it has none (IsUnclaimed)
+#define KindIds ""
+#define KindProgs ""
+#define KindIcons ""
+#define KindGroups ""
+#define KindExts ""
+; one extension (the first word of Rest): offered under "Open with" in any case (SupportedTypes); if the kind is
+; ticked (WantKind), its ProgID in the extension's OpenWithProgids and in Capabilities, and the extension's default
+; only where it has none (IsUnclaimed)
 #sub ExtLines
   #define Ext Pos(" ", Rest) ? Copy(Rest, 1, Pos(" ", Rest) - 1) : Rest
   #expr AllExts = AllExts + " ." + Ext
-Root: HKA; Subkey: "Software\Classes\.{#Ext}"; Flags: uninsdeletekeyifempty; Check: WantFiles
-Root: HKA; Subkey: "Software\Classes\.{#Ext}\OpenWithProgids"; ValueType: string; ValueName: "StellarVisor.{#Kind}"; ValueData: ""; Flags: uninsdeletevalue uninsdeletekeyifempty; Check: WantFiles
-Root: HKA; Subkey: "Software\Classes\Applications\{#AppExe}\SupportedTypes"; ValueType: string; ValueName: ".{#Ext}"; ValueData: ""; Check: WantFiles
-  #if Claim
-Root: HKA; Subkey: "Software\Classes\.{#Ext}"; ValueType: string; ValueName: ""; ValueData: "StellarVisor.{#Kind}"; Check: WantFiles and IsUnclaimed('.{#Ext}')
-  #endif
+  #expr ThisExts = ThisExts + " ." + Ext
+Root: HKA; Subkey: "Software\Classes\Applications\{#AppExe}\SupportedTypes"; ValueType: string; ValueName: ".{#Ext}"; ValueData: ""
+Root: HKA; Subkey: "Software\Classes\.{#Ext}"; Flags: uninsdeletekeyifempty; Check: WantKind({#Kinds})
+Root: HKA; Subkey: "Software\Classes\.{#Ext}\OpenWithProgids"; ValueType: string; ValueName: "StellarVisor.{#Kind}"; ValueData: ""; Flags: uninsdeletevalue uninsdeletekeyifempty; Check: WantKind({#Kinds})
+Root: HKA; Subkey: "Software\Classes\.{#Ext}"; ValueType: string; ValueName: ""; ValueData: "StellarVisor.{#Kind}"; Check: WantKind({#Kinds}) and IsUnclaimed('.{#Ext}')
+Root: HKA; Subkey: "Software\{#AppName}\Capabilities\FileAssociations"; ValueType: string; ValueName: ".{#Ext}"; ValueData: "StellarVisor.{#Kind}"; Check: WantKind({#Kinds})
 #endsub
-; one kind: its ProgID (name in the wizard's language, icon, how it opens), then each of its extensions
+; one kind: its ProgID if ticked (name in the wizard's language, icon, how it opens), then each of its extensions; the
+; lists for [Code] (the page, removing a kind) grow by one entry
 #sub KindLines
-  #expr ProgIds = ProgIds + " StellarVisor." + Kind
-Root: HKA; Subkey: "Software\Classes\StellarVisor.{#Kind}"; ValueType: string; ValueName: ""; ValueData: "{cm:Type{#Msg}}"; Flags: uninsdeletekey; Check: WantFiles
-Root: HKA; Subkey: "Software\Classes\StellarVisor.{#Kind}\DefaultIcon"; ValueType: string; ValueName: ""; ValueData: "{app}\icons\{#Icon}.ico"; Check: WantFiles
-Root: HKA; Subkey: "Software\Classes\StellarVisor.{#Kind}\shell\open\command"; ValueType: string; ValueName: ""; ValueData: """{app}\{#AppExe}"" ""%1"""; Check: WantFiles
+  #expr KindIds = KindIds + " " + Id
+  #expr KindProgs = KindProgs + " " + Kind
+  #expr KindIcons = KindIcons + " " + Icon
+  #expr KindGroups = KindGroups + " " + Str(Group)
+  #expr ThisExts = ""
+Root: HKA; Subkey: "Software\Classes\StellarVisor.{#Kind}"; ValueType: string; ValueName: ""; ValueData: "{cm:Type{#Kind}}"; Flags: uninsdeletekey; Check: WantKind({#Kinds})
+Root: HKA; Subkey: "Software\Classes\StellarVisor.{#Kind}\DefaultIcon"; ValueType: string; ValueName: ""; ValueData: "{app}\icons\{#Icon}.ico"; Check: WantKind({#Kinds})
+Root: HKA; Subkey: "Software\Classes\StellarVisor.{#Kind}\shell\open\command"; ValueType: string; ValueName: ""; ValueData: """{app}\{#AppExe}"" ""%1"""; Check: WantKind({#Kinds})
   #for {Rest = Rest; Rest != ""; Rest = Pos(" ", Rest) ? Copy(Rest, Pos(" ", Rest) + 1, Len(Rest)) : ""} ExtLines
+  #expr KindExts = KindExts == "" ? Trim(ThisExts) : KindExts + "|" + Trim(ThisExts)
+  #expr Kinds = Kinds + 1
 #endsub
-#define Type(str K, str M, str I, int C, str E) Kind = K, Msg = M, Icon = I, Claim = C, Rest = E
-; the kinds of src-tauri/tauri.conf.json ("fileAssociations"): default where unclaimed
-#expr Type("Markdown", "Markdown", "markdown", 1, "md markdown mdown mkd")
+; Type(id on the command line, ProgID StellarVisor.<Kind> and its messages Kind<Kind>/Type<Kind>, icon, column on the
+; options page, extensions). The page lists them in this order, column by column.
+#define Type(str I, str K, str Ic, int G, str E) Id = I, Kind = K, Icon = Ic, Group = G, Rest = E
+; documents
+#expr Type("pdf", "Pdf", "pdf", 0, "pdf")
 #expr KindLines
-#expr Type("Text", "Text", "text", 1, "txt conf")
+#expr Type("docx", "Word", "word", 0, "docx")
 #expr KindLines
-#expr Type("Log", "Log", "log", 1, "log")
+#expr Type("md", "Markdown", "markdown", 0, "md markdown mdown mkd")
 #expr KindLines
-#expr Type("Json", "Json", "json", 1, "json jsonc")
+#expr Type("txt", "Text", "text", 0, "txt conf")
 #expr KindLines
-#expr Type("Yaml", "Yaml", "yaml", 1, "yaml yml")
+#expr Type("epub", "Book", "book", 0, "epub")
 #expr KindLines
-#expr Type("Toml", "Toml", "toml", 1, "toml")
+#expr Type("eml", "Mail", "mail", 0, "eml")
 #expr KindLines
-#expr Type("Table", "Table", "table", 1, "csv tsv")
+; data
+#expr Type("csv", "Table", "table", 1, "csv tsv")
 #expr KindLines
-#expr Type("Book", "Book", "book", 1, "epub")
+#expr Type("json", "Json", "json", 1, "json jsonc")
 #expr KindLines
-#expr Type("Mail", "Mail", "mail", 1, "eml")
+#expr Type("yaml", "Yaml", "yaml", 1, "yaml yml")
 #expr KindLines
-#expr Type("Database", "Database", "database", 1, "sqlite sqlite3 db3")
+#expr Type("toml", "Toml", "toml", 1, "toml")
 #expr KindLines
-#expr Type("Model", "Model", "model", 1, "stl")
+#expr Type("xml", "Xml", "xml", 1, "xml")
 #expr KindLines
-#expr Type("ModelObj", "Model", "model", 1, "obj")
+#expr Type("log", "Log", "log", 1, "log")
 #expr KindLines
-; only offered under "Open with": these keep their usual apps
-#expr Type("Word", "Word", "word", 0, "docx")
+#expr Type("sqlite", "Database", "database", 1, "sqlite sqlite3 db3")
 #expr KindLines
-#expr Type("Pdf", "Pdf", "pdf", 0, "pdf")
+; media and more
+#expr Type("images", "Image", "image", 2, "png jpg jpeg gif webp bmp svg ico avif")
 #expr KindLines
-#expr Type("Zip", "Zip", "zip", 0, "zip")
+#expr Type("fonts", "Font", "font", 2, "ttf otf ttc woff woff2")
 #expr KindLines
-#expr Type("Font", "Font", "font", 0, "ttf otf woff woff2")
+#expr Type("3d", "Model", "model", 2, "stl obj")
 #expr KindLines
-#expr Type("Image", "Image", "image", 0, "png jpg jpeg gif webp bmp svg ico avif")
+#expr Type("zip", "Zip", "zip", 2, "zip")
 #expr KindLines
 
 [Run]
@@ -502,20 +707,27 @@ const
   WebView2Key = 'SOFTWARE\Microsoft\EdgeUpdate\Clients\{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5}';
   WebView2Key32 = 'SOFTWARE\WOW6432Node\Microsoft\EdgeUpdate\Clients\{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5}';
   HintColor = $C3AB9E;  { #9EABC3, the app's muted text (TColor is BGR) }
-  { what [Registry] writes, for removing it again: every extension, every ProgID }
-  AllExts = '{#Trim(AllExts)}';
-  ProgIds = '{#Trim(ProgIds)}';
+  { the kinds of files of [Registry], in its order: index N is the Nth word (or, in KindExts, the Nth '|' item) }
+  KindCount = {#Kinds};
+  KindIds = '{#Trim(KindIds)}';
+  KindProgs = '{#Trim(KindProgs)}';
+  KindIcons = '{#Trim(KindIcons)}';
+  KindGroups = '{#Trim(KindGroups)}';
+  KindExts = '{#KindExts}';
+  { the page's three columns: their headings are the messages Group<name> }
+  GroupNames = 'Docs Data More';
+  { ticked on a first install (and by a silent one without /FILES) }
+  DefaultKinds = 'pdf,docx,md';
+  { ProgIDs of earlier installers that no kind uses any more, with their extensions: removed on install and uninstall }
+  LegacyProg = 'StellarVisor.ModelObj';
+  LegacyExts = '.obj';
+  CapabilitiesKey = 'Software\{#AppName}\Capabilities';
 
 var
   OptionsPage: TWizardPage;
-  DesktopBox, FilesBox, RunBox: TNewCheckBox;
-  FilesHint: TNewStaticText;
+  DesktopBox, RunBox: TNewCheckBox;
+  KindBoxes: array of TNewCheckBox;
   WasDesktop: Boolean;
-
-function BoolArg(B: Boolean): String;
-begin
-  if B then Result := '1' else Result := '0';
-end;
 
 { ---------- WebView2 ---------- }
 
@@ -581,74 +793,155 @@ begin
   if IsAdminInstallMode then Result := HKLM else Result := HKCU;
 end;
 
-{ An extension gets StellarVisor as its default only if Windows has none for it (or it is already ours): an app the
-  user or Windows already set is never replaced. HKCR is the merged view of the user's and the machine's classes. }
-function IsUnclaimed(Ext: String): Boolean;
+{ the Nth item (from 0) of a list separated by Sep }
+function Item(const List, Sep: String; N: Integer): String;
 var
-  V: String;
-begin
-  Result := not RegQueryStringValue(HKCR, Ext, '', V) or (Trim(V) = '') or (Pos('StellarVisor.', V) = 1);
-  if not Result then
-    Log(Ext + ' already opens with ' + V + ': StellarVisor is only added to its Open with list.');
-end;
-
-function NextWord(var S: String): String;
-var
+  S: String;
   P: Integer;
 begin
-  S := Trim(S);
-  P := Pos(' ', S);
-  if P = 0 then
+  S := List;
+  while N > 0 do
   begin
-    Result := S;
-    S := '';
-  end
-  else
-  begin
-    Result := Copy(S, 1, P - 1);
-    S := Copy(S, P + 1, Length(S));
+    P := Pos(Sep, S);
+    if P = 0 then
+      S := ''
+    else
+      S := Copy(S, P + Length(Sep), Length(S));
+    N := N - 1;
   end;
+  P := Pos(Sep, S);
+  if P > 0 then
+    Result := Copy(S, 1, P - 1)
+  else
+    Result := S;
 end;
 
-{ Everything [Registry] writes for the file types, removed: by the uninstaller, and by Setup when the option is
-  turned off on a later install. An extension's default is only removed if it is still ours. }
-procedure RemoveFileTypes;
-var
-  Root: Integer;
-  Exts, Progs, Ext, Prog, Key, V: String;
+function IsOurs(const ProgId: String): Boolean;
 begin
-  Root := ClassesRoot;
-  Exts := AllExts;
-  while Exts <> '' do
+  Result := Pos('STELLARVISOR.', Uppercase(ProgId)) = 1;
+end;
+
+{ An extension gets StellarVisor as its default only if it has none yet (or it is already ours): neither a default in
+  HKCR (the merged view of the user's and the machine's classes) nor a choice the user made in Windows (UserChoice, or
+  UserChoiceLatest on recent Windows 11), which is never replaced. }
+function IsUnclaimed(Ext: String): Boolean;
+var
+  Key, V: String;
+begin
+  Result := True;
+  Key := 'Software\Microsoft\Windows\CurrentVersion\Explorer\FileExts\' + Ext;
+  if RegQueryStringValue(HKCU, Key + '\UserChoice', 'ProgId', V) then
+    if (Trim(V) <> '') and not IsOurs(V) then
+      Result := False;
+  if Result and RegQueryStringValue(HKCU, Key + '\UserChoiceLatest\ProgId', 'ProgId', V) then
+    if (Trim(V) <> '') and not IsOurs(V) then
+      Result := False;
+  if Result and RegQueryStringValue(HKCR, Ext, '', V) then
+    if (Trim(V) <> '') and not IsOurs(V) then
+      Result := False;
+  if not Result then
+    Log(Ext + ' already opens with ' + V + ': it stays its default, StellarVisor is only added to its Open with list.');
+end;
+
+{ What [Registry] writes for one ProgID, removed: its key, its entries in its extensions' OpenWithProgids and in
+  Capabilities, and an extension's default if it is still this ProgID. Exts: '.md .markdown' }
+procedure RemoveProgId(Root: Integer; const Prog, Exts: String);
+var
+  I: Integer;
+  Ext, Key, V: String;
+begin
+  I := 0;
+  Ext := Item(Exts, ' ', 0);
+  while Ext <> '' do
   begin
-    Ext := NextWord(Exts);
     Key := 'Software\Classes\' + Ext;
-    Progs := ProgIds;
-    while Progs <> '' do
-      RegDeleteValue(Root, Key + '\OpenWithProgids', NextWord(Progs));
-    if RegQueryStringValue(Root, Key, '', V) and (Pos('StellarVisor.', V) = 1) then
+    RegDeleteValue(Root, Key + '\OpenWithProgids', Prog);
+    if RegQueryStringValue(Root, Key, '', V) and (CompareText(V, Prog) = 0) then
       RegDeleteValue(Root, Key, '');
     RegDeleteKeyIfEmpty(Root, Key + '\OpenWithProgids');
     RegDeleteKeyIfEmpty(Root, Key);
+    if RegQueryStringValue(Root, CapabilitiesKey + '\FileAssociations', Ext, V) and (CompareText(V, Prog) = 0) then
+      RegDeleteValue(Root, CapabilitiesKey + '\FileAssociations', Ext);
+    I := I + 1;
+    Ext := Item(Exts, ' ', I);
   end;
-  Progs := ProgIds;
-  while Progs <> '' do
-  begin
-    Prog := NextWord(Progs);
-    RegDeleteKeyIncludingSubkeys(Root, 'Software\Classes\' + Prog);
-  end;
+  RegDeleteKeyIncludingSubkeys(Root, 'Software\Classes\' + Prog);
+end;
+
+procedure RemoveKind(N: Integer);
+begin
+  RemoveProgId(ClassesRoot, 'StellarVisor.' + Item(KindProgs, ' ', N), Item(KindExts, '|', N));
+end;
+
+{ Everything [Registry] writes, removed by the uninstaller (the ProgIDs of earlier installers too) }
+procedure RemoveFileTypes;
+var
+  Root, N: Integer;
+begin
+  Root := ClassesRoot;
+  for N := 0 to KindCount - 1 do
+    RemoveKind(N);
+  RemoveProgId(Root, LegacyProg, LegacyExts);
   RegDeleteKeyIncludingSubkeys(Root, 'Software\Classes\Applications\{#AppExe}');
+  RegDeleteValue(Root, 'Software\RegisteredApplications', '{#AppName}');
+  RegDeleteKeyIncludingSubkeys(Root, CapabilitiesKey);
+  RegDeleteKeyIfEmpty(Root, 'Software\{#AppName}');
 end;
 
 { ---------- the options page ---------- }
 
-procedure HintClick(Sender: TObject);
+{ 'pdf,docx,md' (also 'all' or 'none'): the kinds to tick }
+procedure TickKinds(List: String);
+var
+  N: Integer;
 begin
-  if Sender = FilesHint then FilesBox.Checked := not FilesBox.Checked;
+  StringChangeEx(List, ' ', '', True);
+  List := ',' + Lowercase(List) + ',';
+  for N := 0 to KindCount - 1 do
+    KindBoxes[N].Checked := (List = ',all,') or (Pos(',' + Item(KindIds, ' ', N) + ',', List) > 0);
 end;
 
-function AddOption(const Caption, Hint: String; Checked: Boolean; var Top: Integer;
-                   var HintLabel: TNewStaticText): TNewCheckBox;
+{ the ticked kinds, as TickKinds takes them ('none' if there are none) }
+function TickedKinds: String;
+var
+  N: Integer;
+begin
+  Result := '';
+  for N := 0 to KindCount - 1 do
+    if KindBoxes[N].Checked then
+    begin
+      if Result <> '' then Result := Result + ',';
+      Result := Result + Item(KindIds, ' ', N);
+    end;
+  if Result = '' then Result := 'none';
+end;
+
+{ A previous install's choice; installers before the list had one switch for every kind (OpenFiles) }
+function PreviousKinds: String;
+begin
+  Result := GetPreviousData('FileKinds', '');
+  if Result = '' then
+  begin
+    Result := GetPreviousData('OpenFiles', '');
+    if Result = '1' then
+      Result := 'all'
+    else if Result = '0' then
+      Result := 'none'
+    else
+      Result := DefaultKinds;
+  end;
+end;
+
+{ clicking a kind's icon or name ticks it, as on its box }
+procedure KindClick(Sender: TObject);
+var
+  N: Integer;
+begin
+  N := TComponent(Sender).Tag;
+  KindBoxes[N].Checked := not KindBoxes[N].Checked;
+end;
+
+function AddOption(const Caption: String; Checked: Boolean; var Top: Integer): TNewCheckBox;
 begin
   Result := TNewCheckBox.Create(OptionsPage);
   Result.Parent := OptionsPage.Surface;
@@ -658,43 +951,152 @@ begin
   Result.Height := ScaleY(19);
   Result.Caption := Caption;
   Result.Checked := Checked;
-  Top := Top + Result.Height;
-  HintLabel := nil;
-  if Hint <> '' then
+  Top := Top + Result.Height + ScaleY(14);
+end;
+
+function AddText(const Caption: String; Left, Top, Width: Integer; Muted: Boolean): TNewStaticText;
+begin
+  Result := TNewStaticText.Create(OptionsPage);
+  Result.Parent := OptionsPage.Surface;
+  Result.AutoSize := False;
+  Result.WordWrap := True;
+  Result.Left := Left;
+  Result.Top := Top;
+  Result.Width := Width;
+  Result.Caption := Caption;
+  if Muted then
   begin
-    HintLabel := TNewStaticText.Create(OptionsPage);
-    HintLabel.Parent := OptionsPage.Surface;
-    HintLabel.AutoSize := False;
-    HintLabel.WordWrap := True;
-    HintLabel.Left := ScaleX(21);
-    HintLabel.Top := Top;
-    HintLabel.Width := OptionsPage.SurfaceWidth - HintLabel.Left;
-    HintLabel.Caption := Hint;
-    HintLabel.StyleElements := HintLabel.StyleElements - [seFont];
-    HintLabel.Font.Color := HintColor;
-    HintLabel.OnClick := @HintClick;
-    HintLabel.AdjustHeight;
-    Top := Top + HintLabel.Height;
+    Result.StyleElements := Result.StyleElements - [seFont];
+    Result.Font.Color := HintColor;
   end;
-  Top := Top + ScaleY(14);
+  Result.AdjustHeight;
+end;
+
+{ one kind in its column: [box] [icon] Name, the extensions as a tooltip }
+procedure AddKind(N, Left, Top, Width, RowHeight: Integer);
+var
+  Box: TNewCheckBox;
+  Icon: TBitmapImage;
+  Name: TNewStaticText;
+  Exts, IconFile: String;
+begin
+  Exts := Item(KindExts, '|', N);
+  Box := TNewCheckBox.Create(OptionsPage);
+  Box.Parent := OptionsPage.Surface;
+  Box.Left := Left;
+  Box.Width := ScaleX(17);
+  Box.Height := ScaleY(17);
+  Box.Top := Top + (RowHeight - Box.Height) div 2;
+  Box.Caption := '';
+  Box.Hint := Exts;
+  Box.ShowHint := True;
+  KindBoxes[N] := Box;
+
+  Icon := TBitmapImage.Create(OptionsPage);
+  Icon.Left := Left + ScaleX(21);
+  Icon.Width := ScaleX(16);
+  Icon.Height := ScaleY(16);
+  Icon.Top := Top + (RowHeight - Icon.Height) div 2;
+  Icon.BackColor := clNone;
+  Icon.Hint := Exts;
+  Icon.ShowHint := True;
+  Icon.Tag := N;
+  Icon.OnClick := @KindClick;
+  IconFile := Item(KindIcons, ' ', N) + '.ico';
+  try
+    ExtractTemporaryFile(IconFile);
+    InitializeBitmapImageFromIcon(Icon, ExpandConstant('{tmp}\') + IconFile, clNone, [16, 20, 24, 32, 40, 48, 64]);
+  except
+    Log('No icon for the options page: ' + IconFile);
+  end;
+  Icon.Parent := OptionsPage.Surface;
+
+  Name := TNewStaticText.Create(OptionsPage);
+  Name.Parent := OptionsPage.Surface;
+  Name.AutoSize := False;
+  Name.WordWrap := False;
+  Name.Left := Icon.Left + ScaleX(16) + ScaleX(7);
+  Name.Width := Left + Width - Name.Left - ScaleX(4);
+  Name.Caption := CustomMessage('Kind' + Item(KindProgs, ' ', N));
+  Name.AdjustHeight;
+  Name.Top := Top + (RowHeight - Name.Height) div 2;
+  Name.Hint := Exts;
+  Name.ShowHint := True;
+  Name.Tag := N;
+  Name.OnClick := @KindClick;
+end;
+
+{ the page's columns: documents 34 % of the width, data 36 % (the longest names), media and more the rest }
+function ColLeft(G: Integer): Integer;
+begin
+  case G of
+    0: Result := 0;
+    1: Result := OptionsPage.SurfaceWidth * 34 div 100;
+  else
+    Result := OptionsPage.SurfaceWidth * 70 div 100;
+  end;
+end;
+
+function ColWidth(G: Integer): Integer;
+begin
+  if G >= 2 then
+    Result := OptionsPage.SurfaceWidth - ColLeft(G)
+  else
+    Result := ColLeft(G + 1) - ColLeft(G);
 end;
 
 procedure CreateOptionsPage;
 var
-  Top: Integer;
-  NoHint: TNewStaticText;
+  Top, RowHeight, N, G, MaxRows, Room: Integer;
+  Rows: array [0..2] of Integer;
+  Heading: TNewStaticText;
 begin
   OptionsPage := CreateCustomPage(wpSelectDir, CustomMessage('OptionsTitle'), CustomMessage('OptionsDesc'));
   Top := ScaleY(4);
-  { the desktop shortcut is off by default (on again if it is there from a previous install); files open with
-    StellarVisor unless a previous install said otherwise; it opens at the end of a normal (not silent) install }
-  DesktopBox := AddOption(CustomMessage('OptDesktop'), '', WasDesktop, Top, NoHint);
-  FilesBox := AddOption(CustomMessage('OptFiles'), CustomMessage('OptFilesHint'),
-                        GetPreviousData('OpenFiles', '1') = '1', Top, FilesHint);
-  RunBox := AddOption(CustomMessage('OptRun'), '', not WizardSilent, Top, NoHint);
+  { the desktop shortcut is off by default (on again if it is there from a previous install) }
+  DesktopBox := AddOption(CustomMessage('OptDesktop'), WasDesktop, Top);
+
+  { the kinds of files, in three columns (documents, data, media and more), ticked as before (PreviousKinds) }
+  Heading := AddText(CustomMessage('OptFiles'), 0, Top, OptionsPage.SurfaceWidth, False);
+  Top := Top + Heading.Height + ScaleY(2);
+  Heading := AddText(CustomMessage('OptFilesHint'), 0, Top, OptionsPage.SurfaceWidth, True);
+  Top := Top + Heading.Height + ScaleY(10);
+  for G := 0 to 2 do
+    Heading := AddText(CustomMessage('Group' + Item(GroupNames, ' ', G)), ColLeft(G), Top, ColWidth(G) - ScaleX(8), True);
+  Top := Top + Heading.Height + ScaleY(3);
+  { rows of 21 px, closer together if a long hint leaves less room above the last option }
+  MaxRows := 0;
+  for G := 0 to 2 do
+    Rows[G] := 0;
+  for N := 0 to KindCount - 1 do
+  begin
+    G := StrToInt(Item(KindGroups, ' ', N));
+    Rows[G] := Rows[G] + 1;
+    if Rows[G] > MaxRows then MaxRows := Rows[G];
+  end;
+  RowHeight := ScaleY(21);
+  Room := OptionsPage.SurfaceHeight - Top - ScaleY(10) - ScaleY(19);
+  if RowHeight * MaxRows > Room then
+    RowHeight := Room div MaxRows;
+  if RowHeight < ScaleY(17) then
+    RowHeight := ScaleY(17);
+  SetArrayLength(KindBoxes, KindCount);
+  for G := 0 to 2 do
+    Rows[G] := 0;
+  for N := 0 to KindCount - 1 do
+  begin
+    G := StrToInt(Item(KindGroups, ' ', N));
+    AddKind(N, ColLeft(G), Top + Rows[G] * RowHeight, ColWidth(G), RowHeight);
+    Rows[G] := Rows[G] + 1;
+  end;
+  TickKinds(PreviousKinds);
+  Top := Top + MaxRows * RowHeight + ScaleY(10);
+
+  { it opens at the end of a normal (not silent) install }
+  RunBox := AddOption(CustomMessage('OptRun'), not WizardSilent, Top);
 end;
 
-{ /OPTIONS=desktop,files,run sets the options from the command line (silent installs) }
+{ /OPTIONS=desktop,run and /FILES=pdf,docx,md set the options from the command line (silent installs) }
 procedure ApplyCommandLine;
 var
   Opts: String;
@@ -704,9 +1106,12 @@ begin
   begin
     Opts := ',' + Lowercase(Opts) + ',';
     DesktopBox.Checked := Pos(',desktop,', Opts) > 0;
-    FilesBox.Checked := Pos(',files,', Opts) > 0;
     RunBox.Checked := Pos(',run,', Opts) > 0;
   end;
+  Opts := ExpandConstant('{param:FILES|?}');
+  if Opts <> '?' then
+    TickKinds(Opts);
+  Log('Files that open with StellarVisor: ' + TickedKinds);
 end;
 
 { ---------- the welcome page: what gets installed, what it needs, where it lives ---------- }
@@ -769,7 +1174,7 @@ end;
 
 procedure RegisterPreviousData(PreviousDataKey: Integer);
 begin
-  SetPreviousData(PreviousDataKey, 'OpenFiles', BoolArg(FilesBox.Checked));
+  SetPreviousData(PreviousDataKey, 'FileKinds', TickedKinds);
 end;
 
 function WantDesktopIcon: Boolean;
@@ -777,9 +1182,10 @@ begin
   Result := DesktopBox.Checked;
 end;
 
-function WantFiles: Boolean;
+{ kind N (the order of [Registry]) is ticked: it is registered }
+function WantKind(N: Integer): Boolean;
 begin
-  Result := FilesBox.Checked;
+  Result := KindBoxes[N].Checked;
 end;
 
 { the ready page is skipped, so the options page is the last step before installing: say so on the button }
@@ -791,15 +1197,15 @@ end;
 
 procedure CurStepChanged(CurStep: TSetupStep);
 var
-  Code: Integer;
+  Code, N: Integer;
 begin
   if CurStep = ssPostInstall then
   begin
-    if not FilesBox.Checked then
-    begin
-      Log('Files do not open with StellarVisor: removing its file types, if a previous install added them.');
-      RemoveFileTypes;
-    end;
+    { an unticked kind gets nothing: what an earlier install wrote for it goes (and the ProgIDs no kind uses now) }
+    for N := 0 to KindCount - 1 do
+      if not KindBoxes[N].Checked then
+        RemoveKind(N);
+    RemoveProgId(ClassesRoot, LegacyProg, LegacyExts);
     if WasDesktop and not DesktopBox.Checked then
       DeleteFile(ExpandConstant('{autodesktop}\{#AppName}.lnk'));
   end
