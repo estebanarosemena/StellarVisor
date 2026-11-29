@@ -166,7 +166,9 @@ fn read_text(path: String) -> Result<Text, String> {
     } else {
         match String::from_utf8(bytes) { Ok(t) => (t, false, false), Err(e) => (String::from_utf8_lossy(e.as_bytes()).into_owned(), true, false) }
     };
-    let crlf = text.contains("\r\n");
+    // CRLF only when every line ends that way: one stray CRLF in a LF file must not turn the whole file into CRLF
+    let lines = text.matches('\n').count();
+    let crlf = lines > 0 && text.matches("\r\n").count() == lines;
     Ok(Text { text: if crlf { text.replace("\r\n", "\n") } else { text }, lossy, bom, crlf })
 }
 
@@ -199,14 +201,21 @@ fn write_text(path: String, text: String, bom: Option<bool>, crlf: Option<bool>)
         }
         f.write_all(body.as_bytes())?;
         f.sync_all()?;
-        if let Ok(old) = fs::metadata(&p) {
-            let _ = fs::set_permissions(&tmp, old.permissions());
-        }
         Ok(())
     };
+    let old = fs::metadata(&p).ok().map(|m| m.permissions());
+    if let Some(perm) = &old {
+        if perm.readonly() {
+            return Err("read_only".into());
+        }
+    }
     if let Err(e) = write().and_then(|_| fs::rename(&tmp, &p)) {
         let _ = fs::remove_file(&tmp);
         return Err(err(e));
+    }
+    // the file keeps its permissions (a script stays executable)
+    if let Some(perm) = old {
+        let _ = fs::set_permissions(&p, perm);
     }
     let md = fs::metadata(&p).map_err(err)?;
     Ok(entry(&asked, &md))

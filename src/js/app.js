@@ -8,7 +8,8 @@ const { $, $$, esc, ic, fic, anim, assemble, EASE, sound, toast } = R;
 const N = R.native, NATIVE = !!N;
 const norm = s => String(s).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
 const safeDecode = s => { try { return decodeURIComponent(s); } catch { return s; } };
-const errText = e => (typeof e === 'string' ? e : e && e.message) || 'Error desconocido';
+const ERRS = { read_only: 'El archivo es de solo lectura.', too_big: 'El archivo es demasiado grande.', bad_path: 'La ruta no es válida.' };
+const errText = e => { const t = (typeof e === 'string' ? e : e && e.message) || 'Error desconocido'; return ERRS[t] || t; };
 const PLANET = '<svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M1.8 12.6A10.2 3 0 0 1 22.2 12.6" transform="rotate(-20 12 12.6)" style="stroke:var(--brand2)" stroke-opacity=".55" stroke-width="1.6"/><circle cx="12" cy="12.6" r="5.2" style="fill:var(--brand)"/><path d="M22.2 12.6A10.2 3 0 0 1 1.8 12.6" transform="rotate(-20 12 12.6)" style="stroke:var(--brand2)" stroke-width="1.6"/><circle cx="19.6" cy="4.4" r="1.5" style="fill:var(--brand2)"/></svg>';
 
 /* the modules that come with this version (the rest of the store is coming) */
@@ -377,6 +378,7 @@ $('#exSort').addEventListener('click', e => {
 });
 /* the keyboard in the grid: arrows move, Enter opens, a letter jumps to the next name that starts with it */
 grid.addEventListener('keydown', e => {
+  if (e.altKey) return;
   const items = $$('.fi', grid), i = items.indexOf(document.activeElement); if (i < 0) return;
   let j = -1;
   if (e.key === 'ArrowRight') j = i + 1; else if (e.key === 'ArrowLeft') j = i - 1;
@@ -702,7 +704,7 @@ function openMd(doc, o = {}) {
   }
   if (md.doc && md.doc.url && md.doc !== doc) URL.revokeObjectURL(md.doc.url);
   md.doc = doc; md.dirty = !!doc.dirty; md.mode = 'read'; md.table = null;
-  drafts.delete(docKey(doc));
+  if (doc.dirty) drafts.delete(docKey(doc));
   if (view !== 'md') go('md', o.focus || focus ? { instant: true, silent: true } : {});
   else if (!o.focus) sound('navigate');
   srcPg.hidden = true; mdBody.hidden = false; setOn($('#modeSeg'), $('[data-mode="read"]', $('#modeSeg')));
@@ -711,6 +713,8 @@ function openMd(doc, o = {}) {
   if (focus) { paintRail(); if (fmOpen) paintFmenu(); }
 }
 enter.md = () => { placeInd($('#modeSeg'), true); fitZoom(); spy(); paintRecents(); sideOn(); };
+/* #what-it-is, GitHub's #-what-it-is or the heading's own id: the id of the heading it means */
+function tocTarget(h) { const want = safeDecode(h).replace(/^-+/, ''); if (!want) return null; const t = md.toc.find(x => x.id === h || x.id.replace(/^h-/, '').replace(/^-+/, '') === want || x.id === `h-${R.md.slug(want)}`); return t ? t.id : null; }
 function reopenDraft(key) { const d = drafts.get(key); if (d) openMd(Object.assign({}, d.doc, { src: d.src, dirty: true }), { focus }); }
 const docWhere = d => d.node ? where(d.node) : d.real ? 'Abierto desde tu equipo' : 'Nuevo documento, sin guardar';
 function paintDocBar() {
@@ -794,15 +798,17 @@ const JSON_MAX = 400;
 /* comments and trailing commas (JSONC, VS Code's settings) are taken out, strings left alone */
 function stripJsonComments(s) {
   let out = '', i = 0, inStr = false;
+  const blank = t => t.replace(/[^\n]/g, ' ');
   while (i < s.length) {
     const c = s[i], n = s[i + 1];
     if (inStr) { out += c; if (c === '\\') { out += n || ''; i += 2; continue; } if (c === '"') inStr = false; i++; continue; }
     if (c === '"') { inStr = true; out += c; i++; continue; }
-    if (c === '/' && n === '/') { while (i < s.length && s[i] !== '\n') i++; continue; }
-    if (c === '/' && n === '*') { i += 2; while (i < s.length && !(s[i] === '*' && s[i + 1] === '/')) i++; i += 2; continue; }
+    if (c === '/' && n === '/') { const e = s.indexOf('\n', i); const end = e < 0 ? s.length : e; out += blank(s.slice(i, end)); i = end; continue; }
+    if (c === '/' && n === '*') { const e = s.indexOf('*/', i + 2); const end = e < 0 ? s.length : e + 2; out += blank(s.slice(i, end)); i = end; continue; }
+    if (c === ',') { let k = i + 1; while (k < s.length && /\s/.test(s[k])) k++; if (s[k] === '}' || s[k] === ']') { out += ' '; i++; continue; } }
     out += c; i++;
   }
-  return out.replace(/,(\s*[}\]])/g, '$1');
+  return out;
 }
 function renderJson(src) {
   let v;
@@ -955,7 +961,8 @@ mdBody.addEventListener('click', e => {
   const a = e.target.closest('a[href]'); if (!a) return;
   e.preventDefault();
   const href = a.getAttribute('href');
-  if (href.startsWith('#')) { const want = safeDecode(href.slice(1)).replace(/^-+/, ''), t = md.toc.find(x => x.id === href.slice(1) || x.id.replace(/^h-/, '').replace(/^-+/, '') === want || x.id === `h-${R.md.slug(want)}`); if (t) jumpTo(t.id); return; }
+  if (href === '#') return;
+  if (href.startsWith('#')) { const want = safeDecode(href.slice(1)).replace(/^-+/, ''); if (!want) return; const t = tocTarget(href.slice(1)); if (t) jumpTo(t); return; }
   if (/^(https?:|mailto:)/i.test(href)) { if (NATIVE) N.openUrl(href).catch(() => {}); else window.open(href, '_blank', 'noopener'); return; }
   const n = md.doc.node;
   if (NATIVE && n && n.real && n.parent) {
@@ -1065,9 +1072,10 @@ function togglePages() {
 function toggleFit() { md.fit = !md.fit; syncTools(); sound('tab_switch'); const v = $('.imgv', mdBody); if (v) v.classList.toggle('fit', md.fit); }
 async function saveDoc(o = {}) {
   const d = md.doc; if (!d || d.kind === 'image') return;
+  if (o.doc && o.doc !== d) return;
   if (md.mode === 'edit') d.src = mdSrc.value;
   if (NATIVE && d.enc && d.enc.lossy && !o.force) {
-    toast('Este archivo no está en UTF-8', { sub: 'Guardarlo cambiaría los caracteres que no se pudieron leer. Puedes guardarlo como UTF-8 igualmente.', sound: 'warning', action: 'Guardar como UTF-8', onAction: () => saveDoc({ force: true }) });
+    toast('Este archivo no está en UTF-8', { sub: 'Guardarlo cambiaría los caracteres que no se pudieron leer. Puedes guardarlo como UTF-8 igualmente.', sound: 'warning', action: 'Guardar como UTF-8', onAction: () => saveDoc({ force: true, doc: d }) });
     return;
   }
   if (!NATIVE) {
@@ -1086,7 +1094,7 @@ async function saveDoc(o = {}) {
     const n = fsNode(e); d.node = n; d.name = n.name; d.real = true;
     if (n.parent && n.parent.children && !n.parent.children.includes(n)) n.parent.children.push(n);
     if (md.doc === d && d.src === snap) md.dirty = false;
-    drafts.delete(oldKey); drafts.delete(n.id);
+    for (const k of new Set([oldKey, n.id])) { const dr = drafts.get(k); if (!dr) continue; if (dr.src === snap) drafts.delete(k); else if (k !== n.id) { drafts.delete(k); drafts.set(n.id, dr); } }
     addRecent(n); paintDocBar(); syncTools(); paintInfo(); paintDock(); if (fmOpen) paintFmenu();
     toast('Guardado', { sub: n.path, sound: 'success' });
   } catch (e) { toast('No se pudo guardar', { sub: errText(e), sound: 'error' }); }
@@ -1201,7 +1209,8 @@ function exportHtml() {
   const d = md.doc, title = d.name.replace(/\.[^.]+$/, '');
   const body = R.md.render(d.src).html
     .replace(/<button class="check( on)?"[^>]*>[\s\S]*?<\/button>/g, (_, on) => `<input type="checkbox" disabled${on ? ' checked' : ''}>`)
-    .replace(/(<img\b[^>]*?) data-src=/g, '$1 src=');
+    .replace(/(<img\b[^>]*?) data-src=/g, '$1 src=')
+    .replace(/href="#([^"]+)"/g, (all, h) => { const t = tocTarget(h); return t ? `href="#${t}"` : all; });
   return `<!doctype html>\n<html lang="es">\n<head>\n<meta charset="utf-8">\n<meta name="viewport" content="width=device-width,initial-scale=1">\n<title>${esc(title)}</title>\n<meta name="generator" content="StellarReader ${R.VERSION}">\n<style>\n${EXPORT_CSS}\n</style>\n</head>\n<body>\n<main>\n${body}\n</main>\n</body>\n</html>\n`;
 }
 async function saveHtml() {
@@ -1345,7 +1354,7 @@ function palItems(q) {
     { g: 'Acciones', t: 'Abrir un archivo', ic: 'open', small: 'Ctrl O', run: pickFile },
     { g: 'Acciones', t: 'Nuevo documento', ic: 'plus', small: 'Ctrl N', run: newDoc },
     { g: 'Acciones', t: 'Explorar los módulos', ic: 'store', run: () => { setFocus(false, { instant: true }); go('store'); } },
-    { g: 'Acciones', t: 'Abrir la guía de bienvenida', ic: 'book', run: () => drafts.has('guide') ? reopenDraft('guide') : openMd({ name: 'Bienvenida.md', node: NATIVE ? null : R.nodeByName('Bienvenida.md'), kind: 'md', key: 'guide', src: R.DOCS['Bienvenida.md'] }, { focus }) },
+    { g: 'Acciones', t: 'Abrir la guía de bienvenida', ic: 'book', run: () => (k => drafts.has(k) ? reopenDraft(k) : openMd({ name: 'Bienvenida.md', node: NATIVE ? null : R.nodeByName('Bienvenida.md'), kind: 'md', key: 'guide', src: R.DOCS['Bienvenida.md'] }, { focus }))(NATIVE ? 'guide' : (R.nodeByName('Bienvenida.md') || {}).id || 'guide') },
     !NATIVE && { g: 'Acciones', t: 'Simular clic derecho › Abrir con StellarReader', path: 'Bienvenida.md en modo enfoque', ic: 'expand', run: () => openFocusNode(R.nodeByName('Bienvenida.md')) },
     { g: 'Acciones', t: 'Ajustes', ic: 'gear', small: 'Ctrl ,', run: () => R.openSettings() },
     { g: 'Acciones', t: R.settings.sounds ? 'Silenciar los sonidos' : 'Activar los sonidos', ic: R.settings.sounds ? 'soundOff' : 'soundOn', run: toggleSound },

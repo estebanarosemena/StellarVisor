@@ -18,7 +18,9 @@ const modeNow = () => S.mode === 'system' ? (sysLight.matches ? 'light' : 'dark'
 sysLight.addEventListener('change', () => { if (S.mode === 'system') apply(); });
 function apply() {
   const r = R.ROOT, light = modeNow() === 'light';
-  if (r.dataset.mode !== (light ? 'light' : 'dark')) { r.dataset.mode = light ? 'light' : 'dark'; if (R.skyLook) R.skyLook(); }
+  const look = `${light}|${S.accent}`;
+  if (r.dataset.mode !== (light ? 'light' : 'dark')) r.dataset.mode = light ? 'light' : 'dark';
+  if (apply.look !== look) { apply.look = look; if (R.skyLook) requestAnimationFrame(R.skyLook); }
   r.style.setProperty('--accent', light ? tone(S.accent) : S.accent); r.style.setProperty('--accent2', light ? tone(S.accent2) : S.accent2);
   r.style.setProperty('--brand', S.accent); r.style.setProperty('--brand2', S.accent2);
   r.style.setProperty('--f', S.motion === 'calm' ? '.55' : '1');
