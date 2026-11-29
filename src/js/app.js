@@ -108,6 +108,7 @@ const placeIcon = label => fic(R.fileIcon(label === 'Carpeta personal' ? 'home' 
 let view = 'home', navTok = 0;
 const enter = {};
 function go(name, o = {}) {
+  if (R.wake) R.wake();
   if (name === view) { enter[name] && enter[name](); return; }
   if (palOpen) closePal(true); closeCtx();
   const from = $(`#v-${view}`), to = $(`#v-${name}`), fromName = view, tok = ++navTok;
@@ -1934,7 +1935,7 @@ function palItems(q) {
   const here = NATIVE ? ((ex.cur && ex.cur.children) || []).filter(n => !n.dir).map(n => file(n, 'En esta carpeta')) : R.nodes.filter(n => !n.dir).map(n => file(n));
   const found = [...unsavedDocs, ...rec, ...here, ...mods, ...acts].filter(i => norm(`${i.t} ${i.path || ''}`).includes(nq));
   const seen = new Set(), uniq = found.filter(i => { const k = `${i.t}|${i.path}`; if (seen.has(k)) return false; seen.add(k); return true; }).slice(0, 40);
-  if (NATIVE) uniq.push({ g: 'Buscar', t: `Buscar “${q.trim()}” en tu equipo`, ic: 'search', run: () => { setFocus(false, { instant: true }); if (view !== 'home') go('home'); exQ.value = q.trim(); ex.q = q.trim(); runSearch(); } });
+  if (NATIVE) uniq.push({ g: 'Buscar', t: `Buscar «${q.trim()}» en tu carpeta personal`, ic: 'search', run: () => { setFocus(false, { instant: true }); if (view !== 'home') go('home'); exQ.value = q.trim(); ex.q = q.trim(); runSearch(); } });
   return uniq;
 }
 function paintPal() {

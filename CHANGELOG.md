@@ -3,6 +3,14 @@
 All notable changes to StellarReader. Versions follow [Semantic Versioning](https://semver.org): small fixes are
 patches (1.0.x), new things and medium changes are minor versions (1.x.0).
 
+## [1.12.5] - 2026-11-29
+
+### Fixed
+- The resting loop from 1.12.4: it can never run twice at once, it no longer stays awake after the stars are turned
+  off or the mode changes, a shooting star starts smoothly, and navigating, resizing or coming back to the window
+  wakes it at once.
+- The search's suggestion says it looks in your personal folder.
+
 ## [1.12.4] - 2026-11-29
 
 ### Fixed

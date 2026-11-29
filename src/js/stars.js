@@ -143,6 +143,7 @@ function drawDaylight() {
 R.skyLook = () => { sky = null; starDirty = true; dayKey = ''; };
 
 R.tickers.add((dt, t) => {
+  R.animating = false;
   if (!(innerWidth > 0 && innerHeight > 0)) { starDirty = true; return; }
   if (innerWidth !== SW || innerHeight !== SH_) sizeStars();
   starAlpha.t = S.stars ? 1 : 0;
@@ -157,7 +158,8 @@ R.tickers.add((dt, t) => {
   starAcc += dt; if (t > nextShot && S.shooting && moving) starDirty = true;
   /* nothing touched for a while: the sky holds still (a shooting star still crosses it now and then); every redraw
      would also make the glass panels above it blur again, which is what costs when nothing happens */
-  R.animating = fast;
+  /* a shooting star about to start counts as moving too, so the loop does not sleep on its first streak */
+  R.animating = fast || (t > nextShot && S.shooting && moving);
   if (!starDirty && !fast && R.isIdle()) return;
   if (!starDirty && starAcc < (fast ? 0 : .04)) return;
   const d = Math.min(starAcc, .25); starAcc = 0; starDirty = false;

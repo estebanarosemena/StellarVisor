@@ -3,7 +3,7 @@
 'use strict';
 (() => {
 const R = window.R = window.R || {};
-R.VERSION = '1.12.4';
+R.VERSION = '1.12.5';
 R.$ = (s, r = document) => r.querySelector(s);
 R.$$ = (s, r = document) => Array.from(r.querySelectorAll(s));
 R.esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -141,22 +141,27 @@ R.tickers = new Set();
 let last = performance.now();
 /* nothing touched for a while and nothing moving (R.animating, set by the sky while a shooting star crosses): the loop
    sleeps, waking four times a second, and at once on any input */
-let sleepT = 0, wasIdle = false;
+/* one loop only: a frame is asked for once at a time (queued), whatever wakes it */
+let sleepT = 0, wasIdle = false, queued = false;
+const schedule = () => { if (!queued) { queued = true; requestAnimationFrame(frame); } };
 const frame = t => {
-  sleepT = 0;
+  queued = false; sleepT = 0;
   const dt = Math.min(.05, Math.max(0, (t - last) / 1000)); last = t;
   for (const f of R.tickers) { try { f(dt, t); } catch (e) { console.error(e); } }
   const idle = R.isIdle(); if (idle !== wasIdle) { wasIdle = idle; document.documentElement.classList.toggle('idle', idle); }
-  if (idle && !R.animating) sleepT = setTimeout(() => requestAnimationFrame(frame), 250);
-  else requestAnimationFrame(frame);
+  if (idle && !R.animating) sleepT = setTimeout(() => { sleepT = 0; schedule(); }, 250);
+  else schedule();
 };
-requestAnimationFrame(frame);
-/* nothing touched for a while: decoration rests */
+schedule();
+/* nothing touched for a while: decoration rests; input, a resize, the window coming back or the app itself moving
+   (R.wake, called when it navigates) wake it at once */
 let lastInput = performance.now();
-['pointermove', 'pointerdown', 'keydown', 'wheel', 'touchstart'].forEach(ev => addEventListener(ev, () => {
+R.wake = () => {
   lastInput = performance.now();
-  if (sleepT) { clearTimeout(sleepT); sleepT = 0; last = performance.now(); requestAnimationFrame(frame); }
-}, { passive: true, capture: true }));
+  if (sleepT) { clearTimeout(sleepT); sleepT = 0; last = performance.now(); schedule(); }
+};
+['pointermove', 'pointerdown', 'keydown', 'wheel', 'touchstart', 'resize'].forEach(ev => addEventListener(ev, R.wake, { passive: true, capture: true }));
+document.addEventListener('visibilitychange', () => { if (!document.hidden) R.wake(); });
 R.isIdle = () => performance.now() - lastInput > 8000;
 
 /* ---------- interface sounds (StellarHub's files and trims; one AudioContext, one sound per gesture) ---------- */
