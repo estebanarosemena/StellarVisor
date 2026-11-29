@@ -770,7 +770,7 @@ body.focus .md-doc:is([data-kind=code],[data-kind=table],[data-kind=image],[data
 }
 @media (max-width:1399px){
   .caps{display:none}
-  .md-doc.out-on .md-main{grid-template-columns:minmax(0,1fr) 208px}
+  .md-doc.out-on:is([data-kind=md],[data-kind=json],[data-kind=docx],[data-kind=epub]) .md-main{grid-template-columns:minmax(0,1fr) 208px}
   .md-out-in{width:208px}
   .md-stats b{font-size:var(--fs-body);white-space:nowrap}
   .md-stats span{white-space:nowrap}
