@@ -238,6 +238,8 @@ function pumpThumbs() {
 }
 function watchThumbs(box) { if (!NATIVE || !thumbIO) return; $$('.thumb.lazy', box).forEach(t => thumbIO.observe(t)); }
 /* the kinds read as bytes and shown, never edited as text */
+/* the kinds whose text can be edited and saved */
+const EDITABLE = k => k === 'md' || k === 'code' || k === 'json' || k === 'table';
 const BIN = k => k === 'image' || k === 'pdf' || k === 'docx' || k === 'zip' || k === 'epub' || k === 'font' || k === 'mail' || k === 'model' || k === 'db';
 const mimeOf = name => ({ pdf: 'application/pdf', png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', webp: 'image/webp', gif: 'image/gif', avif: 'image/avif', bmp: 'image/bmp', svg: 'image/svg+xml', ico: 'image/x-icon' })[R.ext(name)] || 'application/octet-stream';
 
@@ -1349,12 +1351,12 @@ function paintStats() {
 /* focus mode, right of the sheet: what the document is, how far you are, whether it is saved */
 function paintInfo() {
   const d = md.doc; if (!d) return;
-  const editable = !BIN(d.kind);
+  const editable = EDITABLE(d.kind);
   fInfo.innerHTML = `<div class="fi-file">${fic(R.fileIcon(d.name))}<span><b>${esc(d.name)}</b><small>${esc(docWhere(d))}</small></span></div>
     <div class="fi-stats">${md.stats.map(([v, l]) => `<div><b>${esc(v)}</b><span>${esc(l)}</span></div>`).join('')}<div><b id="fPct">0 %</b><span>${BIN(d.kind) ? 'recorrido' : 'leído'}</span></div></div>
     <i class="bar fi-bar"><span id="fBar"></span></i>
     ${editable ? `<div class="fi-state${md.dirty ? ' dirty' : ''}">${md.dirty ? `${ic('edit')}<span>Cambios sin guardar</span><button class="btn sm pri" data-t="save">Guardar</button>` : `${ic('check')}<span>${d.node ? 'Todo guardado' : 'Sin cambios'}</span>`}</div>` : ''}
-    <div class="fi-keys">${d.kind === 'image' ? '<span><kbd>← →</kbd>Otra imagen</span>' : d.kind === 'docx' || d.kind === 'epub' ? '<span><kbd>Ctrl F</kbd>Buscar</span>' : d.kind === 'pdf' ? '<span><kbd>Ctrl F</kbd>Buscar en el PDF</span>' : '<span><kbd>Ctrl E</kbd>Editar</span>'}<span><kbd>Ctrl K</kbd>Buscar</span><span><kbd>Ctrl +</kbd>Acercar</span></div>`;
+    <div class="fi-keys">${d.kind === 'image' ? '<span><kbd>← →</kbd>Otra imagen</span>' : d.kind === 'pdf' ? '<span><kbd>Ctrl F</kbd>Buscar en el PDF</span>' : d.kind === 'model' ? '<span><kbd>Doble clic</kbd>Vista inicial</span>' : editable ? '<span><kbd>Ctrl E</kbd>Editar</span>' : '<span><kbd>Ctrl F</kbd>Buscar</span>'}<span><kbd>Ctrl K</kbd>Buscar</span><span><kbd>Ctrl +</kbd>Acercar</span></div>`;
   spy();
 }
 /* the outline follows the reading position; the bar at the top shows how far you are */
@@ -1414,7 +1416,7 @@ mdBody.addEventListener('click', e => {
 /* read / edit: the same sheet, the source in it */
 const growSrc = () => { mdSrc.style.height = 'auto'; mdSrc.style.height = `${mdSrc.scrollHeight}px`; };
 function setMode(mode, quiet) {
-  if (!md.doc || BIN(md.doc.kind)) return;
+  if (!md.doc || !EDITABLE(md.doc.kind)) return;
   setOn($('#modeSeg'), $(`[data-mode="${mode}"]`, $('#modeSeg')));
   if (mode === md.mode) return;
   const ratio = mdScroll.scrollTop / Math.max(1, mdScroll.scrollHeight - mdScroll.clientHeight);
@@ -1512,7 +1514,7 @@ function togglePages() {
 }
 function toggleFit() { md.fit = !md.fit; syncTools(); sound('tab_switch'); const v = $('.imgv', mdBody); if (v) v.classList.toggle('fit', md.fit); }
 async function saveDoc(o = {}) {
-  const d = md.doc; if (!d || BIN(d.kind)) return;
+  const d = md.doc; if (!d || !EDITABLE(d.kind)) return;
   if (o.doc && o.doc !== d) return;
   if (md.mode === 'edit') d.src = mdSrc.value;
   if (NATIVE && d.enc && d.enc.lossy && !o.force) {
@@ -1690,7 +1692,7 @@ function exportMenu(btn) {
 let focus = false;
 const rail = $('#rail'), fmenu = $('#fmenu'), fmenuO = $('#fmenuO');
 function paintRail() {
-  const ed = md.mode === 'edit', img = md.doc && BIN(md.doc.kind);
+  const ed = md.mode === 'edit', img = md.doc && !EDITABLE(md.doc.kind);
   rail.innerHTML = `<button class="rl logo" data-f="menu" aria-label="Menú" title="Menú">${PLANET}</button><span class="rl-sep"></span>
     ${img ? '' : `<button class="rl${ed ? ' on' : ''}" data-f="edit" title="${ed ? 'Volver a leer' : 'Editar'} (Ctrl E)" aria-label="${ed ? 'Leer' : 'Editar'}">${ic(ed ? 'eye' : 'edit')}</button>`}
     <button class="rl" data-f="full" title="Abrir StellarReader completo" aria-label="Abrir StellarReader completo">${ic('collapse')}</button>`;
