@@ -244,7 +244,10 @@ Las casillas se marcan desde la propia vista:
 - \`Ctrl K\` busca archivos, módulos y acciones
 - \`Ctrl E\` cambia entre leer y editar
 - \`Ctrl S\` guarda
+- \`Ctrl F\` busca en el documento
+- \`Ctrl P\` imprime o guarda como PDF
 - \`Ctrl +\` y \`Ctrl −\` acercan y alejan la hoja
+- \`Ctrl ,\` abre los ajustes (modo claro, sonidos, la hoja)
 
 ---
 
