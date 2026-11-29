@@ -9,7 +9,9 @@ function open(buf) {
   const b = new Uint8Array(buf), dv = new DataView(b.buffer, b.byteOffset, b.byteLength);
   if (new TextDecoder().decode(b.subarray(0, 15)) !== 'SQLite format 3') throw new Error('bad_db');
   let ps = dv.getUint16(16); if (ps === 1) ps = 65536;
+  if (ps < 512 || ps > 65536 || (ps & (ps - 1))) throw new Error('bad_db');
   const usable = ps - b[20], enc = dv.getUint32(56);
+  if (usable < 480) throw new Error('bad_db');
   const dec = new TextDecoder(enc === 2 ? 'utf-16le' : enc === 3 ? 'utf-16be' : 'utf-8');
   const pages = Math.floor(b.length / ps);
   const pageAt = n => { if (n < 1 || n > pages) throw new Error('bad_db'); return (n - 1) * ps; };
@@ -18,21 +20,26 @@ function open(buf) {
   /* a cell's whole payload, following its overflow pages */
   const payload = (p, size) => {
     const X = usable - 35;
+    if (size > pages * usable) throw new Error('bad_db');
     if (size <= X) return b.subarray(p, p + size);
     const M = Math.floor((usable - 12) * 32 / 255) - 23, K = M + (size - M) % (usable - 4), local = K <= X ? K : M;
     const out = new Uint8Array(size); out.set(b.subarray(p, p + local));
-    let got = local, next = dv.getUint32(p + local), guard = 0;
-    while (got < size && next && guard++ < 1e6) { const o = pageAt(next), n = Math.min(usable - 4, size - got); out.set(b.subarray(o + 4, o + 4 + n), got); got += n; next = dv.getUint32(o); }
+    let got = local, next = dv.getUint32(p + local), hops = 0;
+    const most = Math.ceil((size - local) / (usable - 4)), seen = new Set();
+    while (got < size && next && hops++ < most) { if (seen.has(next)) throw new Error('bad_db'); seen.add(next); const o = pageAt(next), n = Math.min(usable - 4, size - got); out.set(b.subarray(o + 4, o + 4 + n), got); got += n; next = dv.getUint32(o); }
     return out;
   };
   /* a record's values */
   const record = rec => {
     const rv = new DataView(rec.buffer, rec.byteOffset, rec.byteLength);
     let [hs, p] = (() => { let v = 0, i = 0; for (; i < 9; i++) { const c = rec[i]; v = v * 128 + (c & 127); if (!(c & 128)) break; } return [v, i + 1]; })();
+    hs = Math.min(hs, rec.length);
     const types = [];
-    while (p < hs) { let v = 0, i = 0; for (; i < 9; i++) { const c = rec[p + i]; v = v * 128 + (c & 127); if (!(c & 128)) break; } types.push(v); p += i + 1; }
+    while (p < hs && types.length < 4096) { let v = 0, i = 0; for (; i < 9; i++) { const c = rec[p + i]; v = v * 128 + (c & 127); if (!(c & 128)) break; } types.push(v); p += i + 1; }
     let q = hs; const vals = [];
+    const len = t => t >= 1 && t <= 6 ? [0, 1, 2, 3, 4, 6, 8][t] : t === 7 ? 8 : t >= 12 ? Math.floor((t - 12) / 2) : 0;
     for (const t of types) {
+      if (q + len(t) > rec.length) { vals.push(null); q = rec.length; continue; }
       if (t === 0) vals.push(null);
       else if (t >= 1 && t <= 6) { const n = [0, 1, 2, 3, 4, 6, 8][t]; let v = 0n; for (let i = 0; i < n; i++) v = (v << 8n) | BigInt(rec[q + i]); if (rec[q] & 128) v -= 1n << BigInt(n * 8); vals.push(v >= BigInt(Number.MIN_SAFE_INTEGER) && v <= BigInt(Number.MAX_SAFE_INTEGER) ? Number(v) : v.toString()); q += n; }
       else if (t === 7) { vals.push(rv.getFloat64(q)); q += 8; }
@@ -45,10 +52,12 @@ function open(buf) {
   };
   /* walks a table B-tree in order; stops after `limit` rows but keeps counting */
   const walk = (root, limit) => {
-    const rows = []; let count = 0, guard = 0;
-    const stack = [root];
-    while (stack.length && guard++ < 2e6) {
-      const n = stack.pop(), o = pageAt(n), h = n === 1 ? o + 100 : o, type = b[h], cells = dv.getUint16(h + 3);
+    const rows = []; let count = 0;
+    const stack = [root], seen = new Set();
+    while (stack.length) {
+      const n = stack.pop(); if (seen.has(n)) throw new Error('bad_db'); seen.add(n);
+      const o = pageAt(n), h = n === 1 ? o + 100 : o, type = b[h], cells = dv.getUint16(h + 3);
+      if (h + 8 + cells * 2 > o + ps) throw new Error('bad_db');
       if (type === 0x05) {
         const kids = [];
         for (let i = 0; i < cells; i++) kids.push(dv.getUint32(o + dv.getUint16(h + 12 + i * 2)));
@@ -68,7 +77,7 @@ function open(buf) {
   const tables = master.filter(m => m.type === 'table' && m.root && !/^sqlite_/.test(m.name));
   return {
     pageSize: ps, pages, encoding: enc === 2 || enc === 3 ? 'UTF-16' : 'UTF-8',
-    tables: tables.map(t => ({ name: t.name, sql: t.sql, root: t.root, noRowid: /\)\s*without\s+rowid\s*;?\s*$/i.test(t.sql), cols: columns(t.sql) })),
+    tables: tables.map(t => ({ name: t.name, sql: t.sql, root: t.root, noRowid: /\)\s*(strict\s*,\s*)?without\s+rowid\b/i.test(t.sql), cols: columns(t.sql) })),
     views: master.filter(m => m.type === 'view').map(v => v.name), indexes: master.filter(m => m.type === 'index' && m.sql).length,
     read: (t, limit = 2000) => {
       if (t.noRowid) throw new Error('no_rowid');
@@ -89,11 +98,14 @@ function columns(sql) {
     if (ch === ',' && depth === 0) { parts.push(cur.trim()); cur = ''; } else cur += ch;
   }
   if (cur.trim()) parts.push(cur.trim());
-  return parts.filter(p => !/^(constraint|primary\s+key|unique|check|foreign\s+key)\b/i.test(p)).map(p => {
+  const tablePk = (parts.map(p => /^(?:constraint\s+\S+\s+)?primary\s+key\s*\(\s*["`\[]?([^"`\]\s,)]+)["`\]]?\s*\)/i.exec(p)).find(Boolean) || [])[1];
+  const cols = parts.filter(p => !/^(constraint|primary\s+key|unique|check|foreign\s+key)\b/i.test(p)).map(p => {
     const m = /^("([^"]+)"|`([^`]+)`|\[([^\]]+)\]|'([^']+)'|(\S+))\s*(.*)$/s.exec(p) || [];
     const name = m[2] || m[3] || m[4] || m[5] || m[6] || p, rest = m[7] || '';
     return { name, type: (/^([a-z ]+?)(\(|\s+(not|null|primary|default|unique|check|references|collate|generated|constraint)\b|$)/i.exec(rest) || [])[1] || '', ipk: /^integer\b/i.test(rest) && /primary\s+key/i.test(rest) && !/desc/i.test(rest) };
   });
+  if (tablePk) { const c = cols.find(x => x.name.toLowerCase() === tablePk.toLowerCase()); if (c && /^integer$/i.test(c.type.trim())) c.ipk = true; }
+  return cols;
 }
 
 /* the preview's sample: a small database written by hand, one page per table */

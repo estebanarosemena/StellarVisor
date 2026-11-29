@@ -14,6 +14,14 @@ patches (1.0.x), new things and medium changes are minor versions (1.x.0).
   to the end. Files of several GB and following a log live come later.
 - Every module in the store is now included: fourteen, with nothing to download.
 
+### Fixed
+- SQLite: a damaged or hostile database is refused at once instead of filling the memory or hanging (a header that
+  makes no sense, pages that point back to themselves, sizes bigger than the file, records that run past their end);
+  a table whose `PRIMARY KEY(id)` is written at the end shows its ids; `WITHOUT ROWID, STRICT` is recognised.
+- 3D models: binary STL files with extra bytes or a wrong triangle count open; a model is drawn again if the graphics
+  card resets.
+- Logs: filtering a big log is quick (each line is prepared once), and very long lines are cut on screen.
+
 ## [1.9.0] - 2026-11-29
 
 ### New

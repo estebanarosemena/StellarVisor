@@ -1130,14 +1130,16 @@ function renderLog() {
   md.stats = [[L.lines.length.toLocaleString('es'), 'líneas'], [L.counts[0].toLocaleString('es'), L.counts[0] === 1 ? 'error' : 'errores'], [L.counts[1].toLocaleString('es'), L.counts[1] === 1 ? 'aviso' : 'avisos']];
 }
 function paintLog() {
-  const L = md.doc.log, q = fold1(L.q.trim()), box = $('.lgv', mdBody); if (!box) return;
-  let out = '', n = 0, shown = 0;
-  for (let i = 0; i < L.lines.length && shown < LOG_MAX; i++) {
-    if (!L.on[L.lv[i]]) continue;
-    if (q && !fold1(L.lines[i]).includes(q)) continue;
-    out += `<div class="lg-l lv-${['e', 'w', 'i', 'd', 'n'][L.lv[i]]}"><i>${i + 1}</i><span>${esc(L.lines[i]) || ' '}</span></div>`; shown++;
+  const L = md.doc.log, q = L.q.trim().toLowerCase(), box = $('.lgv', mdBody); if (!box) return;
+  /* a search without accents: each line lower-cased and folded once, the first time a search needs it */
+  const fq = q && fold1(q), hay = q ? (L.fold || (L.fold = L.lines.map(l => fold1(l.length > 4000 ? l.slice(0, 4000) : l)))) : null;
+  const parts = []; let n = 0;
+  for (let i = 0; i < L.lines.length; i++) {
+    if (!L.on[L.lv[i]] || (q && !hay[i].includes(fq))) continue;
+    n++;
+    if (parts.length < LOG_MAX) { const t = L.lines[i]; parts.push(`<div class="lg-l lv-${['e', 'w', 'i', 'd', 'n'][L.lv[i]]}"><i>${i + 1}</i><span>${esc(t.length > 4000 ? `${t.slice(0, 4000)} …` : t) || ' '}</span></div>`); }
   }
-  for (let i = 0; i < L.lines.length; i++) if (L.on[L.lv[i]] && (!q || fold1(L.lines[i]).includes(q))) n++;
+  const out = parts.join(''), shown = parts.length;
   box.innerHTML = out || '<div class="es es-sm"><b>Ninguna línea</b><p>Ninguna línea cumple el filtro.</p></div>';
   if (n > shown) box.insertAdjacentHTML('beforeend', `<p class="cv-cut">Se muestran las primeras ${shown.toLocaleString('es')} líneas de ${n.toLocaleString('es')} que cumplen el filtro.</p>`);
 }
@@ -1174,11 +1176,12 @@ mdBody.addEventListener('click', e => {
 let view3d = null;
 function renderModel() {
   const d = md.doc, m = d.model;
+  if (view3d) { view3d.destroy(); view3d = null; }
   mdBody.className = 'pages';
   mdBody.innerHTML = `<div class="pdfv mdl-v"><canvas class="mdl" aria-label="${esc(d.name)}"></canvas><p class="mdl-hint">Arrastra para girar · rueda para acercar · doble clic para empezar de nuevo</p></div>`;
   const fmt = v => (Math.round(v * 100) / 100).toLocaleString('es');
   md.stats = [[m.tris.toLocaleString('es'), 'triángulos'], (dims => [dims, 'medidas', dims])(m.size.map(fmt).join(' × ')), [R.ext(d.name).toUpperCase(), 'formato', R.ext(d.name).toUpperCase()]];
-  try { view3d = R.model.mount($('.mdl', mdBody), m, getComputedStyle(R.ROOT).getPropertyValue('--accent').trim()); if (md.wire) view3d.wire(true); }
+  try { view3d = R.model.mount($('.mdl', mdBody), m, getComputedStyle(R.ROOT).getPropertyValue('--accent').trim(), () => setTimeout(() => { if (md.doc === d) renderModel(); }, 400)); if (md.wire) view3d.wire(true); }
   catch (e) { mdBody.innerHTML = `<div class="es"><b>No se puede mostrar en 3D</b><p>${esc(docxErr(e))}</p></div>`; view3d = null; }
   const w = $('#tbWire'); if (w) w.classList.toggle('on', !!md.wire);
 }
@@ -1290,7 +1293,7 @@ function renderDocx() {
   const pages = $$('.pg', mdBody).length;
   md.stats = [[x.words.toLocaleString('es'), 'palabras'], [pages, pages === 1 ? 'página' : 'páginas'], [x.toc.length, 'secciones']];
 }
-const docxErr = e => ({ bad_db: 'No es una base de datos SQLite o está dañada.', no_rowid: 'Esta tabla es WITHOUT ROWID y todavía no se puede mostrar.', bad_model: 'No es un modelo STL u OBJ válido.', no_webgl: 'Este equipo no puede dibujar en 3D (WebGL no está disponible).', bad_crc: 'El archivo comprimido está dañado (no coincide su comprobación).', bad_epub: 'El libro está dañado o no es un EPUB.', locked: 'Está protegido con contraseña.', not_zip: 'No es un documento .docx válido (quizá es un .doc antiguo con otro nombre).', bad_docx: 'El documento está dañado.', zip64: 'El documento es demasiado grande (ZIP64).', too_big_part: 'Una parte del documento es demasiado grande para abrirla.', zip_method: 'El documento usa una compresión que StellarReader no lee.' })[e && e.message] || errText(e);
+const docxErr = e => (e instanceof RangeError ? 'El archivo está dañado.' : null) || ({ bad_db: 'No es una base de datos SQLite o está dañada.', no_rowid: 'Esta tabla es WITHOUT ROWID y todavía no se puede mostrar.', bad_model: 'No es un modelo STL u OBJ válido.', no_webgl: 'Este equipo no puede dibujar en 3D (WebGL no está disponible).', bad_crc: 'El archivo comprimido está dañado (no coincide su comprobación).', bad_epub: 'El libro está dañado o no es un EPUB.', locked: 'Está protegido con contraseña.', not_zip: 'No es un documento .docx válido (quizá es un .doc antiguo con otro nombre).', bad_docx: 'El documento está dañado.', zip64: 'El documento es demasiado grande (ZIP64).', too_big_part: 'Una parte del documento es demasiado grande para abrirla.', zip_method: 'El documento usa una compresión que StellarReader no lee.' })[e && e.message] || errText(e);
 /* PDF: the system's own viewer (WebView2's on Windows) inside the desk; it brings pages, zoom, find, rotate and print */
 function renderPdf() {
   const d = md.doc;
@@ -1501,6 +1504,8 @@ function setPaper(p) {
 function togglePages() {
   md.paged = !md.paged; R.save('sr.paged', md.paged); syncTools(); sound('tab_switch');
   if (md.mode === 'edit') { toast(md.paged ? 'Páginas A4 al volver a leer' : 'Hoja continua al volver a leer', { sound: false }); return; }
+  /* only Markdown has the choice; other documents (a model, a database) are not drawn again for it */
+  if (!md.doc || md.doc.kind !== 'md') return;
   const r = mdScroll.scrollTop / Math.max(1, mdScroll.scrollHeight - mdScroll.clientHeight);
   renderDoc(false); mdScroll.scrollTop = r * (mdScroll.scrollHeight - mdScroll.clientHeight);
   anim(mdBody, [{ opacity: 0, transform: 'scale(.985)' }, { opacity: 1, transform: 'none' }], { d: 420, e: EASE.out, clear: true });

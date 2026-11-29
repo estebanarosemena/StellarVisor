@@ -8,8 +8,10 @@ const R = window.R = window.R || {};
 /* ---------- reading ---------- */
 function parseStl(buf) {
   const b = new Uint8Array(buf), dv = new DataView(buf);
-  const n = b.length >= 84 ? dv.getUint32(80, true) : 0;
-  if (n && 84 + n * 50 === b.length) {
+  const n0 = b.length >= 84 ? dv.getUint32(80, true) : 0, head = new TextDecoder().decode(b.subarray(0, 300));
+  const ascii = /^\s*solid\b/i.test(head) && /facet\s+normal/i.test(head);
+  const n = !ascii && b.length >= 134 ? Math.min(n0 || Infinity, Math.floor((b.length - 84) / 50)) : 0;
+  if (n) {
     const pos = new Float32Array(n * 9);
     for (let i = 0; i < n; i++) { const p = 84 + i * 50 + 12; for (let k = 0; k < 9; k++) pos[i * 9 + k] = dv.getFloat32(p + k * 4, true); }
     return pos;
@@ -67,7 +69,7 @@ const trans = (x, y, z) => new Float32Array([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0,
 const rgb = css => { const m = /#([0-9a-f]{6})/i.exec(css || ''); const n = m ? parseInt(m[1], 16) : 0xFF7A66; return [(n >> 16) / 255, ((n >> 8) & 255) / 255, (n & 255) / 255]; };
 
 /* mounts the viewer on a canvas; returns { wire(on), reset(), destroy() } */
-function mount(canvas, model, color) {
+function mount(canvas, model, color, onLost) {
   const gl = canvas.getContext('webgl', { antialias: true, preserveDrawingBuffer: true });
   if (!gl) throw new Error('no_webgl');
   const sh = (t, s) => { const o = gl.createShader(t); gl.shaderSource(o, s); gl.compileShader(o); return o; };
@@ -111,6 +113,7 @@ function mount(canvas, model, color) {
   canvas.addEventListener('pointerdown', down); canvas.addEventListener('pointermove', move); canvas.addEventListener('pointerup', up); canvas.addEventListener('pointercancel', up);
   canvas.addEventListener('wheel', wheel, { passive: false }); canvas.addEventListener('dblclick', dbl);
   const ro = new ResizeObserver(ask); ro.observe(canvas);
+  canvas.addEventListener('webglcontextlost', e => { e.preventDefault(); cancelAnimationFrame(raf); raf = 0; if (onLost) onLost(); });
   ask();
   return {
     wire: on => { wire = on; if (on) makeWire(); ask(); },
