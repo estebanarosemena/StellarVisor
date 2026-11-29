@@ -1,0 +1,184 @@
+<!doctype html>
+<html lang="es" data-theme="deep" data-mode="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>StellarReader</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Ccircle cx='12' cy='12' r='3.2' fill='%23FF7A66'/%3E%3Cellipse cx='12' cy='12' rx='10' ry='4' transform='rotate(-24 12 12)' fill='none' stroke='%239ED6FF' stroke-width='1.4'/%3E%3C/svg%3E">
+<style>
+/* loading screen (same as StellarHub): painted before the stylesheets, gone once the app is ready */
+#boot{position:fixed;inset:0;z-index:200;display:grid;place-items:center;background:radial-gradient(600px 360px at 50% 46%,rgba(158,214,255,.07),transparent 70%),#060A14;color:#E8EEF8;font:400 13px/1.4 system-ui,"Segoe UI",sans-serif;transition:opacity .45s ease}
+#boot.out{opacity:0;pointer-events:none}
+#boot .bt{display:flex;flex-direction:column;align-items:center;gap:18px}
+#boot svg{width:84px;height:84px;overflow:visible;filter:drop-shadow(0 0 22px rgba(255,122,102,.28))}
+#boot .moon{transform-origin:12px 12.6px;animation:btOrbit 2.6s linear infinite}
+#boot .planet{transform-origin:12px 12.6px;animation:btBreath 2.6s ease-in-out infinite}
+#boot b{font:600 19px/1 system-ui,"Segoe UI",sans-serif;letter-spacing:-.01em}
+#boot .bar{position:relative;width:150px;height:3px;border-radius:2px;background:rgba(232,238,248,.08);overflow:hidden}
+#boot .bar i{position:absolute;top:0;bottom:0;width:38%;border-radius:2px;background:linear-gradient(90deg,#9ED6FF,#FF7A66);animation:btBar 1.3s ease-in-out infinite}
+@keyframes btOrbit{to{transform:rotate(360deg)}}
+@keyframes btBreath{50%{transform:scale(1.06)}}
+@keyframes btBar{from{left:-38%}to{left:100%}}
+@media (prefers-reduced-motion:reduce){#boot .moon,#boot .planet{animation:none}#boot .bar i{animation:none;left:0;width:100%;opacity:.5}}
+</style>
+<link rel="preload" href="fonts/onest-latin.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="fonts/unbounded-latin.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="css/stellar.css">
+<link rel="stylesheet" href="css/reader.css">
+</head>
+<body class="frameless">
+<div id="boot" aria-busy="true"><div class="bt">
+  <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M1.8 12.6A10.2 3 0 0 1 22.2 12.6" transform="rotate(-20 12 12.6)" stroke="#9ED6FF" stroke-opacity=".5" stroke-width="1.1"/><circle class="planet" cx="12" cy="12.6" r="5.2" fill="#FF7A66"/><path d="M22.2 12.6A10.2 3 0 0 1 1.8 12.6" transform="rotate(-20 12 12.6)" stroke="#9ED6FF" stroke-width="1.1"/><circle class="moon" cx="19.6" cy="4.4" r="1.4" fill="#9ED6FF"/></svg>
+  <b>StellarReader</b><div class="bar"><i></i></div></div></div>
+
+<div class="atmo"></div>
+<canvas id="stars"></canvas>
+
+<header class="top">
+  <div class="brand" id="brand" title="Ir al inicio">
+    <svg viewBox="0 0 24 24" fill="none"><defs><radialGradient id="brandShade" cx="10" cy="10.2" r="7.8" gradientUnits="userSpaceOnUse"><stop offset=".35" stop-opacity="0"/><stop offset="1" stop-opacity=".32"/></radialGradient><mask id="brandGap"><rect width="24" height="24" fill="#fff"/><path d="M22.2 12.6A10.2 3 0 0 1 1.8 12.6" transform="rotate(-20 12 12.6)" fill="none" stroke="#000" stroke-width="2.5"/></mask></defs><path d="M1.8 12.6A10.2 3 0 0 1 22.2 12.6" transform="rotate(-20 12 12.6)" style="stroke:var(--brand2)" stroke-opacity=".55" stroke-width="1.6"/><g mask="url(#brandGap)"><circle cx="12" cy="12.6" r="5.2" style="fill:var(--brand)"/><circle cx="12" cy="12.6" r="5.2" fill="url(#brandShade)"/></g><path d="M22.2 12.6A10.2 3 0 0 1 1.8 12.6" transform="rotate(-20 12 12.6)" style="stroke:var(--brand2)" stroke-width="1.6"/><circle cx="19.6" cy="4.4" r="1.5" style="fill:var(--brand2)"/></svg>
+    StellarReader
+  </div>
+  <button class="search" id="searchBtn" aria-label="Buscar">
+    <svg class="i" viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="m20 20-4.2-4.2"/></svg>
+    <span>Buscar archivos, módulos o acciones</span>
+    <span class="kbd">Ctrl K</span>
+  </button>
+  <div class="right">
+    <button class="iconbtn" id="sndBtn" aria-label="Sonidos" title="Sonidos"></button>
+    <button class="iconbtn" id="gearBtn" aria-label="Ajustes" title="Ajustes">
+      <svg class="i" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>
+    </button>
+    <div class="winctl" aria-label="Ventana">
+      <button class="wc" data-win="min" aria-label="Minimizar" title="Minimizar"><svg class="i" viewBox="0 0 24 24"><path d="M6 12.5h12"/></svg></button>
+      <button class="wc" data-win="max" aria-label="Maximizar" title="Maximizar"><svg class="i" viewBox="0 0 24 24"><rect x="6" y="6" width="12" height="12" rx="1.8"/></svg></button>
+      <button class="wc close" data-win="close" aria-label="Cerrar" title="Cerrar"><svg class="i" viewBox="0 0 24 24"><path d="M7 7l10 10M17 7 7 17"/></svg></button>
+    </div>
+  </div>
+</header>
+
+<!-- the left panel: the same frame on every screen; its content follows the view (files, or the store's sections) -->
+<aside class="pan side" id="side">
+  <div class="side-pane" id="sideFiles">
+    <div class="sp-sec">
+      <h5>Recientes <button class="sp-more" data-act="palette">Ver todo</button></h5>
+      <div class="sp-list" id="recents"></div>
+    </div>
+    <div class="sp-sec">
+      <h5>Lugares</h5>
+      <div class="sp-list" id="places"></div>
+    </div>
+    <div class="sp-sec">
+      <h5>Discos</h5>
+      <div class="sp-list" id="drives"></div>
+    </div>
+  </div>
+  <div class="side-pane" id="sideStore" hidden>
+    <div class="sp-head"><h3>Módulos</h3><label class="field"><input id="stQ" placeholder="Buscar módulos" spellcheck="false" autocomplete="off"></label></div>
+    <div class="snav" id="snav"><i class="ind"></i></div>
+    <div class="sp-foot" id="stFoot"></div>
+  </div>
+</aside>
+
+<main id="views">
+  <!-- Inicio: el explorador propio -->
+  <section class="view is-on" data-view="home" id="v-home">
+    <div class="r-home">
+      <div class="hero" data-asm>
+        <div class="hello">
+          <div class="eyebrow"><i></i><span id="hello">Hola</span></div>
+          <h1>¿Qué abrimos hoy?</h1>
+          <p class="sub">Elige un archivo, arrástralo a la ventana o <button class="lnk" data-act="picker">usa el selector del sistema</button>.</p>
+        </div>
+        <div class="h-right">
+          <div class="h-acts">
+            <button class="btn sec" data-act="picker" id="openBtn"></button>
+            <button class="btn pri" data-act="new" id="newBtn"></button>
+          </div>
+          <div class="caps" id="caps"></div>
+        </div>
+      </div>
+      <div class="pan ex" data-asm>
+        <div class="ex-bar">
+          <button class="nb" id="exBack" aria-label="Atrás" title="Atrás (Alt ←)"></button>
+          <button class="nb" id="exFwd" aria-label="Adelante" title="Adelante (Alt →)"></button>
+          <button class="nb" id="exUp" aria-label="Subir" title="Carpeta superior"></button>
+          <div class="crumbs" id="crumbs"></div>
+          <label class="field" id="exFind"><input id="exQ" placeholder="Buscar en todo el equipo" spellcheck="false"></label>
+          <div class="seg" id="exView"><i class="ind"></i></div>
+        </div>
+        <div class="ex-grid sf" id="exGrid"></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Módulos: la tienda -->
+  <section class="view" data-view="store" id="v-store">
+    <div class="st-scroll sf" id="stScroll"><div class="st-page" id="stPage"></div></div>
+  </section>
+
+  <!-- Lector de Markdown: la hoja sobre el escritorio -->
+  <section class="view" data-view="md" id="v-md">
+    <div class="pan md-doc" id="mdDoc" data-asm>
+      <div class="md-bar">
+        <span class="md-ic" id="mdIc"></span>
+        <div class="nm"><b id="mdName"></b><span id="mdPath"></span></div>
+        <span class="chip warn" id="mdDirty" hidden>Sin guardar</span>
+        <button class="iconbtn" data-act="focus" id="mdFocusBtn" aria-label="Modo enfoque" title="Modo enfoque: solo el documento"></button>
+        <button class="iconbtn" data-act="closeDoc" id="mdClose" aria-label="Cerrar documento" title="Cerrar documento"></button>
+        <i class="md-prog" id="mdProg"></i>
+      </div>
+      <div class="md-main">
+        <div class="md-read">
+          <div class="dtools" id="dtools"></div>
+          <div class="md-scroll" id="mdScroll">
+            <div class="desk" id="desk">
+              <div class="pages" id="mdBody"></div>
+              <div class="pg src-pg" id="srcPg" hidden><textarea class="md-src" id="mdSrc" spellcheck="false" aria-label="Texto del documento"></textarea></div>
+            </div>
+          </div>
+        </div>
+        <aside class="md-out"><div class="md-out-in"><h5>En este documento</h5><div class="toc" id="toc"></div><div class="md-stats" id="mdStats"></div></div></aside>
+      </div>
+    </div>
+  </section>
+</main>
+
+<nav class="dock" id="dock" aria-label="Navegación"></nav>
+
+<!-- modo enfoque: lo que se ve al abrir un archivo con clic derecho > Abrir con StellarReader -->
+<div class="fhot" id="fhot">
+  <div class="fwin">
+    <button class="wc" data-win="min" aria-label="Minimizar"><svg class="i" viewBox="0 0 24 24"><path d="M6 12.5h12"/></svg></button>
+    <button class="wc" data-win="max" aria-label="Maximizar"><svg class="i" viewBox="0 0 24 24"><rect x="6" y="6" width="12" height="12" rx="1.8"/></svg></button>
+    <button class="wc close" data-win="close" aria-label="Cerrar"><svg class="i" viewBox="0 0 24 24"><path d="M7 7l10 10M17 7 7 17"/></svg></button>
+  </div>
+</div>
+<nav class="rail" id="rail" aria-label="Menú"></nav>
+<aside class="finfo" id="fInfo" aria-label="Información del documento"></aside>
+<div class="fmenu-o" id="fmenuO"><div class="fmenu" id="fmenu" role="dialog" aria-label="Menú del documento"></div></div>
+
+<!-- capas: paleta, menú contextual, arrastrar y soltar, avisos -->
+<div class="overlay" id="palO">
+  <div class="scrim"></div>
+  <div class="pal" role="dialog" aria-label="Buscar">
+    <div class="in"><svg class="i" viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="m20 20-4.2-4.2"/></svg><input id="palQ" placeholder="Busca un archivo, un módulo o una acción" spellcheck="false" autocomplete="off"><span class="kbd">Esc</span></div>
+    <div class="res" id="palRes"></div>
+    <div class="foot"><span>↑ ↓ para moverte</span><span>Enter para abrir</span><span>Esc para cerrar</span></div>
+  </div>
+</div>
+<div class="ctx" id="ctx" role="menu" hidden></div>
+<div class="drop-o" id="dropO"><div class="ring"><div><div class="ring-ic" id="dropIc"></div><b>Suelta para abrir</b><span>StellarReader elige el módulo adecuado</span></div></div></div>
+<div class="toasts" id="toasts"></div>
+<div class="ver-tag"><span class="ver-t">StellarReader 0.1 · vista previa</span></div>
+<input type="file" id="picker" hidden>
+
+<script src="icons/map.js"></script>
+<script src="js/core.js"></script>
+<script src="js/stars.js"></script>
+<script src="js/markdown.js"></script>
+<script src="js/data.js"></script>
+<script src="js/mocks.js"></script>
+<script src="js/app.js"></script>
+</body>
+</html>
