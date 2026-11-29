@@ -277,7 +277,7 @@ function watchThumbs(box) { if (!NATIVE || !thumbIO) return; $$('.thumb.lazy', b
 /* the kinds whose text can be edited and saved */
 const EDITABLE = k => k === 'md' || k === 'code' || k === 'json' || k === 'table';
 const CAN_EDIT = k => EDITABLE(k) || k === 'docx' || k === 'pdf' || k === 'image';
-const BIN = k => k === 'community' || k === 'image' || k === 'pdf' || k === 'docx' || k === 'zip' || k === 'epub' || k === 'font' || k === 'mail' || k === 'model' || k === 'db';
+const BIN = k => k === 'community' || k === 'image' || k === 'pdf' || k === 'docx' || k === 'zip' || k === 'epub' || k === 'comic' || k === 'font' || k === 'mail' || k === 'model' || k === 'db';
 const mimeOf = name => ({ pdf: 'application/pdf', png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', webp: 'image/webp', gif: 'image/gif', avif: 'image/avif', bmp: 'image/bmp', svg: 'image/svg+xml', ico: 'image/x-icon' })[R.ext(name)] || 'application/octet-stream';
 
 /* ================= Home: the start page (and the explorer, for a folder you pick) ================= */
@@ -298,7 +298,7 @@ function savePos(p) {
 function miniOf(n) {
   const k = R.kindFor(n.name) || '';
   if (k === 'image') return `<span class="mini img">${iconOf(n, 'xl')}</span>`;
-  const cls = k === 'table' || k === 'db' ? 'grid' : k === 'epub' ? 'cover' : /^(zip|font|mail|model)$/.test(k) || !k ? 'solo' : 'page';
+  const cls = k === 'table' || k === 'db' ? 'grid' : k === 'epub' || k === 'comic' ? 'cover' : /^(zip|font|mail|model)$/.test(k) || !k ? 'solo' : 'page';
   const inner = cls === 'solo' ? fic(R.fileIcon(n.name)) : cls === 'grid' ? '<i></i>'.repeat(15) : cls === 'cover' ? '<b></b><i></i><i></i>' : '<b></b><i></i><i></i><i></i><u></u><i></i><i></i>';
   return `<span class="mini ${cls} k-${k || 'x'}"><span class="mp">${inner}</span></span>`;
 }
@@ -1048,11 +1048,11 @@ desk.dataset.paper = md.paper; mdDoc.dataset.paper = md.paper;
 dtools.innerHTML = `<div class="seg" id="modeSeg" data-k="md code json table docx pdf image"><i class="ind"></i><button data-mode="read" class="on">${ic('eye')}${t('Read')}</button><button data-mode="edit">${ic('edit')}${t('Edit')}</button></div>
   <button class="tb" data-t="prev" data-k="image" title="${t('Previous (←)')}" aria-label="${t('Previous image')}">${ic('back')}</button><button class="tb" data-t="next" data-k="image" title="${t('Next (→)')}" aria-label="${t('Next image')}">${ic('fwd')}</button>
   <span class="dt-sep" data-k="image"></span>
-  <span class="zoom" data-k="md code json table image docx epub font mail db log pdf"><button class="tb" data-t="zout" title="${t('Zoom out (Ctrl −)')}" aria-label="${t('Zoom out')}">${ic('minus')}</button><button class="tb zv" data-t="zreset" title="${t('Actual size (Ctrl 0)')}" id="zv">100 %</button><button class="tb" data-t="zin" title="${t('Zoom in (Ctrl +)')}" aria-label="${t('Zoom in')}">${ic('plus')}</button></span>
+  <span class="zoom" data-k="md code json table image docx epub comic font mail db log pdf"><button class="tb" data-t="zout" title="${t('Zoom out (Ctrl −)')}" aria-label="${t('Zoom out')}">${ic('minus')}</button><button class="tb zv" data-t="zreset" title="${t('Actual size (Ctrl 0)')}" id="zv">100 %</button><button class="tb" data-t="zin" title="${t('Zoom in (Ctrl +)')}" aria-label="${t('Zoom in')}">${ic('plus')}</button></span>
   <button class="tb" data-t="zipall" data-k="zip" title="${t('Extract all to a folder')}" aria-label="${t('Extract all')}">${ic('down')}<span class="tb-l">${t('Extract all')}</span></button>
   <button class="tb" data-t="wire" data-k="model" id="tbWire" title="${t('Wireframe')}" aria-label="${t('Show as wireframe')}">${ic('grid')}</button><button class="tb" data-t="view0" data-k="model" title="${t('Reset view (double-click)')}" aria-label="${t('Reset view')}">${ic('refresh')}</button><button class="tb" data-t="png" data-k="model" title="${t('Save an image')}" aria-label="${t('Save an image')}">${ic('img')}</button>
   <span class="dt-sep" data-k="pdf"></span>${R.pdf.bar()}
-  <button class="tb" data-t="fit" data-k="image" id="tbFit" title="${t('Fit to window')}" aria-label="${t('Fit to window')}">${ic('expand')}</button>${R.imgedit.bar()}
+  <button class="tb" data-t="fit" data-k="image" id="tbFit" title="${t('Fit to window')}" aria-label="${t('Fit to window')}">${ic('expand')}</button>${R.imgedit.bar()}${R.comic.bar()}
   <span class="dt-sep" data-k="md code json table docx epub font mail db log pdf"></span>
   <span class="papers" data-k="md code json table docx epub font mail db log pdf">${[['night', t('Night (Light in light mode)')], ['paper', t('Paper')], ['sepia', t('Sepia')]].map(([k, name]) => `<button class="pp ${k}" data-paper="${k}" title="${t('Sheet: {name}', { name })}" aria-label="${t('Sheet {name}', { name })}"></button>`).join('')}</span>
   <button class="tb" data-t="pages" data-k="md" id="tbPages"></button>
@@ -1066,7 +1066,7 @@ dtools.innerHTML = `<div class="seg" id="modeSeg" data-k="md code json table doc
     .map(([k, label, g]) => `<button class="tb ft" data-w="${k}" title="${label}" aria-label="${label}"><i class="wi wi-${g}"></i></button>`).join('')}
     <select class="wsel" data-wsel="margins" title="${t('Page margins')}" aria-label="${t('Page margins')}"><option value="normal">${R.tc('margins', 'Normal')}</option><option value="narrow">${R.tc('margins', 'Narrow')}</option><option value="wide">${R.tc('margins', 'Wide')}</option></select></span>
   <span class="dt-sep" data-k="md code json table docx epub"></span>
-  <button class="tb" data-t="toc" data-k="md json docx epub pdf" id="tbToc" title="${t('Contents')}" aria-label="${t('Contents')}">${ic('toc')}</button>
+  <button class="tb" data-t="toc" data-k="md json docx epub comic pdf" id="tbToc" title="${t('Contents')}" aria-label="${t('Contents')}">${ic('toc')}</button>
   <button class="tb" data-t="zipback" id="tbZip" title="${t('Back to the archive')}" aria-label="${t('Back to the archive')}">${ic('zip')}</button>
   <button class="tb" data-t="reveal" id="tbReveal" title="${t('Show in folder')}" aria-label="${t('Show in folder')}">${ic('folder')}</button>
   <button class="tb save" data-t="save" data-k="md code json table docx pdf image" id="tbSave" title="${t('Save (Ctrl S)')}" aria-label="${t('Save')}">${ic('save')}<i></i></button>
@@ -1095,13 +1095,14 @@ function fitZoom() {
   /* the sheet narrows down to 560 px; below that the whole desk is scaled. The desk's own side padding (wider when the
      focus outline sits beside the sheet) is taken out of the room the sheet has */
   const cs = getComputedStyle(desk), pad = (parseFloat(cs.paddingLeft) || 0) + (parseFloat(cs.paddingRight) || 0);
-  const fixed = md.doc && md.doc.kind === 'model';
+  const fixed = md.doc && (md.doc.kind === 'model' || md.doc.kind === 'comic');  /* a comic sizes its own pages (js/comic.js) */
   md.ez = fixed ? 1 : Math.min(md.zoom, w / (560 + pad)); desk.style.zoom = md.ez.toFixed(4);
   desk.style.setProperty('--fh', `${mdScroll.clientHeight}px`);
   const avail = w / md.ez - pad;
   desk.style.setProperty('--avail', `${Math.floor(avail)}px`); desk.classList.toggle('narrow', avail < 860);
   if (!mdSrc.hidden) growSrc();
   if (md.doc && md.doc.kind === 'pdf') R.pdf.fit();
+  if (md.doc && md.doc.kind === 'comic') R.comic.fit();
 }
 let relayT = 0, relayW = 0;
 addEventListener('resize', () => {
@@ -1127,7 +1128,7 @@ async function openDoc(n, kind, o = {}) {
   if (md.doc && md.doc.node === n && md.dirty) { if (o.focus && !focus) setFocus(true, o); else if (view !== 'md') go('md'); return; }
   { const dr = drafts.get(n.id); if (dr && (dr.doc.docx || dr.doc.kind === 'pdf' || dr.doc.kind === 'image')) { reopenDraft(n.id); return; } }
   const tok = ++openTok;
-  let src = null, url = null, enc = null, pages = 0, docx = null, zip = null, book = null, font = null, mail = null, model = null, db = null, cvBuf = null;
+  let src = null, url = null, enc = null, pages = 0, docx = null, zip = null, book = null, comic = null, font = null, mail = null, model = null, db = null, cvBuf = null;
   const draft = drafts.get(n.id);
   if (n.real) {
     try {
@@ -1135,6 +1136,7 @@ async function openDoc(n, kind, o = {}) {
       else if (kind === 'docx') docx = await R.docx.toHtml(await N.bytes(n.path));
       else if (kind === 'zip') zip = await openZip(await N.bytes(n.path));
       else if (kind === 'epub') book = await R.epub.open(await N.bytes(n.path));
+      else if (kind === 'comic') comic = await R.comic.open(await N.bytes(n.path), n.name);
       else if (kind === 'font') font = await R.font.open(await N.bytes(n.path), n.name);
       else if (kind === 'mail') mail = R.mail.open(await N.bytes(n.path));
       else if (kind === 'model') model = R.model.open(await N.bytes(n.path), n.name);
@@ -1148,19 +1150,20 @@ async function openDoc(n, kind, o = {}) {
       if (tok === openTok) toast(big ? t('The file is too large') : t("Couldn't open the file"), { sub: big ? t('StellarVisor opens texts up to 64 MB and images up to 256 MB.') : `${n.name}: ${kind === 'font' ? fontErr(e) : docxErr(e)}`, sound: 'error' });
       return;
     }
-    if (tok !== openTok) { freeDoc({ url, docx, book, mail, font }); return; }
+    if (tok !== openTok) { freeDoc({ url, docx, book, comic, mail, font }); return; }
     addRecent(n);
   } else if (kind === 'mail') { mail = R.mail.open(R.mail.sample()); }
   else if (kind === 'model') { model = R.model.open(R.model.sample(), n.name); }
   else if (kind === 'db') { db = R.sqlite.open(R.sqlite.sample()); }
   else if (kind === 'font') { try { font = await R.font.open(await (await fetch('fonts/unbounded-latin.woff2')).arrayBuffer(), 'Unbounded.woff2'); } catch (e) { toast(t("Couldn't read the font"), { sub: errText(e), sound: 'error' }); return; } if (tok !== openTok) return; }
   else if (kind === 'epub') { try { book = await R.epub.open(await R.epub.sample()); } catch (e) { toast(t("Couldn't read the book"), { sub: docxErr(e), sound: 'error' }); return; } if (tok !== openTok) return; }
+  else if (kind === 'comic') { try { comic = await R.comic.open(await R.comic.sample(), n.name); } catch (e) { toast(t("Couldn't read the comic"), { sub: docxErr(e), sound: 'error' }); return; } if (tok !== openTok) return; }
   else if (kind === 'zip') { try { zip = await openZip(await sampleZip()); } catch (e) { toast(t("Couldn't read the file"), { sub: errText(e), sound: 'error' }); return; } if (tok !== openTok) return; }
   else if (kind === 'docx') { try { docx = await R.docx.toHtml(await R.docx.sample(n.name)); } catch (e) { toast(t("Couldn't read the document"), { sub: errText(e), sound: 'error' }); return; } if (tok !== openTok) return; }
   else if (kind === 'pdf') { const buf = R.pdf.sample(n.name); url = URL.createObjectURL(new Blob([buf], { type: 'application/pdf' })); }
   else if (kind !== 'image') src = draft ? draft.src : n.src ?? R.docFor(n.name);
   if (kind === 'community' && !cvBuf) { toast(t('Community viewers open files in the app'), { sound: 'unavailable' }); return; }
-  openMd({ name: n.name, node: n, kind, src, url, enc, pages, docx, zip, book, font, mail, model, db, cv: o.cv, cvBuf, dirty: !!draft }, o);
+  openMd({ name: n.name, node: n, kind, src, url, enc, pages, docx, zip, book, comic, font, mail, model, db, cv: o.cv, cvBuf, dirty: !!draft }, o);
   if (enc && enc.lossy) toast(t("This file isn't in UTF-8"), { sub: t("It's shown as well as possible; when you save it, StellarVisor will ask before changing its characters."), sound: 'warning' });
 }
 async function openBrowserFile(file, o = {}) {
@@ -1172,6 +1175,7 @@ async function openBrowserFile(file, o = {}) {
   else if (kind === 'mail') { try { doc.mail = R.mail.open(await file.arrayBuffer()); } catch (e) { toast(t("Couldn't read the email"), { sub: `${file.name}: ${errText(e)}`, sound: 'error' }); return; } }
   else if (kind === 'font') { try { doc.font = await R.font.open(await file.arrayBuffer(), file.name); } catch (e) { toast(t("Couldn't read the font"), { sub: `${file.name}: ${fontErr(e)}`, sound: 'error' }); return; } }
   else if (kind === 'epub') { try { doc.book = await R.epub.open(await file.arrayBuffer()); } catch (e) { toast(t("Couldn't read the book"), { sub: `${file.name}: ${docxErr(e)}`, sound: 'error' }); return; } }
+  else if (kind === 'comic') { try { doc.comic = await R.comic.open(await file.arrayBuffer(), file.name); } catch (e) { toast(t("Couldn't read the comic"), { sub: `${file.name}: ${docxErr(e)}`, sound: 'error' }); return; } }
   else if (kind === 'zip') { try { doc.zip = await openZip(await file.arrayBuffer()); } catch (e) { toast(t("Couldn't read the file"), { sub: `${file.name}: ${docxErr(e)}`, sound: 'error' }); return; } }
   else if (kind === 'docx') { try { doc.docx = await R.docx.toHtml(await file.arrayBuffer()); } catch (e) { toast(t("Couldn't read the document"), { sub: `${file.name}: ${docxErr(e)}`, sound: 'error' }); return; } }
   else if (BIN(kind)) doc.url = URL.createObjectURL(file); else doc.src = await file.text();
@@ -1197,7 +1201,7 @@ function openMd(doc, o = {}) {
   srcPg.hidden = true; mdBody.hidden = false; setOn($('#modeSeg'), $('[data-mode="read"]', $('#modeSeg')));
   paintDocBar(); syncTools(); fitZoom(); renderDoc(true); mdScroll.scrollTop = 0; mdScroll.scrollLeft = 0;
   /* back where you left it (the reading position of each file is kept) */
-  const pos = doc.node && !doc.dirty && !/^(image|pdf|epub|model|font|zip)$/.test(doc.kind) ? posOf(doc.node) : null;
+  const pos = doc.node && !doc.dirty && !/^(image|pdf|epub|comic|model|font|zip)$/.test(doc.kind) ? posOf(doc.node) : null;
   if (pos && pos.p > .01 && pos.p < .995) mdScroll.scrollTop = pos.p * (mdScroll.scrollHeight - mdScroll.clientHeight);
   trackOpen(doc); paintOpen(); treeFollow(doc.node); paintRecents(); paintDock();
   if (o.focus && !focus) setFocus(true, o);
@@ -1237,6 +1241,7 @@ function renderDoc(animate) {
   else if (k === 'docx') renderDocx();
   else if (k === 'zip') renderZip();
   else if (k === 'epub') renderBook();
+  else if (k === 'comic') { const r = R.comic.render(d, { body: mdBody, scroll: mdScroll, key: bookKey(d), zoom: () => md.zoom }); md.stats = r.stats; md.toc = r.toc; }
   else if (k === 'font') renderFont();
   else if (k === 'mail') renderMail();
   else if (k === 'model') renderModel();
@@ -1489,6 +1494,7 @@ async function fillFromBytes(doc, data) {
     if (kind === 'docx') doc.docx = await R.docx.toHtml(buf());
     else if (kind === 'font') doc.font = await R.font.open(buf(), base);
     else if (kind === 'epub') doc.book = await R.epub.open(buf());
+    else if (kind === 'comic') doc.comic = await R.comic.open(buf(), base);
     else if (kind === 'zip') doc.zip = await openZip(buf());
     else if (kind === 'mail') doc.mail = R.mail.open(buf());
     else if (kind === 'model') doc.model = R.model.open(buf(), base);
@@ -1498,7 +1504,7 @@ async function fillFromBytes(doc, data) {
     return true;
   } catch (e) { toast(t("Couldn't read it"), { sub: `${base}: ${kind === 'font' ? fontErr(e) : docxErr(e)}`, sound: 'error' }); return false; }
 }
-const freeDoc = d => { if (d.ie) R.imgedit.free(d); if (d.url) URL.revokeObjectURL(d.url); [d.docx, d.book, d.mail].forEach(x => x && x.urls.forEach(u => URL.revokeObjectURL(u))); if (d.font && d.font.face) document.fonts.delete(d.font.face); };
+const freeDoc = d => { if (d.ie) R.imgedit.free(d); if (d.url) URL.revokeObjectURL(d.url); [d.docx, d.book, d.comic, d.mail].forEach(x => x && x.urls.forEach(u => URL.revokeObjectURL(u))); if (d.font && d.font.face) document.fonts.delete(d.font.face); };
 /* a document something can still come back to: a draft, or a draft opened from it (its Back button returns to it) */
 const inUse = d => [...drafts.values(), ...opened.filter(e => e.doc)].some(x => { for (let c = x.doc, n = 0; c && n < 32; c = (c.inZip || c.inMail || {}).doc, n++) if (c === d) return true; return false; });
 async function openInZip(name, zd = md.doc) {
@@ -1928,7 +1934,7 @@ function paintInfo() {
     <div class="fi-stats">${md.stats.map(([v, l]) => `<div><b>${esc(v)}</b><span>${esc(l)}</span></div>`).join('')}<div><b id="fPct">0 %</b><span>${BIN(d.kind) ? t('viewed') : t('read')}</span></div></div>
     <i class="bar fi-bar"><span id="fBar"></span></i>
     ${editable ? `<div class="fi-state${md.dirty ? ' dirty' : ''}">${md.dirty ? `${ic('edit')}<span>${t('Unsaved changes')}</span><button class="btn sm pri" data-t="save">${t('Save')}</button>` : `${ic('check')}<span>${d.node ? t('All saved') : t('No changes')}</span>`}</div>` : ''}
-    <div class="fi-keys">${d.kind === 'image' ? `<span><kbd>← →</kbd>${t('Another image')}</span>` : d.kind === 'pdf' ? `<span><kbd>Ctrl F</kbd>${t('Find in the PDF')}</span>` : d.kind === 'model' ? `<span><kbd>${t('Double-click')}</kbd>${t('Reset view')}</span>` : editable ? `<span><kbd>Ctrl E</kbd>${t('Edit')}</span>` : `<span><kbd>Ctrl F</kbd>${t('Find in the document')}</span>`}<span><kbd>Ctrl K</kbd>${t('Find files')}</span><span><kbd>Ctrl +</kbd>${t('Zoom in')}</span></div>`;
+    <div class="fi-keys">${d.kind === 'image' ? `<span><kbd>← →</kbd>${t('Another image')}</span>` : d.kind === 'comic' ? `<span><kbd>← →</kbd>${t('Turn the page')}</span>` : d.kind === 'pdf' ? `<span><kbd>Ctrl F</kbd>${t('Find in the PDF')}</span>` : d.kind === 'model' ? `<span><kbd>${t('Double-click')}</kbd>${t('Reset view')}</span>` : editable ? `<span><kbd>Ctrl E</kbd>${t('Edit')}</span>` : `<span><kbd>Ctrl F</kbd>${t('Find in the document')}</span>`}<span><kbd>Ctrl K</kbd>${t('Find files')}</span><span><kbd>Ctrl +</kbd>${t('Zoom in')}</span></div>`;
   spy();
 }
 /* the outline follows the reading position; the bar at the top shows how far you are */
@@ -1936,9 +1942,9 @@ let spyQ = false, spyLock = null;
 ['wheel', 'pointerdown', 'keydown', 'touchstart'].forEach(ev => mdScroll.addEventListener(ev, () => { if (spyLock) { spyLock = null; requestAnimationFrame(spy); } }, { passive: true }));
 function spy() {
   spyQ = false; if (!md.doc) return;
-  const top = mdScroll.scrollTop, max = mdScroll.scrollHeight - mdScroll.clientHeight, p = max > 0 ? top / max : (BIN(md.doc.kind) ? 1 : 0);
+  const top = mdScroll.scrollTop, max = mdScroll.scrollHeight - mdScroll.clientHeight, p = md.doc.kind === 'comic' ? R.comic.progress() : max > 0 ? top / max : (BIN(md.doc.kind) ? 1 : 0);
   $('#mdProg').style.setProperty('--p', p.toFixed(4));
-  if (view === 'md' && md.mode === 'read' && max > 0 && !focus) savePos(p);
+  if (view === 'md' && md.mode === 'read' && (max > 0 || md.doc.kind === 'comic') && !focus) savePos(p);
   const pct = $('#fPct'); if (pct) { pct.textContent = `${Math.round(p * 100)} %`; $('#fBar').style.setProperty('--v', p.toFixed(3)); }
   if (md.mode !== 'read' || !md.toc.length) return;
   const st0 = mdScroll.getBoundingClientRect().top;
@@ -1948,6 +1954,7 @@ function spy() {
   if (max > 0 && top >= max - 2) cur = md.toc[md.toc.length - 1].id;
   /* a section chosen in the outline stays chosen, even a short one near the end the page cannot scroll up to */
   if (spyLock && md.toc.some(t => t.id === spyLock)) cur = spyLock;
+  if (md.doc.kind === 'comic') cur = R.comic.tocAt() || cur;  /* a comic's bookmarks follow its pages */
   const box = $('#toc'); let on = null;
   $$('a', box).forEach(a => { const y = a.dataset.h === cur; a.classList.toggle('on', y); if (y) on = a; });
   const ind = $('.ind', box);

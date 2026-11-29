@@ -46,6 +46,11 @@ header line and, in focus mode, in the info panel. Each keeps the sheet's langua
   header block and attachment chips; fonts show the font itself (its name, your text, sizes, characters).
 - **Desk kinds** (PDF, 3D models): a rounded panel that fills the desk under the tools; they bring their own controls
   (the system's PDF bar; drag, wheel and double click for a model), so the tools only add what the app adds.
+- **Comics** (part of Books): the pages lie on the desk itself with a sheet's shadow, one page or two meeting at the
+  spine (a soft fold, square inner corners); how to view them sits in the floating tools (two pages, cover alone, fit
+  width or height, manga order, thumbnails), where you are in a pill under the pages (first, previous, the series and
+  title, a slider, "12–13 of 120", next, last) that stays in sight while a page taller than the window scrolls. The
+  thumbnails are a glass strip over the bottom of the pages.
 - **Folder kinds** (archives): a list on a sheet, breadcrumbs above, one row per file, a save button on hover; what is
   opened from inside gets a button back to its archive (or e-mail).
 - Editing is the sheet itself: a textarea for text kinds, the sheet as a rich editor for Word, with a format bar that

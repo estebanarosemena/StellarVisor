@@ -92,8 +92,10 @@ R.fileIcon = (name, dir) => {
   if (FI.names[n]) return FI.names[n];
   const parts = n.split('.');
   for (let i = 1; i < parts.length; i++) { const e = parts.slice(i).join('.'); if (FI.ext[e]) return FI.ext[e]; }
-  return 'file';
+  return (parts.length > 1 && FILE_MORE[parts[parts.length - 1]]) || 'file';
 };
+/* formats the icon theme has no icon for: Kindle and FictionBook books, comics (icons/svg/comic.svg is StellarVisor's) */
+const FILE_MORE = { mobi: 'epub', azw: 'epub', azw3: 'epub', fb2: 'epub', fbz: 'epub', cbz: 'comic', cbr: 'comic', cb7: 'comic', cbt: 'comic' };
 R.fic = (id, cls = '') => `<img class="fic ${cls}" src="icons/svg/${id}.svg" alt="" draggable="false" decoding="async">`;
 R.ic = (name, cls = '') => `<svg class="i ${cls}" viewBox="0 0 24 24" aria-hidden="true">${R.ICONS[name] || R.ICONS.file}</svg>`;
 

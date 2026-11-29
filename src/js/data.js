@@ -48,10 +48,10 @@ R.MODS = [
     blurb: R.t('Look inside without extracting.'),
     long: R.t("Browse a ZIP as if it were a folder and open what's inside with the other viewers, without extracting anything. Save just the file you want or extract everything to a new folder. 7z, RAR and TAR are coming in a future version."),
     feats: [R.t('Browse without extracting'), R.t("Open what's inside with the other viewers"), R.t('Save just what you choose'), R.t('Extract everything to a new folder')] },
-  { id: 'book', name: R.t('Books'), short: 'EPUB', ic: 'book', tone: 'rose', cat: 'docs', size: .1, ver: '1.6.0', builtin: true, hot: R.t('New'), ext: ['epub'], kind: R.t('E-book'),
-    blurb: R.t('Comfortable reading that remembers where you left off.'),
-    long: R.t("Read EPUB books on a continuous sheet with book typography, in Night, Paper or Sepia, with the book's table of contents and its cover. When you come back, you pick up where you left off. Bookmarks and highlights are coming in a future version."),
-    feats: [R.t('Book typography, in Night, Paper or Sepia'), R.t("The book's table of contents"), R.t('Pick up where you left off'), R.t('Search the book (Ctrl F)')] },
+  { id: 'book', name: R.t('Books'), short: 'EPUB', ic: 'book', tone: 'rose', cat: 'docs', size: 1.1, ver: '1.7.0', builtin: true, hot: R.t('New'), ext: ['epub', 'mobi', 'azw3', 'azw', 'fb2', 'fbz', 'cbz', 'cbr', 'cb7', 'cbt'], kind: R.t('E-book'),
+    blurb: R.t('Books and comics that remember where you left off.'),
+    long: R.t("Read EPUB, Kindle (MOBI, AZW3) and FictionBook (FB2) books on a continuous sheet with book typography, in Night, Paper or Sepia, with the book's table of contents and its cover. Comics (CBZ, CBR, CB7) open page by page, one at a time or two side by side, fitted to the width or the height, in manga order if you like. When you come back, you pick up where you left off. Books with DRM can't be opened. Bookmarks and highlights are coming in a future version."),
+    feats: [R.t('EPUB, MOBI, AZW3 and FB2'), R.t('Comics: CBZ, CBR and CB7'), R.t('Two pages side by side, manga order'), R.t('Book typography, in Night, Paper or Sepia'), R.t("The book's table of contents"), R.t('Pick up where you left off')] },
   { id: 'mail', name: R.t('Emails'), short: R.t('Email'), ic: 'mail', tone: 'ice', cat: 'docs', size: .1, ver: '1.8.0', builtin: true, hot: R.t('New'), ext: ['eml', 'msg'], later: R.t('Outlook .msg'), kind: R.t('Email'),
     blurb: R.t('Read a saved email, with its attachments.'),
     long: R.t("Opens saved emails (.eml) from any app: subject, sender, recipients and date, the message cleaned of trackers (images from the internet aren't loaded) and its attachments, which you can open with the other viewers or save. Outlook .msg files are coming in a future version."),
@@ -84,7 +84,7 @@ const SHOTS = {
   json: [[R.t('Collapsible tree'), 'tree'], [R.t('Validates instantly'), 'treeOk']],
   code: [[R.t('Colors by language'), 'code'], [R.t('16 languages'), 'codeLangs'], [R.t('Search with Ctrl F'), 'codeFind']],
   zip: [[R.t('Look inside'), 'files'], [R.t("Open what's inside"), 'filesPreview'], [R.t('Save only what you choose'), 'filesSel']],
-  book: [[R.t('Comfortable reading'), 'book'], [R.t('In Night, Paper or Sepia'), 'bookNight']],
+  book: [[R.t('Comfortable reading'), 'book'], [R.t('Comics, two pages side by side'), 'comic'], [R.t('In Night, Paper or Sepia'), 'bookNight']],
   mail: [[R.t('.eml emails'), 'mail'], [R.t('With its attachments'), 'mailAtt']],
   log: [[R.t('Colors by level'), 'log'], [R.t('Filter by level'), 'logFilter']],
   sqlite: [[R.t('Your tables'), 'table'], [R.t("How it's built"), 'sql']],
@@ -125,7 +125,7 @@ R.kindFor = name => {
   if (m.id === 'pdf') return 'pdf';
   if (m.id === 'doc') return e === 'docx' ? 'docx' : null;
   if (m.id === 'zip') return e === 'zip' ? 'zip' : null;
-  if (m.id === 'book') return 'epub';
+  if (m.id === 'book') return /^cb[zr7t]$/.test(e) ? 'comic' : 'epub';
   if (m.id === 'font') return 'font';
   if (m.id === 'mail') return e === 'eml' ? 'mail' : null;
   if (m.id === '3d') return e === 'stl' || e === 'obj' ? 'model' : null;
@@ -175,7 +175,7 @@ R.TREE = d('This PC', [
     f('Rental agreement.docx', '96 KB', A.mon()), f('Budget 2027.xlsx', '180 KB', A.yesterday()), f('november-sales.csv', '740 KB', A.yesterday()),
     f('config.json', '3 KB', A.today()), f('trip-photos.zip', '212 MB', A.sat()),
   ], 'docs'),
-  d('Downloads', [f('User manual.pdf', '8,4 MB', A.today()), f('Lighthouse tales.epub', '1,1 MB', A.sun()), f('Invoice 0042.eml', '220 KB', A.fri()),
+  d('Downloads', [f('User manual.pdf', '8,4 MB', A.today()), f('Lighthouse tales.epub', '1,1 MB', A.sun()), f('Star Harbor 01.cbz', '24 MB', A.sat()), f('Invoice 0042.eml', '220 KB', A.fri()),
     f('Unbounded.woff2', '48 KB', A.thu()), f('server.log', '1,6 GB', A.today()), f('inventory.sqlite', '18 MB', A.wed()),
     f('gear.stl', '3,9 MB', A.wed()), f('open-data.csv', '96 MB', A.tue())], 'down'),
   d('Pictures', [f('Beach sunset.jpg', '4,2 MB', A.sat()), f('Nebula.png', '7,9 MB', A.fri()), f('Mountains.heic', '2,6 MB', A.fri()),

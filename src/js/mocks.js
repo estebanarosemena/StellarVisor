@@ -58,6 +58,7 @@ R.MOCK = {
   filesSel: () => `<div class="mk-files">${fileRows(true)}</div><div class="mk-badge">${R.t('Extract {n} items', { n: 2 })}</div>`,
   book: night => `<div class="mk-book${night ? ' night' : ''}"><div>${lines([90, 94, 88, 92, 70, 90, 86])}</div><div>${lines([92, 85, 90, 94, 60])}<small>${R.t('Chapter {n} · {pct} %', { n: 3, pct: 42 })}</small></div></div>`,
   bookNight: () => R.MOCK.book(true),
+  comic: () => `<div class="mk-comic"><div><i class="w" style="--g:${PH[3]}"></i><i style="--g:${PH[1]}"></i><i style="--g:${PH[5]}"></i></div><div><i class="t" style="--g:${PH[2]}"></i><i style="--g:${PH[0]}"></i><i style="--g:${PH[4]}"></i></div></div>`,
   mail: () => `<div class="mk-mail"><p><b>${R.t('From')}</b>${R.t('billing@example.com')}</p><p><b>${R.t('Subject')}</b>${R.t('Invoice 0042')}</p></div>${paper(lines([90, 84, 60, 88, 40]), 'dark')}`,
   mailAtt: () => `<div class="mk-mail"><p><b>${R.t('Subject')}</b>${R.t('Signed contract')}</p></div><div class="mk-atts"><span>${fic('pdf')}${R.t('contract.pdf')}</span><span>${fic('image')}${R.t('signature.png')}</span><span>${fic('word')}${R.t('annex.docx')}</span></div>`,
   log: () => `<div class="mk-log">${logLines()}</div>`,
