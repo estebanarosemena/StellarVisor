@@ -543,45 +543,50 @@ fn show_later(w: tauri::WebviewWindow) {
 /// Another start while StellarVisor runs: a file opens in a focus-mode window of its own; no file brings the main
 /// window forward.
 fn second_start(app: &AppHandle, argv: Vec<String>, cwd: String) {
-    match argv.into_iter().skip(1).find(|a| !a.starts_with('-')) {
-        Some(file) => {
-            let file = { let p = PathBuf::from(&file); if p.is_relative() && !cwd.is_empty() { PathBuf::from(&cwd).join(p).to_string_lossy().into_owned() } else { file } };
-            let n = WINDOWS.fetch_add(1, Ordering::Relaxed);
-            let script = format!("window.__SR_OPEN = {};", serde_json::to_string(&file).unwrap_or_else(|_| "null".into()));
-            let built = WebviewWindowBuilder::new(app, format!("doc{n}"), WebviewUrl::App("index.html".into()))
-                .title("StellarVisor")
-                .inner_size(1180.0, 860.0)
-                .min_inner_size(720.0, 560.0)
-                .decorations(false)
-                .visible(false)
-                .center()
-                .initialization_script(&script)
-                .build();
-            if let Ok(w) = built {
-                show_later(w);
-            }
+    /* This runs on the main thread, inside the message the second start sent. Building a webview window there deadlocks
+       on Windows (WebView2 waits for the very thread that is waiting for it: wry#583, as Tauri's docs warn): the app
+       froze with no new window, and every later double click went to the frozen one. So windows are built on a thread
+       of their own; Tauri hands the work to the main thread once this message has returned. */
+    let file = argv.into_iter().skip(1).find(|a| !a.starts_with('-'))
+        .map(|f| { let p = PathBuf::from(&f); if p.is_relative() && !cwd.is_empty() { PathBuf::from(&cwd).join(p).to_string_lossy().into_owned() } else { f } });
+    if file.is_none() {
+        if let Some(w) = app.get_webview_window("main") {
+            let _ = w.unminimize();
+            let _ = w.show();
+            let _ = w.set_focus();
+            return;
         }
-        None => {
-            if let Some(w) = app.get_webview_window("main") {
-                let _ = w.unminimize();
-                let _ = w.show();
-                let _ = w.set_focus();
-            } else {
-                // the main window was closed while a document window stayed open: starting again opens a new one
-                let built = WebviewWindowBuilder::new(app, "main", WebviewUrl::App("index.html".into()))
+    }
+    let app = app.clone();
+    std::thread::spawn(move || {
+        let built = match file {
+            Some(file) => {
+                let n = WINDOWS.fetch_add(1, Ordering::Relaxed);
+                let script = format!("window.__SR_OPEN = {};", serde_json::to_string(&file).unwrap_or_else(|_| "null".into()));
+                WebviewWindowBuilder::new(&app, format!("doc{n}"), WebviewUrl::App("index.html".into()))
                     .title("StellarVisor")
-                    .inner_size(1320.0, 840.0)
-                    .min_inner_size(1100.0, 700.0)
+                    .inner_size(1180.0, 860.0)
+                    .min_inner_size(720.0, 560.0)
                     .decorations(false)
                     .visible(false)
                     .center()
-                    .build();
-                if let Ok(w) = built {
-                    show_later(w);
-                }
+                    .initialization_script(&script)
+                    .build()
             }
+            // the main window was closed while a document window stayed open: starting again opens a new one
+            None => WebviewWindowBuilder::new(&app, "main", WebviewUrl::App("index.html".into()))
+                .title("StellarVisor")
+                .inner_size(1320.0, 840.0)
+                .min_inner_size(1100.0, 700.0)
+                .decorations(false)
+                .visible(false)
+                .center()
+                .build(),
+        };
+        if let Ok(w) = built {
+            show_later(w);
         }
-    }
+    });
 }
 
 fn main() {
