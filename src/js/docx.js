@@ -296,19 +296,19 @@ function sampleDocx(name) {
   const cells = r => `<w:tr>${r.map(c => `<w:tc>${p(c)}</w:tc>`).join('')}</w:tr>`;
   const docXml = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:document ${W}><w:body>
 ${p(title, { style: 'Title' })}
-${p('Un documento de Word de ejemplo, leído por StellarVisor en páginas A4.', { style: 'Subtitle' })}
-${p('Primera. Las partes', { style: 'Heading1' })}
-${p([['De una parte, '], ['la arrendadora', '<w:b/>'], [', y de otra, '], ['la arrendataria', '<w:b/>'], [', acuerdan el alquiler de la vivienda descrita en este contrato, con las condiciones que siguen.']], { jc: 'both' })}
-${p('Segunda. Duración y renta', { style: 'Heading1' })}
-${p([['El contrato dura '], ['un año', '<w:i/>'], [' y se renueva por años si nadie lo deja. La renta se paga '], ['los cinco primeros días de cada mes', '<w:highlight w:val="yellow"/>'], ['.']], { jc: 'both' })}
-${p('Incluye el agua y la comunidad.', { num: 1 })}
-${p('La luz y el gas van aparte.', { num: 1 })}
-${p('La fianza es de dos mensualidades.', { num: 1 })}
-${p('Tercera. Pagos', { style: 'Heading1' })}
-<w:tbl><w:tr><w:trPr><w:tblHeader/></w:trPr><w:tc>${p('Concepto')}</w:tc><w:tc>${p('Importe')}</w:tc><w:tc>${p('Cuándo')}</w:tc></w:tr>
-${cells(['Renta mensual', '850 €', 'Días 1 a 5'])}${cells(['Fianza', '1 700 €', 'Al firmar'])}${cells(['Comunidad', 'Incluida', '—'])}</w:tbl>
-${p('Cuarta. Firma', { style: 'Heading1' })}
-${p([['Y en prueba de conformidad, ambas partes firman este documento '], ['en el lugar y la fecha indicados', '<w:color w:val="2F5496"/>'], ['.']], { jc: 'both' })}
+${p('A sample Word document, read by StellarVisor on A4 pages.', { style: 'Subtitle' })}
+${p('First. The parties', { style: 'Heading1' })}
+${p([['On the one hand '], ['the landlord', '<w:b/>'], [', and on the other '], ['the tenant', '<w:b/>'], [' agree to the rental of the home described in this agreement, on the terms that follow.']], { jc: 'both' })}
+${p('Second. Term and rent', { style: 'Heading1' })}
+${p([['The agreement runs for '], ['one year', '<w:i/>'], [' and renews each year unless either party ends it. The rent is paid '], ['within the first five days of each month', '<w:highlight w:val="yellow"/>'], ['.']], { jc: 'both' })}
+${p('Water and building fees are included.', { num: 1 })}
+${p('Electricity and gas are separate.', { num: 1 })}
+${p('The deposit is two months of rent.', { num: 1 })}
+${p('Third. Payments', { style: 'Heading1' })}
+<w:tbl><w:tr><w:trPr><w:tblHeader/></w:trPr><w:tc>${p('Item')}</w:tc><w:tc>${p('Amount')}</w:tc><w:tc>${p('When')}</w:tc></w:tr>
+${cells(['Monthly rent', '€850', 'Days 1 to 5'])}${cells(['Deposit', '€1,700', 'On signing'])}${cells(['Building fees', 'Included', '—'])}</w:tbl>
+${p('Fourth. Signature', { style: 'Heading1' })}
+${p([['In witness whereof, both parties sign this document '], ['at the place and on the date given', '<w:color w:val="2F5496"/>'], ['.']], { jc: 'both' })}
 </w:body></w:document>`;
   const stylesXml = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:styles ${W}>${[['Title', 'Title'], ['Subtitle', 'Subtitle'], ['Heading1', 'heading 1'], ['Heading2', 'heading 2']].map(([id, n]) => `<w:style w:type="paragraph" w:styleId="${id}"><w:name w:val="${n}"/></w:style>`).join('')}</w:styles>`;
   const numXml = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:numbering ${W}><w:abstractNum w:abstractNumId="0"><w:lvl w:ilvl="0"><w:numFmt w:val="bullet"/></w:lvl></w:abstractNum><w:num w:numId="1"><w:abstractNumId w:val="0"/></w:num></w:numbering>`;

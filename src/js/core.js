@@ -124,7 +124,9 @@ const live = new WeakMap();
 R.anim = (el, kf, o = {}) => {
   if (!el) return null;
   let mine = live.get(el); if (!mine) live.set(el, mine = []);
-  if (!o.keep) { for (const a of mine) { if (a.playState !== 'idle') { try { a.commitStyles(); } catch {} a.cancel(); } } mine.length = 0; }
+  /* a new animation replaces the one still running: every animation states where it starts, so nothing is committed
+     (committing the state mid-way left it as an inline style: an entrance cut short stayed invisible) */
+  if (!o.keep) { for (const a of mine) { if (a.playState !== 'idle') a.cancel(); } mine.length = 0; }
   const a = el.animate(kf, { duration: Math.max(1, (o.d ?? 400) * R.motion()), delay: (o.delay || 0) * R.motion(), easing: o.e || R.EASE.out, fill: 'both' });
   mine.push(a);
   if (o.clear) a.finished.then(() => a.cancel(), () => {});

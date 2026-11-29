@@ -1261,3 +1261,5 @@ body:not(.focus) .findbar{top:14px}
 body:not(.focus) .md-doc:is([data-paper=paper],[data-paper=sepia]) .pp.night{background:#1A2132;box-shadow:inset 0 0 0 1px rgba(38,48,78,.25)}
 /* Settings > Interface size: eight choices in one row */
 .seg[data-seg=zoom] button{padding:0 6px;font-size:var(--fs-cap)}
+/* Home: nothing opened yet, the line spans the row */
+.hm-grid>.sp-empty{grid-column:1/-1;padding:6px 2px}
