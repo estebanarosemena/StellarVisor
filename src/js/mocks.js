@@ -71,6 +71,16 @@ R.MOCK = {
   font: () => `<div class="mk-font"><b>Aa</b><div>${'ABCDEFGabcdefg0123'.split('').map(c => `<span>${c}</span>`).join('')}</div></div>`,
   fontText: () => `<div class="mk-font t"><p style="font-size:22px">${R.t('The quick brown fox')}</p><p style="font-size:15px">${R.t('jumps over the lazy dog')}</p><p style="font-size:11px">${R.t('0123456789 ?!@#$')}</p></div>`,
   fontWeights: () => `<div class="mk-font t">${[300, 400, 500, 600, 800].map(w => `<p style="font-weight:${w}">${R.t('Weight {n}', { n: w })}</p>`).join('')}</div>`,
+  subs: () => subRows(),
+  subsSync: () => `<div class="mk-tools"><span class="pill on">${R.t('Shift all')} +0,5 s</span><span class="pill">${R.t('Sync')}</span><span class="pill">${R.t('Fix overlaps ({n})', { n: 2 })}</span></div>${subRows(true)}`,
+  cal: () => `<div class="mk-cal">${Array.from({ length: 35 }, (_, i) => `<i class="${i === 17 ? 'td' : ''}${i < 2 || i > 31 ? ' out' : ''}">${[3, 8, 10, 15, 17, 22, 24, 29].includes(i) ? `<b class="c${i % 3}"></b>` : ''}${[10, 17, 24].includes(i) ? '<b class="c1"></b>' : ''}</i>`).join('')}</div>`,
+  calEvent: () => `<div class="mk-split w"><div class="mk-cal s">${Array.from({ length: 16 }, (_, i) => `<i class="${i === 6 ? 'td' : ''}">${[1, 6, 9, 12, 14].includes(i) ? `<b class="c${i % 3}"></b>` : ''}</i>`).join('')}</div><div class="mk-ev"><b>${R.t('Design review')}</b><p>${R.t('Thursday, 10:00 – 11:30')}</p><p>${R.t('Room Orion')}</p><span>${['A', 'L', 'M'].map((c, i) => `<i class="h${i}">${c}</i>`).join('')}</span></div></div>`,
+  contacts: () => `<div class="mk-vc">${[['AR', 'Ana Ruiz'], ['LP', 'Luis Pérez'], ['MG', 'Marta Gil'], ['SL', 'Sam Lee'], ['CR', 'Chiara Rossi'], ['EN', 'Elena Novak']].map(([a, n], i) => `<p><i class="h${i % 6}">${a}</i><span><b>${n}</b>${L(70 - i * 6)}</span></p>`).join('')}</div>`,
+  contactQr: () => `<div class="mk-split w2"><div class="mk-ev"><span><i class="h0 big">AR</i></span><b>Ana Ruiz</b><p>+34 600 123 456</p><p>ana@example.com</p></div><div class="mk-qr">${R.qr ? R.qr.svg('BEGIN:VCARD\nVERSION:3.0\nFN:Ana Ruiz\nTEL:+34600123456\nEND:VCARD') : ''}</div></div>`,
 };
+function subRows(edit) {
+  const s = [['00:00:02,000', R.t('Where does this train go at night?')], ['00:00:05,700', R.t('North, past the last town on the map.')], ['00:00:09,400', R.t('And then?')], ['00:00:12,200', R.t('Then it comes back. It always comes back.')]];
+  return `<div class="mk-tl">${Array.from({ length: 26 }, (_, i) => `<i style="left:${i * 3.8}%;width:${2 + (i % 3)}%"${i === 5 || i === 13 ? ' class="ov"' : ''}></i>`).join('')}</div><div class="mk-subs">${s.map(([tm, x], i) => `<p${edit && i === 1 ? ' class="ed"' : ''}><b>${i + 1}</b><span>${tm}</span>${R.esc(x)}</p>`).join('')}</div>`;
+}
 R.mock = kind => (R.MOCK[kind] || R.MOCK.page)();
 })();

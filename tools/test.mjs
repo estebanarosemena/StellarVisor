@@ -1,7 +1,8 @@
 // Unit tests for the readers that do not need a browser, run by CI after the interface checks and locally with
 // `node tools/test.mjs`: the Markdown renderer's sanitizer, the SQLite reader (also on damaged files), the 3D model
-// parsers, the ZIP reader and writer (with their checksum), and the photo metadata reader and cleaner (a clean copy
-// keeps the picture's bytes). The modules are loaded as the page loads them, into a context with a `window`.
+// parsers, the ZIP reader and writer (with their checksum), the photo metadata reader and cleaner (a clean copy keeps
+// the picture's bytes), the subtitle, calendar and contact readers and writers, and the QR encoder. The modules are
+// loaded as the page loads them, into a context with a `window`.
 import { readFileSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -124,6 +125,105 @@ await test('stl text and obj with negative indices', () => {
   ok(R.model.open(new TextEncoder().encode(stl).buffer, 't.stl').tris === 1, 'text STL');
   const obj = 'v 0 0 0\nv 1 0 0\nv 1 1 0\nv 0 1 0\nf -4 -3 -2 -1\n';
   ok(R.model.open(new TextEncoder().encode(obj).buffer, 'q.obj').tris === 2, 'quad as two triangles');
+});
+
+// ---------- subtitles, calendars, contacts and the QR encoder (js/subs.js, js/ical.js, js/vcard.js, js/qr.js) ----------
+Object.assign(ctx, { btoa, atob });
+for (const f of ['subs.js', 'ical.js', 'qr.js', 'vcard.js']) vm.runInContext(readFileSync(join(root, 'src/js', f), 'utf8'), ctx, { filename: f });
+const enc = s => new TextEncoder().encode(s).buffer;
+await test('subtitles: SRT, VTT, ASS, SBV and LRC are read', () => {
+  const srt = R.subs.parse('1\r\n00:00:01,000 --> 00:00:02,500\r\n<i>Hola</i>\r\nsegunda\r\n\r\n2\r\n00:00:03,000 --> 00:00:04,000\r\nB\r\n3\r\n00:00:05,000 --> 00:00:06,000\r\nC\r\n', 'a.srt');
+  ok(srt.fmt === 'srt' && srt.cues.length === 3 && srt.cues[0].end === 2500 && srt.cues[0].text === '<i>Hola</i>\nsegunda', 'srt');
+  ok(srt.cues[1].text === 'B' && srt.cues[2].start === 5000, 'two cues with no blank line between them');
+  const vtt = R.subs.parse('WEBVTT\nKind: captions\n\nNOTE a note\n\nintro\n00:01.000 --> 00:02.000 align:start\n<v Ana>Hi &amp; bye\n', 'a.vtt');
+  ok(vtt.fmt === 'vtt' && vtt.cues.length === 1 && vtt.cues[0].id === 'intro' && vtt.cues[0].settings === 'align:start' && vtt.cues[0].start === 1000, 'vtt');
+  const ass = R.subs.parse('[Script Info]\nTitle: T\n\n[Events]\nFormat: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text\nDialogue: 0,0:00:03.50,0:00:05.00,Sign,,0,0,0,,{\\an8}Two, then\\Nthree\nDialogue: 0,0:00:01.00,0:00:02.00,Default,Bo,0,0,0,,{\\p1}m 0 0 l 10 0\nDialogue: 0,0:00:01.00,0:00:02.00,Default,Bo,0,0,0,,First\n', 'a.ass');
+  ok(ass.cues.length === 2 && ass.cues[0].text === 'First' && ass.cues[1].text === 'Two, then\nthree' && ass.cues[1].start === 3500 && ass.cues[1].style === 'Sign', 'ass: sorted, tags out, drawings left out, commas kept');
+  const sbv = R.subs.parse('0:00:01.000,0:00:02.000\nOne\n\n0:00:03.000,0:00:04.000\nTwo\n', 'a.sbv');
+  ok(sbv.fmt === 'sbv' && sbv.cues.length === 2 && sbv.cues[1].start === 3000, 'sbv');
+  const lrc = R.subs.parse('[ti:Song]\n[offset:500]\n[00:10.00][00:30.00]Chorus\n[00:20.00]Verse\n[00:25.00]\n', 'a.lrc');
+  ok(lrc.fmt === 'lrc' && lrc.cues.length === 3 && lrc.cues[0].start === 9500 && lrc.cues[0].end === 19500 && lrc.cues[1].end === 24500 && lrc.cues[2].text === 'Chorus', 'lrc: offset, repeated stamps, a pause ends a line');
+});
+await test('subtitles: the encodings', () => {
+  ok(R.subs.decode(new Uint8Array([0x43, 0x61, 0x6E, 0x63, 0x69, 0xF3, 0x6E])).text === 'Canción' && R.subs.decode(new Uint8Array([0x43, 0xF3])).enc === 'Windows-1252', 'Windows-1252');
+  const u16 = new Uint8Array([0xFF, 0xFE, 0x41, 0, 0xF1, 0]); ok(R.subs.decode(u16).text === 'Añ' && R.subs.decode(u16).enc === 'UTF-16 LE', 'UTF-16 with a BOM');
+  const raw = new Uint8Array(40); for (let i = 0; i < 40; i += 2) raw[i] = 0x41; ok(R.subs.decode(raw).enc === 'UTF-16 LE', 'UTF-16 without a BOM');
+  ok(R.subs.decode(enc('﻿é')).text === 'é' && R.subs.decode(enc('ñ')).enc === 'UTF-8', 'UTF-8');
+});
+await test('subtitles: writers, shift, two-point sync, overlaps', () => {
+  const cues = [{ start: 1000, end: 3500, text: '{\\i1}<i>A</i> --> x' }, { start: 3000, end: 4000, text: '<v Bo>B & c' }, { start: 5000, end: 6000, text: '' }];
+  const srt = R.subs.toSrt(cues);
+  ok(srt.startsWith('1\r\n00:00:01,000 --> 00:00:03,500\r\n<i>A</i> → x\r\n') && srt.includes('2\r\n00:00:03,000') && !srt.includes('<v') && !srt.includes('3\r\n'), `srt: ${JSON.stringify(srt)}`);
+  const vtt = R.subs.toVtt(cues); ok(vtt.startsWith('WEBVTT\n\n00:00:01.000 --> 00:00:03.500\n') && vtt.includes('B &amp; c'), 'vtt');
+  ok(R.subs.parse(srt, 'x.srt').cues.length === 2 && R.subs.parse(vtt, 'x.vtt').cues[1].start === 3000, 'written files read back');
+  const c = [{ start: 500, end: 900, text: 'a' }, { start: 2000, end: 3000, text: 'b' }]; R.subs.shift(c, -1000);
+  ok(c[0].start === 0 && c[0].end === 0 && c[1].start === 1000, 'nothing goes before 0');
+  const s = [{ start: 1000, end: 2000 }, { start: 5000, end: 6000 }, { start: 11000, end: 12000 }];
+  ok(R.subs.sync(s, 0, 2000, 2, 22000) && s[0].start === 2000 && s[1].start === 10000 && s[1].end === 12000 && s[2].start === 22000, 'two-point sync stretches and moves');
+  ok(!R.subs.sync(s, 0, 5000, 2, 1000), 'a sync that would run backwards is refused');
+  const o = [{ start: 0, end: 3000 }, { start: 2000, end: 2500 }, { start: 2000, end: 2600 }, { start: 4000, end: 3000 }];
+  ok(R.subs.overlaps(o) === 1 && R.subs.fixOverlaps(o) === 2 && o[0].end === 2000 && o[3].end === 6000, 'overlaps fixed, stacked cues left alone');
+  ok(R.subs.ms('1:02:03,4') === 3723400 && R.subs.ms('02:03.456') === 123456 && R.subs.stamp(3723400) === '01:02:03,400', 'times');
+});
+await test('calendar: time zones, floating times and durations', () => {
+  const cal = R.ical.parse('BEGIN:VCALENDAR\r\nBEGIN:VEVENT\r\nUID:a\r\nDTSTART;TZID=America/New_York:20260310T090000\r\nDTEND;TZID=America/New_York:20260310T100000\r\nSUMMARY:Long \r\n line\\, with comma\r\nEND:VEVENT\r\nBEGIN:VEVENT\r\nUID:b\r\nDTSTART:20260101T120000Z\r\nDURATION:PT1H30M\r\nEND:VEVENT\r\nBEGIN:VEVENT\r\nUID:c\r\nDTSTART;TZID="/mozilla.org/20050126_1/Europe/Berlin":20260801T100000\r\nEND:VEVENT\r\nBEGIN:VEVENT\r\nUID:d\r\nDTSTART;TZID=W. Europe Standard Time:20260115T100000\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n');
+  const [a, b, c, d] = cal.events;
+  ok(a.title === 'Long line, with comma', `unfolded and unescaped: ${a.title}`);
+  ok(a.start.utc === Date.UTC(2026, 2, 10, 13) && a.len === 3600000, 'New York after the change to summer time is UTC-4');
+  ok(b.start.utc === Date.UTC(2026, 0, 1, 12) && b.len === 5400000, 'UTC and DURATION');
+  ok(c.start.utc === Date.UTC(2026, 7, 1, 8), 'a long TZID ending in an IANA name');
+  ok(d.start.utc === Date.UTC(2026, 0, 15, 9), 'a Windows zone name');
+  const z = R.ical.parse('BEGIN:VCALENDAR\nBEGIN:VTIMEZONE\nTZID:Custom\nBEGIN:STANDARD\nDTSTART:19701025T030000\nTZOFFSETFROM:+0200\nTZOFFSETTO:+0100\nRRULE:FREQ=YEARLY;BYMONTH=10;BYDAY=-1SU\nEND:STANDARD\nBEGIN:DAYLIGHT\nDTSTART:19700329T020000\nTZOFFSETFROM:+0100\nTZOFFSETTO:+0200\nRRULE:FREQ=YEARLY;BYMONTH=3;BYDAY=-1SU\nEND:DAYLIGHT\nEND:VTIMEZONE\nBEGIN:VEVENT\nDTSTART;TZID=Custom:20260701T120000\nEND:VEVENT\nBEGIN:VEVENT\nDTSTART;TZID=Custom:20261201T120000\nEND:VEVENT\nEND:VCALENDAR');
+  ok(z.events[0].start.utc === Date.UTC(2026, 6, 1, 10) && z.events[1].start.utc === Date.UTC(2026, 11, 1, 11), 'the file\'s own VTIMEZONE rules');
+  const fl = R.ical.parse('BEGIN:VCALENDAR\nBEGIN:VEVENT\nDTSTART:20260301T090000\nEND:VEVENT\nBEGIN:VEVENT\nDTSTART;VALUE=DATE:20260302\nEND:VEVENT\nEND:VCALENDAR');
+  ok(fl.events[0].start.utc === new Date(2026, 2, 1, 9).getTime() && fl.events[1].allDay && fl.events[1].len === 86400000, 'floating time and an all-day event');
+});
+await test('calendar: repeating events', () => {
+  const ev = (rule, extra = '') => R.ical.parse(`BEGIN:VCALENDAR\nBEGIN:VEVENT\nUID:r\nDTSTART:20260105T090000Z\nDTEND:20260105T100000Z\nRRULE:${rule}\n${extra}END:VEVENT\nEND:VCALENDAR`);
+  const days = (cal, from, to) => R.ical.occurrences(cal, Date.UTC(...from), Date.UTC(...to)).map(o => new Date(o.start).toISOString().slice(0, 10));
+  ok(days(ev('FREQ=WEEKLY;BYDAY=MO,WE;COUNT=5'), [2026, 0, 1], [2026, 2, 1]).join() === '2026-01-05,2026-01-07,2026-01-12,2026-01-14,2026-01-19', 'weekly, COUNT');
+  ok(days(ev('FREQ=DAILY;INTERVAL=3;UNTIL=20260114T090000Z'), [2026, 0, 1], [2026, 2, 1]).join() === '2026-01-05,2026-01-08,2026-01-11,2026-01-14', 'daily, INTERVAL, UNTIL');
+  ok(days(ev('FREQ=MONTHLY;BYDAY=-1FR'), [2026, 3, 1], [2026, 5, 1]).join() === '2026-04-24,2026-05-29', 'monthly, the last Friday, only in range');
+  ok(days(ev('FREQ=MONTHLY;BYMONTHDAY=31;COUNT=3'), [2026, 0, 1], [2027, 0, 1]).join() === '2026-01-31,2026-03-31,2026-05-31', 'monthly on the 31st skips short months');
+  ok(days(ev('FREQ=YEARLY;BYMONTH=11;BYDAY=4TH'), [2026, 0, 1], [2028, 0, 1]).join() === '2026-11-26,2027-11-25', 'yearly, the fourth Thursday of November');
+  ok(days(ev('FREQ=WEEKLY;COUNT=4', 'EXDATE:20260112T090000Z\n'), [2026, 0, 1], [2026, 2, 1]).join() === '2026-01-05,2026-01-19,2026-01-26', 'EXDATE');
+  const moved = R.ical.parse('BEGIN:VCALENDAR\nBEGIN:VEVENT\nUID:m\nDTSTART:20260105T090000Z\nRRULE:FREQ=DAILY;COUNT=3\nSUMMARY:Daily\nEND:VEVENT\nBEGIN:VEVENT\nUID:m\nRECURRENCE-ID:20260106T090000Z\nDTSTART:20260106T150000Z\nSUMMARY:Moved\nEND:VEVENT\nEND:VCALENDAR');
+  ok(R.ical.occurrences(moved, Date.UTC(2026, 0, 1), Date.UTC(2026, 0, 31)).map(o => `${new Date(o.start).getUTCDate()}${o.ev.title[0]}`).join() === '5D,6M,7D', 'RECURRENCE-ID replaces one occurrence');
+  const ny = R.ical.parse('BEGIN:VCALENDAR\nBEGIN:VEVENT\nDTSTART;TZID=America/New_York:20260302T090000\nRRULE:FREQ=WEEKLY;COUNT=2\nEND:VEVENT\nEND:VCALENDAR');
+  ok(R.ical.occurrences(ny, Date.UTC(2026, 2, 1), Date.UTC(2026, 3, 1)).map(o => new Date(o.start).getUTCHours()).join() === '14,13', 'the wall clock is kept across a clock change');
+});
+await test('calendar: one event as .ics and the list as CSV', () => {
+  const cal = R.ical.parse(new TextDecoder().decode(R.ical.sample()));
+  ok(cal.events.length === 7 && cal.name === 'Team calendar', 'the sample');
+  const one = R.ical.eventIcs(cal, cal.events.find(e => e.uid.startsWith('review')));
+  ok(/^BEGIN:VCALENDAR\r\n/.test(one) && one.includes('BEGIN:VEVENT') && one.split('\r\n').every(l => new TextEncoder().encode(l).length <= 75), 'a calendar of its own, folded at 75 bytes');
+  ok(R.ical.parse(one).events.length === 1, 'it reads back');
+  const csv = R.ical.toCsv(cal); ok(csv.split('\r\n')[0] === '﻿Title,Start,End,All day,Place,Organizer,Repeats,Description' && csv.includes('"Fifteen minutes: what we did, what we will do, what is in the way."'), 'CSV quoted');
+});
+await test('contacts: vCard 2.1, 3.0 and 4.0', () => {
+  const v = R.vcard.parse(new TextDecoder().decode(R.vcard.sample()));
+  ok(v.contacts.length === 8, `${v.contacts.length} contacts`);
+  const [ana, luis, marta, sam, , , olivier, elena] = v.contacts;
+  ok(ana.photo && ana.photo.startsWith('data:image/svg+xml;base64,PHN2Zy') && ana.note === 'Met at the design conference.\nLikes coffee, not tea.', 'folded base64 photo and escaped text');
+  ok(ana.tels[0].label === 'Mobile' && ana.emails[1].label === 'Work' && R.vcard.adrLines(ana.adrs[0]).join('|') === 'Calle Mayor 12, 3º B|28013 Madrid|Spain', 'types and the address');
+  ok(luis.name === 'Luis Pérez' && luis.note === 'Bring the printed contract.' && luis.adrs[0].parts[6] === 'España', 'quoted-printable in its charset, with a soft line break');
+  ok(marta.tels[0].v === '+34-600-555-333' && marta.tels[0].label === 'Mobile' && marta.bday === '--0923', 'vCard 4.0: a quoted TYPE list, tel: URI, a birthday without a year');
+  ok(sam.org === 'Orbit Labs · Engineering' && olivier.tels[1].label === 'Shop' && elena.key === 'Elena Novak', 'organization units, X-ABLabel, a prefix left out of the sort');
+  const iso = R.vcard.parse('BEGIN:VCARD\r\nVERSION:2.1\r\nN;CHARSET=ISO-8859-1;ENCODING=QUOTED-PRINTABLE:Mu=F1oz;Jos=E9\r\nEND:VCARD\r\n');
+  ok(iso.contacts[0].name === 'José Muñoz', `a Latin-1 charset: ${iso.contacts[0].name}`);
+  const files = R.vcard.split([{ name: 'A/B', raw: 'x' }, { name: 'A/B', raw: 'y' }, { name: '', raw: 'z' }]);
+  ok(files.map(f => f[0]).join('|') === 'AB.vcf|AB (2).vcf|Contact 3.vcf', 'one file per contact, names safe and unique');
+  ok(R.vcard.toCsv(v.contacts).includes('"Met at the design conference.\nLikes coffee, not tea."'), 'CSV');
+  const qr = R.vcard.qrCard(ana); ok(qr.includes('TEL;TYPE=CELL:+34 600 123 456') && qr.includes('ADR:;;Calle Mayor 12\\, 3º B;Madrid;;28013;Spain') && !qr.includes('PHOTO'), 'the QR card');
+});
+await test('qr: sizes, capacity and the fixed patterns', () => {
+  ok(R.qr.matrix('a'.repeat(14), 'M').length === 21 && R.qr.matrix('a'.repeat(15), 'M').length === 25 && R.qr.matrix('a'.repeat(17), 'L').length === 21, 'version 1 holds 14 bytes at M and 17 at L');
+  ok(R.qr.matrix('a'.repeat(2953), 'L').length === 177 && R.qr.matrix('a'.repeat(2954), 'L') === null, 'version 40 at L holds 2953 bytes');
+  const m = R.qr.matrix('BEGIN:VCARD\nFN:Ana\nEND:VCARD', 'M'), n = m.length;
+  const finder = (x, y) => [0, 6].every(k => m[y][x + k] && m[y + k][x] && m[y + 6][x + k] && m[y + k][x + 6]) && !m[y + 1][x + 1] && m[y + 3][x + 3];
+  ok(finder(0, 0) && finder(n - 7, 0) && finder(0, n - 7), 'three finder patterns');
+  ok(Array.from({ length: n - 16 }, (_, i) => m[6][8 + i] === ((8 + i) % 2 === 0)).every(Boolean) && m[n - 8][8], 'timing pattern and the dark module');
+  ok(/^<svg class="qr" viewBox="0 0 \d+ \d+"/.test(R.qr.svg('x')), 'svg');
 });
 
 // ---------- its own updates (js/update.js's rules; tools/release-sign.mjs, what the release workflow signs with) ----------

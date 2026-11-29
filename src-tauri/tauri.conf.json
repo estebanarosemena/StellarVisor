@@ -179,6 +179,38 @@
         "description": "Modelo 3D",
         "mimeType": "model/obj",
         "role": "Viewer"
+      },
+      {
+        "ext": [
+          "srt",
+          "vtt",
+          "ass",
+          "ssa",
+          "sbv",
+          "lrc"
+        ],
+        "name": "StellarVisor.Subtitles",
+        "description": "Subtítulos",
+        "mimeType": "application/x-subrip",
+        "role": "Editor"
+      },
+      {
+        "ext": [
+          "ics"
+        ],
+        "name": "StellarVisor.Calendar",
+        "description": "Calendario",
+        "mimeType": "text/calendar",
+        "role": "Viewer"
+      },
+      {
+        "ext": [
+          "vcf"
+        ],
+        "name": "StellarVisor.Contacts",
+        "description": "Contactos",
+        "mimeType": "text/vcard",
+        "role": "Viewer"
       }
     ],
     "windows": {
