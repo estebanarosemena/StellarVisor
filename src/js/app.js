@@ -1174,7 +1174,8 @@ function openMd(doc, o = {}) {
     const left = md.doc; drafts.set(docKey(left), { doc: left, src: left.src });
     if (!left.node || !left.node.real) toast(t('“{name}” has unsaved changes', { name: left.name }), { sub: t("You'll find it in search (Ctrl K), under Unsaved."), sound: false, action: t('Go back'), onAction: () => reopenDraft(docKey(left)) });
   }
-  if (md.doc && md.doc.url && md.doc !== doc) URL.revokeObjectURL(md.doc.url);
+  /* a document kept as a draft keeps its picture (an image left in Edit comes back to it); freeDoc lets it go later */
+  if (md.doc && md.doc.url && md.doc !== doc && !inUse(md.doc)) URL.revokeObjectURL(md.doc.url);
   if (md.doc && md.doc !== doc && !md.dirty && !inUse(md.doc) && !(doc.inMail && doc.inMail.doc === md.doc) && !(doc.inZip && doc.inZip.doc === md.doc)) freeDoc(md.doc);
   if (md.doc && md.doc.book) saveBookPos();
   md.doc = doc; md.dirty = !!doc.dirty; md.mode = 'read'; md.table = null;

@@ -188,9 +188,10 @@ function makeGL(cv) {
   try { gl = cv.getContext('webgl2', { alpha: true, premultipliedAlpha: false, antialias: false, depth: false, stencil: false }); } catch { gl = null; }
   if (!gl) return null;
   const sh = (type, src) => { const s = gl.createShader(type); gl.shaderSource(s, src); gl.compileShader(s); if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) { console.warn(gl.getShaderInfoLog(s)); return null; } return s; };
-  const vs = sh(gl.VERTEX_SHADER, VS), fs = sh(gl.FRAGMENT_SHADER, FS); if (!vs || !fs) return null;
+  const drop = () => { const x = gl.getExtension('WEBGL_lose_context'); if (x) x.loseContext(); return null; };  /* a context that can't be used is given back */
+  const vs = sh(gl.VERTEX_SHADER, VS), fs = sh(gl.FRAGMENT_SHADER, FS); if (!vs || !fs) return drop();
   const prog = gl.createProgram(); gl.attachShader(prog, vs); gl.attachShader(prog, fs); gl.linkProgram(prog);
-  if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) return null;
+  if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) return drop();
   const L = {}; ['T', 'TS', 'OS', 'GS', 'M', 'GM', 'CR', 'TN', 'TH', 'MW', 'U', 'DIM', 'UN'].forEach(k => { L[k] = gl.getUniformLocation(prog, k); });
   const vao = gl.createVertexArray(), tex = gl.createTexture();
   let tw = 0, th = 0, srcObj = null;
@@ -409,8 +410,12 @@ async function shrink(src, max) {
   try { return await createImageBitmap(src, { resizeWidth: w, resizeHeight: h, resizeQuality: 'high', premultiplyAlpha: 'none' }); }
   catch { const cv = document.createElement('canvas'); cv.width = w; cv.height = h; const c = cv.getContext('2d'); c.imageSmoothingQuality = 'high'; c.drawImage(src, 0, 0, w, h); return cv; }
 }
-async function load(d) {
-  if (d.ie && d.ie.full) return d.ie;
+function load(d) {
+  if (d.ie && d.ie.full) return Promise.resolve(d.ie);
+  if (d.ieLoading) return d.ieLoading;  /* Edit, Read, Edit in a hurry: one decode, not two (a 64 MP one is 256 MB) */
+  return (d.ieLoading = loadNow(d).finally(() => { d.ieLoading = null; }));
+}
+async function loadNow(d) {
   const full = await decode(d), W = full.width, H = full.height;
   if (W * H > MAX_PX) { if (full.close) full.close(); const e = new Error('too_big'); e.mp = W * H; throw e; }
   const prev = await shrink(full, PREV);
@@ -502,7 +507,7 @@ function mount(d, st, h) {
   root.querySelector('.ie-panel').addEventListener('change', onPanelChange);
   root.querySelector('.ie-panel').addEventListener('click', onPanelClick);
   root.querySelector('.ie-panel').addEventListener('dblclick', onPanelDbl);
-  root.querySelector('.ie-panel').addEventListener('pointerdown', e => { const r = e.target.closest('input[type=range][data-adj], input[type=range][data-fxamt], input[type=range][data-st]'); if (r && E && !E.slide) E.slide = snap(); });
+  root.querySelector('.ie-panel').addEventListener('pointerdown', e => { const r = e.target.closest('input[type=range][data-adj], input[type=range][data-fxamt], input[type=range][data-st]'); if (r && E && !E.slide) { E.slide = snap(); r.addEventListener('pointerup', () => setTimeout(() => { if (E && E.slide && !E.slid) E.slide = null; E && (E.slid = false); }, 0), { once: true }); } });  /* a press that moves nothing leaves no snapshot behind */
   root.querySelector('.ie-zb').addEventListener('click', () => { zoomTo(1); R.sound('focus_move'); });
   layout(); paintPanel(); paint(); paintMarks(); paintUI(); paintBar();
   R.anim(root.querySelector('.ie-panel'), [{ opacity: 0, transform: 'translate3d(14px,0,0)' }, { opacity: 1, transform: 'none' }], { d: 460, e: R.EASE.spring, clear: true });
@@ -704,8 +709,9 @@ function restore(s) {
   if (JSON.stringify(st.e.g) !== g0) { E.z = 1; E.pan = [0, 0]; }
   layout(); paint(); paintMarks(); paintUI(); paintBar(); paintPanel(); changed();
 }
-function undo() { finishText(); const st = E.st, prev = st.undo.pop(); if (prev == null) { R.sound('unavailable'); return; } st.redo.push(snap()); restore(prev); R.sound('undo'); }
-function redo() { finishText(); const st = E.st, next = st.redo.pop(); if (next == null) { R.sound('unavailable'); return; } st.undo.push(snap()); restore(next); R.sound('undo'); }
+const flushNudge = () => { if (E && E.nudge) { clearTimeout(E.nudgeT); const b = E.nudge; E.nudge = null; commit(b); } };  /* an arrow nudge still settling counts first */
+function undo() { finishText(); flushNudge(); const st = E.st, prev = st.undo.pop(); if (prev == null) { R.sound('unavailable'); return; } st.redo.push(snap()); restore(prev); R.sound('undo'); }
+function redo() { finishText(); flushNudge(); const st = E.st, next = st.redo.pop(); if (next == null) { R.sound('unavailable'); return; } st.undo.push(snap()); restore(next); R.sound('undo'); }
 
 /* ---------- tools ---------- */
 function setTool(k, quiet) {
@@ -1061,6 +1067,7 @@ function onPanelInput(e) {
   const r = e.target; if (!E) return;
   const k = r.dataset.adj || r.dataset.fxamt || r.dataset.st; if (k == null) return;
   if (!E.slide) E.slide = snap();
+  E.slid = true;
   const v = +r.value, e0 = E.st.e;
   if (r.dataset.adj) { if (v) e0.adj[k] = v; else delete e0.adj[k]; }
   else if (r.dataset.fxamt) e0.fx.amt = v;
@@ -1153,7 +1160,7 @@ document.addEventListener('pointerdown', e => { if (e.target.closest('[data-iet=
 const KEYTOOL = { v: 'select', p: 'pencil', b: 'pen', m: 'marker', h: 'hl', t: 'text', e: 'erase' };
 document.addEventListener('keydown', e => {
   if (!E || !E.root.isConnected) return;
-  if (!document.querySelector('#v-md.is-on') || document.querySelector('.overlay.on, #ctx:not([hidden])')) return;
+  if (!document.querySelector('#v-md.is-on') || document.querySelector('.overlay.on, .su-ov, #ctx:not([hidden])')) return;
   if (e.target.closest && e.target.closest('input:not([type=range]), textarea, select, [contenteditable="true"], [contenteditable="plaintext-only"]')) return;
   const mod = e.ctrlKey || e.metaKey, k = e.key.toLowerCase();
   const stop = () => { e.preventDefault(); e.stopPropagation(); };

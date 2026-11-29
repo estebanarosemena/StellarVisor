@@ -733,6 +733,7 @@ Root: HKA; Subkey: "Software\Classes\SystemFileAssociations\.pdf\{#ThumbKey}"; V
 Filename: "{code:WebView2Setup}"; Parameters: "/silent /install"; StatusMsg: "{cm:RunWebView}"; Check: NeedsWebView2 and WebView2SetupTrusted; Flags: waituntilterminated
 
 [UninstallDelete]
+Type: files; Name: "{app}\{#ThumbsDll}.*.old"
 ; the WebView2 bootstrapper's copy of an all-users install (normally deleted at the end of Setup)
 Type: filesandordirs; Name: "{app}\webview2"
 Type: dirifempty; Name: "{app}\icons"
@@ -1307,8 +1308,23 @@ end;
 procedure CurStepChanged(CurStep: TSetupStep);
 var
   Code, N: Integer;
+  Dll, Old: String;
 begin
-  if CurStep = ssPostInstall then
+  if CurStep = ssInstall then
+  begin
+    { File Explorer's thumbnail process may hold the old thumbnail handler loaded: a loaded DLL can't be replaced but
+      can be renamed, so it steps aside and the new one is copied in its place (a silent update would stop otherwise).
+      Copies set aside by earlier updates go now, or with the uninstall. }
+    DelTree(ExpandConstant('{app}\{#ThumbsDll}.*.old'), False, True, False);
+    Dll := ExpandConstant('{app}\{#ThumbsDll}');
+    if FileExists(Dll) then
+    begin
+      Old := Dll + '.' + GetDateTimeString('yyyymmddhhnnsszzz', #0, #0) + '.old';
+      if RenameFile(Dll, Old) then
+        DeleteFile(Old);
+    end;
+  end
+  else if CurStep = ssPostInstall then
   begin
     { an unticked kind gets nothing: what an earlier install wrote for it goes (and the ProgIDs no kind uses now) }
     for N := 0 to KindCount - 1 do

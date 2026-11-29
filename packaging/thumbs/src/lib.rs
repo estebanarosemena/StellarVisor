@@ -16,7 +16,7 @@
 use std::cell::RefCell;
 use std::ffi::c_void;
 use std::panic::{catch_unwind, AssertUnwindSafe};
-use std::sync::atomic::{AtomicUsize, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::mpsc;
 use std::time::Duration;
 
@@ -62,6 +62,8 @@ const E_TIMEOUT: HRESULT = HRESULT(0x8007_05B4_u32 as i32);
 static ACTIVE: AtomicUsize = AtomicUsize::new(0);
 /// IClassFactory::LockServer(TRUE) calls not yet undone.
 static LOCKS: AtomicUsize = AtomicUsize::new(0);
+/// set when a render thread was left running after its timeout: from then on the DLL is never unloaded
+static ABANDONED: AtomicBool = AtomicBool::new(false);
 
 /// Counts in ACTIVE for as long as it lives.
 struct Active;
@@ -111,7 +113,9 @@ unsafe fn get_class_object(rclsid: *const GUID, riid: *const GUID, ppv: *mut *mu
 
 #[no_mangle]
 pub extern "system" fn DllCanUnloadNow() -> HRESULT {
-    if ACTIVE.load(Ordering::SeqCst) == 0 && LOCKS.load(Ordering::SeqCst) == 0 {
+    // once a render thread has been left behind (timed out), the DLL stays loaded for the life of the thumbnail process:
+    // that thread's last instructions still run inside it after its count drops
+    if ACTIVE.load(Ordering::SeqCst) == 0 && LOCKS.load(Ordering::SeqCst) == 0 && !ABANDONED.load(Ordering::SeqCst) {
         S_OK
     } else {
         S_FALSE
@@ -254,7 +258,10 @@ fn render_on_own_thread(pdf: Vec<u8>, side: u32) -> Result<Pixels> {
             let _ = worker.join();
             result.map_err(Error::from)
         }
-        Err(mpsc::RecvTimeoutError::Timeout) => Err(E_TIMEOUT.into()),
+        Err(mpsc::RecvTimeoutError::Timeout) => {
+            ABANDONED.store(true, Ordering::SeqCst);
+            Err(E_TIMEOUT.into())
+        }
         Err(mpsc::RecvTimeoutError::Disconnected) => Err(E_UNEXPECTED.into()),
     }
 }

@@ -1,4 +1,10 @@
-StellarVisor 1.16.0: our own PDF reader, PDF editing, and an installer that asks file by file.
+StellarVisor 1.17.0: updates like StellarHub's, an image editor, and PDF thumbnails.
+
+- StellarVisor updates itself from GitHub: fixes wait in Settings, new features install at the next start, big versions ask first. Every update is signed.
+- Edit photos: pencil, pen, markers, highlighter, shapes and text; 15 adjustments, 12 filters, crop and rotate; saving makes an edited copy.
+- File Explorer shows each PDF's first page as its thumbnail.
+
+From 1.16.0: our own PDF reader, PDF editing, and an installer that asks file by file.
 
 - PDFs on real sheets, sharp at any zoom, with search, bookmarks and the right page count.
 - Edit a PDF: change its text, highlight, add text boxes, draw and sign; saving makes an edited copy. Night, Paper and Sepia for PDFs too.
@@ -67,5 +73,5 @@ From 1.12.0: Markdown reads as GitHub shows it.
 - A malformed heading can no longer freeze the app.
 - From 1.11: edit Word documents, a content security policy, and StellarVisor writes only where you decided.
 
-**Install:** `StellarVisor_1.16.0_x64-setup.exe` (Windows, no administrator needed) or the portable `.exe`; `.deb` or
+**Install:** `StellarVisor_1.17.0_x64-setup.exe` (Windows, no administrator needed) or the portable `.exe`; `.deb` or
 `.AppImage` for Linux. Everything is in [CHANGELOG.md](https://github.com/estebanarosemena/StellarVisor/blob/main/CHANGELOG.md).

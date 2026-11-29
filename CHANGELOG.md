@@ -3,9 +3,20 @@
 All notable changes to StellarVisor. Versions follow [Semantic Versioning](https://semver.org): small fixes are
 patches (1.0.x), new things and medium changes are minor versions (1.x.0).
 
-## [Unreleased]
+## [1.17.0] - 2026-11-29
 
 ### Added
+- **Updates, as in StellarHub.** StellarVisor checks its GitHub releases a few seconds after it starts and every six
+  hours. A major version (X.0.0) opens a window with what is new; a minor one (x.Y.0) installs by itself at the next
+  start when *Install new features automatically* is on (otherwise it asks); a fix (x.y.Z) waits quietly in
+  *Settings > Updates*, with *Check now* and *Skip this version*. An update is installed only when its SHA-256 and its
+  Ed25519 signature check out; your folder, shortcuts and kinds of file are kept. The portable program and Linux are
+  told about the new version and offered its page.
+- **An image editor.** *Edit* on a photo: pencil, pen, marker, highlighter, eight shapes, text and an eraser, with
+  colours, size, opacity and fill; 15 adjustments (exposure, brightness, contrast, highlights, shadows, saturation,
+  vibrance, temperature, tint, hue, sharpness, blur, vignette, grain, fade), 12 filters with a strength slider, crop
+  with ratios, rotate, flip and straighten; undo and redo, hold to compare with the original. Saving writes an edited
+  copy (PNG, JPEG or WebP, at full size) and never touches the original.
 - **PDF thumbnails in File Explorer.** With PDF ticked in the installer, Explorer shows each PDF's first page instead
   of StellarVisor's icon, drawn by Windows' own PDF renderer through a small thumbnail handler that ships with the app
   (`stellarvisor_thumbs.dll`, built from `packaging/thumbs`). It runs in Explorer's isolated thumbnail process, an
