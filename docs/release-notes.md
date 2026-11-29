@@ -1,4 +1,6 @@
-StellarVisor 1.15.0: the Community, and an installer like StellarHub's.
+StellarVisor 1.15.1: a small fix to the Community's cards.
+
+From 1.15.0: the Community, and an installer like StellarHub's.
 
 - Community viewers made by other people, with stars and comments, each running in a sandbox.
 - A new Windows installer in eight languages, with an icon for each kind of file. A portable program too.
@@ -58,5 +60,5 @@ From 1.12.0: Markdown reads as GitHub shows it.
 - A malformed heading can no longer freeze the app.
 - From 1.11: edit Word documents, a content security policy, and StellarVisor writes only where you decided.
 
-**Install:** `StellarVisor_1.15.0_x64-setup.exe` (Windows, no administrator needed) or the `.msi`; `.deb` or
+**Install:** `StellarVisor_1.15.1_x64-setup.exe` (Windows, no administrator needed) or the `.msi`; `.deb` or
 `.AppImage` for Linux. Everything is in [CHANGELOG.md](https://github.com/estebanarosemena/StellarVisor/blob/main/CHANGELOG.md).

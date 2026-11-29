@@ -3,6 +3,11 @@
 All notable changes to StellarVisor. Versions follow [Semantic Versioning](https://semver.org): small fixes are
 patches (1.0.x), new things and medium changes are minor versions (1.x.0).
 
+## [1.15.1] - 2026-11-29
+
+### Fixed
+- A community viewer's stars and comments stay on one line on a narrow card.
+
 ## [1.15.0] - 2026-11-29
 
 ### Added
