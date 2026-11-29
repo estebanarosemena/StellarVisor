@@ -646,10 +646,11 @@ function syncTools() {
 /* the sheet keeps its A4 width; a narrower window scales it down to fit, on top of the reader's zoom */
 function fitZoom() {
   const w = mdScroll.clientWidth; if (!w) return;
-  /* the sheet narrows down to 560 px; below that the whole desk is scaled */
-  const fit = Math.min(1, (w - 40) / (560 * md.zoom));
-  md.ez = md.zoom * fit; desk.style.zoom = md.ez.toFixed(4);
-  const avail = (w - 40) / md.ez;
+  /* the sheet narrows down to 560 px; below that the whole desk is scaled. The desk's own side padding (wider when the
+     focus outline sits beside the sheet) is taken out of the room the sheet has */
+  const cs = getComputedStyle(desk), pad = (parseFloat(cs.paddingLeft) || 0) + (parseFloat(cs.paddingRight) || 0);
+  md.ez = Math.min(md.zoom, w / (560 + pad)); desk.style.zoom = md.ez.toFixed(4);
+  const avail = w / md.ez - pad;
   desk.style.setProperty('--avail', `${Math.floor(avail)}px`); desk.classList.toggle('narrow', avail < 860);
   if (!mdSrc.hidden) growSrc();
 }
