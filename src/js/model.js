@@ -1,4 +1,4 @@
-/* StellarReader · 3D models (.stl, .obj) on a WebGL canvas.
+/* StellarVisor · 3D models (.stl, .obj) on a WebGL canvas.
    STL (binary or text) and OBJ are read into one list of triangles; the model is centred, measured (its size along
    each axis, in the file's units) and drawn with soft light in the accent colour. Drag to turn it, scroll to come
    closer, double click to start again; the wire mode shows its triangles. Nothing leaves the PC. */

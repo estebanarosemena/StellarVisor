@@ -1,4 +1,4 @@
-/* StellarReader · fonts (.ttf, .otf, .woff, .woff2).
+/* StellarVisor · fonts (.ttf, .otf, .woff, .woff2).
    The font is loaded into the page with the FontFace API (from its bytes, nothing installed), and its tables are read
    for what it says about itself: names, version, designer, license, how many glyphs, its weights and whether it is a
    variable font. WOFF tables are unpacked with the browser's zlib; WOFF2 (Brotli) shows the font without its tables. */
@@ -35,7 +35,7 @@ async function tables(buf) {
     out[t] = { off: dv.getUint32(p + 8), len: dv.getUint32(p + 12) };
   }
   const read = async t => { const e = out[t]; return e && e.off + e.len <= b.length ? new DataView(b.buffer, b.byteOffset + e.off, e.len) : null; };
-  return { kind: out.CFF || out.CFF2 ? 'OpenType (CFF)' : tag === 'ttcf' ? 'Colección TrueType' : 'TrueType', read };
+  return { kind: out.CFF || out.CFF2 ? 'OpenType (CFF)' : tag === 'ttcf' ? R.t('TrueType collection') : 'TrueType', read };
 }
 
 /* the 'name' table: Windows Unicode names first (English, then any), then Mac Roman */
@@ -59,7 +59,7 @@ function names(v) {
 
 async function open(buf, fileName) {
   /* what the font says about itself: a damaged table only loses its part, the font still shows */
-  let t = { kind: 'Fuente', read: async () => null }, nm = {}, maxp = null, os2 = null, fvar = null;
+  let t = { kind: R.t('Font'), read: async () => null }, nm = {}, maxp = null, os2 = null, fvar = null;
   try { t = await tables(buf); } catch {}
   try { nm = names(await t.read('name').catch(() => null)); } catch { nm = {}; }
   maxp = await t.read('maxp').catch(() => null); os2 = await t.read('OS/2').catch(() => null); fvar = await t.read('fvar').catch(() => null);

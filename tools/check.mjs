@@ -54,5 +54,31 @@ for (const f of ['js/core.js']) for (const [, ev] of read(`src/${f}`).matchAll(/
 const files = new Set(readdirSync(join(src, 'sounds')).map(f => f.replace(/\.ogg$/, '')));
 for (const ev of used) if (!files.has(ev) && !files.has(`${ev}_1`) && ev !== 'navigate') fail(`sound ${ev} has no file`);
 
+// translations (src/i18n/README.md): every literal key the code passes to t() / R.t() / R.tc() has its Spanish entry; every
+// language has every key; a translation keeps the key's {placeholders} and HTML tags
+{
+  const I18N = join(src, 'i18n'), LANGS = ['es', 'pt', 'it', 'fr', 'zh', 'ja', 'ru'];
+  const dict = lang => { const d = {}; if (!existsSync(join(I18N, lang))) return d; for (const f of readdirSync(join(I18N, lang))) if (f.endsWith('.json')) { try { Object.assign(d, JSON.parse(readFileSync(join(I18N, lang, f), 'utf8'))); } catch (e) { fail(`i18n/${lang}/${f} is not valid JSON: ${e.message}`); } } return d; };
+  const es = dict('es');
+  const keyRe = /\b(?:R\.)?t\(\s*(?:'((?:[^'\\]|\\.)*)'|"((?:[^"\\]|\\.)*)"|`((?:[^`\\$]|\\.)*)`)/g, ctxRe = /\bR\.tc\(\s*'([^']+)'\s*,\s*'((?:[^'\\]|\\.)*)'/g;
+  const unesc = s => s.replace(/\\n/g, '\n').replace(/\\t/g, '\t').replace(/\\(['"`\\])/g, '$1');
+  for (const f of readdirSync(join(src, 'js'))) {
+    if (!f.endsWith('.js') || f === 'i18n.js') continue;
+    const code = read(`src/js/${f}`);
+    for (const m of code.matchAll(keyRe)) { const k = unesc(m[1] ?? m[2] ?? m[3]); if (!(k in es)) fail(`js/${f}: no Spanish entry for "${k.slice(0, 70)}"`); }
+    for (const m of code.matchAll(ctxRe)) { const k = `${m[1]}|${unesc(m[2])}`; if (!(k in es) && !(unesc(m[2]) in es)) fail(`js/${f}: no Spanish entry for "${k.slice(0, 70)}"`); }
+  }
+  const marks = s => [...String(s).matchAll(/\{\w+\}|<\/?[a-z]+\b/gi)].map(x => x[0]).sort().join(' ');
+  for (const lang of LANGS) {
+    const d = lang === 'es' ? es : dict(lang);
+    let missing = 0;
+    for (const k of Object.keys(es)) {
+      if (!(k in d) || d[k] === '') { missing++; continue; }
+      if (k !== 'Welcome guide' && marks(k.replace(/^[a-z]+\|/, '')) !== marks(d[k])) fail(`i18n/${lang}: "${k.slice(0, 50)}" changes its {placeholders} or tags`);
+    }
+    if (missing) fail(`i18n/${lang}: ${missing} of ${Object.keys(es).length} keys have no translation`);
+  }
+}
+
 if (fails.length) { console.error(fails.map(f => `✗ ${f}`).join('\n')); process.exit(1); }
 console.log(`✓ interface checks passed (version ${conf})`);

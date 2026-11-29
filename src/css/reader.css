@@ -1,4 +1,4 @@
-/* StellarReader · app styles on top of the Stellar design system (stellar.css, StellarHub's base.css verbatim).
+/* StellarVisor · app styles on top of the Stellar design system (stellar.css, StellarHub's base.css verbatim).
    Tokens only: the accents through --accent / --accent2, motion through --e-* and --f.
    Layout: one left panel on every screen (#side), the content large on the right (#views), the dock below. */
 :root{--sidew:clamp(262px,21vw,320px);--sidex:30px;--gap:20px;--pa:1.75}
@@ -1259,3 +1259,5 @@ body:not(.focus) .desk{padding-top:30px}
 body:not(.focus) .findbar{top:14px}
 /* the Night swatch keeps its colour on the light bar */
 body:not(.focus) .md-doc:is([data-paper=paper],[data-paper=sepia]) .pp.night{background:#1A2132;box-shadow:inset 0 0 0 1px rgba(38,48,78,.25)}
+/* Settings > Interface size: eight choices in one row */
+.seg[data-seg=zoom] button{padding:0 6px;font-size:var(--fs-cap)}

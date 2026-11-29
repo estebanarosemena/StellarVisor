@@ -1,19 +1,33 @@
-/* StellarReader · Settings: StellarHub's sheet (stellar.css .sheet: a side panel with its sections on the left) with
-   what StellarReader lets you choose. Saved in R.settings (local storage); applied at start and on every change. */
+/* StellarVisor · Settings: StellarHub's sheet (stellar.css .sheet: a side panel with its sections on the left) and its
+   sections (shell.js "settings"): Appearance, Language, Background, Animation, Sound, then what is StellarVisor's own
+   (Reader, General, Data, Shortcuts, About). Saved in R.settings (local storage); applied at start and on every change. */
 'use strict';
 (() => {
-const { $, $$, esc, ic, anim, assemble, EASE, sound, toast } = R;
+const { $, $$, esc, ic, anim, assemble, EASE, toast, t } = R;
 const S = R.settings;
-const DEF = { mode: 'dark', accent: '#FF7A66', accent2: '#9ED6FF', stars: true, shooting: true, motion: 'full', corners: 'mid', density: 'comfortable', volume: .7, sounds: true };
+const DEF = {
+  mode: 'dark', theme: 'deep', accent: '#FF7A66', accent2: '#9ED6FF', zoom: 'auto', density: 'comfortable', corners: 'mid', panelAlpha: 1.75,
+  stars: true, starCount: 240, starSpeed: 1, starBright: 1, twinkle: true, shooting: true, nebula: 1,
+  intensity: 'max', animSpeed: 1, parallax: true, lite: false,
+  sounds: true, volume: .7, soundUi: true, soundAlerts: true, soundTasks: true, soundSystem: true,
+  startView: 'home', keepWindow: true,
+};
 /* a value saved by an older version, or damaged, falls back to its default instead of breaking the sheet */
-const VALID = { mode: ['dark', 'light', 'system'], motion: ['full', 'calm'], corners: ['soft', 'mid', 'sharp'], density: ['comfortable', 'compact'] };
+const VALID = { mode: ['dark', 'light', 'system'], theme: ['deep', 'dusk', 'eclipse'], zoom: ['auto', '0.8', '0.9', '1', '1.1', '1.15', '1.25', '1.4'],
+  corners: ['soft', 'mid', 'sharp'], density: ['comfortable', 'compact'], intensity: ['max', 'normal', 'min'], startView: ['home', 'last'] };
+const RANGE = { panelAlpha: [1, 2], starCount: [0, 900], starSpeed: [0, 4], starBright: [.2, 2], nebula: [0, 2], animSpeed: [.5, 2], volume: [0, 1] };
+if (S.intensity === undefined && S.motion === 'calm') S.intensity = 'min';  /* 1.12: Movement Full / Calm */
+delete S.motion;
 for (const k in DEF) {
-  const v = S[k], d = DEF[k];
-  const ok = typeof v === typeof d && (typeof d !== 'number' || (v >= 0 && v <= 1)) && (!/^accent/.test(k) || /^#[0-9a-f]{6}$/i.test(v)) && (!VALID[k] || VALID[k].includes(v));
+  const v = S[k], d = DEF[k], rg = RANGE[k];
+  const ok = typeof v === typeof d && (!rg || (v >= rg[0] && v <= rg[1])) && (!/^accent/.test(k) || /^#[0-9a-f]{6}$/i.test(v)) && (!VALID[k] || VALID[k].includes(v));
   if (!ok) S[k] = d;
 }
 /* the colour pairs are StellarHub's */
-const ACCENTS = [['#FF7A66', '#9ED6FF', 'Coral y hielo'], ['#9ED6FF', '#FF9E7A', 'Hielo y coral'], ['#F4C26B', '#8FD3E8', 'Ámbar'], ['#7FE0B4', '#FFB08A', 'Menta'], ['#FF8FB1', '#A6E3FF', 'Rosa'], ['#C9D4E8', '#FF7A66', 'Plata']];
+const ACCENTS = [['#FF7A66', '#9ED6FF', t('Coral and ice')], ['#9ED6FF', '#FF9E7A', t('Ice and coral')], ['#F4C26B', '#8FD3E8', t('Amber')], ['#7FE0B4', '#FFB08A', t('Mint')], ['#FF8FB1', '#A6E3FF', t('Pink')], ['#C9D4E8', '#FF7A66', t('Silver')]];
+const ZOOMS = [['0.8', '80 %'], ['0.9', '90 %'], ['1', '100 %'], ['1.1', '110 %'], ['1.15', '115 %'], ['1.25', '125 %'], ['1.4', '140 %']];
+/* Themes: each one has a dark and a light version with a name of its own (StellarHub's core.js themeName) */
+const THEMES = { deep: [t('Deep space'), t('Star chart')], dusk: [t('Dusk'), t('Dawn')], eclipse: [t('Eclipse'), t('Zenith')] };
 
 /* ---------- applying ---------- */
 /* in light mode the accents are drawn deeper so text on them and in them keeps its contrast (StellarHub's SH.tone) */
@@ -22,66 +36,184 @@ const tone = hex => TONED[hex.toUpperCase()] || (() => { const n = parseInt(hex.
 const sysLight = matchMedia('(prefers-color-scheme: light)');
 const modeNow = () => S.mode === 'system' ? (sysLight.matches ? 'light' : 'dark') : S.mode;
 sysLight.addEventListener('change', () => { if (S.mode === 'system') apply(); });
+/* animation: StellarHub's intensity factors over the speed; lighter effects bring Maximum down to Normal */
+const FACT = { max: 1, normal: .72, min: .3 };
+const reducedQ = matchMedia('(prefers-reduced-motion: reduce)');
+const effInt = () => (S.lite && S.intensity === 'max' ? 'normal' : S.intensity);
+R.motion = () => (reducedQ.matches ? .05 : FACT[effInt()] / (S.animSpeed || 1));
 function apply() {
-  const r = R.ROOT, light = modeNow() === 'light';
-  const look = `${light}|${S.accent}`;
+  const r = R.ROOT, light = modeNow() === 'light', int = effInt();
+  const look = `${light}|${S.accent}|${S.theme}`;
   if (r.dataset.mode !== (light ? 'light' : 'dark')) r.dataset.mode = light ? 'light' : 'dark';
+  r.dataset.theme = S.theme;
   if (apply.look !== look) { apply.look = look; if (R.skyLook) requestAnimationFrame(R.skyLook); }
   r.style.setProperty('--accent', light ? tone(S.accent) : S.accent); r.style.setProperty('--accent2', light ? tone(S.accent2) : S.accent2);
   r.style.setProperty('--brand', S.accent); r.style.setProperty('--brand2', S.accent2);
-  r.style.setProperty('--f', S.motion === 'calm' ? '.55' : '1');
-  r.dataset.corners = S.corners; r.dataset.density = S.density;
-  r.dataset.int = S.motion === 'calm' ? 'min' : 'max';
-  if (R.sky) { R.sky.stars = S.stars; R.sky.shooting = S.shooting && S.motion !== 'calm'; R.sky.twinkle = S.motion !== 'calm'; R.sky.parallax = S.motion !== 'calm'; }
+  r.style.setProperty('--f', String(FACT[int] / (S.animSpeed || 1)));
+  r.style.setProperty('--pa', String(S.panelAlpha)); r.style.setProperty('--neb', String(S.nebula)); r.dataset.neb = S.nebula > 1 ? 'hi' : 'lo';
+  r.dataset.corners = S.corners; r.dataset.density = S.density; r.dataset.int = int;
+  if (S.lite) r.dataset.lite = '1'; else delete r.dataset.lite;
+  if (R.sky) Object.assign(R.sky, { stars: S.stars, count: S.starCount, starSpeed: S.starSpeed, starBright: S.starBright,
+    shooting: S.shooting && int !== 'min', twinkle: S.twinkle && int !== 'min', parallax: S.parallax && int !== 'min' });
   R.sound.volume();
+  applyZoom();
 }
+/* sounds by group, as StellarHub's (SOUND_CAT): interface, notifications, tasks, system */
+const SOUND_GROUP = {
+  click: 'soundUi', hover: 'soundUi', hover_soft: 'soundUi', tab_switch: 'soundUi', navigate: 'soundUi', dropdown: 'soundUi', palette_open: 'soundUi', focus_move: 'soundUi',
+  panel_open: 'soundUi', panel_close: 'soundUi', toggle_on: 'soundUi', toggle_off: 'soundUi', key_type: 'soundUi',
+  toast: 'soundAlerts', success: 'soundAlerts', warning: 'soundAlerts', error: 'soundAlerts', unavailable: 'soundAlerts',
+  scan_start: 'soundTasks', progress_tick: 'soundTasks', delete: 'soundTasks', undo: 'soundTasks', copy: 'soundTasks', refresh: 'soundTasks',
+  app_start: 'soundSystem', update_installed: 'soundSystem',
+};
+{
+  const raw = R.sound;
+  const grouped = (ev, o) => { const g = SOUND_GROUP[ev]; if (g && S[g] === false) return false; return raw(ev, o); };
+  Object.assign(grouped, raw); R.sound = grouped;
+}
+const sound = (ev, o) => R.sound(ev, o);
+
+/* Interface size (StellarHub's zoom.js): Automatic picks the largest size that leaves the layouts their room; a size you
+   pick is kept unless the window is too small for it. The webview's own zoom, so everything stays sharp. */
+const STEPS = [1.4, 1.25, 1.15, 1.1, 1, .9, .8], AUTO = [1.25, 1.15, 1.1, 1, .9, .8];
+const COMFORT = [1440, 820], FIT = [1100, 700], MIN = [1000, 640];
+const fits = (w, h, z, [W, H]) => w / z >= W - .5 && h / z >= H - .5;
+function autoZoom(w, h) {
+  for (const z of AUTO) if (z > 1 && fits(w, h, z, COMFORT)) return z;
+  if (fits(w, h, 1, FIT)) return 1;
+  for (const z of AUTO) if (z < 1 && fits(w, h, z, FIT)) return z;
+  return AUTO[AUTO.length - 1];
+}
+const cappedZoom = (want, w, h) => Math.min(want, STEPS.find(x => x <= want && fits(w, h, x, MIN)) || STEPS[STEPS.length - 1]);
+let curZoom = 1;
+const WV = window.__TAURI__ && window.__TAURI__.webview && window.__TAURI__.webview.getCurrentWebview ? window.__TAURI__.webview.getCurrentWebview() : null;
+function wantedZoom() { const w = innerWidth * curZoom, h = innerHeight * curZoom; return S.zoom === 'auto' ? autoZoom(w, h) : cappedZoom(+S.zoom, w, h); }
+function applyZoom() {
+  if (!WV) return;
+  const z = wantedZoom(); if (Math.abs(z - curZoom) < .001) return;
+  curZoom = z; WV.setZoom(z).catch(() => {});
+}
+let zT = 0; addEventListener('resize', () => { clearTimeout(zT); zT = setTimeout(applyZoom, 200); });
+
 R.applySettings = apply;
 apply();
 function set(k, v) { S[k] = v; R.saveSettings(); apply(); if (R.onSetting) R.onSetting(k, v); }
 
 /* ---------- the sheet ---------- */
-const SECTIONS = [['general', 'General', 'gear'], ['look', 'Apariencia', 'sparkle'], ['reader', 'Lector', 'doc'], ['data', 'Datos', 'db'], ['about', 'Acerca de', 'shield']];
-R.ICONS.gear = '<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/>';
-R.ICONS.sparkle = '<path d="M12 3.5 13.8 10.2 20.5 12 13.8 13.8 12 20.5 10.2 13.8 3.5 12 10.2 10.2z"/>';
+Object.assign(R.ICONS, {
+  gear: '<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/>',
+  sparkle: '<path d="M12 3.5 13.8 10.2 20.5 12 13.8 13.8 12 20.5 10.2 13.8 3.5 12 10.2 10.2z"/>',
+  globe: '<circle cx="12" cy="12" r="8.5"/><path d="M3.5 12h17M12 3.5c2.5 2.5 3.5 5.5 3.5 8.5s-1 6-3.5 8.5c-2.5-2.5-3.5-5.5-3.5-8.5s1-6 3.5-8.5z"/>',
+  palette: '<path d="M12 3.5a8.5 8.5 0 0 0 0 17c1.3 0 1.8-1 1.3-2-.6-1.2.2-2.5 1.6-2.5H17a3.5 3.5 0 0 0 3.5-3.5c0-5-3.8-9-8.5-9z"/><circle cx="7.5" cy="11" r="1"/><circle cx="10" cy="7.5" r="1"/><circle cx="14.5" cy="7.5" r="1"/>',
+  play: '<path d="M7 5v14l12-7z"/>',
+  speaker: '<path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z"/><path d="M15.5 9a4 4 0 0 1 0 6M18 6.5a7.5 7.5 0 0 1 0 11"/>',
+  keyboard: '<rect x="2.5" y="6" width="19" height="12" rx="2.5"/><path d="M6.5 10h.01M10 10h.01M14 10h.01M17.5 10h.01M7 14h10"/>',
+  download: '<path d="M12 4v11m-4.5-4.5L12 15l4.5-4.5"/><path d="M4.5 19.5h15"/>',
+});
+const SECTIONS = [['look', t('Appearance'), 'palette'], ['language', t('Language'), 'globe'], ['background', t('Background'), 'sparkle'], ['motion', t('Animation'), 'play'],
+  ['sound', t('Sound'), 'speaker'], ['reader', t('Reader'), 'doc'], ['general', t('General'), 'gear'], ['data', t('Data'), 'db'], ['keys', t('Shortcuts'), 'keyboard'], ['about', t('About'), 'shield']];
 const O = document.createElement('div');
 O.className = 'overlay'; O.id = 'setO';
-O.innerHTML = '<div class="scrim"></div><div class="sheet" role="dialog" aria-label="Ajustes"><nav id="setNav"><h2>Ajustes</h2><i class="ind"></i></nav><div class="body" id="setBody"></div><button class="iconbtn x" data-set="close" aria-label="Cerrar">' + ic('x') + '</button></div>';
+O.innerHTML = `<div class="scrim"></div><div class="sheet" role="dialog" aria-label="${esc(t('Settings'))}"><nav id="setNav"><h2>${esc(t('Settings'))}</h2><i class="ind"></i></nav><div class="body" id="setBody"></div><button class="iconbtn x" data-set="close" aria-label="${esc(t('Close'))}">${ic('x')}</button></div>`;
 document.body.appendChild(O);
 const sheet = $('.sheet', O), nav = $('#setNav'), body = $('#setBody');
-nav.insertAdjacentHTML('beforeend', SECTIONS.map(([id, t, i]) => `<button data-sec="${id}">${ic(i)}<span>${t}</span></button>`).join('') + `<span class="ver">StellarReader ${R.VERSION}</span>`);
-let open = false, sec = 'general';
+nav.insertAdjacentHTML('beforeend', SECTIONS.map(([id, n, i]) => `<button data-sec="${id}">${ic(i)}<span>${n}</span></button>`).join('') + `<span class="ver">StellarVisor ${R.VERSION}</span>`);
+let open = false, sec = 'look';
 
 const tog = (k, on) => `<button class="toggle${on ? ' on' : ''}" role="switch" aria-checked="${!!on}" data-tog="${k}"><i></i></button>`;
-const seg = (k, opts, v) => `<div class="seg" data-seg="${k}"><i class="ind"></i>${opts.map(([val, t]) => `<button data-v="${val}" class="${String(v) === String(val) ? 'on' : ''}">${t}</button>`).join('')}</div>`;
+const seg = (k, opts, v) => `<div class="seg" data-seg="${k}"><i class="ind"></i>${opts.map(([val, n]) => `<button data-v="${val}" class="${String(v) === String(val) ? 'on' : ''}">${n}</button>`).join('')}</div>`;
 const row = (label, sub, ctl) => `<div class="set inline"><div class="lbl"><div>${label}${sub ? `<span>${sub}</span>` : ''}</div></div>${ctl}</div>`;
 const block = (label, sub, ctl) => `<div class="set"><div class="lbl"><div>${label}${sub ? `<span>${sub}</span>` : ''}</div></div>${ctl}</div>`;
+/* a slider: the value beside the label, live while it moves */
+const pct = v => `${Math.round(v * 100)} %`;
+const RNG_FMT = { panelAlpha: v => pct(v - 1), starCount: v => (+v === 0 ? t('none') : R.num(v)), starSpeed: v => `${R.num(v, 1)}×`, starBright: pct, nebula: pct, animSpeed: v => `${R.num(v, 1)}×`, volume: pct };
+const rng = (k, label, sub, step) => { const [min, max] = RANGE[k], v = S[k];
+  return `<div class="set"><div class="lbl"><div>${label}${sub ? `<span>${sub}</span>` : ''}</div><b class="rv" data-rv="${k}">${RNG_FMT[k](v)}</b></div>
+    <input type="range" class="rng" data-rng="${k}" min="${min}" max="${max}" step="${step}" value="${v}" style="--p:${(v - min) / (max - min) * 100}%"></div>`; };
+const INT_HINT = { max: t('Everything moves: the stars, the warp between screens and full transitions.'), normal: t('Shorter animations and slower stars.'), min: t('Brief transitions. The stars stand still.') };
+/* language: flags drawn as small SVGs (no emoji, which Windows shows as letters), as in StellarHub */
+const STAR = (cx, cy, r, rot = 0) => { let d = ''; for (let i = 0; i < 10; i++) { const a = rot - Math.PI / 2 + i * Math.PI / 5, rr = i % 2 ? r * .4 : r; d += (i ? 'L' : 'M') + (cx + rr * Math.cos(a)).toFixed(2) + ' ' + (cy + rr * Math.sin(a)).toFixed(2); } return d + 'Z'; };
+const FLAGS = {
+  en: () => { let s = ''; for (let i = 0; i < 7; i++) s += `<rect y="${(i * 20 / 7).toFixed(2)}" width="30" height="${(20 / 7).toFixed(2)}" fill="${i % 2 ? '#fff' : '#B22234'}"/>`;
+    s += '<rect width="13" height="11.43" fill="#3C3B6E"/>'; for (let r = 0; r < 4; r++) for (let c = 0; c < 5; c++) s += `<circle cx="${1.6 + c * 2.45}" cy="${1.6 + r * 2.7}" r=".55" fill="#fff"/>`; return s; },
+  es: () => '<rect width="30" height="20" fill="#AA151B"/><rect y="5" width="30" height="10" fill="#F1BF00"/>',
+  pt: () => '<rect width="30" height="20" fill="#009C3B"/><path d="M3 10 15 2.6 27 10 15 17.4Z" fill="#FFDF00"/><circle cx="15" cy="10" r="4.6" fill="#002776"/><path d="M10.6 8.9c3-.9 6.2-.6 8.9.8" stroke="#fff" stroke-width=".9" fill="none"/>',
+  it: () => '<rect width="10" height="20" fill="#009246"/><rect x="10" width="10" height="20" fill="#fff"/><rect x="20" width="10" height="20" fill="#CE2B37"/>',
+  fr: () => '<rect width="10" height="20" fill="#0055A4"/><rect x="10" width="10" height="20" fill="#fff"/><rect x="20" width="10" height="20" fill="#EF4135"/>',
+  zh: () => `<rect width="30" height="20" fill="#EE1C25"/><path d="${STAR(5.5, 5.5, 3.2)}" fill="#FFDE00"/>${[[11, 2.2, .6], [13, 4.4, 1.2], [13, 7.4, .2], [11, 9.4, .9]].map(([x, y, r]) => `<path d="${STAR(x, y, 1.05, r)}" fill="#FFDE00"/>`).join('')}`,
+  ja: () => '<rect width="30" height="20" fill="#fff"/><circle cx="15" cy="10" r="6" fill="#BC002D"/>',
+  ru: () => '<rect width="30" height="20" fill="#fff"/><rect y="6.67" width="30" height="6.67" fill="#0039A6"/><rect y="13.33" width="30" height="6.67" fill="#D52B1E"/>',
+};
+const flag = code => code === 'auto' ? `<span class="flag auto">${ic('globe')}</span>` : `<span class="flag"><svg viewBox="0 0 30 20" aria-hidden="true">${FLAGS[code]()}</svg></span>`;
+function langPicker() {
+  const L = R.i18n, cur = L.pref || 'auto';
+  const sys = L.LANGS.find(l => l[0] === L.systemLang()) || L.LANGS[0];
+  const tiles = [['auto', t('Automatic'), t('Same as Windows: {lang}', { lang: sys[1] })], ...L.LANGS.map(([c, own, eng]) => [c, own, t(eng)])];
+  return `<div class="langs">${tiles.map(([c, a, b]) => `<button class="lang${c === cur ? ' on' : ''}" data-lang="${c}">${flag(c)}<span><b>${esc(a)}</b><small>${esc(b)}</small></span>${ic('check')}</button>`).join('')}</div>`;
+}
+const zoomNote = () => (R.native ? t('Now: {pct}%', { pct: Math.round(curZoom * 100) }) : t('In the app; the preview keeps the browser size.'));
+const KEYS = () => [['Ctrl K', t('Search files, viewers and actions')], ['Ctrl O', t('Open a file')], ['Ctrl N', t('New document')], ['Ctrl E', t('Read or edit')], ['Ctrl S', t('Save')],
+  ['Ctrl F', t('Find in the document')], ['Ctrl P', t('Print or save as PDF')], ['Ctrl + / Ctrl −', t('Zoom the sheet in and out')], ['Ctrl B', t('Hide or show the left panel')],
+  ['↑ ↓ ← →', t('Move through the folder in the panel')], ['← / →', t('The previous or the next image')], ['Alt ← / Alt →', t('Back and forward in the explorer')], ['Ctrl ,', t('Settings')], ['Esc', t('Close a menu, the search or a dialog')]];
 function page(id) {
   const rd = R.reader ? R.reader.get() : { paper: 'paper', paged: false, out: false };
-  if (id === 'general') return `<div class="sec"><h3>General</h3><p>Cómo suena y cómo abre StellarReader.</p>
-    ${row('Sonidos', 'Los de StellarHub: un clic, el paso entre vistas, los avisos.', tog('sounds', S.sounds))}
-    ${block('Volumen', '', `<input class="rng" type="range" min="0" max="1" step=".05" value="${S.volume}" data-rng="volume" style="--p:${S.volume * 100}%">`)}
-    ${row('Abrir con StellarReader', 'Un archivo abierto desde el sistema se abre en modo enfoque: solo la hoja.', `<span class="chip ok">${ic('check')}Siempre</span>`)}</div>`;
-  if (id === 'look') return `<div class="sec"><h3>Apariencia</h3><p>Los mismos colores y formas que StellarHub.</p>
-    ${block('Modo', '«Como el sistema» sigue el modo claro u oscuro del sistema.', seg('mode', [['dark', 'Oscuro'], ['light', 'Claro'], ['system', 'Como el sistema']], S.mode))}
-    ${block('Colores', '', `<div class="sw-row">${ACCENTS.map(([a, b, n]) => `<button class="swatch${S.accent === a && S.accent2 === b ? ' on' : ''}" style="--s:${a};--s2:${b}" data-acc="${a}|${b}" aria-label="${n}" title="${n}"></button>`).join('')}</div>`)}
-    ${row('Estrellas', 'El cielo detrás de todo.', tog('stars', S.stars))}
-    ${row('Estrellas fugaces', 'De vez en cuando, cruzando el cielo.', tog('shooting', S.shooting))}
-    ${block('Movimiento', '«Tranquilo» acorta las animaciones y detiene lo que se mueve solo para adornar.', seg('motion', [['full', 'Completo'], ['calm', 'Tranquilo']], S.motion))}
-    ${block('Esquinas', '', seg('corners', [['soft', 'Muy redondas'], ['mid', 'Redondas'], ['sharp', 'Rectas']], S.corners))}
-    ${block('Densidad', '', seg('density', [['comfortable', 'Cómoda'], ['compact', 'Compacta']], S.density))}</div>`;
-  if (id === 'reader') return `<div class="sec"><h3>Lector</h3><p>Cómo se abre un documento.</p>
-    ${block('Hoja', 'También se cambia en la barra de la hoja.', seg('paper', [['night', R.ROOT.dataset.mode === 'light' ? 'Clara' : 'Noche'], ['paper', 'Papel'], ['sepia', 'Sepia']], rd.paper))}
-    ${block('Markdown', 'Una hoja que no se acaba, o páginas A4 numeradas.', seg('paged', [['false', 'Hoja continua'], ['true', 'Páginas A4']], rd.paged))}
-    ${row('Índice al lado de la hoja', 'Las secciones del documento, siguiendo tu lectura.', tog('out', rd.out))}</div>`;
-  if (id === 'data') return `<div class="sec"><h3>Datos</h3><p>StellarReader no tiene cuenta ni envía nada. Esto es todo lo que guarda en tu equipo.</p>
-    ${row('Archivos recientes', 'La lista del panel izquierdo (rutas y nombres).', '<button class="btn sm sec" data-set="recent">Vaciar</button>')}
-    ${row('Ajustes', 'Vuelve a los ajustes de fábrica.', '<button class="btn sm sec" data-set="reset">Restablecer</button>')}
-    <p class="set-note">Las imágenes de internet en un documento no se cargan: así ningún archivo hace que StellarReader se conecte.</p></div>`;
+  const custom = !ACCENTS.some(([a, b]) => S.accent === a && S.accent2 === b);
+  const both = th => `<i class="thsw" data-th="${th}"></i><span class="dm-only">${THEMES[th][0]}</span><span class="lm-only">${THEMES[th][1]}</span>`;
+  if (id === 'look') return `<div class="sec"><h3>${t('Appearance')}</h3><p>${t('How StellarVisor looks: the same colors and shapes as StellarHub.')}</p>
+    ${block(t('Mode'), t('Match Windows follows the light or dark setting in Windows, and changes with it.'), seg('mode', [['system', t('Match Windows')], ['light', t('Light')], ['dark', t('Dark')]], S.mode))}
+    ${block(t('Theme'), `<span class="dm-only">${t('Each theme has a light and a dark version. In light mode they are {a}, {b} and {c}.', { a: THEMES.deep[1], b: THEMES.dusk[1], c: THEMES.eclipse[1] })}</span><span class="lm-only">${t('Each theme has a light and a dark version. In dark mode they are {a}, {b} and {c}.', { a: THEMES.deep[0], b: THEMES.dusk[0], c: THEMES.eclipse[0] })}</span>`,
+      seg('theme', [['deep', both('deep')], ['dusk', both('dusk')], ['eclipse', both('eclipse')]], S.theme))}
+    ${block(t('Colors'), `<span class="lm-only">${t('In light mode, colors are drawn a little deeper so text stays easy to read.')}</span>`, `<div class="sw-row">${ACCENTS.map(([a, b, n]) => `<button class="swatch${S.accent === a && S.accent2 === b ? ' on' : ''}" style="--s:${a};--s2:${b}" data-acc="${a}|${b}" aria-label="${esc(n)}" title="${esc(n)}"></button>`).join('')}
+      <button class="swatch custom${custom ? ' on' : ''}" data-set="custom" style="--s:${S.accent};--s2:${S.accent2}" aria-label="${esc(t('Custom colors'))}" title="${esc(t('Custom colors'))}"><span>${ic('plus')}</span></button></div>
+      <div class="cpick-row" id="cpickRow"${custom ? '' : ' hidden'}><span>${t('Primary')}</span><input type="color" data-color="accent" value="${S.accent}" aria-label="${esc(t('Primary color'))}"><span>${t('Secondary')}</span><input type="color" data-color="accent2" value="${S.accent2}" aria-label="${esc(t('Secondary color'))}"></div>`)}
+    ${block(t('Interface size'), `${t('Automatic picks the one that best fits your screen.')}<span class="zn">${zoomNote()}</span>`, seg('zoom', [['auto', t('Automatic')], ...ZOOMS], S.zoom))}
+    ${block(t('Density'), '', seg('density', [['comfortable', t('Comfortable')], ['compact', t('Compact')]], S.density))}
+    ${block(t('Corners'), '', seg('corners', [['soft', t('Very round')], ['mid', t('Round')], ['sharp', t('Square')]], S.corners))}
+    ${rng('panelAlpha', t('Solid panels'), t('Raise it so the stars show less behind the panels.'), .05)}</div>`;
+  if (id === 'language') return `<div class="sec"><h3>${t('Language')}</h3><p>${t('The whole app. Changing it reloads the window.')}</p><div class="set">${langPicker()}</div></div>`;
+  if (id === 'background') return `<div class="sec"><h3>${t('Background')}</h3><p>${t('The space behind everything.')}</p>
+    <p class="set-note lm-only">${t('Light mode uses a calm daylight sky. The moving stars come back in dark mode.')}</p>
+    ${row(`<i class="alt dm-only">${t('Stardust')}</i><i class="alt lm-only">${t('Constellations')}</i>`, `<span class="dm-only">${t('The animated background.')}</span><span class="lm-only">${t('Star figures and chart lines on the daylight sky.')}</span>`, tog('stars', S.stars))}
+    <div class="dm-only">
+    ${rng('starCount', t('Number of stars'), '', 10)}
+    ${rng('starSpeed', t('Drift speed'), t('How fast they move.'), .1)}
+    ${rng('starBright', t('Brightness'), '', .05)}
+    ${row(t('Twinkle'), t('The stars twinkle softly.'), tog('twinkle', S.twinkle))}
+    ${row(t('Shooting stars'), t('Every now and then one goes by.'), tog('shooting', S.shooting))}
+    </div>
+    ${rng('nebula', t('Nebula'), t('The colored glow in the corners.'), .05)}</div>`;
+  if (id === 'motion') return `<div class="sec"><h3>${t('Animation')}</h3><p>${t('How much the interface moves.')}</p>
+    ${block(t('Intensity'), '', `${seg('intensity', [['max', t('Maximum')], ['normal', t('Normal')], ['min', t('Minimum')]], S.intensity)}<div class="hint" id="intHint">${INT_HINT[S.intensity]}</div>`)}
+    ${rng('animSpeed', t('Speed'), t('Lower means slower, more cinematic animations.'), .1)}
+    ${row(t('Mouse depth'), t('The stars shift slightly as you move the mouse.'), tog('parallax', S.parallax))}
+    ${row(t('Lighter effects'), t('Simpler effects and a calmer starfield, so it stays smooth and uses less of the graphics chip.'), tog('lite', S.lite))}</div>`;
+  if (id === 'sound') return `<div class="sec"><h3>${t('Sound')}</h3><p>${t('Short, quiet sounds that confirm what you do.')}</p>
+    ${row(t('Sounds'), t('Turn every sound on or off.'), tog('sounds', S.sounds))}
+    ${rng('volume', t('Volume'), '', .05)}
+    ${row(t('Interface'), t('Clicks, tabs, menus, panels and switches.'), tog('soundUi', S.soundUi))}
+    ${row(t('Notifications'), t('Messages, warnings and errors.'), tog('soundAlerts', S.soundAlerts))}
+    ${row(t('Tasks'), t('Saving, deleting, undoing and copying.'), tog('soundTasks', S.soundTasks))}
+    ${row(t('System'), t('Opening StellarVisor.'), tog('soundSystem', S.soundSystem))}
+    ${row(t('Play a sample'), t('Hear how loud they are.'), `<button class="btn sec" data-set="sample">${ic('speaker')}${t('Play a sample')}</button>`)}</div>`;
+  if (id === 'reader') return `<div class="sec"><h3>${t('Reader')}</h3><p>${t('How a document opens.')}</p>
+    ${block(t('Sheet'), t('Also on the sheet\'s bar.'), seg('paper', [['paper', t('Paper')], ['sepia', t('Sepia')], ['night', R.ROOT.dataset.mode === 'light' ? t('Light') : t('Night')]], rd.paper))}
+    ${block(t('Markdown'), t('One endless sheet, or numbered A4 pages.'), seg('paged', [['false', t('Continuous sheet')], ['true', t('A4 pages')]], rd.paged))}
+    ${row(t('Outline beside the sheet'), t('The sections of the document, following your reading.'), tog('out', rd.out))}</div>`;
+  if (id === 'general') return `<div class="sec"><h3>${t('General')}</h3><p>${t('How the app behaves.')}</p>
+    ${block(t('When the app opens'), t('Where you start each time. A file opened from Windows always opens in the reader.'), seg('startView', [['home', t('Home')], ['last', t('Where I left off')]], S.startView))}
+    ${row(t('Remember the window'), t('Each window opens the size and in the place you left the last one.'), tog('keepWindow', S.keepWindow))}</div>`;
+  if (id === 'data') return `<div class="sec"><h3>${t('Data')}</h3><p>${t('StellarVisor has no account and sends nothing. This is everything it keeps on your computer.')}</p>
+    ${row(t('Export settings'), t('A .json file to take them to another computer.'), `<button class="btn sec" data-set="export">${ic('share')}${t('Export')}</button>`)}
+    ${row(t('Import settings'), t('From a file you exported before.'), `<button class="btn sec" data-set="import">${ic('download')}${t('Import')}</button>`)}
+    ${row(t('Recent files'), t('The list on Home (paths and names) and where you stopped reading each one.'), `<button class="btn sec" data-set="recent">${t('Clear')}</button>`)}
+    ${row(t('Reset settings'), t('Puts the settings back the way they came. Your recent and pinned files are kept.'), `<button class="btn danger" data-set="reset">${t('Reset')}</button>`)}
+    <p class="set-note">${t('Images from the internet in a document are not loaded: no file can make StellarVisor connect.')}</p></div>`;
+  if (id === 'keys') return `<div class="sec"><h3>${t('Shortcuts')}</h3><p>${t('To get around without the mouse.')}</p>
+    <div class="keys">${KEYS().map(([k, n]) => `<div><kbd>${k}</kbd><span>${n}</span></div>`).join('')}</div></div>`;
   return `<div class="sec"><div class="about-h"><svg viewBox="0 0 24 24" fill="none"><path d="M1.8 12.6A10.2 3 0 0 1 22.2 12.6" transform="rotate(-20 12 12.6)" style="stroke:var(--brand2)" stroke-opacity=".55" stroke-width="1.6"/><circle cx="12" cy="12.6" r="5.2" style="fill:var(--brand)"/><path d="M22.2 12.6A10.2 3 0 0 1 1.8 12.6" transform="rotate(-20 12 12.6)" style="stroke:var(--brand2)" stroke-width="1.6"/><circle cx="19.6" cy="4.4" r="1.5" style="fill:var(--brand2)"/></svg>
-    <div><h3>StellarReader</h3><p>Versión ${R.VERSION} · ${R.native ? 'app de escritorio' : 'vista previa'}</p></div></div>
-    <p>Un lector y editor muy ligero para tus archivos, de la familia Stellar: notas, código, datos, PDF, Word, libros, correos, comprimidos, bases de datos, registros, fuentes, imágenes y modelos 3D, sin conexión. Hecho por Esteban Arosemena y Claude, con Rust y Tauri.</p>
-    <div class="keys">${[['Ctrl K', 'Buscar archivos, módulos y acciones'], ['Ctrl O', 'Abrir un archivo'], ['Ctrl N', 'Nuevo documento'], ['Ctrl E', 'Leer o editar'], ['Ctrl S', 'Guardar'], ['Ctrl F', 'Buscar en el documento'], ['Ctrl P', 'Imprimir o guardar como PDF'], ['Ctrl + / Ctrl −', 'Acercar y alejar la hoja'], ['← / →', 'La imagen anterior o la siguiente'], ['Alt ← / Alt →', 'Atrás y adelante en el explorador'], ['Ctrl ,', 'Ajustes']].map(([k, t]) => `<div><kbd>${k}</kbd><span>${t}</span></div>`).join('')}</div>
-    <p class="set-note">Software libre (GPL-3.0). Iconos de archivo: Material Icon Theme (MIT). Fuentes Unbounded y Onest (OFL). Sonidos Orbital de StellarHub.</p></div>`;
+    <div><h3>StellarVisor</h3><p>${t('Version {v}', { v: R.VERSION })} · ${R.native ? t('desktop app') : t('preview')}</p></div></div>
+    <p>${t('A very light reader and editor for your files, from the Stellar family: notes, code, data, PDF, Word, books, e-mails, archives, databases, logs, fonts, images and 3D models, offline. Made by Esteban Arosemena and Claude, with Rust and Tauri.')}</p>
+    <p class="set-note">${t('Free software (GPL-3.0). File icons: Material Icon Theme (MIT). Unbounded and Onest fonts (OFL). Orbital sounds from StellarHub.')}</p></div>`;
 }
 function placeNav(instant) {
   const on = $(`button[data-sec="${sec}"]`, nav), ind = $('.ind', nav); if (!on || !ind) return;
@@ -116,41 +248,89 @@ R.closeSettings = close;
 R.settingsOpen = () => open;
 $('.scrim', O).addEventListener('click', close);
 nav.addEventListener('click', e => { const b = e.target.closest('button[data-sec]'); if (b && b.dataset.sec !== sec) show(b.dataset.sec); });
+
+/* the language: kept for the next start, then the window loads again in it (after asking, if a document has changes) */
+function setLang(code) {
+  const go = () => { R.i18n.remember(code); if (R.forgetUnsaved) R.forgetUnsaved(); location.reload(); };
+  if (R.unsaved && R.unsaved()) { toast(t('A document has unsaved changes'), { sub: t('Changing the language reloads the window and they would be lost.'), sound: 'warning', action: t('Change anyway'), onAction: go }); return; }
+  sound('toggle_on'); setTimeout(go, 160);
+}
+/* settings to a file and back: everything in R.settings, the language and the reader's choices */
+const READER_KEYS = ['sr.sheet', 'sr.paged', 'sr.out2', 'sr.zoom'];
+async function exportSettings() {
+  const data = JSON.stringify({ app: 'StellarVisor', version: R.VERSION, settings: S, language: R.i18n.pref, reader: Object.fromEntries(READER_KEYS.map(k => [k, R.load(k, null)])) }, null, 2);
+  const name = 'StellarVisor-settings.json';
+  if (!R.native) { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([data], { type: 'application/json' })); a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 2000); return; }
+  try {
+    const path = await R.native.saveDialog(name, [{ name: 'JSON', extensions: ['json'] }]); if (!path) return;
+    await R.native.write(path, data); toast(t('Settings exported'), { sub: path, sound: 'success' });
+  } catch (e) { toast(t('Could not export'), { sub: String(e && e.message || e), sound: 'error' }); }
+}
+function importFrom(text) {
+  let d; try { d = JSON.parse(text); } catch { d = null; }
+  if (!d || typeof d.settings !== 'object' || !d.settings) { toast(t('That file has no StellarVisor settings'), { sound: 'error' }); return; }
+  for (const k in DEF) if (k in d.settings) S[k] = d.settings[k];
+  for (const k in DEF) { const v = S[k], rg = RANGE[k]; if (!(typeof v === typeof DEF[k] && (!rg || (v >= rg[0] && v <= rg[1])) && (!/^accent/.test(k) || /^#[0-9a-f]{6}$/i.test(v)) && (!VALID[k] || VALID[k].includes(v)))) S[k] = DEF[k]; }
+  R.saveSettings();
+  if (d.reader && typeof d.reader === 'object') READER_KEYS.forEach(k => { if (k in d.reader && d.reader[k] !== null) R.save(k, d.reader[k]); });
+  const langChanged = d.language && R.i18n.CODES.concat('auto').includes(d.language) && d.language !== R.i18n.pref;
+  if (langChanged) { R.i18n.remember(d.language); toast(t('Settings imported'), { sub: t('The window reloads in the new language.'), sound: 'success' }); setTimeout(() => location.reload(), 900); return; }
+  apply(); if (R.onSetting) R.onSetting('import'); show(sec, true); toast(t('Settings imported'), { sound: 'success' });
+}
+function importSettings() {
+  if (!R.native) { const i = document.createElement('input'); i.type = 'file'; i.accept = '.json,application/json'; i.onchange = () => { const f = i.files[0]; if (f) f.text().then(importFrom); }; i.click(); return; }
+  R.native.openDialog().then(p => { const path = Array.isArray(p) ? p[0] : p && typeof p === 'object' ? p.path : p; if (!path) return; return R.native.read(path).then(r => importFrom(r.text)); })
+    .catch(e => toast(t('Could not import'), { sub: String(e && e.message || e), sound: 'error' }));
+}
+
 O.addEventListener('click', e => {
-  const t = e.target.closest('[data-tog],[data-seg] button,[data-acc],[data-set]'); if (!t) return;
-  if (t.dataset.set === 'close') return close();
-  if (t.dataset.tog) {
-    const k = t.dataset.tog, on = !t.classList.contains('on');
-    t.classList.toggle('on', on); t.setAttribute('aria-checked', on);
+  const l = e.target.closest('[data-lang]'); if (l) { if (!l.classList.contains('on')) setLang(l.dataset.lang); return; }
+  const tgt = e.target.closest('[data-tog],[data-seg] button,[data-acc],[data-set]'); if (!tgt) return;
+  const a = tgt.dataset.set;
+  if (a === 'close') return close();
+  if (tgt.dataset.tog) {
+    const k = tgt.dataset.tog, on = !tgt.classList.contains('on');
+    tgt.classList.toggle('on', on); tgt.setAttribute('aria-checked', on);
     if (k === 'out') R.reader && R.reader.set('out', on); else set(k, on);
     sound(on ? 'toggle_on' : 'toggle_off');
     return;
   }
-  if (t.dataset.acc) {
-    const [a, b] = t.dataset.acc.split('|'); set('accent', a); set('accent2', b);
-    $$('[data-acc]', O).forEach(s => s.classList.toggle('on', s === t)); sound('tab_switch'); return;
+  if (tgt.dataset.acc) {
+    const [c1, c2] = tgt.dataset.acc.split('|'); set('accent', c1); set('accent2', c2);
+    $$('.swatch', O).forEach(s => s.classList.toggle('on', s === tgt)); $('#cpickRow').hidden = true; sound('tab_switch'); return;
   }
-  if (t.dataset.set === 'recent') { R.save('sr.recent', []); if (R.onSetting) R.onSetting('recent'); toast('Recientes vaciados', { sound: 'delete' }); return; }
-  if (t.dataset.set === 'reset') {
+  if (a === 'custom') { $$('.swatch', O).forEach(s => s.classList.toggle('on', s === tgt)); $('#cpickRow').hidden = false; sound('tab_switch'); return; }
+  if (a === 'sample') { R.sound('success', { gain: 1 }); return; }
+  if (a === 'export') return exportSettings();
+  if (a === 'import') return importSettings();
+  if (a === 'recent') { R.save('sr.recent', []); R.save('sr.pos', {}); if (R.onSetting) R.onSetting('recent'); toast(t('Recent files cleared'), { sound: 'delete' }); return; }
+  if (a === 'reset') {
     Object.assign(S, DEF); R.saveSettings(); apply(); if (R.onSetting) R.onSetting('reset');
     ['sr.sheet', 'sr.paged', 'sr.out2', 'sr.zoom', 'sr.exView', 'sr.sort', 'sr.sidew', 'sr.sideOff'].forEach(k => { try { localStorage.removeItem(k); } catch {} });
     if (R.reader) R.reader.reset();
-    show(sec, true); toast('Ajustes restablecidos', { sound: 'undo' }); return;
+    show(sec, true); toast(t('Settings reset'), { sound: 'undo' }); return;
   }
-  const sg = t.closest('[data-seg]'); if (!sg || t.classList.contains('on')) return;
-  const k = sg.dataset.seg, v = t.dataset.v;
-  $$('button', sg).forEach(b => b.classList.toggle('on', b === t));
-  const ind = $('.ind', sg); ind.style.width = `${t.offsetWidth}px`; ind.style.transform = `translateX(${t.offsetLeft - 3}px)`;
+  const sg = tgt.closest('[data-seg]'); if (!sg || tgt.classList.contains('on')) return;
+  const k = sg.dataset.seg, v = tgt.dataset.v;
+  $$('button', sg).forEach(b => b.classList.toggle('on', b === tgt));
+  const ind = $('.ind', sg); ind.style.width = `${tgt.offsetWidth}px`; ind.style.transform = `translateX(${tgt.offsetLeft - 3}px)`;
   sound('tab_switch');
   if (k === 'paper' || k === 'paged') R.reader && R.reader.set(k, k === 'paged' ? v === 'true' : v);
   else set(k, v);
-  /* corners and density change the sizes the indicators were measured with */
-  if (k === 'corners' || k === 'density') requestAnimationFrame(() => { placeSegs(); placeNav(true); });
+  if (k === 'intensity') { const h = $('#intHint'); if (h) h.textContent = INT_HINT[v]; }
+  if (k === 'zoom') setTimeout(() => { const n = $('.zn', body); if (n) n.textContent = zoomNote(); }, 300);
+  /* the mode, the theme, corners and density change the sizes the indicators were measured with */
+  if (k === 'corners' || k === 'density' || k === 'mode' || k === 'theme' || k === 'zoom') requestAnimationFrame(() => { placeSegs(); placeNav(true); });
 });
+/* sliders: live while they move; the custom colours too */
 O.addEventListener('input', e => {
+  const c = e.target.closest('[data-color]');
+  if (c) { set(c.dataset.color, c.value); const sw = $('.swatch.custom', O); if (sw) { sw.style.setProperty('--s', S.accent); sw.style.setProperty('--s2', S.accent2); } return; }
   const r = e.target.closest('[data-rng]'); if (!r) return;
-  r.style.setProperty('--p', `${r.value * 100}%`);
-  set('volume', +r.value);
+  const k = r.dataset.rng, [min, max] = RANGE[k], v = +r.value;
+  r.style.setProperty('--p', `${(v - min) / (max - min) * 100}%`);
+  const out = $(`[data-rv="${k}"]`, O); if (out) out.textContent = RNG_FMT[k](v);
+  set(k, v);
 });
-O.addEventListener('change', e => { if (e.target.closest('[data-rng]')) sound('toggle_on'); });
+O.addEventListener('change', e => { if (e.target.closest('[data-rng]')) sound(e.target.dataset.rng === 'volume' ? 'success' : 'toggle_on'); });
 })();

@@ -1,5 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256">
-  <!-- StellarReader app icon: StellarHub's tile, planet and ring; the moon is a small sheet of paper.
+  <!-- StellarVisor app icon: StellarHub's tile, planet and ring; the moon is a small sheet of paper.
        src-tauri/icons/ are generated from it (tools/make-icons.mjs). -->
   <defs>
     <clipPath id="tile"><rect x="10.24" y="10.24" width="235.52" height="235.52" rx="57.6"/></clipPath>

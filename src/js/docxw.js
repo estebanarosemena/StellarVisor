@@ -1,4 +1,4 @@
-/* StellarReader · writing a Word document (.docx) from the edited sheet.
+/* StellarVisor · writing a Word document (.docx) from the edited sheet.
    The sheet's HTML (what the reader made of the document, then edited) is walked block by block into WordprocessingML:
    paragraphs with their alignment, headings as Word's own Heading styles, bulleted and numbered lists, quotes, tables,
    pictures (embedded), links, and the run formatting the editor can make (bold, italic, underline, strike, colour,
@@ -37,7 +37,7 @@ async function fromHtml(root, o = {}) {
       const id = rel('image', name);
       const w = +img.getAttribute('width') || img.naturalWidth || img.width || 400, h = +img.getAttribute('height') || (img.naturalWidth ? Math.round(img.naturalHeight * w / img.naturalWidth) : 0) || img.height || 300, maxW = 6.0 * 914400;
       let cx = Math.round(w * 9525), cy = Math.round(h * 9525); if (cx > maxW) { cy = Math.round(cy * maxW / cx); cx = maxW; }
-      return `<w:r><w:drawing><wp:inline><wp:extent cx="${cx}" cy="${cy}"/><wp:docPr id="${picN}" name="Imagen ${picN}" descr="${x(img.alt || '')}"/><a:graphic><a:graphicData uri="http://schemas.openxmlformats.org/drawingml/2006/picture"><pic:pic><pic:nvPicPr><pic:cNvPr id="${picN}" name="Imagen ${picN}"/><pic:cNvPicPr/></pic:nvPicPr><pic:blipFill><a:blip r:embed="${id}"/><a:stretch><a:fillRect/></a:stretch></pic:blipFill><pic:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="${cx}" cy="${cy}"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></pic:spPr></pic:pic></a:graphicData></a:graphic></wp:inline></w:drawing></w:r>`;
+      return `<w:r><w:drawing><wp:inline><wp:extent cx="${cx}" cy="${cy}"/><wp:docPr id="${picN}" name="${x(R.t('Image {n}', { n: picN }))}" descr="${x(img.alt || '')}"/><a:graphic><a:graphicData uri="http://schemas.openxmlformats.org/drawingml/2006/picture"><pic:pic><pic:nvPicPr><pic:cNvPr id="${picN}" name="Imagen ${picN}"/><pic:cNvPicPr/></pic:nvPicPr><pic:blipFill><a:blip r:embed="${id}"/><a:stretch><a:fillRect/></a:stretch></pic:blipFill><pic:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="${cx}" cy="${cy}"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></pic:spPr></pic:pic></a:graphicData></a:graphic></wp:inline></w:drawing></w:r>`;
     } catch { return ''; }
   };
   /* the inline content of a block */

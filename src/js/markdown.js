@@ -1,4 +1,4 @@
-/* StellarReader · Markdown for the preview: a small CommonMark-ish renderer (headings, paragraphs, emphasis, links, code,
+/* StellarVisor · Markdown for the preview: a small CommonMark-ish renderer (headings, paragraphs, emphasis, links, code,
    lists with tasks, quotes, tables, rules) and a tiny highlighter in the Stellar palette. In the app this moves to Rust
    (pulldown-cmark for the document, tree-sitter grammars for the Code module's languages). */
 'use strict';
@@ -102,7 +102,7 @@ function cells(row) {
   out.push(cur.trim());
   return out;
 }
-const ALERTS = { note: 'Nota', tip: 'Consejo', important: 'Importante', warning: 'Aviso', caution: 'Cuidado' };
+const ALERTS = { note: R.t('Note'), tip: R.t('Tip'), important: R.t('Important'), warning: R.t('Warning'), caution: R.t('Caution') };
 /* the text of a heading as it reads (no link addresses, no marks), for its id and the outline */
 const plainText = s => s.replace(/!\[([^\]]*)\]\([^)]*\)/g, '$1').replace(/\[([^\]]*)\]\([^)]*\)/g, '$1').replace(/<[^>]+>/g, '').replace(/\\([!-/:-@[-`{-~])/g, '$1').replace(/[*_`~]/g, '').trim();
 
@@ -147,14 +147,14 @@ function render(src, off = 0, ids = {}, depth = 0) {
       const close = new RegExp(`^ {0,3}${mark[0] === '`' ? '`' : '~'}{${mark.length},}\\s*$`);
       while (i < lines.length && !close.test(lines[i])) buf.push(lines[i++].replace(new RegExp(`^ {0,${ind}}`), ''));
       i++;
-      out.push(`<pre><span class="cb-lang">${esc(langName(lang) || lang || 'Texto')}</span><code>${highlight(buf.join('\n'), lang)}</code></pre>`);
+      out.push(`<pre><span class="cb-lang">${esc(langName(lang) || lang || R.t('Text'))}</span><code>${highlight(buf.join('\n'), lang)}</code></pre>`);
       continue;
     }
     /* indented code: four spaces */
     if (/^ {4}/.test(l)) {
       const buf = []; while (i < lines.length && (/^ {4}/.test(lines[i]) || !lines[i].trim())) buf.push(lines[i++].slice(4));
       while (buf.length && !buf[buf.length - 1].trim()) buf.pop();
-      out.push(`<pre><span class="cb-lang">Texto</span><code>${esc(buf.join('\n'))}</code></pre>`); continue;
+      out.push(`<pre><span class="cb-lang">${esc(R.t('Text'))}</span><code>${esc(buf.join('\n'))}</code></pre>`); continue;
     }
     if ((m = ATX.exec(l))) { heading(m[1].length, (m[2] || '').replace(/(^|\s)#+\s*$/, '').trim()); i++; continue; }
     if (HR.test(l)) { out.push('<hr>'); i++; continue; }
@@ -192,7 +192,7 @@ function render(src, off = 0, ids = {}, depth = 0) {
   }
   if (depth === 0 && refs.__fn) {
     const used = Object.values(refs.__fn).filter(f => f.n).sort((a, b) => a.n - b.n);
-    if (used.length) out.push(`<ol class="footnotes">${used.map(f => `<li id="fn-${f.id}">${inline(f.text, refs)} <a class="fn-back" href="#fnref-${f.id}" aria-label="Volver al texto">↩</a></li>`).join('')}</ol>`);
+    if (used.length) out.push(`<ol class="footnotes">${used.map(f => `<li id="fn-${f.id}">${inline(f.text, refs)} <a class="fn-back" href="#fnref-${f.id}" aria-label="${esc(R.t('Back to the text'))}">↩</a></li>`).join('')}</ol>`);
   }
   const words = depth ? 0 : (src.match(/[\p{L}\p{N}]+/gu) || []).length;
   return { html: out.join('\n'), toc, words, blocks: out };
@@ -235,7 +235,7 @@ function render(src, off = 0, ids = {}, depth = 0) {
       if (!loose && !it.loose) inner = r.blocks.map(b => b.startsWith('<p>') && b.indexOf('</p>') === b.length - 4 ? b.slice(3, -4) : b).join('\n');
       if (task) {
         const on = task[1] !== ' ';
-        html += `<li class="task"><button class="check${on ? ' on' : ''}" data-task="${it.line}" role="checkbox" aria-checked="${on}" aria-label="Tarea">${R.ic('check')}</button><span>${inner}</span></li>`;
+        html += `<li class="task"><button class="check${on ? ' on' : ''}" data-task="${it.line}" role="checkbox" aria-checked="${on}" aria-label="${esc(R.t('Task'))}">${R.ic('check')}</button><span>${inner}</span></li>`;
       } else html += `<li>${inner}</li>`;
     }
     out.push(html + `</${tag}>`);
@@ -268,7 +268,7 @@ const LANGS = {
 const ALIAS = { rs: 'rust', javascript: 'js', ts: 'js', typescript: 'js', jsx: 'js', tsx: 'js', mjs: 'js', cjs: 'js', python: 'py', bash: 'sh', shell: 'sh', zsh: 'sh',
   powershell: 'sh', ps1: 'sh', bat: 'sh', cmd: 'sh', yaml: 'toml', yml: 'toml', ini: 'toml', cfg: 'toml', conf: 'toml', env: 'toml', gitignore: 'toml', jsonc: 'json',
   cpp: 'c', cc: 'c', h: 'c', hpp: 'c', csharp: 'cs', kts: 'kt', kotlin: 'kt', ruby: 'rb', scss: 'css', less: 'css', htm: 'html', xml: 'html', svg: 'html', vue: 'html', golang: 'go' };
-const LANG_NAME = { rust: 'Rust', js: 'JavaScript', py: 'Python', toml: 'TOML', json: 'JSON', sh: 'Shell', css: 'CSS', c: 'C y C++', cs: 'C#', java: 'Java',
+const LANG_NAME = { rust: 'Rust', js: 'JavaScript', py: 'Python', toml: 'TOML', json: 'JSON', sh: 'Shell', css: 'CSS', c: R.t('C and C++'), cs: 'C#', java: 'Java',
   go: 'Go', sql: 'SQL', lua: 'Lua', php: 'PHP', kt: 'Kotlin', swift: 'Swift', rb: 'Ruby', html: 'HTML', md: 'Markdown', ts: 'TypeScript', yaml: 'YAML', xml: 'XML' };
 const COMMENT = { slash: '\\/\\/.*|\\/\\*[\\s\\S]*?\\*\\/', hash: '#.*', dash: '--.*', both: '\\/\\/.*|#.*|\\/\\*[\\s\\S]*?\\*\\/' };
 const RE_CACHE = {}, KW_CACHE = {};

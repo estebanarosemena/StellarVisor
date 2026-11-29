@@ -1,8 +1,8 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
-  "productName": "StellarReader",
-  "version": "1.13.0",
-  "identifier": "com.estebanarosemena.stellarreader",
+  "productName": "StellarVisor",
+  "version": "1.14.0",
+  "identifier": "com.estebanarosemena.stellarvisor",
   "build": {
     "frontendDist": "../src"
   },
@@ -11,7 +11,7 @@
     "windows": [
       {
         "label": "main",
-        "title": "StellarReader",
+        "title": "StellarVisor",
         "width": 1320,
         "height": 840,
         "minWidth": 1100,
@@ -35,7 +35,7 @@
     "copyright": "Copyright (C) 2026 Esteban Arosemena. GPL-3.0-or-later.",
     "category": "Productivity",
     "shortDescription": "A very light reader and editor for your files",
-    "longDescription": "StellarReader opens your files in a calm, fast window: Markdown read and edited on a real sheet, code with colours, JSON as a tree, CSV as a table and images. Part of the Stellar family, with StellarHub's look.",
+    "longDescription": "StellarVisor opens your files in a calm, fast window: Markdown read and edited on a real sheet, code with colours, JSON as a tree, CSV as a table and images. Part of the Stellar family, with StellarHub's look.",
     "icon": [
       "icons/32x32.png",
       "icons/128x128.png",
@@ -51,7 +51,7 @@
           "mdown",
           "mkd"
         ],
-        "name": "StellarReader.Markdown",
+        "name": "StellarVisor.Markdown",
         "description": "Documento Markdown",
         "mimeType": "text/markdown",
         "role": "Editor"
@@ -61,7 +61,7 @@
           "txt",
           "conf"
         ],
-        "name": "StellarReader.Text",
+        "name": "StellarVisor.Text",
         "description": "Texto",
         "mimeType": "text/plain",
         "role": "Editor"
@@ -70,7 +70,7 @@
         "ext": [
           "log"
         ],
-        "name": "StellarReader.Log",
+        "name": "StellarVisor.Log",
         "description": "Registro",
         "mimeType": "text/x-log",
         "role": "Viewer"
@@ -80,7 +80,7 @@
           "json",
           "jsonc"
         ],
-        "name": "StellarReader.Json",
+        "name": "StellarVisor.Json",
         "description": "Datos JSON",
         "mimeType": "application/json",
         "role": "Editor"
@@ -90,7 +90,7 @@
           "yaml",
           "yml"
         ],
-        "name": "StellarReader.Yaml",
+        "name": "StellarVisor.Yaml",
         "description": "Datos YAML",
         "mimeType": "application/yaml",
         "role": "Editor"
@@ -99,7 +99,7 @@
         "ext": [
           "toml"
         ],
-        "name": "StellarReader.Toml",
+        "name": "StellarVisor.Toml",
         "description": "Datos TOML",
         "mimeType": "application/toml",
         "role": "Editor"
@@ -109,7 +109,7 @@
           "csv",
           "tsv"
         ],
-        "name": "StellarReader.Table",
+        "name": "StellarVisor.Table",
         "description": "Tabla",
         "mimeType": "text/csv",
         "role": "Editor"
@@ -118,7 +118,7 @@
         "ext": [
           "epub"
         ],
-        "name": "StellarReader.Book",
+        "name": "StellarVisor.Book",
         "description": "Libro electrónico",
         "mimeType": "application/epub+zip",
         "role": "Viewer"
@@ -127,7 +127,7 @@
         "ext": [
           "eml"
         ],
-        "name": "StellarReader.Mail",
+        "name": "StellarVisor.Mail",
         "description": "Correo",
         "mimeType": "message/rfc822",
         "role": "Viewer"
@@ -138,7 +138,7 @@
           "sqlite3",
           "db3"
         ],
-        "name": "StellarReader.Database",
+        "name": "StellarVisor.Database",
         "description": "Base de datos SQLite",
         "mimeType": "application/vnd.sqlite3",
         "role": "Viewer"
@@ -147,7 +147,7 @@
         "ext": [
           "stl"
         ],
-        "name": "StellarReader.Model",
+        "name": "StellarVisor.Model",
         "description": "Modelo 3D",
         "mimeType": "model/stl",
         "role": "Viewer"
@@ -156,7 +156,7 @@
         "ext": [
           "obj"
         ],
-        "name": "StellarReader.ModelObj",
+        "name": "StellarVisor.ModelObj",
         "description": "Modelo 3D",
         "mimeType": "model/obj",
         "role": "Viewer"

@@ -1,4 +1,4 @@
-/* StellarReader · saved e-mails (.eml).
+/* StellarVisor · saved e-mails (.eml).
    An .eml is the message as it travelled: headers, then a body that may be split into MIME parts (text, HTML,
    pictures shown inside it, attachments), each in base64 or quoted-printable, in its own character set. The HTML
    body is rebuilt with a short list of harmless tags and no attributes of its own: no styles, scripts, forms or
@@ -33,7 +33,7 @@ function parts(raw, out = [], depth = 0) {
     const b = param(ct, 'boundary');
     if (b) { const pieces = body.split(new RegExp(`^--${b.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?:--)?[ \\t]*\\r?$`, 'm')); for (const p of pieces.slice(1)) { const q = p.replace(/^\r?\n/, ''); if (q.trim()) parts(q, out, depth + 1); } return out; }
   }
-  if (type === 'message/rfc822' && depth < 12) { const e = (h['content-transfer-encoding'] || '').toLowerCase(); out.push({ type, h, data: e === 'base64' ? b64(body) : e === 'quoted-printable' ? qp(body) : bytesOf(body), name: 'Mensaje adjunto.eml', attach: true }); return out; }
+  if (type === 'message/rfc822' && depth < 12) { const e = (h['content-transfer-encoding'] || '').toLowerCase(); out.push({ type, h, data: e === 'base64' ? b64(body) : e === 'quoted-printable' ? qp(body) : bytesOf(body), name: `${R.t('Attached message')}.eml`, attach: true }); return out; }
   const enc = (h['content-transfer-encoding'] || '').toLowerCase();
   const data = enc === 'base64' ? b64(body) : enc === 'quoted-printable' ? qp(body) : bytesOf(body);
   const disp = h['content-disposition'] || '';
@@ -59,7 +59,7 @@ function clean(html, cidUrl) {
         const src = n.getAttribute('src') || '', alt = n.getAttribute('alt') || '';
         const w = +n.getAttribute('width') || 0, h = +n.getAttribute('height') || 0;
         if (/^cid:/i.test(src)) { const u = cidUrl(src.slice(4)); if (u) { out += `<img src="${u}" alt="${esc(alt)}" draggable="false">`; continue; } }
-        if (/^https?:/i.test(src)) { if (w > 2 && h > 2 || !w) { blocked++; out += `<span class="img-off" title="${esc(src)}"><span>${esc(alt || 'Imagen de internet')}</span></span>`; } continue; }
+        if (/^https?:/i.test(src)) { if (w > 2 && h > 2 || !w) { blocked++; out += `<span class="img-off" title="${esc(src)}"><span>${esc(alt || R.t('Image from the internet'))}</span></span>`; } continue; }
         continue;
       }
       if (tag === 'a') {
@@ -100,10 +100,10 @@ function open(buf) {
   else body = texts.map(p => plain(decodeText(p.data, p.charset))).join('');
   const used = new Set(htmls.length ? htmls : texts);
   const files = all.filter(p => !used.has(p) && !(htmls.length && texts.includes(p)) && !usedCid.has(p) && (p.attach || p.name || !/^text\/(plain|html)$/.test(p.type)))
-    .map((p, i) => ({ name: safeName(p.name) || `adjunto-${i + 1}.${(p.type.split('/')[1] || 'bin').replace(/[^\w]/g, '')}`, type: p.type, data: p.data }));
+    .map((p, i) => ({ name: safeName(p.name) || `${R.t('attachment-{n}', { n: i + 1 })}.${(p.type.split('/')[1] || 'bin').replace(/[^\w]/g, '')}`, type: p.type, data: p.data }));
   const date = h.date ? new Date(h.date) : null;
   return {
-    subject: words(h.subject) || '(Sin asunto)', from: words(h.from), to: words(h.to), cc: words(h.cc), date: date && !isNaN(date) ? date : null,
+    subject: words(h.subject) || R.t('(No subject)'), from: words(h.from), to: words(h.to), cc: words(h.cc), date: date && !isNaN(date) ? date : null,
     html: body, blocked, files, urls,
     words: (body.replace(/<[^>]+>/g, ' ').match(/[\p{L}\p{N}]+/gu) || []).length,
   };

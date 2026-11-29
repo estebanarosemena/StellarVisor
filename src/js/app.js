@@ -1,15 +1,15 @@
-/* StellarReader · the shell. One frame on every screen: the left panel (#side), the content on the right (#views), the
+/* StellarVisor · the shell. One frame on every screen: the left panel (#side), the content on the right (#views), the
    dock below. Views: Home (the explorer), the module store, the reader (a document on a sheet). Focus mode: the window
-   a file opens in from the system (right click > Open with StellarReader): only the document and a minimal rail.
+   a file opens in from the system (right click > Open with StellarVisor): only the document and a minimal rail.
    In the app the files are real (R.native, js/native.js); in a plain browser the preview uses a sample disk. */
 'use strict';
 (() => {
-const { $, $$, esc, ic, fic, anim, assemble, EASE, sound, toast } = R;
+const { $, $$, esc, ic, fic, anim, assemble, EASE, sound, toast, t } = R;
 const N = R.native, NATIVE = !!N;
 const norm = s => String(s).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
 const safeDecode = s => { try { return decodeURIComponent(s); } catch { return s; } };
-const ERRS = { not_allowed: 'StellarReader solo guarda donde tú eliges o en lo que abriste.', read_only: 'El archivo es de solo lectura.', too_big: 'El archivo es demasiado grande.', bad_path: 'La ruta no es válida.' };
-const errText = e => { const t = (typeof e === 'string' ? e : e && e.message) || 'Error desconocido'; return ERRS[t] || t; };
+const ERRS = { not_allowed: t('StellarVisor only saves where you choose or in what you opened.'), read_only: t('The file is read-only.'), too_big: t('The file is too large.'), bad_path: t('The path is not valid.') };
+const errText = e => { const m = (typeof e === 'string' ? e : e && e.message) || t('Unknown error'); return ERRS[m] || m; };
 const PLANET = '<svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M1.8 12.6A10.2 3 0 0 1 22.2 12.6" transform="rotate(-20 12 12.6)" style="stroke:var(--brand2)" stroke-opacity=".55" stroke-width="1.6"/><circle cx="12" cy="12.6" r="5.2" style="fill:var(--brand)"/><path d="M22.2 12.6A10.2 3 0 0 1 1.8 12.6" transform="rotate(-20 12 12.6)" style="stroke:var(--brand2)" stroke-width="1.6"/><circle cx="19.6" cy="4.4" r="1.5" style="fill:var(--brand2)"/></svg>';
 
 /* the modules that come with this version (the rest of the store is coming) */
@@ -17,20 +17,20 @@ const inst = R.BUILTIN;
 const includedMB = () => R.MODS.filter(m => inst.has(m.id)).reduce((s, m) => s + m.size, 0);
 
 /* ---------- static icons ---------- */
-$('#openBtn').innerHTML = `${ic('open')}Abrir archivo`;
-$('#newBtn').innerHTML = `${ic('plus')}Nuevo documento`;
-$('#folderBtn').innerHTML = `${ic('folder')}Abrir carpeta`;
-$('#hmDrop').innerHTML = `<span class="hd-ic">${ic('down')}</span><b>Suelta un archivo aquí</b><small>o haz clic para elegirlo. Markdown, Word, PDF, EPUB, tablas, imágenes, código y más.</small>`;
+$('#openBtn').innerHTML = `${ic('open')}${t('Open file')}`;
+$('#newBtn').innerHTML = `${ic('plus')}${t('New document')}`;
+$('#folderBtn').innerHTML = `${ic('folder')}${t('Open folder')}`;
+$('#hmDrop').innerHTML = `<span class="hd-ic">${ic('down')}</span><b>${t('Drop a file here')}</b><small>${t('or click to choose one. Markdown, Word, PDF, EPUB, tables, images, code and more.')}</small>`;
 $('#sideBtn').innerHTML = ic('panel');
 $('#pinAdd').innerHTML = ic('plus');
 [['new', 'plus'], ['pick', 'folder'], ['up', 'up'], ['fold', 'fold']].forEach(([k, i]) => { $(`[data-tr="${k}"]`).innerHTML = ic(i); });
 $('#exBack').innerHTML = ic('back'); $('#exFwd').innerHTML = ic('fwd'); $('#exUp').innerHTML = ic('up'); $('#exRe').innerHTML = ic('refresh');
 $('#exFind').insertAdjacentHTML('afterbegin', ic('search'));
 $('#stQ').parentElement.insertAdjacentHTML('afterbegin', ic('search'));
-$('#exView').insertAdjacentHTML('beforeend', `<button data-v="grid" aria-label="Cuadrícula" title="Cuadrícula">${ic('grid')}</button><button data-v="list" aria-label="Lista" title="Lista">${ic('list')}</button>`);
+$('#exView').insertAdjacentHTML('beforeend', `<button data-v="grid" aria-label="${t('Grid')}" title="${t('Grid')}">${ic('grid')}</button><button data-v="list" aria-label="${t('List')}" title="${t('List')}">${ic('list')}</button>`);
 $('#mdFocusBtn').innerHTML = ic('expand'); $('#mdClose').innerHTML = ic('x');
 $('#dropIc').innerHTML = ic('down');
-const paintSound = () => { $('#sndBtn').innerHTML = ic(R.settings.sounds ? 'soundOn' : 'soundOff'); $('#sndBtn').title = R.settings.sounds ? 'Silenciar sonidos' : 'Activar sonidos'; };
+const paintSound = () => { $('#sndBtn').innerHTML = ic(R.settings.sounds ? 'soundOn' : 'soundOff'); $('#sndBtn').title = R.settings.sounds ? t('Mute sounds') : t('Turn on sounds'); };
 paintSound();
 
 /* ---------- segmented controls: the sliding indicator ---------- */
@@ -96,17 +96,19 @@ function dropRecent(path) { if (!NATIVE) return; R.save('sr.recent', R.load('sr.
 let PLACES = [], DRIVES = [];
 async function initPlaces() {
   if (!NATIVE) {
-    PLACES = ['Escritorio', 'Documentos', 'Descargas', 'Imágenes'].map(nm => ({ n: R.nodeByName(nm), label: nm }));
-    DRIVES = [{ n: R.TREE, label: 'Disco local (C:)', sub: '412 GB libres de 1 TB', used: .59 }, { n: R.nodeByName('Datos (D:)'), label: 'Datos (D:)', sub: '1,2 TB libres de 2 TB', used: .4 }];
+    /* key: the place itself (its icon, the start folder); the sample disk keeps its own names */
+    PLACES = [['Desktop', 'desktop', t('Desktop')], ['Documents', 'documents', t('Documents')], ['Downloads', 'downloads', t('Downloads')], ['Pictures', 'pictures', t('Pictures')]].map(([nm, key, label]) => ({ n: R.nodeByName(nm), key, label }));
+    DRIVES = [{ n: R.TREE, label: t('Local disk ({path})', { path: 'C:' }), sub: t('{free} free of {total}', { free: '412 GB', total: '1 TB' }), used: .59 }, { n: R.nodeByName('Data (D:)'), label: t('Data ({path})', { path: 'D:' }), sub: t('{free} free of {total}', { free: `${R.num(1.2, 1)} TB`, total: '2 TB' }), used: .4 }];
     return;
   }
   const p = FS.places = await N.places();
-  const add = (path, label) => { if (path) PLACES.push({ n: fsNode({ path, dir: true }), label }); };
-  add(p.desktop, 'Escritorio'); add(p.documents, 'Documentos'); add(p.downloads, 'Descargas'); add(p.pictures, 'Imágenes'); add(p.home, 'Carpeta personal');
-  DRIVES = p.drives.map(d => ({ n: fsNode({ path: d.path, dir: true }), label: `${d.label || (d.removable ? 'Unidad extraíble' : 'Disco local')} (${d.path.replace(/[\\/]$/, '') || '/'})`,
-    sub: `${R.bytes(d.free)} libres de ${R.bytes(d.total)}`, used: d.total ? 1 - d.free / d.total : 0 }));
+  const add = (path, key, label) => { if (path) PLACES.push({ n: fsNode({ path, dir: true }), key, label }); };
+  add(p.desktop, 'desktop', t('Desktop')); add(p.documents, 'documents', t('Documents')); add(p.downloads, 'downloads', t('Downloads')); add(p.pictures, 'pictures', t('Pictures')); add(p.home, 'home', t('Home folder'));
+  DRIVES = p.drives.map(d => { const at = d.path.replace(/[\\/]$/, '') || '/';
+    return { n: fsNode({ path: d.path, dir: true }), label: d.label ? `${d.label} (${at})` : d.removable ? t('Removable drive ({path})', { path: at }) : t('Local disk ({path})', { path: at }),
+      sub: t('{free} free of {total}', { free: R.bytes(d.free), total: R.bytes(d.total) }), used: d.total ? 1 - d.free / d.total : 0 }; });
 }
-const placeIcon = label => fic(R.fileIcon(label === 'Carpeta personal' ? 'home' : label, true));
+const placeIcon = key => fic(R.fileIcon(key, true));
 
 /* ================= views ================= */
 let view = 'home', navTok = 0;
@@ -175,7 +177,7 @@ const afterSide = () => { R.placeToasts(); layoutInds(true); markSnav(true); if 
 function setSideHidden(off, quiet) {
   sideHidden = off; R.save('sr.sideOff', off);
   document.body.classList.toggle('side-off', off);
-  const b = $('#sideBtn'); b.title = off ? 'Mostrar el panel (Ctrl B)' : 'Ocultar el panel (Ctrl B)'; b.setAttribute('aria-label', off ? 'Mostrar el panel' : 'Ocultar el panel'); b.classList.toggle('on', off);
+  const b = $('#sideBtn'); b.title = off ? t('Show the panel (Ctrl B)') : t('Hide the panel (Ctrl B)'); b.setAttribute('aria-label', off ? t('Show the panel') : t('Hide the panel')); b.classList.toggle('on', off);
   if (!quiet) sound(off ? 'panel_close' : 'panel_open');
   setTimeout(afterSide, 380);
 }
@@ -195,7 +197,7 @@ $('#sideBtn').addEventListener('click', () => setSideHidden(!sideHidden));
 
 /* ================= the three sections: at the foot of the panel, and in the top bar while the panel is hidden ================= */
 const dock = $('#dock'), topNav = $('#topNav');
-const DOCK = [{ go: 'home', ic: 'home', t: 'Inicio' }, { go: 'store', ic: 'store', t: 'Módulos' }, { go: 'md', ic: 'doc', t: 'Documento' }];
+const DOCK = [{ go: 'home', ic: 'home', t: t('Home') }, { go: 'store', ic: 'store', t: t('Viewers') }, { go: 'md', ic: 'doc', t: t('Document') }];
 function buildDock() {
   const html = DOCK.map(it => `<button class="dk" data-go="${it.go}" aria-label="${esc(it.t)}" title="${esc(it.t)}">${ic(it.ic)}</button>`).join('');
   dock.innerHTML = html; topNav.innerHTML = html;
@@ -204,7 +206,7 @@ function buildDock() {
 function paintDock() {
   $$('.dk', dock).concat($$('.dk', topNav)).forEach(b => {
     b.classList.toggle('on', b.dataset.go === view);
-    if (b.dataset.go === 'md') { const t = md && md.doc ? md.doc.name : 'Documento'; b.title = t; b.setAttribute('aria-label', t); }
+    if (b.dataset.go === 'md') { const nm = md && md.doc ? md.doc.name : t('Document'); b.title = nm; b.setAttribute('aria-label', nm); }
   });
 }
 [dock, topNav].forEach(box => box.addEventListener('click', e => {
@@ -216,12 +218,12 @@ function paintDock() {
 
 /* ================= file icons ================= */
 const THUMB = {
-  'Atardecer en la playa.jpg': 'linear-gradient(180deg,#26305c,#ff8d6e 58%,#ffcf9a 70%,#1b2b48 71%,#2f5a86)',
-  'Nebulosa.png': 'radial-gradient(circle at 35% 40%,rgba(255,122,102,.9) 0,transparent 42%),radial-gradient(circle at 70% 62%,rgba(158,214,255,.85) 0,transparent 46%),#0b1222',
-  'Montañas.heic': 'linear-gradient(160deg,#b8d8f2,#6c8fb4 46%,#2c3f5c 47%,#1a2638)',
-  'Retrato.webp': 'radial-gradient(circle at 50% 40%,#e9b49a 0 17%,transparent 18%),radial-gradient(ellipse at 50% 104%,#3d5a80 0 42%,transparent 43%),linear-gradient(#cfd8e3,#9aaabd)',
-  'Ciudad de noche.jpg': 'linear-gradient(180deg,#0b1430,#1d2b55 62%,#f4c26b 63%,#0b1222 66%,#141d36)',
-  'captura-2026-11-28.png': 'linear-gradient(180deg,#18233d 0 18%,#0b1222 18%),linear-gradient(90deg,#9ed6ff 0 30%,transparent 30%)',
+  'Beach sunset.jpg': 'linear-gradient(180deg,#26305c,#ff8d6e 58%,#ffcf9a 70%,#1b2b48 71%,#2f5a86)',
+  'Nebula.png': 'radial-gradient(circle at 35% 40%,rgba(255,122,102,.9) 0,transparent 42%),radial-gradient(circle at 70% 62%,rgba(158,214,255,.85) 0,transparent 46%),#0b1222',
+  'Mountains.heic': 'linear-gradient(160deg,#b8d8f2,#6c8fb4 46%,#2c3f5c 47%,#1a2638)',
+  'Portrait.webp': 'radial-gradient(circle at 50% 40%,#e9b49a 0 17%,transparent 18%),radial-gradient(ellipse at 50% 104%,#3d5a80 0 42%,transparent 43%),linear-gradient(#cfd8e3,#9aaabd)',
+  'City at night.jpg': 'linear-gradient(180deg,#0b1430,#1d2b55 62%,#f4c26b 63%,#0b1222 66%,#141d36)',
+  'screenshot-2026-11-28.png': 'linear-gradient(180deg,#18233d 0 18%,#0b1222 18%),linear-gradient(90deg,#9ed6ff 0 30%,transparent 30%)',
 };
 const THUMB_EXT = new Set(['png', 'jpg', 'jpeg', 'webp', 'gif', 'avif', 'bmp', 'svg']);
 const sampleArt = n => THUMB[n.name] || 'linear-gradient(135deg,#18233d,#2f5a86)';
@@ -287,19 +289,19 @@ function paintRecents() {
   const list = recents().filter(r => r.n && !r.n.dir).slice(0, 10), box = $('#recents');
   box.innerHTML = list.length ? list.map(({ n, when }) => `<button class="rc${needs(n) ? ' need' : ''}" data-id="${esc(n.id)}" title="${esc(n.real ? n.path : n.name)}">${miniOf(n)}
     <span class="rc-n">${fic(R.fileIcon(n.name))}<b>${esc(n.name)}</b></span><small>${esc(n.real ? baseName(where(n)) : n.parent ? n.parent.name : '')}${when ? ` · ${esc(when)}` : ''}</small></button>`).join('')
-    : '<p class="sp-empty">Lo que abras aparecerá aquí.</p>';
+    : `<p class="sp-empty">${t('What you open will show up here.')}</p>`;
   watchThumbs(box); paintCont(list[0]);
 }
 function paintCont(r) {
   const box = $('#hmCont');
   if (!r) {
-    box.innerHTML = `<span class="mini page k-md"><span class="mp"><b></b><i></i><i></i><i></i><u></u><i></i><i></i></span></span><div class="hc-t"><small>Para empezar</small><h2><span>La guía de bienvenida</span></h2><p>Qué abre StellarReader, sus atajos y cómo editar.</p><span class="hc-sp"></span><div class="hc-acts"><button class="btn pri sm" data-act="guide">Abrir la guía</button></div></div>`;
+    box.innerHTML = `<span class="mini page k-md"><span class="mp"><b></b><i></i><i></i><i></i><u></u><i></i><i></i></span></span><div class="hc-t"><small>${t('To get started')}</small><h2><span>${t('The welcome guide')}</span></h2><p>${t('What StellarVisor opens, its shortcuts and how to edit.')}</p><span class="hc-sp"></span><div class="hc-acts"><button class="btn pri sm" data-act="guide">${t('Open the guide')}</button></div></div>`;
     return;
   }
   const { n, when } = r, pos = posOf(n), p = pos ? pos.p : 0, kind = R.kindFor(n.name) || '';
-  box.innerHTML = `${miniOf(n)}<div class="hc-t"><small>Sigue donde lo dejaste</small><h2>${fic(R.fileIcon(n.name))}<span>${esc(n.name)}</span></h2><p>${esc(where(n) || '')}${when ? ` · ${esc(when)}` : ''}</p><span class="hc-sp"></span>
-    <div class="hc-p"><span>${p > .01 ? (BIN(kind) ? 'Recorrido' : 'Leído') : 'Sin empezar'}</span><span>${p > .01 ? `${Math.round(p * 100)} %` : ''}</span></div><i class="bar"><span style="--v:${p.toFixed(3)}"></span></i>
-    <div class="hc-acts"><button class="btn pri sm" data-cont="${esc(n.id)}">${p > .01 ? 'Continuar leyendo' : 'Abrir'}</button>${CAN_EDIT(kind) ? `<button class="btn ghost sm" data-cont="${esc(n.id)}" data-edit="1">Editar</button>` : ''}</div></div>`;
+  box.innerHTML = `${miniOf(n)}<div class="hc-t"><small>${t('Pick up where you left off')}</small><h2>${fic(R.fileIcon(n.name))}<span>${esc(n.name)}</span></h2><p>${esc(where(n) || '')}${when ? ` · ${esc(when)}` : ''}</p><span class="hc-sp"></span>
+    <div class="hc-p"><span>${p > .01 ? (BIN(kind) ? t('Viewed') : R.tc('progress', 'Read')) : t('Not started')}</span><span>${p > .01 ? `${Math.round(p * 100)} %` : ''}</span></div><i class="bar"><span style="--v:${p.toFixed(3)}"></span></i>
+    <div class="hc-acts"><button class="btn pri sm" data-cont="${esc(n.id)}">${p > .01 ? t('Continue reading') : R.tc('action', 'Open')}</button>${CAN_EDIT(kind) ? `<button class="btn ghost sm" data-cont="${esc(n.id)}" data-edit="1">${t('Edit')}</button>` : ''}</div></div>`;
   watchThumbs(box);
 }
 $('#recents').addEventListener('click', e => { const b = e.target.closest('.rc'); if (b) openNode(nodeOf(b.dataset.id)); });
@@ -325,14 +327,14 @@ function openFolder(n) {
   homeMode('folder'); if (view !== 'home') go('home'); exGo(n);
 }
 function pickFolder(then) {
-  if (!NATIVE) { toast('Elegir una carpeta', { sub: 'En la app se abre el selector de carpetas del sistema.', sound: 'unavailable' }); return; }
-  N.pickFolder('Elegir una carpeta').then(p => { if (p) then(fsNode({ path: p, dir: true })); }, e => toast('No se pudo abrir el selector', { sub: errText(e), sound: 'error' }));
+  if (!NATIVE) { toast(t('Choose a folder'), { sub: t("In the app, the system's folder picker opens."), sound: 'unavailable' }); return; }
+  N.pickFolder(t('Choose a folder')).then(p => { if (p) then(fsNode({ path: p, dir: true })); }, e => toast(t("Couldn't open the picker"), { sub: errText(e), sound: 'error' }));
 }
 
 /* ================= the panel on Home: pinned, places, drives ================= */
 function pinsList() {
   const saved = R.load('sr.pins', null);
-  if (!NATIVE) return (saved || ['Proyectos', 'Universidad', 'Notas de reunión.md'].map(x => (R.nodeByName(x) || {}).id)).map(id => R.nodeById(id)).filter(Boolean);
+  if (!NATIVE) return (saved || ['Projects', 'University', 'Meeting notes.md'].map(x => (R.nodeByName(x) || {}).id)).map(id => R.nodeById(id)).filter(Boolean);
   return (saved || []).filter(p => p && p.path).map(p => fsNode({ path: p.path, name: p.name, dir: !!p.dir }));
 }
 const isPinned = n => pinsList().some(x => x === n);
@@ -340,16 +342,16 @@ function setPin(n, on) {
   const list = pinsList().filter(x => x !== n); if (on) list.push(n);
   R.save('sr.pins', NATIVE ? list.map(x => ({ path: x.path, name: x.name, dir: !!x.dir })) : list.map(x => x.id));
   paintPins(); sound(on ? 'toggle_on' : 'toggle_off');
-  toast(on ? 'Fijado en Inicio' : 'Quitado de fijados', { sub: dispName(n), sound: false });
+  toast(on ? t('Pinned to Home') : t('Removed from Pinned'), { sub: dispName(n), sound: false });
 }
 function paintPins() {
   const list = pinsList();
   $('#pins').innerHTML = list.length ? list.map(n => `<button class="si" data-id="${esc(n.id)}" title="${esc(n.real ? n.path : n.name)}">${iconOf(n)}<span class="si-t"><b>${esc(dispName(n))}</b></span>${n.dir && n.children ? `<span class="cnt">${n.children.length}</span>` : ''}</button>`).join('')
-    : '<p class="sp-empty">Clic derecho en una carpeta o un archivo › Fijar en Inicio.</p>';
+    : `<p class="sp-empty">${t('Right-click a folder or a file › Pin to Home.')}</p>`;
   sideOn();
 }
 function paintPlaces() {
-  $('#places').innerHTML = PLACES.map(p => `<button class="si" data-id="${esc(p.n.id)}">${placeIcon(p.label)}<span class="si-t"><b>${esc(p.label)}</b></span>${p.n.children ? `<span class="cnt">${p.n.children.length}</span>` : ''}</button>`).join('');
+  $('#places').innerHTML = PLACES.map(p => `<button class="si" data-id="${esc(p.n.id)}">${placeIcon(p.key)}<span class="si-t"><b>${esc(p.label)}</b></span>${p.n.children ? `<span class="cnt">${p.n.children.length}</span>` : ''}</button>`).join('');
   $('#drives').innerHTML = DRIVES.map((d, i) => `<button class="si drv-i" data-id="${esc(d.n.id)}">${ic('drive')}<span class="si-t"><b>${esc(d.label)}</b><small>${esc(d.sub)}</small><i class="bar ${i ? 'acc' : ''}"><span data-v="${d.used.toFixed(3)}"></span></i></span></button>`).join('');
 }
 function sideOn() {
@@ -394,19 +396,19 @@ function trRows() {
 }
 function paintTree() {
   const root = tr.root, title = $('#trTitle');
-  title.textContent = root ? dispName(root) : 'Carpeta';
+  title.textContent = root ? dispName(root) : t('Folder');
   title.title = root ? (root.real ? root.path : R.pathOf(root).map(x => x.name).join(' › ')) : '';
   $('[data-tr="up"]').disabled = !root || !root.parent; $('[data-tr="fold"]').disabled = !root;
-  if (!root) { tr.rows = []; tree.innerHTML = `<div class="es es-sm"><b>Sin carpeta</b><p>Abre un archivo de una carpeta y la verás aquí.</p><button class="btn sec sm" data-tr="pick">${ic('folder')}Abrir carpeta</button></div>`; return; }
+  if (!root) { tr.rows = []; tree.innerHTML = `<div class="es es-sm"><b>${t('No folder')}</b><p>${t('Open a file from a folder and you will see the folder here.')}</p><button class="btn sec sm" data-tr="pick">${ic('folder')}${t('Open folder')}</button></div>`; return; }
   tr.rows = trRows();
   if (tr.cur >= tr.rows.length) tr.cur = tr.rows.length - 1;
   const curN = md.doc && md.doc.node;
   tree.innerHTML = tr.rows.length ? tr.rows.map((r, i) => {
-    if (r.loading) return `<div class="tr ld" style="--d:${r.depth}"><span class="tw"></span><span class="tr-n">Cargando…</span></div>`;
+    if (r.loading) return `<div class="tr ld" style="--d:${r.depth}"><span class="tw"></span><span class="tr-n">${t('Loading…')}</span></div>`;
     const n = r.n, open = n.dir && tr.open.has(trKey(n)), on = n === curN;
     const icon = n.dir ? fic(R.fileIcon(n.name, true) + (open ? '-open' : '')) : fic(R.fileIcon(n.name));
-    return `<div class="tr${n.dir ? ' dir' : ''}${open ? ' open' : ''}${on ? ' on' : ''}${i === tr.cur ? ' kb' : ''}${n.name.startsWith('.') ? ' dim' : ''}" role="treeitem" data-i="${i}" aria-level="${r.depth + 1}"${n.dir ? ` aria-expanded="${open}"` : ''}${on ? ' aria-selected="true"' : ''} style="--d:${r.depth}" title="${esc(n.real ? n.path : n.name)}"><span class="tw">${n.dir ? ic('chev') : ''}</span>${icon}<span class="tr-n">${esc(n.name)}</span>${isDirty(n) ? '<i class="op-dot" title="Cambios sin guardar"></i>' : ''}</div>`;
-  }).join('') : '<p class="sp-empty">Esta carpeta está vacía.</p>';
+    return `<div class="tr${n.dir ? ' dir' : ''}${open ? ' open' : ''}${on ? ' on' : ''}${i === tr.cur ? ' kb' : ''}${n.name.startsWith('.') ? ' dim' : ''}" role="treeitem" data-i="${i}" aria-level="${r.depth + 1}"${n.dir ? ` aria-expanded="${open}"` : ''}${on ? ' aria-selected="true"' : ''} style="--d:${r.depth}" title="${esc(n.real ? n.path : n.name)}"><span class="tw">${n.dir ? ic('chev') : ''}</span>${icon}<span class="tr-n">${esc(n.name)}</span>${isDirty(n) ? `<i class="op-dot" title="${t('Unsaved changes')}"></i>` : ''}</div>`;
+  }).join('') : `<p class="sp-empty">${t('This folder is empty.')}</p>`;
 }
 /* the folder you are in stays while the document is inside it; another document elsewhere brings its own folder */
 async function treeFollow(n) {
@@ -423,7 +425,7 @@ async function treeFollow(n) {
 async function setTreeRoot(n) {
   if (!n || !n.dir) return;
   const tok = ++tr.tok; tr.root = n; tr.open.clear(); tr.cur = -1;
-  if (NATIVE) { try { await loadDir(n); } catch (e) { toast('No se pudo abrir esta carpeta', { sub: errText(e), sound: 'error' }); } }
+  if (NATIVE) { try { await loadDir(n); } catch (e) { toast(t("Couldn't open this folder"), { sub: errText(e), sound: 'error' }); } }
   if (tok !== tr.tok) return;
   paintTree(); sound('navigate');
 }
@@ -433,7 +435,7 @@ async function trToggle(n, force) {
   if (open) tr.open.add(k); else tr.open.delete(k);
   sound('focus_move'); paintTree();
   if (open && NATIVE && n.real && !n.children) {
-    try { await loadDir(n); } catch (e) { tr.open.delete(k); toast('No se pudo abrir esta carpeta', { sub: errText(e), sound: 'error' }); }
+    try { await loadDir(n); } catch (e) { tr.open.delete(k); toast(t("Couldn't open this folder"), { sub: errText(e), sound: 'error' }); }
     paintTree();
   }
 }
@@ -490,8 +492,8 @@ function paintOpen() {
   $('#openN').textContent = opened.length || '';
   $('#openList').innerHTML = opened.length ? opened.map(e => {
     const on = cur != null && sameKey(e.key, cur), dirty = (on && md.dirty) || drafts.has(e.key);
-    return `<div class="si op${on ? ' on' : ''}" data-k="${esc(e.key)}" role="button" tabindex="0" title="${esc(e.node && e.node.real ? e.node.path : e.name)}">${fic(R.fileIcon(e.name))}<span class="si-t"><b>${esc(e.name)}</b></span>${dirty ? '<i class="op-dot" title="Cambios sin guardar"></i>' : ''}<button class="op-x" data-close="${esc(e.key)}" aria-label="Cerrar ${esc(e.name)}" title="Cerrar">${ic('x')}</button></div>`;
-  }).join('') : '<p class="sp-empty">Lo que abras aparecerá aquí.</p>';
+    return `<div class="si op${on ? ' on' : ''}" data-k="${esc(e.key)}" role="button" tabindex="0" title="${esc(e.node && e.node.real ? e.node.path : e.name)}">${fic(R.fileIcon(e.name))}<span class="si-t"><b>${esc(e.name)}</b></span>${dirty ? `<i class="op-dot" title="${t('Unsaved changes')}"></i>` : ''}<button class="op-x" data-close="${esc(e.key)}" aria-label="${t('Close {name}', { name: esc(e.name) })}" title="${t('Close')}">${ic('x')}</button></div>`;
+  }).join('') : `<p class="sp-empty">${t('What you open will show up here.')}</p>`;
 }
 function switchOpen(k) {
   const e = opened.find(x => sameKey(x.key, k)); if (!e) return;
@@ -504,7 +506,7 @@ function closeOpen(k, force) {
   const i = opened.findIndex(x => sameKey(x.key, k)); if (i < 0) return;
   const e = opened[i], cur = !!md.doc && sameKey(docKey(md.doc), k);
   if (!force && ((cur && md.dirty) || drafts.has(e.key))) {
-    toast(`«${e.name}» tiene cambios sin guardar`, { sub: 'Si lo cierras, se pierden.', sound: 'warning', action: 'Cerrar sin guardar', onAction: () => closeOpen(k, true) });
+    toast(t('“{name}” has unsaved changes', { name: e.name }), { sub: t('If you close it, the changes are lost.'), sound: 'warning', action: t('Close without saving'), onAction: () => closeOpen(k, true) });
     return;
   }
   opened.splice(i, 1); drafts.delete(e.key); sound('panel_close');
@@ -527,7 +529,7 @@ function closeDocView() {
     if (view3d) { view3d.destroy(); view3d = null; }
     mdBody.innerHTML = ''; freeDoc(d); paintToc(); syncTools();
   }, 500);
-  document.title = 'StellarReader'; if (NATIVE) N.win.title('StellarReader');
+  document.title = 'StellarVisor'; if (NATIVE) N.win.title('StellarVisor');
   paintRecents();
 }
 $('#openList').addEventListener('click', e => {
@@ -538,14 +540,14 @@ $('#openList').addEventListener('keydown', e => { const r = e.target.closest('.o
 
 /* ================= Home: the explorer ================= */
 const hr = new Date().getHours();
-$('#hello').textContent = hr < 6 ? 'Buenas noches' : hr < 12 ? 'Buenos días' : hr < 20 ? 'Buenas tardes' : 'Buenas noches';
+$('#hello').textContent = hr < 6 ? t('Good evening') : hr < 12 ? t('Good morning') : hr < 20 ? t('Good afternoon') : t('Good evening');
 function paintCaps() {
-  const mine = R.MODS.filter(m => inst.has(m.id));
-  $('#caps').innerHTML = `<span class="hs-ics">${mine.slice(0, 5).map(m => appIcon(m, 'xs')).join('')}</span><span class="hs-t"><b>${mine.length} módulos instalados</b> · todo funciona sin conexión</span><button class="lnk" data-act="store">Ver la tienda</button>`;
+  const mine = R.MODS.filter(m => inst.has(m.id)), n = mine.length;
+  $('#caps').innerHTML = `<span class="hs-ics">${mine.slice(0, 5).map(m => appIcon(m, 'xs')).join('')}</span><span class="hs-t"><b>${n === 1 ? t('{n} viewer installed', { n }) : t('{n} viewers installed', { n })}</b> · ${t('everything works offline')}</span><button class="lnk" data-act="store">${t('See the store')}</button>`;
 }
 const ex = { cur: null, back: [], fwd: [], view: R.load('sr.exView', 'grid'), q: '', results: null, searching: false, sort: R.load('sr.sort', 'name') };
-const SORTS = [['name', 'Nombre'], ['date', 'Fecha de modificación'], ['size', 'Tamaño'], ['type', 'Tipo']];
-const byName = (a, b) => a.name.localeCompare(b.name, 'es', { numeric: true, sensitivity: 'base' });
+const SORTS = [['name', t('Name')], ['date', t('Date modified')], ['size', t('Size')], ['type', t('Type')]];
+const byName = (a, b) => a.name.localeCompare(b.name, R.i18n.locale, { numeric: true, sensitivity: 'base' });
 function sortNodes(list) {
   const k = ex.sort;
   return list.sort((a, b) => (b.dir - a.dir) || (k === 'date' ? (b.mtime || 0) - (a.mtime || 0) : k === 'size' ? (b.bytes || 0) - (a.bytes || 0)
@@ -561,9 +563,10 @@ function exItems() {
 }
 function card(n) {
   const m = n.dir ? null : R.modFor(n.name), need = needs(n), none = !n.dir && !m;
-  const meta = ex.q ? baseName(where(n) || '') : n.dir ? (n.children ? `${n.children.length} elementos` : 'Carpeta') : `${n.size || ''}${n.ago ? ` · ${n.ago}` : ''}`;
-  const kind = n.dir ? (isRoot(n) || n.ic === 'drive' ? 'Disco' : 'Carpeta') : m ? m.kind : 'Archivo';
-  return `<button class="fi${need ? ' need' : ''}${none ? ' none' : ''}" data-id="${esc(n.id)}" title="${esc(n.real ? n.path : n.name)}${need ? ` · Pronto: ${esc(need.later || need.name)}` : ''}">
+  const cnt = n.children ? n.children.length : 0;
+  const meta = ex.q ? baseName(where(n) || '') : n.dir ? (n.children ? (cnt === 1 ? t('{n} item', { n: cnt }) : t('{n} items', { n: cnt })) : t('Folder')) : `${n.size || ''}${n.ago ? ` · ${n.ago}` : ''}`;
+  const kind = n.dir ? (isRoot(n) || n.ic === 'drive' ? t('Drive') : t('Folder')) : m ? m.kind : t('File');
+  return `<button class="fi${need ? ' need' : ''}${none ? ' none' : ''}" data-id="${esc(n.id)}" title="${esc(n.real ? n.path : n.name)}${need ? ` · ${t('Coming soon: {name}', { name: esc(need.later || need.name) })}` : ''}">
     <span class="tw">${iconOf(n, 'xl')}${need ? `<em class="nb-dl">${ic('clock')}</em>` : ''}</span><b>${esc(dispName(n))}</b><em class="ty">${esc(kind)}</em><span class="mt">${esc(meta)}</span></button>`;
 }
 const GRID_MAX = 600;
@@ -573,20 +576,24 @@ function renderEx(animate, keepScroll) {
   thumbUrls.forEach(u => URL.revokeObjectURL(u)); thumbUrls = []; thumbQ.length = 0;
   const all = exItems(), items = all.slice(0, GRID_MAX);
   grid.classList.toggle('list', ex.view === 'list');
-  grid.innerHTML = items.length ? items.map(card).join('') + (all.length > GRID_MAX ? `<p class="ex-more">Y ${all.length - GRID_MAX} elementos más. Usa la búsqueda para encontrarlos.</p>` : '')
-    : ex.searching ? '<div class="es es-sm"><b>Buscando…</b><p>En tu carpeta personal y sus carpetas.</p></div>'
-    : `<div class="es es-sm"><b>Nada por aquí</b><p>${ex.q ? `Ningún archivo se llama “${esc(ex.q)}”.` : 'Esta carpeta está vacía.'}</p></div>`;
+  grid.innerHTML = items.length ? items.map(card).join('') + (all.length > GRID_MAX ? `<p class="ex-more">${t('And {n} more items. Use search to find them.', { n: R.num(all.length - GRID_MAX) })}</p>` : '')
+    : ex.searching ? `<div class="es es-sm"><b>${t('Searching…')}</b><p>${t('In your home folder and its subfolders.')}</p></div>`
+    : `<div class="es es-sm"><b>${t('Nothing here')}</b><p>${ex.q ? t('No file is named “{q}”.', { q: esc(ex.q) }) : t('This folder is empty.')}</p></div>`;
   grid.scrollTop = keepScroll ? y : 0;
   if (animate) assemble(grid, 0, 14, '.fi');
   watchThumbs(grid);
   $('#exBack').disabled = !ex.back.length; $('#exFwd').disabled = !ex.fwd.length; $('#exUp').disabled = !ex.cur.parent || !!ex.q;
   const path = R.pathOf(ex.cur);
-  $('#crumbs').innerHTML = ex.q ? `<span class="crumb q">${ex.searching ? 'Buscando…' : `${all.length} ${all.length === 1 ? 'resultado' : 'resultados'}`}</span>`
-    : `<button class="crumb" data-home>${ic('home')}Inicio</button>` + path.map(n => `${ic('chev', 'sepc')}<button class="crumb" data-id="${esc(n.id)}">${!n.parent ? ic(NATIVE ? 'drive' : 'desk') : iconOf(n)}${esc(dispName(n))}</button>`).join('');
+  $('#crumbs').innerHTML = ex.q ? `<span class="crumb q">${ex.searching ? t('Searching…') : all.length === 1 ? t('{n} result', { n: 1 }) : t('{n} results', { n: R.num(all.length) })}</span>`
+    : `<button class="crumb" data-home>${ic('home')}${t('Home')}</button>` + path.map(n => `${ic('chev', 'sepc')}<button class="crumb" data-id="${esc(n.id)}">${!n.parent ? ic(NATIVE ? 'drive' : 'desk') : iconOf(n)}${esc(dispName(n))}</button>`).join('');
   const cr = $('#crumbs'); cr.scrollLeft = cr.scrollWidth;
   /* the status line: what is in the folder (or the search) */
   const dirs = all.filter(n => n.dir).length, files = all.length - dirs, bytes = all.reduce((s, n) => s + (n.dir ? 0 : n.bytes || 0), 0);
-  $('#exFoot').innerHTML = `<span>${all.length.toLocaleString('es')} ${all.length === 1 ? 'elemento' : 'elementos'}${dirs ? ` · ${dirs} ${dirs === 1 ? 'carpeta' : 'carpetas'}` : ''}${files ? ` · ${files} ${files === 1 ? 'archivo' : 'archivos'}` : ''}${bytes ? ` · ${R.bytes(bytes)}` : ''}</span><span class="ef-hint">${ex.q ? 'En tu carpeta personal y sus carpetas' : 'Clic derecho en un archivo para más opciones · arrastra uno aquí para abrirlo'}</span>`;
+  const foot = [all.length === 1 ? t('{n} item', { n: 1 }) : t('{n} items', { n: R.num(all.length) })];
+  if (dirs) foot.push(dirs === 1 ? t('{n} folder', { n: 1 }) : t('{n} folders', { n: R.num(dirs) }));
+  if (files) foot.push(files === 1 ? t('{n} file', { n: 1 }) : t('{n} files', { n: R.num(files) }));
+  if (bytes) foot.push(R.bytes(bytes));
+  $('#exFoot').innerHTML = `<span>${foot.join(' · ')}</span><span class="ef-hint">${ex.q ? t('In your home folder and its subfolders') : t('Right-click a file for more options · drag one here to open it')}</span>`;
   sideOn();
   $$(':scope > button', $('#exView')).forEach(b => b.classList.toggle('on', b.dataset.v === ex.view));
   placeInd($('#exView'), !animate);
@@ -597,7 +604,7 @@ async function exGo(n, push = true, done) {
   const tok = ++exTok;
   if (NATIVE) {
     try { await loadDir(n); }
-    catch (e) { toast('No se pudo abrir esta carpeta', { sub: errText(e), sound: 'error' }); return; }
+    catch (e) { toast(t("Couldn't open this folder"), { sub: errText(e), sound: 'error' }); return; }
   }
   if (tok !== exTok) return;
   if (done) done();
@@ -619,7 +626,7 @@ const exFwd = () => { if (!ex.fwd.length) return; const from = ex.cur, p = ex.fw
 const exUp = () => { if (ex.cur && ex.cur.parent && !ex.q) exGo(ex.cur.parent); };
 async function exRefresh() {
   if (ex.q) return runSearch();
-  if (NATIVE) { try { await loadDir(ex.cur, true); } catch (e) { toast('No se pudo leer esta carpeta', { sub: errText(e), sound: 'error' }); return; } }
+  if (NATIVE) { try { await loadDir(ex.cur, true); } catch (e) { toast(t("Couldn't read this folder"), { sub: errText(e), sound: 'error' }); return; } }
   sound('refresh'); renderEx(true);
 }
 $('#exBack').addEventListener('click', exBack); $('#exFwd').addEventListener('click', exFwd); $('#exUp').addEventListener('click', exUp); $('#exRe').addEventListener('click', exRefresh);
@@ -632,7 +639,7 @@ function runSearch() {
   N.search((FS.places && FS.places.home) || ex.cur.path, q, 300).then(list => {
     if (tok !== searchTok) return;
     ex.results = list.map(fsNode); ex.searching = false; renderEx(false);
-  }, e => { if (tok !== searchTok) return; ex.searching = false; ex.results = []; renderEx(false); toast('La búsqueda falló', { sub: errText(e), sound: 'error' }); });
+  }, e => { if (tok !== searchTok) return; ex.searching = false; ex.results = []; renderEx(false); toast(t('The search failed'), { sub: errText(e), sound: 'error' }); });
 }
 exQ.addEventListener('input', () => { clearTimeout(qT); qT = setTimeout(() => { ex.q = exQ.value.trim(); runSearch(); }, NATIVE ? 260 : 60); });
 exQ.addEventListener('keydown', e => { if (e.key === 'Escape' && exQ.value) { e.stopPropagation(); exQ.value = ''; ex.q = ''; searchTok++; ex.searching = false; renderEx(true); } });
@@ -676,7 +683,7 @@ addEventListener('focus', freshen);
 /* ---------- opening things ---------- */
 async function openPath(path, o = {}) {
   let e;
-  try { e = await N.stat(path); } catch { toast('No se encuentra el archivo', { sub: path, sound: 'error' }); dropRecent(path); return; }
+  try { e = await N.stat(path); } catch { toast(t("Can't find the file"), { sub: path, sound: 'error' }); dropRecent(path); return; }
   return openNode(fsNode(e), o);
 }
 function openNode(n, o = {}) {
@@ -685,16 +692,16 @@ function openNode(n, o = {}) {
   if (n.file) return openBrowserFile(n.file, o);
   const m = R.modFor(n.name), kind = R.kindFor(n.name);
   if (!m) {
-    toast(`StellarReader todavía no abre archivos .${R.ext(n.name) || n.name}`, { sub: NATIVE ? 'Puedes abrirlo con el programa del sistema.' : 'Los programas se abren con el sistema.', sound: 'unavailable',
-      action: NATIVE && n.real ? 'Mostrar en la carpeta' : null, onAction: () => N.reveal(n.path) });
+    toast(t("StellarVisor doesn't open .{ext} files yet", { ext: R.ext(n.name) || n.name }), { sub: NATIVE ? t("You can open it with the system's app.") : t('Programs open with the system.'), sound: 'unavailable',
+      action: NATIVE && n.real ? t('Show in folder') : null, onAction: () => N.reveal(n.path) });
     return;
   }
   if (!kind) { setFocus(false, { instant: true }); openDetail(m, { file: n }); return; }
   return openDoc(n, kind, o);
 }
 /* the dock's Document and a module's Open with nothing open: the system's dialog in the app, a sample in the preview */
-const SAMPLE = { md: 'Bienvenida.md', code: 'main.rs', json: 'config.json', sheet: 'ventas-noviembre.csv', img: 'Nebulosa.png', pdf: 'Informe trimestral.pdf', doc: 'Contrato de alquiler.docx', book: 'Cuentos del faro.epub',
-  mail: 'Factura 0042.eml', zip: 'fotos-viaje.zip', font: 'Unbounded.woff2', '3d': 'engranaje.stl', sqlite: 'inventario.sqlite', log: 'servidor.log' };
+const SAMPLE = { md: 'Welcome.md', code: 'main.rs', json: 'config.json', sheet: 'november-sales.csv', img: 'Nebula.png', pdf: 'Quarterly report.pdf', doc: 'Rental agreement.docx', book: 'Lighthouse tales.epub',
+  mail: 'Invoice 0042.eml', zip: 'trip-photos.zip', font: 'Unbounded.woff2', '3d': 'gear.stl', sqlite: 'inventory.sqlite', log: 'server.log' };
 function openSomething(modId) {
   if (md.doc && (!modId || (R.modFor(md.doc.name) || {}).id === modId)) return go('md');
   if (NATIVE) return pickFile();
@@ -703,14 +710,14 @@ function openSomething(modId) {
 function pickFile() {
   if (!NATIVE) return $('#picker').click();
   N.openDialog().then(p => { const path = Array.isArray(p) ? p[0] : p && typeof p === 'object' ? p.path : p; if (path) openPath(path, { focus }); },
-    e => toast('No se pudo abrir el diálogo', { sub: errText(e), sound: 'error' }));
+    e => toast(t("Couldn't open the dialog"), { sub: errText(e), sound: 'error' }));
 }
 
 /* ================= the store ================= */
 const st = { page: 'mine', nav: 'mine', origin: 'official', mod: null, file: null, back: null, q: '', slide: 0 };
 const stPage = $('#stPage'), stScroll = $('#stScroll'), snav = $('#snav');
-const SNAV = [['mine', 'Instalados', 'apps'], ['discover', 'Descubrir', 'compass'], 'Categorías', ['cat:docs', 'Documentos', 'doc'], ['cat:media', 'Imágenes y medios', 'img'], ['cat:data', 'Datos', 'sheet'], ['cat:code', 'Código', 'code']];
-const PAGE_NAME = { discover: 'Descubrir', 'cat:docs': 'Documentos', 'cat:media': 'Imágenes y medios', 'cat:data': 'Datos', 'cat:code': 'Código', mine: 'Instalados', updates: 'Novedades', community: 'Comunidad', search: 'Resultados', home: 'Inicio', md: 'Documento' };
+const SNAV = [['mine', t('Installed'), 'apps'], ['discover', t('Discover'), 'compass'], t('Categories'), ['cat:docs', t('Documents'), 'doc'], ['cat:media', t('Images and media'), 'img'], ['cat:data', t('Data'), 'sheet'], ['cat:code', t('Code'), 'code']];
+const PAGE_NAME = { discover: t('Discover'), 'cat:docs': t('Documents'), 'cat:media': t('Images and media'), 'cat:data': t('Data'), 'cat:code': t('Code'), mine: t('Installed'), updates: t("What's new"), community: t('Community'), search: t('Results'), home: t('Home'), md: t('Document') };
 function paintSnav() {
   snav.innerHTML = '<i class="ind"></i>' + SNAV.map(it => typeof it === 'string' ? `<span class="sn-lbl">${it}</span>`
     : `<button data-sp="${it[0]}">${ic(it[2])}<span>${it[1]}</span>${it[0] === 'mine' ? `<em class="bd">${inst.size}</em>` : ''}</button>`).join('');
@@ -726,11 +733,11 @@ function markSnav(instant) {
   if (instant) { void ind.offsetWidth; ind.style.transition = ''; }
 }
 function paintStFoot() {
-  $('#stFoot').innerHTML = `<div class="seg orig" id="stOrigin"><i class="ind"></i><button data-origin="official"${st.origin === 'official' ? ' class="on"' : ''}>Oficiales</button><button data-origin="community"${st.origin === 'community' ? ' class="on"' : ''}>Comunidad</button></div>
-    <span>${st.origin === 'official' ? `${inst.size} módulos · ${R.mb(includedMB())} · sin conexión` : 'Hechos por otras personas'}</span>`;
+  $('#stFoot').innerHTML = `<div class="seg orig" id="stOrigin"><i class="ind"></i><button data-origin="official"${st.origin === 'official' ? ' class="on"' : ''}>${t('Official')}</button><button data-origin="community"${st.origin === 'community' ? ' class="on"' : ''}>${t('Community')}</button></div>
+    <span>${st.origin === 'official' ? t('{n} viewers · {size} · offline', { n: inst.size, size: R.mb(includedMB()) }) : t('Made by other people')}</span>`;
   requestAnimationFrame(() => placeInd($('#stOrigin'), true));
 }
-/* Oficiales: what comes with StellarReader; Comunidad: what others make (its page says what is coming) */
+/* Oficiales: what comes with StellarVisor; Comunidad: what others make (its page says what is coming) */
 function setOrigin(o) {
   if (o !== st.origin) { st.origin = o; paintStFoot(); }
   storeShow(o === 'community' ? 'community' : st.nav);
@@ -741,90 +748,91 @@ let sqT = 0;
 $('#stQ').addEventListener('input', () => { clearTimeout(sqT); sqT = setTimeout(() => { st.q = $('#stQ').value.trim(); st.q ? storeShow('search', { quick: true }) : storeShow(st.nav, { quick: true }); }, 80); });
 
 /* the button: Abrir for what is included, Pronto for what is coming (nothing pretends to download) */
-const getBtn = (m, size = '') => inst.has(m.id) ? `<button class="get open ${size}" data-openmod="${m.id}">Abrir</button>` : `<button class="get soon ${size}" data-soon="${m.id}">Pronto</button>`;
+const getBtn = (m, size = '') => inst.has(m.id) ? `<button class="get open ${size}" data-openmod="${m.id}">${R.tc('action', 'Open')}</button>` : `<button class="get soon ${size}" data-soon="${m.id}">${t('Soon')}</button>`;
 const gb = (m, size = '') => `<span class="gb" data-m="${m.id}">${getBtn(m, size)}</span>`;
 const winMock = kind => `<div class="sh-win"><div class="sh-bar"><i></i><i></i><i></i></div><div class="sh-body">${R.mock(kind)}</div></div>`;
-const badge = m => inst.has(m.id) ? '<span class="mbadge ok">Incluido</span>' : '<span class="mbadge">Pronto</span>';
+const badge = m => inst.has(m.id) ? `<span class="mbadge ok">${t('Included')}</span>` : `<span class="mbadge">${t('Soon')}</span>`;
 const appCard = m => `<div class="acard" data-detail="${m.id}" role="button" tabindex="0">${appIcon(m, 'lg')}<b>${m.name}</b><small>${R.CAT[m.cat].t}</small>${gb(m)}</div>`;
 /* a module as a card: icon, name, what it does, and its button */
 const modCard = m => `<div class="mcard" data-asm data-detail="${m.id}" role="button" tabindex="0">${appIcon(m, 'md')}<span class="mc-t"><b>${m.name}</b><small>${m.blurb}</small><span class="mc-f">${badge(m)}${gb(m)}</span></span></div>`;
 const appRow = (m, extra = '') => `<div class="arow" data-asm data-detail="${m.id}" role="button" tabindex="0">${appIcon(m, 'md')}<span class="ar-t"><b>${m.name}${badge(m)}</b><small>${m.blurb}</small><span class="ar-ext">${m.ext.slice(0, 6).map(e => '.' + e).join('  ')}${m.ext.length > 6 ? '  …' : ''}</span></span>${extra}${gb(m)}</div>`;
 function shelf(s) {
-  return `<section data-asm><div class="s-head"><div><h2>${s.t}</h2><p>${s.p}</p></div><div class="s-nav"><button class="nb" data-shelf="-1" aria-label="Anteriores">${ic('back')}</button><button class="nb" data-shelf="1" aria-label="Siguientes">${ic('fwd')}</button></div></div>
+  return `<section data-asm><div class="s-head"><div><h2>${s.t}</h2><p>${s.p}</p></div><div class="s-nav"><button class="nb" data-shelf="-1" aria-label="${t('Show previous')}">${ic('back')}</button><button class="nb" data-shelf="1" aria-label="${t('Show next')}">${ic('fwd')}</button></div></div>
     <div class="shelf">${s.ids.map(id => appCard(R.modById(id))).join('')}</div></section>`;
 }
 function pgDiscover() {
-  const today = new Date().toLocaleDateString('es', { weekday: 'long', day: 'numeric', month: 'long' });
+  const today = new Date().toLocaleDateString(R.i18n.locale, { weekday: 'long', day: 'numeric', month: 'long' });
   const hero = `<div class="hero-c" data-asm>${R.HERO.map((h, i) => { const m = R.modById(h.mod);
     return `<div class="hs${i === st.slide ? ' on' : ''}" style="--tone:${R.TONE[m.tone]}"><div class="hs-t"><span class="chip ${inst.has(m.id) ? 'ok' : 'acc'}">${h.eyebrow}</span><h2>${h.title}</h2><p>${h.sub}</p>
-      <div class="hs-app">${appIcon(m, 'sm')}<span><b>${m.name}</b><small>${R.CAT[m.cat].t}</small></span>${gb(m)}<button class="lnk" data-detail="${m.id}">Ver más</button></div></div>
+      <div class="hs-app">${appIcon(m, 'sm')}<span><b>${m.name}</b><small>${R.CAT[m.cat].t}</small></span>${gb(m)}<button class="lnk" data-detail="${m.id}">${t('See more')}</button></div></div>
       <div class="hs-art">${winMock(h.shot)}</div></div>`; }).join('')}
-    <div class="hc-dots">${R.HERO.map((_, i) => `<button data-slide="${i}" class="${i === st.slide ? 'on' : ''}" aria-label="Destacado ${i + 1}"><i></i></button>`).join('')}</div></div>`;
-  const chart = `<section data-asm><div class="s-head"><div><h2>Todos los módulos</h2><p>Los catorce, de un vistazo</p></div></div>
+    <div class="hc-dots">${R.HERO.map((_, i) => `<button data-slide="${i}" class="${i === st.slide ? 'on' : ''}" aria-label="${t('Featured {n}', { n: i + 1 })}"><i></i></button>`).join('')}</div></div>`;
+  const chart = `<section data-asm><div class="s-head"><div><h2>${t('All viewers')}</h2><p>${t('All fourteen at a glance')}</p></div></div>
     <div class="mgrid">${R.TOP.map(id => modCard(R.modById(id))).join('')}</div></section>`;
-  const editorial = `<section class="edit-card" data-asm data-detail="code"><div><span class="chip acc">${ic('code')}Para quien programa</span><h2>16 lenguajes, un solo lector</h2>
-    <p>Python, Rust, TypeScript, Go, C#, SQL y más, cada uno con sus colores y sus números de línea. Pasa a editar con un clic y guarda con Ctrl S.</p><button class="btn pri" data-detail="code">Ver Código y texto</button></div>
+  const editorial = `<section class="edit-card" data-asm data-detail="code"><div><span class="chip acc">${ic('code')}${t('For programmers')}</span><h2>${t('16 languages, one reader')}</h2>
+    <p>${t('Python, Rust, TypeScript, Go, C#, SQL and more, each with its own colors and line numbers. Switch to editing with one click and save with Ctrl S.')}</p><button class="btn pri" data-detail="code">${t('See {name}', { name: R.modById('code').name })}</button></div>
     <div class="ec-art">${R.LANGS.slice(0, 12).map((l, i) => `<span class="lgi" style="--i:${i}" title="${esc(l[1])}">${fic(R.fileIcon('x.' + l[4][0]))}</span>`).join('')}</div></section>`;
-  return `<div class="st-head" data-asm><div><div class="eyebrow"><i></i>${today[0].toUpperCase() + today.slice(1)}</div><h1>Descubrir</h1></div></div>
+  return `<div class="st-head" data-asm><div><div class="eyebrow"><i></i>${today[0].toUpperCase() + today.slice(1)}</div><h1>${t('Discover')}</h1></div></div>
     ${hero}${shelf(R.SHELVES[0])}${chart}${editorial}${R.SHELVES.slice(1).map(shelf).join('')}`;
 }
 function pgCat(c) {
   const C = R.CAT[c], list = R.MODS.filter(m => m.cat === c).sort((a, b) => inst.has(b.id) - inst.has(a.id));
   const n = list.filter(m => inst.has(m.id)).length;
-  return `<div class="st-head" data-asm><div><div class="eyebrow"><i></i>${n ? `${n} incluido${n > 1 ? 's' : ''}` : ''}${list.length - n ? `${n ? ', ' : ''}${list.length - n} en camino` : ''}</div><h1>${C.t}</h1><p>${C.p}</p></div></div><div class="rows2">${list.map(m => appRow(m)).join('')}</div>`;
+  const eyebrow = [n ? (n === 1 ? t('1 included') : t('{n} included', { n })) : '', list.length - n ? t('{n} on the way', { n: list.length - n }) : ''].filter(Boolean).join(', ');
+  return `<div class="st-head" data-asm><div><div class="eyebrow"><i></i>${eyebrow}</div><h1>${C.t}</h1><p>${C.p}</p></div></div><div class="rows2">${list.map(m => appRow(m)).join('')}</div>`;
 }
 function pgMine() {
   const list = R.MODS.filter(m => inst.has(m.id));
-  return `<div class="st-head" data-asm><div><h1>Instalados</h1><p>Los ${list.length} oficiales vienen con StellarReader ${R.VERSION} (${R.mb(includedMB())}), listos y sin conexión. Se actualizan junto con la app.</p></div></div>
+  return `<div class="st-head" data-asm><div><h1>${t('Installed')}</h1><p>${t('The {n} official viewers come with StellarVisor {version} ({size}), ready and offline. They update along with the app.', { n: list.length, version: R.VERSION, size: R.mb(includedMB()) })}</p></div></div>
     <div class="mgrid">${list.map(modCard).join('')}</div>`;
 }
 function pgCommunity() {
-  return `<div class="st-head" data-asm><div><h1>Comunidad</h1><p>Módulos hechos por otras personas.</p></div></div>
-    <div class="comm" data-asm><span class="cm-ic">${ic('sparkle')}</span><h2>Muy pronto</h2>
-      <p>Cualquiera podrá crear su propio módulo, publicarlo aquí y recibir estrellas, valoraciones y comentarios. Los oficiales siguen como siempre: incluidos, revisados y sin conexión.</p>
-      <div class="cm-pts"><div>${ic('code')}<span><b>Crea</b><small>Un módulo es un lector para un tipo de archivo.</small></span></div><div>${ic('share')}<span><b>Comparte</b><small>Publícalo y aparece en Comunidad.</small></span></div><div>${ic('sparkle')}<span><b>Valora</b><small>Estrellas, reseñas y comentarios.</small></span></div></div>
-      <button class="btn sec" data-origin="official">Volver a Oficiales</button></div>`;
+  return `<div class="st-head" data-asm><div><h1>${t('Community')}</h1><p>${t('Viewers made by other people.')}</p></div></div>
+    <div class="comm" data-asm><span class="cm-ic">${ic('sparkle')}</span><h2>${t('Coming soon')}</h2>
+      <p>${t('Anyone will be able to make their own viewer, publish it here and get stars, ratings and comments. The official ones stay as always: included, reviewed and offline.')}</p>
+      <div class="cm-pts"><div>${ic('code')}<span><b>${R.tc('community', 'Create')}</b><small>${t('A viewer is a reader for one kind of file.')}</small></span></div><div>${ic('share')}<span><b>${R.tc('community', 'Share')}</b><small>${t('Publish it and it shows up in Community.')}</small></span></div><div>${ic('sparkle')}<span><b>${R.tc('community', 'Rate')}</b><small>${t('Stars, reviews and comments.')}</small></span></div></div>
+      <button class="btn sec" data-origin="official">${t('Back to Official')}</button></div>`;
 }
 function pgUpdates() {
   const list = R.MODS.filter(m => inst.has(m.id));
-  return `<div class="st-head" data-asm><div><h1>Novedades</h1><p>Los módulos llegan y crecen con cada versión de StellarReader.</p></div></div>
-    <div class="upd-ok" data-asm><span class="uo-ic">${ic('check')}</span><span><b>StellarReader ${R.VERSION}</b><small>${list.length} módulos incluidos, al día.</small></span></div>
-    <div class="s-head" data-asm><div><h2>En esta versión</h2></div></div><div class="rows2 one">${list.map(m => `<div class="arow" data-asm data-detail="${m.id}" role="button" tabindex="0">${appIcon(m, 'sm')}<span class="ar-t"><b>${m.name} ${m.ver}</b><small>${m.feats.slice(0, 3).join(' · ')}</small></span></div>`).join('')}</div>`;
+  return `<div class="st-head" data-asm><div><h1>${t("What's new")}</h1><p>${t('Viewers arrive and grow with each version of StellarVisor.')}</p></div></div>
+    <div class="upd-ok" data-asm><span class="uo-ic">${ic('check')}</span><span><b>StellarVisor ${R.VERSION}</b><small>${t('{n} viewers included, up to date.', { n: list.length })}</small></span></div>
+    <div class="s-head" data-asm><div><h2>${t('In this version')}</h2></div></div><div class="rows2 one">${list.map(m => `<div class="arow" data-asm data-detail="${m.id}" role="button" tabindex="0">${appIcon(m, 'sm')}<span class="ar-t"><b>${m.name} ${m.ver}</b><small>${m.feats.slice(0, 3).join(' · ')}</small></span></div>`).join('')}</div>`;
 }
 function pgSearch() {
   const q = norm(st.q), list = R.MODS.filter(m => norm(`${m.name} ${m.blurb} ${m.kind} ${m.ext.join(' ')} ${R.CAT[m.cat].t}`).includes(q));
-  return `<div class="st-head" data-asm><div><h1>“${esc(st.q)}”</h1><p>${list.length === 1 ? '1 módulo' : `${list.length} módulos`}</p></div></div>
-    ${list.length ? `<div class="rows2">${list.map(m => appRow(m)).join('')}</div>` : '<div class="es" data-asm><b>Sin resultados</b><p>Prueba con un formato, como pdf o csv.</p></div>'}`;
+  return `<div class="st-head" data-asm><div><h1>“${esc(st.q)}”</h1><p>${list.length === 1 ? t('{n} viewer', { n: 1 }) : t('{n} viewers', { n: list.length })}</p></div></div>
+    ${list.length ? `<div class="rows2">${list.map(m => appRow(m)).join('')}</div>` : `<div class="es" data-asm><b>${t('No results')}</b><p>${t('Try a format, like pdf or csv.')}</p></div>`}`;
 }
 /* the formats a module opens today (an included module may list some that come later) */
 const opensExt = m => m.builtin ? m.ext.filter(e => R.kindFor(`x.${e}`)) : m.ext;
 function pgDetail(m) {
   const has = inst.has(m.id), f = st.file, C = R.CAT[m.cat];
   const related = R.MODS.filter(x => x.cat === m.cat && x !== m).slice(0, 6);
-  return `<button class="st-back" data-back>${ic('back')}${PAGE_NAME[st.back] || 'Descubrir'}</button>
-    ${f ? (opens => `<div class="dt-need${opens ? ' ok' : ''}" data-asm>${iconOf(f)}<span><b>${esc(f.name)}</b><small>${opens ? 'Este módulo lo abre.' : has ? `${esc(m.name)} abrirá los .${esc(R.ext(f.name))} en una próxima versión.` : `Los archivos .${esc(R.ext(f.name))} se abrirán con ${m.name}, que llega en una próxima versión.`}</small></span>${f.real && NATIVE ? `<button class="btn sec sm" data-reveal>${ic('open')}Mostrar en la carpeta</button>` : ''}</div>`)(has && !!R.kindFor(f.name)) : ''}
-    <div class="dt-head" data-asm>${appIcon(m, 'xl')}<div class="dt-t"><h1>${m.name}</h1><p>${m.blurb}</p><div class="by">${ic('shield')}Stellar · ${has ? `incluido en StellarReader ${R.VERSION}` : 'en camino'}</div>
-      <div class="dt-acts">${gb(m, 'lg')}<small>${has ? 'Viene con la app, sin descargas' : 'Llegará en una próxima versión'}</small></div></div></div>
+  return `<button class="st-back" data-back>${ic('back')}${PAGE_NAME[st.back] || t('Discover')}</button>
+    ${f ? (opens => `<div class="dt-need${opens ? ' ok' : ''}" data-asm>${iconOf(f)}<span><b>${esc(f.name)}</b><small>${opens ? t('This viewer opens it.') : has ? t('{name} will open .{ext} files in an upcoming version.', { name: esc(m.name), ext: esc(R.ext(f.name)) }) : t('.{ext} files will open with {name}, which arrives in an upcoming version.', { ext: esc(R.ext(f.name)), name: m.name })}</small></span>${f.real && NATIVE ? `<button class="btn sec sm" data-reveal>${ic('open')}${t('Show in folder')}</button>` : ''}</div>`)(has && !!R.kindFor(f.name)) : ''}
+    <div class="dt-head" data-asm>${appIcon(m, 'xl')}<div class="dt-t"><h1>${m.name}</h1><p>${m.blurb}</p><div class="by">${ic('shield')}Stellar · ${has ? t('included in StellarVisor {version}', { version: R.VERSION }) : t('on the way')}</div>
+      <div class="dt-acts">${gb(m, 'lg')}<small>${has ? t('Comes with the app, no downloads') : t('Arrives in an upcoming version')}</small></div></div></div>
     <div class="dt-strip" data-asm>
-      <div><span>Estado</span><b>${has ? 'Incluido' : 'Pronto'}</b><small>${has ? `desde ${m.ver}` : 'en camino'}</small></div>
-      <div><span>Formatos</span><b>${opensExt(m).length}</b><small>${opensExt(m).slice(0, 3).map(e => '.' + e).join(' ')}</small></div>
-      <div><span>Categoría</span>${ic(C.ic)}<small>${C.t}</small></div>
-      <div><span>Tamaño</span><b>${R.mb(m.size).replace(' ', '\u00a0')}</b><small>${has ? 'en la app' : 'aproximado'}</small></div>
-      <div><span>Conexión</span>${ic('offline')}<small>No hace falta</small></div>
-      <div><span>Desarrollador</span>${ic('shield')}<small>Stellar</small></div>
+      <div><span>${t('Status')}</span><b>${has ? t('Included') : t('Soon')}</b><small>${has ? t('since {version}', { version: m.ver }) : t('on the way')}</small></div>
+      <div><span>${t('Formats')}</span><b>${opensExt(m).length}</b><small>${opensExt(m).slice(0, 3).map(e => '.' + e).join(' ')}</small></div>
+      <div><span>${t('Category')}</span>${ic(C.ic)}<small>${C.t}</small></div>
+      <div><span>${t('Size')}</span><b>${R.mb(m.size).replace(' ', '\u00a0')}</b><small>${has ? t('in the app') : t('approximate')}</small></div>
+      <div><span>${t('Connection')}</span>${ic('offline')}<small>${t('Not needed')}</small></div>
+      <div><span>${t('Developer')}</span>${ic('shield')}<small>Stellar</small></div>
     </div>
-    <section class="dt-sec" data-asm><h3>Vista previa</h3><div class="shots">${m.shots.map(([cap, kind]) => `<figure class="shot" style="--tone:${R.TONE[m.tone]}"><figcaption>${cap}</figcaption>${winMock(kind)}</figure>`).join('')}</div></section>
+    <section class="dt-sec" data-asm><h3>${t('Preview')}</h3><div class="shots">${m.shots.map(([cap, kind]) => `<figure class="shot" style="--tone:${R.TONE[m.tone]}"><figcaption>${cap}</figcaption>${winMock(kind)}</figure>`).join('')}</div></section>
     <section class="dt-sec dt-cols" data-asm><div><p class="lead">${m.long}</p><div class="feats">${m.feats.map(x => `<div>${ic(has ? 'check' : 'clock')}<span>${x}</span></div>`).join('')}</div></div>
-      <div class="dt-new"><h4>${has ? 'Novedades' : 'En camino'}</h4><small>${has ? `Desde la versión ${m.ver}` : 'Próxima versión'}</small><p>${has ? 'Lo que hace en esta versión está en la lista.' : 'Lo verás aquí con un botón Obtener en cuanto esté listo.'}</p></div></section>
+      <div class="dt-new"><h4>${has ? t("What's new") : t('On the way')}</h4><small>${has ? t('Since version {version}', { version: m.ver }) : t('Upcoming version')}</small><p>${has ? t('What it does in this version is in the list.') : t("You'll see it here with a Get button as soon as it's ready.")}</p></div></section>
     ${m.langs ? langsHTML() : ''}
-    <section class="dt-sec" data-asm><h3>Formatos que abre<em>${opensExt(m).length}</em></h3><div class="fmts">${opensExt(m).map(e => `<span class="fmt">${fic(R.fileIcon('x.' + e))}.${e}</span>`).join('')}${m.later && m.builtin ? `<span class="fmt later">Pronto: ${esc(m.later)}</span>` : ''}</div></section>
-    <section class="dt-sec" data-asm><h3>Información</h3><dl class="info">
-      <div><dt>Desarrollador</dt><dd>Stellar</dd></div><div><dt>Estado</dt><dd>${has ? `Incluido desde ${m.ver}` : 'En camino'}</dd></div><div><dt>Categoría</dt><dd>${C.t}</dd></div>
-      <div><dt>Compatible con</dt><dd>Windows y Linux</dd></div><div><dt>Conexión</dt><dd>Funciona sin internet</dd></div><div><dt>Precio</dt><dd>Gratis</dd></div></dl></section>
-    ${related.length ? `<section data-asm><div class="s-head"><div><h2>También en ${C.t}</h2></div></div><div class="shelf">${related.map(appCard).join('')}</div></section>` : ''}`;
+    <section class="dt-sec" data-asm><h3>${t('Formats it opens')}<em>${opensExt(m).length}</em></h3><div class="fmts">${opensExt(m).map(e => `<span class="fmt">${fic(R.fileIcon('x.' + e))}.${e}</span>`).join('')}${m.later && m.builtin ? `<span class="fmt later">${t('Coming soon: {name}', { name: esc(m.later) })}</span>` : ''}</div></section>
+    <section class="dt-sec" data-asm><h3>${t('Information')}</h3><dl class="info">
+      <div><dt>${t('Developer')}</dt><dd>Stellar</dd></div><div><dt>${t('Status')}</dt><dd>${has ? t('Included since {version}', { version: m.ver }) : t('On the way')}</dd></div><div><dt>${t('Category')}</dt><dd>${C.t}</dd></div>
+      <div><dt>${t('Works with')}</dt><dd>${t('Windows and Linux')}</dd></div><div><dt>${t('Connection')}</dt><dd>${t('Works without internet')}</dd></div><div><dt>${t('Price')}</dt><dd>${t('Free')}</dd></div></dl></section>
+    ${related.length ? `<section data-asm><div class="s-head"><div><h2>${t('Also in {name}', { name: C.t })}</h2></div></div><div class="shelf">${related.map(appCard).join('')}</div></section>` : ''}`;
 }
 function langsHTML() {
-  return `<section class="dt-sec" data-asm><h3>Lenguajes<em>${R.LANGS.length} incluidos</em></h3>
+  return `<section class="dt-sec" data-asm><h3>${t('Languages')}<em>${t('{n} included', { n: R.LANGS.length })}</em></h3>
     <div class="lgs">${R.LANGS.map(([, n, , , ex2]) => `<div class="lg">${fic(R.fileIcon('x.' + ex2[0]))}<span class="lg-t"><b>${n}</b><small>${ex2.map(e => '.' + e).join(' ')}</small></span>${ic('check', 'lg-ok')}</div>`).join('')}</div></section>`;
 }
 /* a store page: from another view the page is filled first and the view change animates it; inside the store the old
@@ -870,12 +878,12 @@ function heroTimer() {
 stPage.addEventListener('pointerover', e => { heroHover = !!e.target.closest('.hero-c'); });
 stPage.addEventListener('pointerleave', () => { heroHover = false; });
 stPage.addEventListener('click', e => {
-  const t = e.target.closest('[data-soon],[data-openmod],[data-reveal],[data-shelf],[data-slide],[data-back],[data-detail]'); if (!t) return;
-  const d = t.dataset;
-  if (d.soon) { const m = R.modById(d.soon); return toast(`${m.name} llega en una próxima versión`, { sub: 'Aparecerá aquí, incluido en StellarReader, en cuanto esté listo.', sound: 'unavailable' }); }
+  const el = e.target.closest('[data-soon],[data-openmod],[data-reveal],[data-shelf],[data-slide],[data-back],[data-detail]'); if (!el) return;
+  const d = el.dataset;
+  if (d.soon) { const m = R.modById(d.soon); return toast(t('{name} arrives in an upcoming version', { name: m.name }), { sub: t("It will show up here, included in StellarVisor, as soon as it's ready."), sound: 'unavailable' }); }
   if (d.openmod) return openSomething(d.openmod);
   if ('reveal' in d) return st.file && st.file.real && N.reveal(st.file.path);
-  if (d.shelf) { const s = t.closest('section').querySelector('.shelf'); s.scrollBy({ left: +d.shelf * s.clientWidth * .8, behavior: 'smooth' }); return; }
+  if (d.shelf) { const s = el.closest('section').querySelector('.shelf'); s.scrollBy({ left: +d.shelf * s.clientWidth * .8, behavior: 'smooth' }); return; }
   if (d.slide) { setSlide(+d.slide); heroTimer(); sound('tab_switch'); return; }
   if ('back' in d) return storeBack();
   if (d.detail) return openDetail(R.modById(d.detail));
@@ -895,43 +903,43 @@ const mdBody = $('#mdBody'), mdScroll = $('#mdScroll'), mdSrc = $('#mdSrc'), src
 mdDoc.classList.toggle('out-on', md.out);
 desk.dataset.paper = md.paper; mdDoc.dataset.paper = md.paper;
 /* data-k: the kinds of document a tool is for */
-dtools.innerHTML = `<div class="seg" id="modeSeg" data-k="md code json table docx"><i class="ind"></i><button data-mode="read" class="on">${ic('eye')}Leer</button><button data-mode="edit">${ic('edit')}Editar</button></div>
-  <button class="tb" data-t="prev" data-k="image" title="Anterior (←)" aria-label="Imagen anterior">${ic('back')}</button><button class="tb" data-t="next" data-k="image" title="Siguiente (→)" aria-label="Imagen siguiente">${ic('fwd')}</button>
+dtools.innerHTML = `<div class="seg" id="modeSeg" data-k="md code json table docx"><i class="ind"></i><button data-mode="read" class="on">${ic('eye')}${t('Read')}</button><button data-mode="edit">${ic('edit')}${t('Edit')}</button></div>
+  <button class="tb" data-t="prev" data-k="image" title="${t('Previous (←)')}" aria-label="${t('Previous image')}">${ic('back')}</button><button class="tb" data-t="next" data-k="image" title="${t('Next (→)')}" aria-label="${t('Next image')}">${ic('fwd')}</button>
   <span class="dt-sep" data-k="image"></span>
-  <span class="zoom" data-k="md code json table image docx epub font mail db log"><button class="tb" data-t="zout" title="Alejar (Ctrl −)" aria-label="Alejar">${ic('minus')}</button><button class="tb zv" data-t="zreset" title="Tamaño normal (Ctrl 0)" id="zv">100 %</button><button class="tb" data-t="zin" title="Acercar (Ctrl +)" aria-label="Acercar">${ic('plus')}</button></span>
-  <button class="tb" data-t="zipall" data-k="zip" title="Extraer todo en una carpeta" aria-label="Extraer todo">${ic('down')}<span class="tb-l">Extraer todo</span></button>
-  <button class="tb" data-t="wire" data-k="model" id="tbWire" title="Alambre" aria-label="Ver en alambre">${ic('grid')}</button><button class="tb" data-t="view0" data-k="model" title="Vista inicial (doble clic)" aria-label="Vista inicial">${ic('refresh')}</button><button class="tb" data-t="png" data-k="model" title="Guardar una imagen" aria-label="Guardar una imagen">${ic('img')}</button>
-  <span class="pdf-note" data-k="pdf">${ic('pdf')}<span>Zoom, buscar e imprimir en la barra del PDF</span></span>
+  <span class="zoom" data-k="md code json table image docx epub font mail db log"><button class="tb" data-t="zout" title="${t('Zoom out (Ctrl −)')}" aria-label="${t('Zoom out')}">${ic('minus')}</button><button class="tb zv" data-t="zreset" title="${t('Actual size (Ctrl 0)')}" id="zv">100 %</button><button class="tb" data-t="zin" title="${t('Zoom in (Ctrl +)')}" aria-label="${t('Zoom in')}">${ic('plus')}</button></span>
+  <button class="tb" data-t="zipall" data-k="zip" title="${t('Extract all to a folder')}" aria-label="${t('Extract all')}">${ic('down')}<span class="tb-l">${t('Extract all')}</span></button>
+  <button class="tb" data-t="wire" data-k="model" id="tbWire" title="${t('Wireframe')}" aria-label="${t('Show as wireframe')}">${ic('grid')}</button><button class="tb" data-t="view0" data-k="model" title="${t('Reset view (double-click)')}" aria-label="${t('Reset view')}">${ic('refresh')}</button><button class="tb" data-t="png" data-k="model" title="${t('Save an image')}" aria-label="${t('Save an image')}">${ic('img')}</button>
+  <span class="pdf-note" data-k="pdf">${ic('pdf')}<span>${t('Zoom, find and print in the PDF bar')}</span></span>
   <span class="dt-sep" data-k="pdf"></span>
-  <button class="tb" data-t="fit" data-k="image" id="tbFit" title="Ajustar a la ventana" aria-label="Ajustar a la ventana">${ic('expand')}</button>
+  <button class="tb" data-t="fit" data-k="image" id="tbFit" title="${t('Fit to window')}" aria-label="${t('Fit to window')}">${ic('expand')}</button>
   <span class="dt-sep" data-k="md code json table docx epub font mail db log"></span>
-  <span class="papers" data-k="md code json table docx epub font mail db log">${[['night', 'Noche (Clara en modo claro)'], ['paper', 'Papel'], ['sepia', 'Sepia']].map(([k, t]) => `<button class="pp ${k}" data-paper="${k}" title="Hoja: ${t}" aria-label="Hoja ${t}"></button>`).join('')}</span>
+  <span class="papers" data-k="md code json table docx epub font mail db log">${[['night', t('Night (Light in light mode)')], ['paper', t('Paper')], ['sepia', t('Sepia')]].map(([k, name]) => `<button class="pp ${k}" data-paper="${k}" title="${t('Sheet: {name}', { name })}" aria-label="${t('Sheet {name}', { name })}"></button>`).join('')}</span>
   <button class="tb" data-t="pages" data-k="md" id="tbPages"></button>
-  <span class="fmt-tools" data-k="md">${[['bold', 'Negrita (Ctrl B)', '<b>B</b>'], ['italic', 'Cursiva (Ctrl I)', '<i>I</i>'], ['h', 'Título', 'H'], ['ul', 'Lista con viñetas', ic('list')], ['task', 'Tarea', ic('check')], ['link', 'Enlace', ic('share')], ['code', 'Código', ic('code')], ['quote', 'Cita', '<b>“</b>']]
-    .map(([k, t, g]) => `<button class="tb ft" data-fmt="${k}" title="${t}" aria-label="${t}">${g}</button>`).join('')}</span>
-  <span class="fmt-tools wfmt" data-k="docx">${[['bold', 'Negrita (Ctrl B)', '<b>B</b>'], ['italic', 'Cursiva (Ctrl I)', '<i>I</i>'], ['underline', 'Subrayado (Ctrl U)', '<u>U</u>']]
-    .map(([k, t, g]) => `<button class="tb ft" data-w="${k}" title="${t}" aria-label="${t}">${g}</button>`).join('')}<select class="wsel" data-wsel="font" title="Fuente" aria-label="Fuente"><option value="">Fuente</option>${['Calibri', 'Arial', 'Times New Roman', 'Georgia', 'Verdana', 'Courier New'].map(f => `<option value="${f}" style="font-family:'${f}'">${f}</option>`).join('')}</select><select class="wsel" data-wsel="size" title="Tamaño de letra" aria-label="Tamaño de letra"><option value="">Tam.</option>${[9, 10, 11, 12, 14, 16, 18, 20, 24, 28, 36].map(p => `<option value="${p}">${p}</option>`).join('')}</select>
-    <span class="wcols">${['#C0392B', '#E67E22', '#1E6FD9', '#1E8E5A', '#7D3C98', '#7F8C8D'].map(c => `<button class="wcol" data-w="color:${c}" style="--s:${c}" title="Color del texto" aria-label="Color ${c}"></button>`).join('')}</span>
-    <select class="wsel" data-wsel="block" title="Estilo del párrafo" aria-label="Estilo del párrafo"><option value="">Estilo</option><option value="p">Normal</option><option value="h2">Título 1</option><option value="h3">Título 2</option><option value="h4">Título 3</option><option value="blockquote">Cita</option></select>
-    ${[['justifyLeft', 'Alinear a la izquierda', 'al'], ['justifyCenter', 'Centrar', 'ac'], ['justifyRight', 'Alinear a la derecha', 'ar'], ['justifyFull', 'Justificar', 'aj'], ['insertUnorderedList', 'Lista con viñetas', 'ul'], ['insertOrderedList', 'Lista numerada', 'ol']]
-    .map(([k, t, g]) => `<button class="tb ft" data-w="${k}" title="${t}" aria-label="${t}"><i class="wi wi-${g}"></i></button>`).join('')}
-    <select class="wsel" data-wsel="margins" title="Márgenes de la página" aria-label="Márgenes de la página"><option value="normal">Normales</option><option value="narrow">Estrechos</option><option value="wide">Anchos</option></select></span>
+  <span class="fmt-tools" data-k="md">${[['bold', t('Bold (Ctrl B)'), '<b>B</b>'], ['italic', t('Italic (Ctrl I)'), '<i>I</i>'], ['h', t('Heading'), 'H'], ['ul', t('Bulleted list'), ic('list')], ['task', t('Task'), ic('check')], ['link', t('Link'), ic('share')], ['code', t('Code'), ic('code')], ['quote', t('Quote'), '<b>“</b>']]
+    .map(([k, label, g]) => `<button class="tb ft" data-fmt="${k}" title="${label}" aria-label="${label}">${g}</button>`).join('')}</span>
+  <span class="fmt-tools wfmt" data-k="docx">${[['bold', t('Bold (Ctrl B)'), '<b>B</b>'], ['italic', t('Italic (Ctrl I)'), '<i>I</i>'], ['underline', t('Underline (Ctrl U)'), '<u>U</u>']]
+    .map(([k, label, g]) => `<button class="tb ft" data-w="${k}" title="${label}" aria-label="${label}">${g}</button>`).join('')}<select class="wsel" data-wsel="font" title="${t('Font')}" aria-label="${t('Font')}"><option value="">${t('Font')}</option>${['Calibri', 'Arial', 'Times New Roman', 'Georgia', 'Verdana', 'Courier New'].map(f => `<option value="${f}" style="font-family:'${f}'">${f}</option>`).join('')}</select><select class="wsel" data-wsel="size" title="${t('Font size')}" aria-label="${t('Font size')}"><option value="">${R.tc('short', 'Size')}</option>${[9, 10, 11, 12, 14, 16, 18, 20, 24, 28, 36].map(p => `<option value="${p}">${p}</option>`).join('')}</select>
+    <span class="wcols">${['#C0392B', '#E67E22', '#1E6FD9', '#1E8E5A', '#7D3C98', '#7F8C8D'].map(c => `<button class="wcol" data-w="color:${c}" style="--s:${c}" title="${t('Text color')}" aria-label="${t('Color {value}', { value: c })}"></button>`).join('')}</span>
+    <select class="wsel" data-wsel="block" title="${t('Paragraph style')}" aria-label="${t('Paragraph style')}"><option value="">${t('Style')}</option><option value="p">${t('Normal')}</option><option value="h2">${t('Heading 1')}</option><option value="h3">${t('Heading 2')}</option><option value="h4">${t('Heading 3')}</option><option value="blockquote">${t('Quote')}</option></select>
+    ${[['justifyLeft', t('Align left'), 'al'], ['justifyCenter', t('Center'), 'ac'], ['justifyRight', t('Align right'), 'ar'], ['justifyFull', t('Justify'), 'aj'], ['insertUnorderedList', t('Bulleted list'), 'ul'], ['insertOrderedList', t('Numbered list'), 'ol']]
+    .map(([k, label, g]) => `<button class="tb ft" data-w="${k}" title="${label}" aria-label="${label}"><i class="wi wi-${g}"></i></button>`).join('')}
+    <select class="wsel" data-wsel="margins" title="${t('Page margins')}" aria-label="${t('Page margins')}"><option value="normal">${R.tc('margins', 'Normal')}</option><option value="narrow">${R.tc('margins', 'Narrow')}</option><option value="wide">${R.tc('margins', 'Wide')}</option></select></span>
   <span class="dt-sep" data-k="md code json table docx epub"></span>
-  <button class="tb" data-t="toc" data-k="md json docx epub" id="tbToc" title="Índice" aria-label="Índice">${ic('toc')}</button>
-  <button class="tb" data-t="zipback" id="tbZip" title="Volver al archivo comprimido" aria-label="Volver al archivo comprimido">${ic('zip')}</button>
-  <button class="tb" data-t="reveal" id="tbReveal" title="Mostrar en la carpeta" aria-label="Mostrar en la carpeta">${ic('folder')}</button>
-  <button class="tb save" data-t="save" data-k="md code json table docx" id="tbSave" title="Guardar (Ctrl S)" aria-label="Guardar">${ic('save')}<i></i></button>
-  <button class="tb" data-t="export" data-k="md" title="Exportar" aria-label="Exportar">${ic('share')}</button>`;
+  <button class="tb" data-t="toc" data-k="md json docx epub" id="tbToc" title="${t('Contents')}" aria-label="${t('Contents')}">${ic('toc')}</button>
+  <button class="tb" data-t="zipback" id="tbZip" title="${t('Back to the archive')}" aria-label="${t('Back to the archive')}">${ic('zip')}</button>
+  <button class="tb" data-t="reveal" id="tbReveal" title="${t('Show in folder')}" aria-label="${t('Show in folder')}">${ic('folder')}</button>
+  <button class="tb save" data-t="save" data-k="md code json table docx" id="tbSave" title="${t('Save (Ctrl S)')}" aria-label="${t('Save')}">${ic('save')}<i></i></button>
+  <button class="tb" data-t="export" data-k="md" title="${t('Export')}" aria-label="${t('Export')}">${ic('share')}</button>`;
 function syncTools() {
   const k = md.doc ? md.doc.kind : 'md';
   dtools.dataset.kind = k; mdDoc.dataset.kind = k;
   $$('[data-k]', dtools).forEach(el => { el.hidden = !el.dataset.k.split(' ').includes(k); });
   $('#tbReveal').hidden = !(NATIVE && md.doc && md.doc.node && md.doc.node.real);
   $$('[data-t=prev], [data-t=next]', dtools).forEach(b => { if (md.doc && md.doc.kind === 'image' && !md.doc.node && !md.doc.inZip) b.hidden = true; });
-  const parent = md.doc && (md.doc.inZip || md.doc.inMail), zb = $('#tbZip'); zb.hidden = !parent; if (parent) { zb.title = `Volver a ${parent.doc.name}`; zb.innerHTML = ic(md.doc.inMail ? 'mail' : 'zip'); }
+  const parent = md.doc && (md.doc.inZip || md.doc.inMail), zb = $('#tbZip'); zb.hidden = !parent; if (parent) { zb.title = t('Back to {name}', { name: parent.doc.name }); zb.innerHTML = ic(md.doc.inMail ? 'mail' : 'zip'); }
   $('#zv').textContent = `${Math.round(md.zoom * 100)} %`;
   $$('.pp', dtools).forEach(b => b.classList.toggle('on', b.dataset.paper === md.paper));
-  const tp = $('#tbPages'); tp.innerHTML = ic(md.paged ? 'pages' : 'scroll'); tp.title = md.paged ? 'Páginas A4 (cambiar a hoja continua)' : 'Hoja continua (cambiar a páginas A4)'; tp.setAttribute('aria-label', tp.title);
+  const tp = $('#tbPages'); tp.innerHTML = ic(md.paged ? 'pages' : 'scroll'); tp.title = md.paged ? t('A4 pages (switch to one continuous sheet)') : t('One continuous sheet (switch to A4 pages)'); tp.setAttribute('aria-label', tp.title);
   $('#tbToc').classList.toggle('on', md.out);
   $('#tbFit').classList.toggle('on', md.fit);
   $('#tbSave').classList.toggle('dirty', md.dirty);
@@ -994,7 +1002,7 @@ async function openDoc(n, kind, o = {}) {
     } catch (e) {
       const big = errText(e) === 'too_big';
       if (/os error [23]/.test(errText(e))) dropRecent(n.path);
-      if (tok === openTok) toast(big ? 'El archivo es demasiado grande' : 'No se pudo abrir el archivo', { sub: big ? 'StellarReader abre textos de hasta 64 MB e imágenes de hasta 256 MB.' : `${n.name}: ${kind === 'font' ? fontErr(e) : docxErr(e)}`, sound: 'error' });
+      if (tok === openTok) toast(big ? t('The file is too large') : t("Couldn't open the file"), { sub: big ? t('StellarVisor opens texts up to 64 MB and images up to 256 MB.') : `${n.name}: ${kind === 'font' ? fontErr(e) : docxErr(e)}`, sound: 'error' });
       return;
     }
     if (tok !== openTok) { freeDoc({ url, docx, book, mail, font }); return; }
@@ -1002,26 +1010,26 @@ async function openDoc(n, kind, o = {}) {
   } else if (kind === 'mail') { mail = R.mail.open(R.mail.sample()); }
   else if (kind === 'model') { model = R.model.open(R.model.sample(), n.name); }
   else if (kind === 'db') { db = R.sqlite.open(R.sqlite.sample()); }
-  else if (kind === 'font') { try { font = await R.font.open(await (await fetch('fonts/unbounded-latin.woff2')).arrayBuffer(), 'Unbounded.woff2'); } catch (e) { toast('No se pudo leer la fuente', { sub: errText(e), sound: 'error' }); return; } if (tok !== openTok) return; }
-  else if (kind === 'epub') { try { book = await R.epub.open(await R.epub.sample()); } catch (e) { toast('No se pudo leer el libro', { sub: docxErr(e), sound: 'error' }); return; } if (tok !== openTok) return; }
-  else if (kind === 'zip') { try { zip = await openZip(await sampleZip()); } catch (e) { toast('No se pudo leer el archivo', { sub: errText(e), sound: 'error' }); return; } if (tok !== openTok) return; }
-  else if (kind === 'docx') { try { docx = await R.docx.toHtml(await R.docx.sample(n.name)); } catch (e) { toast('No se pudo leer el documento', { sub: errText(e), sound: 'error' }); return; } if (tok !== openTok) return; }
+  else if (kind === 'font') { try { font = await R.font.open(await (await fetch('fonts/unbounded-latin.woff2')).arrayBuffer(), 'Unbounded.woff2'); } catch (e) { toast(t("Couldn't read the font"), { sub: errText(e), sound: 'error' }); return; } if (tok !== openTok) return; }
+  else if (kind === 'epub') { try { book = await R.epub.open(await R.epub.sample()); } catch (e) { toast(t("Couldn't read the book"), { sub: docxErr(e), sound: 'error' }); return; } if (tok !== openTok) return; }
+  else if (kind === 'zip') { try { zip = await openZip(await sampleZip()); } catch (e) { toast(t("Couldn't read the file"), { sub: errText(e), sound: 'error' }); return; } if (tok !== openTok) return; }
+  else if (kind === 'docx') { try { docx = await R.docx.toHtml(await R.docx.sample(n.name)); } catch (e) { toast(t("Couldn't read the document"), { sub: errText(e), sound: 'error' }); return; } if (tok !== openTok) return; }
   else if (kind === 'pdf') { const buf = samplePdf(n.name); url = URL.createObjectURL(new Blob([buf], { type: 'application/pdf' })); pages = 1; }
   else if (kind !== 'image') src = draft ? draft.src : n.src ?? R.docFor(n.name);
   openMd({ name: n.name, node: n, kind, src, url, enc, pages, docx, zip, book, font, mail, model, db, dirty: !!draft }, o);
-  if (enc && enc.lossy) toast('Este archivo no está en UTF-8', { sub: 'Se muestra lo mejor posible; al guardarlo, StellarReader te preguntará antes de cambiar sus caracteres.', sound: 'warning' });
+  if (enc && enc.lossy) toast(t("This file isn't in UTF-8"), { sub: t("It's shown as well as possible; when you save it, StellarVisor will ask before changing its characters."), sound: 'warning' });
 }
 async function openBrowserFile(file, o = {}) {
   const kind = R.kindFor(file.name), tok = ++openTok;
-  if (!kind) { const m = R.modFor(file.name); if (m) return openDetail(m, { file: { name: file.name } }); toast(`StellarReader todavía no abre archivos .${R.ext(file.name) || '?'}`, { sub: file.name, sound: 'unavailable' }); return; }
+  if (!kind) { const m = R.modFor(file.name); if (m) return openDetail(m, { file: { name: file.name } }); toast(t("StellarVisor doesn't open .{ext} files yet", { ext: R.ext(file.name) || '?' }), { sub: file.name, sound: 'unavailable' }); return; }
   const doc = { name: file.name, node: null, kind, real: true, key: `file:${file.name}` };
-  if (kind === 'db') { try { doc.db = R.sqlite.open(await file.arrayBuffer()); } catch (e) { toast('No se pudo leer la base de datos', { sub: `${file.name}: ${docxErr(e)}`, sound: 'error' }); return; } }
-  else if (kind === 'model') { try { doc.model = R.model.open(await file.arrayBuffer(), file.name); } catch (e) { toast('No se pudo leer el modelo', { sub: `${file.name}: ${docxErr(e)}`, sound: 'error' }); return; } }
-  else if (kind === 'mail') { try { doc.mail = R.mail.open(await file.arrayBuffer()); } catch (e) { toast('No se pudo leer el correo', { sub: `${file.name}: ${errText(e)}`, sound: 'error' }); return; } }
-  else if (kind === 'font') { try { doc.font = await R.font.open(await file.arrayBuffer(), file.name); } catch (e) { toast('No se pudo leer la fuente', { sub: `${file.name}: ${fontErr(e)}`, sound: 'error' }); return; } }
-  else if (kind === 'epub') { try { doc.book = await R.epub.open(await file.arrayBuffer()); } catch (e) { toast('No se pudo leer el libro', { sub: `${file.name}: ${docxErr(e)}`, sound: 'error' }); return; } }
-  else if (kind === 'zip') { try { doc.zip = await openZip(await file.arrayBuffer()); } catch (e) { toast('No se pudo leer el archivo', { sub: `${file.name}: ${docxErr(e)}`, sound: 'error' }); return; } }
-  else if (kind === 'docx') { try { doc.docx = await R.docx.toHtml(await file.arrayBuffer()); } catch (e) { toast('No se pudo leer el documento', { sub: `${file.name}: ${docxErr(e)}`, sound: 'error' }); return; } }
+  if (kind === 'db') { try { doc.db = R.sqlite.open(await file.arrayBuffer()); } catch (e) { toast(t("Couldn't read the database"), { sub: `${file.name}: ${docxErr(e)}`, sound: 'error' }); return; } }
+  else if (kind === 'model') { try { doc.model = R.model.open(await file.arrayBuffer(), file.name); } catch (e) { toast(t("Couldn't read the model"), { sub: `${file.name}: ${docxErr(e)}`, sound: 'error' }); return; } }
+  else if (kind === 'mail') { try { doc.mail = R.mail.open(await file.arrayBuffer()); } catch (e) { toast(t("Couldn't read the email"), { sub: `${file.name}: ${errText(e)}`, sound: 'error' }); return; } }
+  else if (kind === 'font') { try { doc.font = await R.font.open(await file.arrayBuffer(), file.name); } catch (e) { toast(t("Couldn't read the font"), { sub: `${file.name}: ${fontErr(e)}`, sound: 'error' }); return; } }
+  else if (kind === 'epub') { try { doc.book = await R.epub.open(await file.arrayBuffer()); } catch (e) { toast(t("Couldn't read the book"), { sub: `${file.name}: ${docxErr(e)}`, sound: 'error' }); return; } }
+  else if (kind === 'zip') { try { doc.zip = await openZip(await file.arrayBuffer()); } catch (e) { toast(t("Couldn't read the file"), { sub: `${file.name}: ${docxErr(e)}`, sound: 'error' }); return; } }
+  else if (kind === 'docx') { try { doc.docx = await R.docx.toHtml(await file.arrayBuffer()); } catch (e) { toast(t("Couldn't read the document"), { sub: `${file.name}: ${docxErr(e)}`, sound: 'error' }); return; } }
   else if (BIN(kind)) { doc.url = URL.createObjectURL(file); if (kind === 'pdf') doc.pages = pdfPages(await file.arrayBuffer()); } else doc.src = await file.text();
   if (tok !== openTok) { freeDoc(doc); return; }
   openMd(doc, o);
@@ -1032,7 +1040,7 @@ function openMd(doc, o = {}) {
   if (md.doc && md.dirty && docKey(md.doc) !== docKey(doc)) {
     if (md.mode === 'edit') { if (md.doc.kind === 'docx') syncDocx(); else md.doc.src = mdSrc.value; }
     const left = md.doc; drafts.set(docKey(left), { doc: left, src: left.src });
-    if (!left.node || !left.node.real) toast(`«${left.name}» tiene cambios sin guardar`, { sub: 'Lo encuentras en la búsqueda (Ctrl K), en Sin guardar.', sound: false, action: 'Volver', onAction: () => reopenDraft(docKey(left)) });
+    if (!left.node || !left.node.real) toast(t('“{name}” has unsaved changes', { name: left.name }), { sub: t("You'll find it in search (Ctrl K), under Unsaved."), sound: false, action: t('Go back'), onAction: () => reopenDraft(docKey(left)) });
   }
   if (md.doc && md.doc.url && md.doc !== doc) URL.revokeObjectURL(md.doc.url);
   if (md.doc && md.doc !== doc && !md.dirty && !inUse(md.doc) && !(doc.inMail && doc.inMail.doc === md.doc) && !(doc.inZip && doc.inZip.doc === md.doc)) freeDoc(md.doc);
@@ -1054,14 +1062,14 @@ enter.md = () => { placeInd($('#modeSeg'), true); fitZoom(); spy(); paintRecents
 /* #what-it-is, GitHub's #-what-it-is or the heading's own id: the id of the heading it means */
 function tocTarget(h) { const want = safeDecode(h).replace(/^-+/, ''); if (!want) return null; const t = md.toc.find(x => x.id === h || x.id.replace(/^h-/, '').replace(/^-+/, '') === want || x.id === `h-${R.md.slug(want)}`); return t ? t.id : null; }
 function reopenDraft(key) { const d = drafts.get(key); if (d) openMd(Object.assign({}, d.doc, { src: d.src, dirty: true }), { focus }); }
-const docWhere = d => d.inMail ? `Adjunto de «${d.inMail.doc.mail.subject}»` : d.inZip ? `Dentro de ${d.inZip.doc.name}${d.inZip.path.includes('/') ? ` › ${d.inZip.path.split('/').slice(0, -1).join(' › ')}` : ''}` : d.node ? where(d.node) : d.real ? 'Abierto desde tu equipo' : 'Nuevo documento, sin guardar';
+const docWhere = d => d.inMail ? t('Attachment of “{subject}”', { subject: d.inMail.doc.mail.subject }) : d.inZip ? t('Inside {name}', { name: `${d.inZip.doc.name}${d.inZip.path.includes('/') ? ` › ${d.inZip.path.split('/').slice(0, -1).join(' › ')}` : ''}` }) : d.node ? where(d.node) : d.real ? t('Opened from your PC') : t('New document, not saved');
 function paintDocBar() {
   const d = md.doc;
   $('#mdIc').innerHTML = fic(R.fileIcon(d.name));
   $('#mdName').textContent = d.name;
   $('#mdPath').textContent = docWhere(d);
-  document.title = `${d.name} · StellarReader`;
-  if (NATIVE) N.win.title(`${d.name} · StellarReader`);
+  document.title = `${d.name} · StellarVisor`;
+  if (NATIVE) N.win.title(`${d.name} · StellarVisor`);
 }
 
 /* ---------- drawing a document, by kind ---------- */
@@ -1073,7 +1081,7 @@ function renderDoc(animate) {
   if (k === 'md') {
     const r = R.md.render(d.src); md.toc = r.toc; md.words = r.words;
     layoutPages(r.html); fixImages();
-    md.stats = [[(r.words || 0).toLocaleString('es'), 'palabras'], [`${Math.max(1, Math.round(r.words / 200))} min`, 'de lectura'], [r.toc.length, 'secciones']];
+    md.stats = [[R.num(r.words || 0), t('words')], [`${Math.max(1, Math.round(r.words / 200))} min`, t('to read')], [r.toc.length, t('sections')]];
   } else if (k === 'code') renderCode(d.src, R.md.langOf(d.name));
   else if (k === 'json') renderJson(d.src);
   else if (k === 'table') renderTable(d.src);
@@ -1140,12 +1148,12 @@ function layoutPages(html, paged = md.paged) {
   pages.forEach((ks, i) => {
     const pg = document.createElement('div'); pg.className = 'pg md-body';
     const pin = document.createElement('div'); pin.className = 'pg-in'; ks.forEach(k => pin.appendChild(k));
-    pg.appendChild(pin); pg.insertAdjacentHTML('beforeend', `<span class="pn">${i + 1} de ${pages.length}</span>`);
+    pg.appendChild(pin); pg.insertAdjacentHTML('beforeend', `<span class="pn">${t('{n} of {total}', { n: i + 1, total: pages.length })}</span>`);
     mdBody.appendChild(pg);
   });
 }
 /* images in a document: a file next to it is read from the disk; the internet is not reached (no request leaves
-   StellarReader by itself), its images show their description instead */
+   StellarVisor by itself), its images show their description instead */
 let imgUrls = [];
 function fixImages() {
   imgUrls.forEach(u => URL.revokeObjectURL(u)); imgUrls = [];
@@ -1153,7 +1161,7 @@ function fixImages() {
   $$('img[data-src]', mdBody).forEach(img => {
     const src = img.dataset.src;
     const off = (label, title) => { const c = document.createElement('span'); c.className = 'img-off'; c.title = title; c.innerHTML = `${ic('img')}<span>${esc(label)}</span>`; img.replaceWith(c); };
-    if (/^https?:/i.test(src)) return off(img.alt || 'Imagen de internet', `No se carga: ${src}`);
+    if (/^https?:/i.test(src)) return off(img.alt || t('Image from the internet'), t('Not loaded: {src}', { src }));
     if (!NATIVE || !n || !n.real || !n.parent) return off(img.alt || src, src);
     const sep = n.path.includes('\\') ? '\\' : '/', out = [];
     const parts = (n.parent.path.replace(/[\\/]$/, '') + sep + safeDecode(src.split(/[?#]/)[0]).replace(/[\\/]/g, sep)).split(sep);
@@ -1169,9 +1177,9 @@ function renderCode(src, lang, note = '') {
   const lines = lang && text.length < 3e6 ? R.md.highlightLines(text, lang) : text.split('\n').map(esc);
   const nums = Array.from({ length: lines.length }, (_, i) => i + 1).join('\n');
   mdBody.className = 'pages';
-  mdBody.innerHTML = `<div class="pg md-body wide code-pg">${note}<div class="cv"><pre class="ln" aria-hidden="true">${nums}</pre><pre class="cc"><code>${lines.join('\n')}</code></pre></div>${cut ? `<p class="cv-cut">Se muestran las primeras ${CODE_MAX.toLocaleString('es')} de ${all.length.toLocaleString('es')} líneas.</p>` : ''}</div>`;
-  const lname = R.md.langName(lang) || 'Texto', size = R.bytes(new Blob([src]).size);
-  md.stats = [[all.length.toLocaleString('es'), all.length === 1 ? 'línea' : 'líneas'], [lname, 'lenguaje', lname], [size, 'tamaño', size]];
+  mdBody.innerHTML = `<div class="pg md-body wide code-pg">${note}<div class="cv"><pre class="ln" aria-hidden="true">${nums}</pre><pre class="cc"><code>${lines.join('\n')}</code></pre></div>${cut ? `<p class="cv-cut">${t('Showing the first {n} of {total} lines.', { n: R.num(CODE_MAX), total: R.num(all.length) })}</p>` : ''}</div>`;
+  const lname = R.md.langName(lang) || t('Text'), size = R.bytes(new Blob([src]).size);
+  md.stats = [[R.num(all.length), all.length === 1 ? t('line') : t('lines')], [lname, t('language'), lname], [size, t('size'), size]];
 }
 /* JSON: a tree that folds (two levels open), each type in its colour; not valid, the text with where it fails */
 const JSON_MAX = 400;
@@ -1195,8 +1203,8 @@ function renderJson(src) {
   try { v = JSON.parse(stripJsonComments(src.replace(/^\uFEFF/, ''))); }
   catch (e) {
     const m = /position (\d+)/.exec(e.message), pos = m ? +m[1] : -1, line = pos >= 0 ? src.slice(0, pos).split('\n').length : 0;
-    renderCode(src, 'json', `<div class="jv-err">${ic('x')}<span><b>Este JSON no es válido</b><small>${esc(e.message)}${line ? ` · línea ${line}` : ''}</small></span></div>`);
-    md.stats[1] = ['No válido', 'JSON', 'JSON no válido'];
+    renderCode(src, 'json', `<div class="jv-err">${ic('x')}<span><b>${t('This JSON is not valid')}</b><small>${esc(e.message)}${line ? ` · ${t('line {n}', { n: line })}` : ''}</small></span></div>`);
+    md.stats[1] = [t('Not valid'), 'JSON', t('Invalid JSON')];
     return;
   }
   let count = 0;
@@ -1208,14 +1216,14 @@ function renderJson(src) {
     if (x === null || typeof x !== 'object') return `<div class="jt-l"${id ? ` id="${id}"` : ''}>${k}${val(x)}</div>`;
     const arr = Array.isArray(x), keys = arr ? x.map((_, i) => i) : Object.keys(x);
     const kids = keys.slice(0, JSON_MAX).map((kk, i) => node(x[kk], arr ? null : kk, depth + 1, depth === 0 ? `jk-${i}` : null)).join('')
-      + (keys.length > JSON_MAX ? `<div class="jt-more">y ${(keys.length - JSON_MAX).toLocaleString('es')} más</div>` : '');
+      + (keys.length > JSON_MAX ? `<div class="jt-more">${t('and {n} more', { n: R.num(keys.length - JSON_MAX) })}</div>` : '');
     return `<details class="jt"${depth < 2 ? ' open' : ''}${id ? ` id="${id}"` : ''}><summary>${k}<span class="jt-b">${arr ? `[${keys.length}]` : `{${keys.length}}`}</span></summary><div class="jt-c">${kids}</div></details>`;
   };
   mdBody.className = 'pages';
   mdBody.innerHTML = `<div class="pg md-body wide json-pg"><div class="jt-root">${node(v, null, 0)}</div></div>`;
   if (v && typeof v === 'object') md.toc = (Array.isArray(v) ? v.slice(0, JSON_MAX).map((_, i) => `[${i}]`) : Object.keys(v).slice(0, JSON_MAX)).map((t, i) => ({ lv: 1, text: String(t), id: `jk-${i}` }));
   const top = v && typeof v === 'object' ? (Array.isArray(v) ? v.length : Object.keys(v).length) : 1;
-  md.stats = [[top.toLocaleString('es'), Array.isArray(v) ? 'elementos' : 'claves'], [count.toLocaleString('es'), 'valores'], ['Válido', 'JSON', 'JSON válido']];
+  md.stats = [[R.num(top), Array.isArray(v) ? t('items') : t('keys')], [R.num(count), t('values')], [t('Valid'), 'JSON', t('Valid JSON')]];
 }
 /* tables: CSV or TSV (comma, semicolon or tab, found from the first line), the header fixed, sorted by any column */
 const TABLE_MAX = 5000;
@@ -1235,26 +1243,26 @@ function parseCsv(src, name = '') {
   return { sep, head: rows.shift() || [], rows };
 }
 function renderTable(src) {
-  const t = md.table = md.table && md.table.src === src ? md.table : Object.assign(parseCsv(src, md.doc.name), { src, col: -1, dir: 1 });
+  const tb = md.table = md.table && md.table.src === src ? md.table : Object.assign(parseCsv(src, md.doc.name), { src, col: -1, dir: 1 });
   mdBody.className = 'pages';
-  mdBody.innerHTML = `<div class="pg md-body wide table-pg"><table class="tv"><thead><tr><th class="rn">#</th>${t.head.map((h, i) => `<th data-col="${i}" class="${t.col === i ? (t.dir > 0 ? 'asc' : 'desc') : ''}"><span>${esc(h)}</span>${ic('up', 'so')}</th>`).join('')}</tr></thead><tbody></tbody></table></div>`;
+  mdBody.innerHTML = `<div class="pg md-body wide table-pg"><table class="tv"><thead><tr><th class="rn">#</th>${tb.head.map((h, i) => `<th data-col="${i}" class="${tb.col === i ? (tb.dir > 0 ? 'asc' : 'desc') : ''}"><span>${esc(h)}</span>${ic('up', 'so')}</th>`).join('')}</tr></thead><tbody></tbody></table></div>`;
   paintRows();
-  const sepName = { ',': 'coma', ';': 'punto y coma', '\t': 'tabulador' }[t.sep];
-  md.stats = [[t.rows.length.toLocaleString('es'), 'filas'], [t.head.length, 'columnas'], [sepName, 'separador', `separado por ${sepName}`]];
+  const sepName = { ',': t('comma'), ';': t('semicolon'), '\t': t('tab') }[tb.sep];
+  md.stats = [[R.num(tb.rows.length), t('rows')], [tb.head.length, t('columns')], [sepName, t('separator'), t('separated by {name}', { name: sepName })]];
 }
 const numOf = s => +String(s).replace(/\s/g, '').replace(',', '.');
 function paintRows() {
-  const t = md.table; let rows = t.rows;
-  if (t.col >= 0) {
-    const c = t.col, num = rows.every(r => r[c] === undefined || r[c] === '' || !isNaN(numOf(r[c])));
+  const tb = md.table; let rows = tb.rows;
+  if (tb.col >= 0) {
+    const c = tb.col, num = rows.every(r => r[c] === undefined || r[c] === '' || !isNaN(numOf(r[c])));
     rows = [...rows].sort((a, b) => {
       const x = a[c] ?? '', y = b[c] ?? '';
-      return t.dir * (num ? (numOf(x) || 0) - (numOf(y) || 0) : String(x).localeCompare(String(y), 'es', { numeric: true, sensitivity: 'base' }));
+      return tb.dir * (num ? (numOf(x) || 0) - (numOf(y) || 0) : String(x).localeCompare(String(y), R.i18n.locale, { numeric: true, sensitivity: 'base' }));
     });
   }
   const shown = rows.slice(0, TABLE_MAX);
-  $('tbody', mdBody).innerHTML = shown.map((r, i) => `<tr><td class="rn">${i + 1}</td>${t.head.map((_, j) => `<td>${esc(r[j] ?? '')}</td>`).join('')}</tr>`).join('')
-    + (rows.length > TABLE_MAX ? `<tr class="tv-cut"><td colspan="${t.head.length + 1}">Se muestran ${TABLE_MAX.toLocaleString('es')} de ${rows.length.toLocaleString('es')} filas.</td></tr>` : '');
+  $('tbody', mdBody).innerHTML = shown.map((r, i) => `<tr><td class="rn">${i + 1}</td>${tb.head.map((_, j) => `<td>${esc(r[j] ?? '')}</td>`).join('')}</tr>`).join('')
+    + (rows.length > TABLE_MAX ? `<tr class="tv-cut"><td colspan="${tb.head.length + 1}">${t('Showing {n} of {total} rows.', { n: R.num(TABLE_MAX), total: R.num(rows.length) })}</td></tr>` : '');
   refind();
 }
 mdBody.addEventListener('click', e => {
@@ -1270,10 +1278,10 @@ function renderImage() {
   mdBody.className = 'pages';
   mdBody.innerHTML = `<div class="imgv${md.fit ? ' fit' : ''}">${d.url ? `<img src="${d.url}" alt="${esc(d.name)}" draggable="false">` : `<span class="thumb big" style="--g:${sampleArt(d.node || d)}"></span>`}</div>`;
   const fmt = R.ext(d.name).toUpperCase(), size = (d.node && d.node.size) || d.size || '';
-  md.stats = [['…', 'píxeles'], [fmt, 'formato', fmt], [size || '—', 'tamaño', size || null]].filter(s => s[2] !== null);
+  md.stats = [['…', t('pixels')], [fmt, t('format'), fmt], [size || '—', t('size'), size || null]].filter(s => s[2] !== null);
   const img = $('.imgv img', mdBody);
-  if (img) img.addEventListener('load', () => { md.stats[0] = [`${img.naturalWidth} × ${img.naturalHeight}`, 'píxeles']; paintStats(); paintInfo(); }, { once: true });
-  else md.stats[0] = ['1920 × 1280', 'píxeles'];
+  if (img) img.addEventListener('load', () => { md.stats[0] = [`${img.naturalWidth} × ${img.naturalHeight}`, t('pixels')]; paintStats(); paintInfo(); }, { once: true });
+  else md.stats[0] = ['1920 × 1280', t('pixels')];
 }
 /* ---------- archives (.zip): a folder you walk through without extracting; what is inside opens with the other
    modules, one file can be saved, or everything extracted into a new folder ---------- */
@@ -1285,12 +1293,12 @@ async function openZip(buf) {
 }
 /* the preview's sample archive, made on the spot */
 const sampleSvg = (a, b, t) => `<svg xmlns="http://www.w3.org/2000/svg" width="960" height="640" viewBox="0 0 960 640"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="${a}"/><stop offset="1" stop-color="${b}"/></linearGradient></defs><rect width="960" height="640" fill="url(#g)"/><circle cx="720" cy="180" r="70" fill="#fff" opacity=".8"/><text x="60" y="580" font-family="sans-serif" font-size="44" fill="#fff">${t}</text></svg>`;
-const sampleZip = () => R.zip.make([
-  ['Léeme.txt', 'Fotos y notas del viaje.\nEste archivo comprimido es una muestra de la vista previa de StellarReader.\n'],
-  ['fotos/playa.svg', sampleSvg('#3BA7E0', '#F4C27A', 'Playa')], ['fotos/montaña.svg', sampleSvg('#2E5E4E', '#9ED6FF', 'Montaña')], ['fotos/ciudad.svg', sampleSvg('#3B2E5A', '#FF7A66', 'Ciudad')],
-  ['notas/itinerario.md', '# Itinerario\n\n1. **Lunes**: llegada y paseo por el puerto.\n2. **Martes**: ruta a la montaña.\n3. **Miércoles**: museo y vuelta.\n\n- [x] Reservar el hotel\n- [ ] Comprar los billetes de tren\n'],
-  ['notas/gastos.csv', 'Día,Concepto,Importe\nLunes,Hotel,180\nLunes,Cena,42\nMartes,Tren,36\nMiércoles,Museo,24\n'],
-]);
+const sampleZip = () => { const ph = t('photos'), no = t('notes'); return R.zip.make([
+  [t('Read me.txt'), t('Trip photos and notes.\nThis archive is a sample from the StellarVisor preview.\n')],
+  [`${ph}/${t('beach')}.svg`, sampleSvg('#3BA7E0', '#F4C27A', t('Beach'))], [`${ph}/${t('mountain')}.svg`, sampleSvg('#2E5E4E', '#9ED6FF', t('Mountain'))], [`${ph}/${t('city')}.svg`, sampleSvg('#3B2E5A', '#FF7A66', t('City'))],
+  [`${no}/${t('itinerary')}.md`, t('# Itinerary\n\n1. **Monday**: arrival and a walk around the harbor.\n2. **Tuesday**: a trip to the mountains.\n3. **Wednesday**: museum and the way back.\n\n- [x] Book the hotel\n- [ ] Buy the train tickets\n')],
+  [`${no}/${t('expenses')}.csv`, t('Day,Item,Amount\nMonday,Hotel,180\nMonday,Dinner,42\nTuesday,Train,36\nWednesday,Museum,24\n')],
+]); };
 const zipDirs = (zv, cwd) => {
   const dirs = new Map(), files = [];
   for (const f of zv.files) {
@@ -1299,25 +1307,26 @@ const zipDirs = (zv, cwd) => {
     if (i < 0) files.push(f);
     else { const d = rest.slice(0, i), cur = dirs.get(d) || { name: d, count: 0, full: 0 }; cur.count++; cur.full += f.full; dirs.set(d, cur); }
   }
-  return { dirs: [...dirs.values()].sort((a, b) => a.name.localeCompare(b.name, 'es', { numeric: true })), files: files.sort((a, b) => a.name.localeCompare(b.name, 'es', { numeric: true })) };
+  return { dirs: [...dirs.values()].sort((a, b) => a.name.localeCompare(b.name, R.i18n.locale, { numeric: true })), files: files.sort((a, b) => a.name.localeCompare(b.name, R.i18n.locale, { numeric: true })) };
 };
 function renderZip() {
   const d = md.doc, zv = d.zip, { dirs, files } = zipDirs(zv, zv.cwd);
   const base = f => f.name.slice(zv.cwd.length);
   const crumbs = [['', d.name], ...zv.cwd.split('/').filter(Boolean).map((p, i, a) => [a.slice(0, i + 1).join('/') + '/', p])];
-  const date = t => t ? new Date(t).toLocaleDateString('es', { day: 'numeric', month: 'short', year: 'numeric' }) : '';
+  const date = w => w ? new Date(w).toLocaleDateString(R.i18n.locale, { day: 'numeric', month: 'short', year: 'numeric' }) : '';
+  const nFiles = n => n === 1 ? t('{n} file', { n: 1 }) : t('{n} files', { n: R.num(n) });
   mdBody.className = 'pages';
   mdBody.innerHTML = `<div class="pg md-body wide zip-pg">
     <div class="zp-head"><nav class="zp-crumbs">${crumbs.map(([p, t], i) => `${i ? `<span class="sep">${ic('chev')}</span>` : ''}<button class="zp-cr${i === crumbs.length - 1 ? ' on' : ''}" data-zd="${esc(p)}">${i ? fic(R.fileIcon(t, true)) : fic(R.fileIcon(d.name))}<span>${esc(t)}</span></button>`).join('')}</nav>
-      <span class="zp-sum">${zv.files.length.toLocaleString('es')} archivos · ${R.bytes(zv.total)}</span></div>
+      <span class="zp-sum">${nFiles(zv.files.length)} · ${R.bytes(zv.total)}</span></div>
     <div class="zp-list" role="list">
-      ${zv.cwd ? `<button class="zp-row up" data-zd="${esc(zv.cwd.split('/').slice(0, -2).join('/') + (zv.cwd.split('/').length > 2 ? '/' : ''))}">${ic('up')}<b>Subir</b><span></span><span></span><span></span></button>` : ''}
-      ${dirs.map(x => `<button class="zp-row" data-zd="${esc(zv.cwd + x.name + '/')}" role="listitem">${fic(R.fileIcon(x.name, true))}<b>${esc(x.name)}</b><span>${x.count} ${x.count === 1 ? 'archivo' : 'archivos'}</span><span>${R.bytes(x.full)}</span><span></span></button>`).join('')}
-      ${files.map(f => { const k = R.kindFor(base(f)); return `<div class="zp-row file${k ? '' : ' none'}${f.locked ? ' locked' : ''}" role="listitem" tabindex="0" data-zp="${esc(f.name)}" title="${esc(f.name)}${k ? '' : ' · StellarReader todavía no abre este tipo; puedes guardarlo'}">${fic(R.fileIcon(base(f)))}<b>${esc(base(f))}</b><span>${f.locked ? 'Con contraseña' : date(f.when)}</span><span>${R.bytes(f.full)}</span><span class="zp-act">${NATIVE && !f.locked ? `<button class="tb" data-zsave="${esc(f.name)}" title="Guardar este archivo…" aria-label="Guardar este archivo">${ic('down')}</button>` : ''}</span></div>`; }).join('')}
-      ${!dirs.length && !files.length ? '<div class="es es-sm"><b>Carpeta vacía</b></div>' : ''}
+      ${zv.cwd ? `<button class="zp-row up" data-zd="${esc(zv.cwd.split('/').slice(0, -2).join('/') + (zv.cwd.split('/').length > 2 ? '/' : ''))}">${ic('up')}<b>${t('Up one level')}</b><span></span><span></span><span></span></button>` : ''}
+      ${dirs.map(x => `<button class="zp-row" data-zd="${esc(zv.cwd + x.name + '/')}" role="listitem">${fic(R.fileIcon(x.name, true))}<b>${esc(x.name)}</b><span>${nFiles(x.count)}</span><span>${R.bytes(x.full)}</span><span></span></button>`).join('')}
+      ${files.map(f => { const k = R.kindFor(base(f)); return `<div class="zp-row file${k ? '' : ' none'}${f.locked ? ' locked' : ''}" role="listitem" tabindex="0" data-zp="${esc(f.name)}" title="${esc(f.name)}${k ? '' : ` · ${t("StellarVisor doesn't open this type yet; you can save it")}`}">${fic(R.fileIcon(base(f)))}<b>${esc(base(f))}</b><span>${f.locked ? t('Password protected') : date(f.when)}</span><span>${R.bytes(f.full)}</span><span class="zp-act">${NATIVE && !f.locked ? `<button class="tb" data-zsave="${esc(f.name)}" title="${t('Save this file…')}" aria-label="${t('Save this file')}">${ic('down')}</button>` : ''}</span></div>`; }).join('')}
+      ${!dirs.length && !files.length ? `<div class="es es-sm"><b>${t('Empty folder')}</b></div>` : ''}
     </div></div>`;
   const saved = zv.total ? Math.max(0, Math.round((1 - zv.packed / zv.total) * 100)) : 0;
-  md.stats = [[zv.files.length.toLocaleString('es'), zv.files.length === 1 ? 'archivo' : 'archivos'], [R.bytes(zv.total), 'sin comprimir'], [`${saved} %`, 'ahorrado']];
+  md.stats = [[R.num(zv.files.length), zv.files.length === 1 ? t('file') : t('files')], [R.bytes(zv.total), t('uncompressed')], [`${saved} %`, t('space saved')]];
 }
 /* a name inside an archive made safe for the disk: no climbing out ('..'), no drive or root, no characters Windows
    refuses, no trailing dots or spaces, and no device names (CON, NUL, COM1...) */
@@ -1337,7 +1346,7 @@ async function fillFromBytes(doc, data) {
     else if (BIN(kind)) { doc.url = URL.createObjectURL(new Blob([data], { type: mimeOf(base) })); if (kind === 'pdf') doc.pages = pdfPages(data); }
     else doc.src = new TextDecoder().decode(data).replace(/^﻿/, '').replace(/\r\n?/g, '\n');
     return true;
-  } catch (e) { toast('No se pudo leer', { sub: `${base}: ${kind === 'font' ? fontErr(e) : docxErr(e)}`, sound: 'error' }); return false; }
+  } catch (e) { toast(t("Couldn't read it"), { sub: `${base}: ${kind === 'font' ? fontErr(e) : docxErr(e)}`, sound: 'error' }); return false; }
 }
 const freeDoc = d => { if (d.url) URL.revokeObjectURL(d.url); [d.docx, d.book, d.mail].forEach(x => x && x.urls.forEach(u => URL.revokeObjectURL(u))); if (d.font && d.font.face) document.fonts.delete(d.font.face); };
 /* a document something can still come back to: a draft, or a draft opened from it (its Back button returns to it) */
@@ -1348,10 +1357,10 @@ async function openInZip(name, zd = md.doc) {
   const tok = ++openTok;
   const zv = zd.zip, f = zv.files.find(x => x.name === name); if (!f) return;
   const base = name.split('/').pop(), kind = R.kindFor(base);
-  if (f.locked) { toast('Este archivo tiene contraseña', { sub: 'StellarReader todavía no abre archivos comprimidos protegidos.', sound: 'unavailable' }); return; }
-  if (!kind) { const m = R.modFor(base); toast(m ? `Pronto: ${m.later || m.name}` : `StellarReader todavía no abre archivos .${R.ext(base) || '?'}`, { sub: NATIVE ? 'Puedes guardarlo con el botón de su fila.' : base, sound: 'unavailable' }); return; }
+  if (f.locked) { toast(t('This file has a password'), { sub: t("StellarVisor doesn't open protected archives yet."), sound: 'unavailable' }); return; }
+  if (!kind) { const m = R.modFor(base); toast(m ? t('Coming soon: {name}', { name: m.later || m.name }) : t("StellarVisor doesn't open .{ext} files yet", { ext: R.ext(base) || '?' }), { sub: NATIVE ? t('You can save it with the button on its row.') : base, sound: 'unavailable' }); return; }
   let data;
-  try { data = await zv.z.read(f.raw); } catch (e) { if (tok === openTok) toast('No se pudo leer', { sub: `${base}: ${docxErr(e)}`, sound: 'error' }); return; }
+  try { data = await zv.z.read(f.raw); } catch (e) { if (tok === openTok) toast(t("Couldn't read it"), { sub: `${base}: ${docxErr(e)}`, sound: 'error' }); return; }
   if (tok !== openTok) return;
   const doc = { name: base, node: null, kind, key, inZip: { doc: zd, path: name }, size: R.bytes(f.full) };
   if (!await fillFromBytes(doc, data)) return;
@@ -1360,19 +1369,19 @@ async function openInZip(name, zd = md.doc) {
 }
 async function saveFromZip(name) {
   const zv = md.doc.zip, f = zv.files.find(x => x.name === name); if (!f || !NATIVE) return;
-  let path; try { path = await N.saveDialog(name.split('/').pop(), [{ name: 'Archivo', extensions: [R.ext(name) || '*'] }]); } catch (e) { toast('No se pudo abrir el diálogo', { sub: errText(e), sound: 'error' }); return; }
+  let path; try { path = await N.saveDialog(name.split('/').pop(), [{ name: t('File'), extensions: [R.ext(name) || '*'] }]); } catch (e) { toast(t("Couldn't open the dialog"), { sub: errText(e), sound: 'error' }); return; }
   if (!path) return;
   try {
     const data = await zv.z.read(f.raw);
     /* the save dialog has already asked before replacing a file */
     await N.writeBytes(path, data, true);
-    toast('Guardado', { sub: path, sound: 'success' });
-  } catch (e) { toast('No se pudo guardar', { sub: errText(e), sound: 'error' }); }
+    toast(t('Saved'), { sub: path, sound: 'success' });
+  } catch (e) { toast(t("Couldn't save"), { sub: errText(e), sound: 'error' }); }
 }
 async function extractAll() {
   const d = md.doc, zv = d && d.zip; if (!zv) return;
-  if (!NATIVE) { toast('En la app se extrae en una carpeta nueva', { sub: 'La vista previa no escribe en tu disco.', sound: false }); return; }
-  let dest; try { dest = await N.pickFolder(`Extraer ${d.name} en…`); } catch (e) { toast('No se pudo abrir el diálogo', { sub: errText(e), sound: 'error' }); return; }
+  if (!NATIVE) { toast(t('In the app, it extracts into a new folder'), { sub: t("The preview doesn't write to your disk."), sound: false }); return; }
+  let dest; try { dest = await N.pickFolder(t('Extract {name} to…', { name: d.name })); } catch (e) { toast(t("Couldn't open the dialog"), { sub: errText(e), sound: 'error' }); return; }
   if (!dest) return;
   const sep = dest.includes('\\') ? '\\' : '/', stem = d.name.replace(/\.zip$/i, '');
   /* always a new folder named after the archive: nothing already on the disk is touched */
@@ -1380,14 +1389,14 @@ async function extractAll() {
   while (await N.stat(root).then(() => true, () => false)) root = `${dest.replace(/[\\/]$/, '')}${sep}${stem} (${n++})`;
   const list = zv.files.filter(f => !f.locked);
   let done = 0, fail = 0;
-  const t = toast(`Extrayendo ${d.name}…`, { sub: `0 de ${list.length}`, sound: false, sticky: true });
+  const prog = toast(t('Extracting {name}…', { name: d.name }), { sub: t('{n} of {total}', { n: 0, total: list.length }), sound: false, sticky: true });
   for (const f of list) {
     const rel = f.name;
     try { await N.writeBytes(root + sep + rel.split('/').join(sep), await zv.z.read(f.raw)); done++; } catch { fail++; }
-    if (t && t.sub && (done + fail) % 10 === 0) t.sub(`${done + fail} de ${list.length}`);
+    if (prog && prog.sub && (done + fail) % 10 === 0) prog.sub(t('{n} of {total}', { n: done + fail, total: list.length }));
   }
-  if (t && t.close) t.close();
-  toast(fail ? `Extraídos ${done} de ${list.length}` : 'Extraído', { sub: fail ? `${fail} no se pudieron extraer · ${root}` : root, sound: fail ? 'warning' : 'success', action: 'Abrir la carpeta', onAction: () => { setFocus(false, { instant: true }); go('home'); openPath(root); } });
+  if (prog && prog.close) prog.close();
+  toast(fail ? t('Extracted {n} of {total}', { n: done, total: list.length }) : t('Extracted'), { sub: fail ? t("{n} couldn't be extracted · {path}", { n: fail, path: root }) : root, sound: fail ? 'warning' : 'success', action: t('Open the folder'), onAction: () => { setFocus(false, { instant: true }); go('home'); openPath(root); } });
 }
 mdBody.addEventListener('click', e => {
   if (!md.doc || md.doc.kind !== 'zip') return;
@@ -1397,7 +1406,7 @@ mdBody.addEventListener('click', e => {
 });
 /* logs: each line in its level's colour (lines without a level, like a stack trace, go with the one before), and
    filters by level and by text; the first 20 000 lines that pass are shown */
-const LOG_LV = [['e', 'Errores', /\b(FATAL|CRIT(ICAL)?|ERROR|ERR|SEVERE|PANIC|EXCEPTION)\b|^\s*\[?E\]|Traceback|Exception\b/i], ['w', 'Avisos', /\b(WARN(ING)?|WRN)\b|^\s*\[?W\]/i], ['i', 'Información', /\b(INFO|INF|NOTICE)\b|^\s*\[?I\]/i], ['d', 'Depuración', /\b(DEBUG|DBG|TRACE|VERBOSE)\b|^\s*\[?D\]/i]];
+const LOG_LV = [['e', t('Errors'), /\b(FATAL|CRIT(ICAL)?|ERROR|ERR|SEVERE|PANIC|EXCEPTION)\b|^\s*\[?E\]|Traceback|Exception\b/i], ['w', t('Warnings'), /\b(WARN(ING)?|WRN)\b|^\s*\[?W\]/i], ['i', t('Information'), /\b(INFO|INF|NOTICE)\b|^\s*\[?I\]/i], ['d', t('Debug'), /\b(DEBUG|DBG|TRACE|VERBOSE)\b|^\s*\[?D\]/i]];
 const LOG_MAX = 20000;
 function logParse(src) {
   const lines = src.split('\n'); if (lines.length && lines[lines.length - 1] === '') lines.pop();
@@ -1415,13 +1424,13 @@ function renderLog() {
   const d = md.doc, L = d.log && d.log.src === d.src ? d.log : (d.log = Object.assign(logParse(d.src), { src: d.src, on: [1, 1, 1, 1, 1], q: '' }));
   mdBody.className = 'pages';
   mdBody.innerHTML = `<div class="pg md-body wide log-pg">
-    <div class="lg-bar">${LOG_LV.map(([k, t], j) => L.counts[j] ? `<button class="lg-f lv-${k}${L.on[j] ? ' on' : ''}" data-lv="${j}"><i></i>${t}<em>${L.counts[j].toLocaleString('es')}</em></button>` : '').join('')}${L.counts[4] ? `<button class="lg-f lv-n${L.on[4] ? ' on' : ''}" data-lv="4"><i></i>Sin nivel<em>${L.counts[4].toLocaleString('es')}</em></button>` : ''}
-      <label class="lg-q">${ic('search')}<input type="search" placeholder="Filtrar líneas" value="${esc(L.q)}" spellcheck="false"></label><button class="tb" data-lgend title="Ir al final" aria-label="Ir al final">${ic('down')}</button></div>
+    <div class="lg-bar">${LOG_LV.map(([k, label], j) => L.counts[j] ? `<button class="lg-f lv-${k}${L.on[j] ? ' on' : ''}" data-lv="${j}"><i></i>${label}<em>${R.num(L.counts[j])}</em></button>` : '').join('')}${L.counts[4] ? `<button class="lg-f lv-n${L.on[4] ? ' on' : ''}" data-lv="4"><i></i>${t('No level')}<em>${R.num(L.counts[4])}</em></button>` : ''}
+      <label class="lg-q">${ic('search')}<input type="search" placeholder="${t('Filter lines')}" value="${esc(L.q)}" spellcheck="false"></label><button class="tb" data-lgend title="${t('Go to the end')}" aria-label="${t('Go to the end')}">${ic('down')}</button></div>
     <div class="lgv"></div></div>`;
   paintLog();
-  const q = $('.lg-q input', mdBody); let t = 0;
-  q.addEventListener('input', () => { clearTimeout(t); t = setTimeout(() => { L.q = q.value; paintLog(); }, 140); });
-  md.stats = [[L.lines.length.toLocaleString('es'), 'líneas'], [L.counts[0].toLocaleString('es'), L.counts[0] === 1 ? 'error' : 'errores'], [L.counts[1].toLocaleString('es'), L.counts[1] === 1 ? 'aviso' : 'avisos']];
+  const q = $('.lg-q input', mdBody); let qt = 0;
+  q.addEventListener('input', () => { clearTimeout(qt); qt = setTimeout(() => { L.q = q.value; paintLog(); }, 140); });
+  md.stats = [[R.num(L.lines.length), t('lines')], [R.num(L.counts[0]), L.counts[0] === 1 ? t('error') : t('errors')], [R.num(L.counts[1]), L.counts[1] === 1 ? t('warning') : t('warnings')]];
 }
 function paintLog() {
   const L = md.doc.log, q = L.q.trim().toLowerCase(), box = $('.lgv', mdBody); if (!box) return;
@@ -1435,9 +1444,9 @@ function paintLog() {
     if (parts.length < LOG_MAX) { const t = L.lines[i]; parts.push(`<div class="lg-l lv-${['e', 'w', 'i', 'd', 'n'][L.lv[i]]}"><i>${i + 1}</i><span>${esc(t.length > 4000 ? `${t.slice(0, 4000)} …` : t) || ' '}</span></div>`); }
   }
   const out = parts.join(''), shown = parts.length;
-  box.innerHTML = out || '<div class="es es-sm"><b>Ninguna línea</b><p>Ninguna línea cumple el filtro.</p></div>';
+  box.innerHTML = out || `<div class="es es-sm"><b>${t('No lines')}</b><p>${t('No line matches the filter.')}</p></div>`;
   refind();
-  if (n > shown) box.insertAdjacentHTML('beforeend', `<p class="cv-cut">Se muestran las primeras ${shown.toLocaleString('es')} líneas de ${n.toLocaleString('es')} que cumplen el filtro.</p>`);
+  if (n > shown) box.insertAdjacentHTML('beforeend', `<p class="cv-cut">${t('Showing the first {n} of the {total} lines that match the filter.', { n: R.num(shown), total: R.num(n) })}</p>`);
 }
 mdBody.addEventListener('click', e => {
   if (!md.doc || md.doc.kind !== 'log') return;
@@ -1447,21 +1456,21 @@ mdBody.addEventListener('click', e => {
 /* SQLite: the tables as tabs, the chosen one as a table you can sort (its first rows), and how it is made */
 const dbCell = v => v == null ? '' : typeof v === 'object' && 'blob' in v ? `[BLOB · ${R.bytes(v.blob)}]` : String(v);
 function renderDb() {
-  const d = md.doc, db = d.db, ti = Math.min(d.dbTable || 0, Math.max(0, db.tables.length - 1)), t = db.tables[ti];
+  const d = md.doc, db = d.db, ti = Math.min(d.dbTable || 0, Math.max(0, db.tables.length - 1)), tbl = db.tables[ti];
   let head = [], rows = [], note = '', count = 0;
-  if (t) {
-    try { const r = db.read(t, TABLE_MAX); head = t.cols.length ? t.cols.map(c => c.name) : (r.rows[0] || []).map((_, i) => `columna ${i + 1}`); rows = r.rows.map(v => v.map(dbCell)); count = r.count; }
+  if (tbl) {
+    try { const r = db.read(tbl, TABLE_MAX); head = tbl.cols.length ? tbl.cols.map(c => c.name) : (r.rows[0] || []).map((_, i) => t('column {n}', { n: i + 1 })); rows = r.rows.map(v => v.map(dbCell)); count = r.count; }
     catch (e) { note = docxErr(e); }
-  } else note = 'Esta base de datos no tiene tablas.';
+  } else note = t('This database has no tables.');
   const key = `db:${docKey(d)}:${ti}`, keep = md.table && md.table.src === key ? md.table : null;
   md.table = { head, rows, col: keep ? keep.col : -1, dir: keep ? keep.dir : 1, src: key };
   const tt = md.table;
   mdBody.className = 'pages';
-  mdBody.innerHTML = `<div class="db-bar">${db.tables.map((x, i) => `<button class="db-t${i === ti ? ' on' : ''}" data-tb="${i}">${ic('sheet')}<span>${esc(x.name)}</span></button>`).join('')}${db.views.length ? `<span class="db-more">${db.views.length} ${db.views.length === 1 ? 'vista' : 'vistas'} · ${db.indexes} ${db.indexes === 1 ? 'índice' : 'índices'}</span>` : ''}</div>
-    <div class="pg md-body wide table-pg">${note ? `<div class="es es-sm"><b>${esc(t ? t.name : 'Sin tablas')}</b><p>${esc(note)}</p></div>` : `<table class="tv"><thead><tr><th class="rn">#</th>${head.map((h, i) => `<th data-col="${i}" class="${tt.col === i ? (tt.dir > 0 ? 'asc' : 'desc') : ''}"><span>${esc(h)}</span>${ic('up', 'so')}</th>`).join('')}</tr></thead><tbody></tbody></table>${count > rows.length ? `<p class="cv-cut">Se muestran las primeras ${rows.length.toLocaleString('es')} filas de ${count.toLocaleString('es')}.</p>` : ''}`}</div>
-    ${t && t.sql ? `<details class="db-sql"><summary>Cómo está hecha «${esc(t.name)}»</summary><pre><code>${R.md.highlight(t.sql, 'sql')}</code></pre></details>` : ''}`;
+  mdBody.innerHTML = `<div class="db-bar">${db.tables.map((x, i) => `<button class="db-t${i === ti ? ' on' : ''}" data-tb="${i}">${ic('sheet')}<span>${esc(x.name)}</span></button>`).join('')}${db.views.length ? `<span class="db-more">${db.views.length === 1 ? t('{n} view', { n: 1 }) : t('{n} views', { n: db.views.length })} · ${db.indexes === 1 ? t('{n} index', { n: 1 }) : t('{n} indexes', { n: db.indexes })}</span>` : ''}</div>
+    <div class="pg md-body wide table-pg">${note ? `<div class="es es-sm"><b>${esc(tbl ? tbl.name : t('No tables'))}</b><p>${esc(note)}</p></div>` : `<table class="tv"><thead><tr><th class="rn">#</th>${head.map((h, i) => `<th data-col="${i}" class="${tt.col === i ? (tt.dir > 0 ? 'asc' : 'desc') : ''}"><span>${esc(h)}</span>${ic('up', 'so')}</th>`).join('')}</tr></thead><tbody></tbody></table>${count > rows.length ? `<p class="cv-cut">${t('Showing the first {n} rows of {total}.', { n: R.num(rows.length), total: R.num(count) })}</p>` : ''}`}</div>
+    ${tbl && tbl.sql ? `<details class="db-sql"><summary>${t('How “{name}” is made', { name: esc(tbl.name) })}</summary><pre><code>${R.md.highlight(tbl.sql, 'sql')}</code></pre></details>` : ''}`;
   if (!note) paintRows();
-  md.stats = [[db.tables.length, db.tables.length === 1 ? 'tabla' : 'tablas'], [count.toLocaleString('es'), 'filas', `${count.toLocaleString('es')} filas en «${t ? t.name : ''}»`], [head.length, 'columnas']];
+  md.stats = [[db.tables.length, db.tables.length === 1 ? t('table') : t('tables')], [R.num(count), t('rows'), t('{n} rows in “{name}”', { n: R.num(count), name: tbl ? tbl.name : '' })], [head.length, t('columns')]];
 }
 mdBody.addEventListener('click', e => {
   if (!md.doc || md.doc.kind !== 'db') return;
@@ -1474,41 +1483,41 @@ function renderModel() {
   const d = md.doc, m = d.model;
   if (view3d) { view3d.destroy(); view3d = null; }
   mdBody.className = 'pages';
-  mdBody.innerHTML = `<div class="pdfv mdl-v"><canvas class="mdl" aria-label="${esc(d.name)}"></canvas><p class="mdl-hint">Arrastra para girar · rueda para acercar · doble clic para empezar de nuevo</p></div>`;
-  const fmt = v => (Math.round(v * 100) / 100).toLocaleString('es');
-  md.stats = [[m.tris.toLocaleString('es'), 'triángulos'], (dims => [dims, 'medidas', dims])(m.size.map(fmt).join(' × ')), [R.ext(d.name).toUpperCase(), 'formato', R.ext(d.name).toUpperCase()]];
+  mdBody.innerHTML = `<div class="pdfv mdl-v"><canvas class="mdl" aria-label="${esc(d.name)}"></canvas><p class="mdl-hint">${t('Drag to turn · scroll to zoom · double-click to start over')}</p></div>`;
+  const fmt = v => (Math.round(v * 100) / 100).toLocaleString(R.i18n.locale);
+  md.stats = [[R.num(m.tris), t('triangles')], (dims => [dims, t('dimensions'), dims])(m.size.map(fmt).join(' × ')), [R.ext(d.name).toUpperCase(), t('format'), R.ext(d.name).toUpperCase()]];
   try { view3d = R.model.mount($('.mdl', mdBody), m, getComputedStyle(R.ROOT).getPropertyValue('--accent').trim(), () => setTimeout(() => { if (md.doc === d) renderModel(); }, 400)); if (md.wire) view3d.wire(true); }
-  catch (e) { mdBody.innerHTML = `<div class="es"><b>No se puede mostrar en 3D</b><p>${esc(docxErr(e))}</p></div>`; view3d = null; }
+  catch (e) { mdBody.innerHTML = `<div class="es"><b>${t("Can't show it in 3D")}</b><p>${esc(docxErr(e))}</p></div>`; view3d = null; }
   const w = $('#tbWire'); if (w) w.classList.toggle('on', !!md.wire);
 }
 async function saveModelPng() {
   const name = md.doc.name.replace(/\.[^.]+$/, '') + '.png', url = view3d.png();
-  if (!NATIVE) { const a = document.createElement('a'); a.href = url; a.download = name; a.click(); toast('Imagen lista', { sub: name, sound: 'success' }); return; }
-  let path; try { path = await N.saveDialog(name, [{ name: 'Imagen PNG', extensions: ['png'] }]); } catch (e) { toast('No se pudo abrir el diálogo', { sub: errText(e), sound: 'error' }); return; }
+  if (!NATIVE) { const a = document.createElement('a'); a.href = url; a.download = name; a.click(); toast(t('Image ready'), { sub: name, sound: 'success' }); return; }
+  let path; try { path = await N.saveDialog(name, [{ name: t('PNG image'), extensions: ['png'] }]); } catch (e) { toast(t("Couldn't open the dialog"), { sub: errText(e), sound: 'error' }); return; }
   if (!path) return;
   const bin = atob(url.split(',')[1]), bytes = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
-  try { await N.writeBytes(path, bytes, true); toast('Imagen guardada', { sub: path, sound: 'success' }); } catch (e) { toast('No se pudo guardar', { sub: errText(e), sound: 'error' }); }
+  try { await N.writeBytes(path, bytes, true); toast(t('Image saved'), { sub: path, sound: 'success' }); } catch (e) { toast(t("Couldn't save"), { sub: errText(e), sound: 'error' }); }
 }
 /* e-mails: the message as a letter on the sheet, its attachments as rows that open or save */
 function renderMail() {
   const d = md.doc, m = d.mail;
-  const when = m.date ? m.date.toLocaleString('es', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', hour: '2-digit', minute: '2-digit' }) : '';
+  const when = m.date ? m.date.toLocaleString(R.i18n.locale, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', hour: '2-digit', minute: '2-digit' }) : '';
   const who = s => esc(s).replace(/&lt;([^&]+)&gt;/g, '<span class="ml-addr">&lt;$1&gt;</span>');
   mdBody.className = 'pages';
   mdBody.innerHTML = `<div class="pg md-body mail-pg">
     <header class="ml-head"><h1 class="ml-subj">${esc(m.subject)}</h1>
-      <dl class="ml-meta">${[['De', m.from], ['Para', m.to], ['Cc', m.cc], ['Fecha', when]].filter(([, v]) => v).map(([k, v]) => `<dt>${k}</dt><dd>${k === 'Fecha' ? esc(v) : who(v)}</dd>`).join('')}</dl>
-      ${m.files.length ? `<div class="ml-files">${m.files.map((f, i) => { const k = R.kindFor(f.name); return `<div class="ml-file${k ? '' : ' none'}" data-mf="${i}" tabindex="0" role="button" title="${esc(f.name)}${k ? '' : ' · StellarReader todavía no abre este tipo'}">${fic(R.fileIcon(f.name))}<span><b>${esc(f.name)}</b><small>${R.bytes(f.data.length)}</small></span>${NATIVE ? `<button class="tb" data-mfsave="${i}" title="Guardar el adjunto…" aria-label="Guardar el adjunto">${ic('down')}</button>` : ''}</div>`; }).join('')}</div>` : ''}
-      ${m.blocked ? `<p class="ml-blocked">${ic('shield')}<span>${m.blocked === 1 ? 'Una imagen de internet no se ha cargado' : `${m.blocked} imágenes de internet no se han cargado`}: así el remitente no sabe que lo has abierto.</span></p>` : ''}
+      <dl class="ml-meta">${[['from', t('From'), m.from], ['to', t('To'), m.to], ['cc', 'Cc', m.cc], ['date', t('Date'), when]].filter(([, , v]) => v).map(([k, label, v]) => `<dt>${label}</dt><dd>${k === 'date' ? esc(v) : who(v)}</dd>`).join('')}</dl>
+      ${m.files.length ? `<div class="ml-files">${m.files.map((f, i) => { const k = R.kindFor(f.name); return `<div class="ml-file${k ? '' : ' none'}" data-mf="${i}" tabindex="0" role="button" title="${esc(f.name)}${k ? '' : ` · ${t("StellarVisor doesn't open this type yet")}`}">${fic(R.fileIcon(f.name))}<span><b>${esc(f.name)}</b><small>${R.bytes(f.data.length)}</small></span>${NATIVE ? `<button class="tb" data-mfsave="${i}" title="${t('Save the attachment…')}" aria-label="${t('Save the attachment')}">${ic('down')}</button>` : ''}</div>`; }).join('')}</div>` : ''}
+      ${m.blocked ? `<p class="ml-blocked">${ic('shield')}<span>${m.blocked === 1 ? t("An image from the internet wasn't loaded, so the sender doesn't know you opened it.") : t("{n} images from the internet weren't loaded, so the sender doesn't know you opened it.", { n: m.blocked })}</span></p>` : ''}
     </header>
-    <div class="ml-body">${m.html || '<p class="ml-empty">Este correo no tiene texto.</p>'}</div>
+    <div class="ml-body">${m.html || `<p class="ml-empty">${t('This email has no text.')}</p>`}</div>
   </div>`;
-  md.stats = [[m.words.toLocaleString('es'), 'palabras'], [m.files.length, m.files.length === 1 ? 'adjunto' : 'adjuntos'], (dd => [dd || '—', 'fecha', dd ? `del ${dd}` : null])(m.date ? m.date.toLocaleDateString('es', { day: 'numeric', month: 'short' }) : '')].filter(x => x[2] !== null || x[1] !== 'fecha');
+  md.stats = [[R.num(m.words), t('words')], [m.files.length, m.files.length === 1 ? t('attachment') : t('attachments')], (dd => [dd || '—', t('date'), dd ? t('from {date}', { date: dd }) : null])(m.date ? m.date.toLocaleDateString(R.i18n.locale, { day: 'numeric', month: 'short' }) : '')].filter(x => x[2] !== null || x[1] !== t('date'));
 }
 async function openAttachment(i) {
   const md0 = md.doc, f = md0.mail.files[i]; if (!f) return;
   const kind = R.kindFor(f.name);
-  if (!kind) { const m = R.modFor(f.name); toast(m ? `Pronto: ${m.later || m.name}` : `StellarReader todavía no abre archivos .${R.ext(f.name) || '?'}`, { sub: NATIVE ? 'Puedes guardarlo con su botón.' : f.name, sound: 'unavailable' }); return; }
+  if (!kind) { const m = R.modFor(f.name); toast(m ? t('Coming soon: {name}', { name: m.later || m.name }) : t("StellarVisor doesn't open .{ext} files yet", { ext: R.ext(f.name) || '?' }), { sub: NATIVE ? t('You can save it with its button.') : f.name, sound: 'unavailable' }); return; }
   const key = `mail:${docKey(md0)}:${i}`;
   if (drafts.has(key)) { reopenDraft(key); return; }
   const tok = ++openTok;
@@ -1519,9 +1528,9 @@ async function openAttachment(i) {
 }
 async function saveAttachment(i) {
   const f = md.doc.mail.files[i]; if (!f || !NATIVE) return;
-  let path; try { path = await N.saveDialog(f.name, [{ name: 'Archivo', extensions: [R.ext(f.name) || '*'] }]); } catch (e) { toast('No se pudo abrir el diálogo', { sub: errText(e), sound: 'error' }); return; }
+  let path; try { path = await N.saveDialog(f.name, [{ name: t('File'), extensions: [R.ext(f.name) || '*'] }]); } catch (e) { toast(t("Couldn't open the dialog"), { sub: errText(e), sound: 'error' }); return; }
   if (!path) return;
-  try { await N.writeBytes(path, f.data, true); toast('Guardado', { sub: path, sound: 'success' }); } catch (e) { toast('No se pudo guardar', { sub: errText(e), sound: 'error' }); }
+  try { await N.writeBytes(path, f.data, true); toast(t('Saved'), { sub: path, sound: 'success' }); } catch (e) { toast(t("Couldn't save"), { sub: errText(e), sound: 'error' }); }
 }
 mdBody.addEventListener('click', e => {
   if (!md.doc || md.doc.kind !== 'mail') return;
@@ -1533,33 +1542,33 @@ mdBody.addEventListener('keydown', e => {
   if ((e.key === 'Enter' || e.key === ' ') && e.target.matches('[data-zp], [data-mf]')) { e.preventDefault(); e.target.click(); }
 });
 /* fonts: the font itself on the sheet, with your text at several sizes, its characters, its weights and its names */
-const fontErr = e => /font|decode|load|network|bounds|offset/i.test(errText(e)) || (e && /SyntaxError|NetworkError|RangeError/.test(e.name)) ? 'No es una fuente válida o está dañada.' : errText(e);
-const FONT_SAMPLE = 'El veloz murciélago hindú comía feliz cardillo y kiwi.';
+const fontErr = e => /font|decode|load|network|bounds|offset/i.test(errText(e)) || (e && /SyntaxError|NetworkError|RangeError/.test(e.name)) ? t("It isn't a valid font or it's damaged.") : errText(e);
+const FONT_SAMPLE = t('The quick brown fox jumps over the lazy dog.');
 const FONT_CHARS = 'ABCDEFGHIJKLMNÑOPQRSTUVWXYZabcdefghijklmnñopqrstuvwxyz0123456789ÁÉÍÓÚÜáéíóúü¿?¡!.,;:«»“”‘’"\'()[]{}@#$€%&*+-=/\\<>~_|';
 function renderFont() {
   const d = md.doc, f = d.font, ff = `'${f.family}',var(--text)`;
   const text = d.fontText || FONT_SAMPLE;
   const wght = f.axes.find(a => a.tag === 'wght');
   const weights = wght ? [100, 200, 300, 400, 500, 600, 700, 800, 900].filter(w => w >= wght.min && w <= wght.max) : [];
-  const meta = [['Estilo', f.style], ['Nombre completo', f.full], ['Versión', f.version], ['Formato', f.kind], ['Glifos', f.glyphs ? f.glyphs.toLocaleString('es') : ''], ['Peso', f.weight ? String(f.weight) : ''],
-    ['Ejes variables', f.axes.map(a => `${a.tag} ${a.min}–${a.max}`).join(' · ')], ['Diseño', f.designer], ['Fabricante', f.maker], ['Licencia', f.license], ['Derechos de autor', f.copyright]].filter(([, v]) => v);
+  const meta = [[t('Style'), f.style], [t('Full name'), f.full], [t('Version'), f.version], [t('Format'), f.kind], [t('Glyphs'), f.glyphs ? R.num(f.glyphs) : ''], [t('Weight'), f.weight ? String(f.weight) : ''],
+    [t('Variable axes'), f.axes.map(a => `${a.tag} ${a.min}–${a.max}`).join(' · ')], [t('Design'), f.designer], [t('Manufacturer'), f.maker], [t('License'), f.license], [t('Copyright'), f.copyright]].filter(([, v]) => v);
   mdBody.className = 'pages';
   mdBody.innerHTML = `<div class="pg md-body wide font-pg" style="--ff:${esc(ff)}">
-    <header class="ft-head"><h1 class="ft-name">${esc(f.name)}</h1><p class="ft-sub">${esc([f.style, f.axes.length ? 'variable' : '', f.glyphs ? `${f.glyphs.toLocaleString('es')} glifos` : ''].filter(Boolean).join(' · '))}</p></header>
-    <div class="ft-try" contenteditable="plaintext-only" spellcheck="false" aria-label="Escribe para probar la fuente">${esc(text)}</div>
+    <header class="ft-head"><h1 class="ft-name">${esc(f.name)}</h1><p class="ft-sub">${esc([f.style, f.axes.length ? t('variable') : '', f.glyphs ? t('{n} glyphs', { n: R.num(f.glyphs) }) : ''].filter(Boolean).join(' · '))}</p></header>
+    <div class="ft-try" contenteditable="plaintext-only" spellcheck="false" aria-label="${t('Type to try the font')}">${esc(text)}</div>
     <div class="ft-sizes">${[12, 16, 22, 32, 48, 72].map(px => `<div class="ft-sz"><span>${px}</span><p style="font-size:${px}px">${esc(text)}</p></div>`).join('')}</div>
-    ${weights.length ? `<h3 class="ft-h">Pesos</h3><div class="ft-weights">${weights.map(w => `<div class="ft-w"><span>${w}</span><p style="font-weight:${w}">${esc(text)}</p></div>`).join('')}</div>` : ''}
-    <h3 class="ft-h">Caracteres</h3><div class="ft-grid">${[...FONT_CHARS].map(c => `<span title="U+${c.codePointAt(0).toString(16).toUpperCase().padStart(4, '0')}">${esc(c)}</span>`).join('')}</div>
-    ${meta.length ? `<h3 class="ft-h">Sobre la fuente</h3><dl class="ft-meta">${meta.map(([k, v]) => `<dt>${esc(k)}</dt><dd>${esc(v.length > 400 ? `${v.slice(0, 400)}…` : v)}</dd>`).join('')}</dl>` : ''}
+    ${weights.length ? `<h3 class="ft-h">${t('Weights')}</h3><div class="ft-weights">${weights.map(w => `<div class="ft-w"><span>${w}</span><p style="font-weight:${w}">${esc(text)}</p></div>`).join('')}</div>` : ''}
+    <h3 class="ft-h">${t('Characters')}</h3><div class="ft-grid">${[...FONT_CHARS].map(c => `<span title="U+${c.codePointAt(0).toString(16).toUpperCase().padStart(4, '0')}">${esc(c)}</span>`).join('')}</div>
+    ${meta.length ? `<h3 class="ft-h">${t('About the font')}</h3><dl class="ft-meta">${meta.map(([k, v]) => `<dt>${esc(k)}</dt><dd>${esc(v.length > 400 ? `${v.slice(0, 400)}…` : v)}</dd>`).join('')}</dl>` : ''}
   </div>`;
   const known = f.kind !== 'WOFF2', size = (d.node && d.node.size) || d.size || '';
   md.stats = [
-    known ? [f.glyphs ? f.glyphs.toLocaleString('es') : '—', 'glifos'] : [size || '—', 'tamaño', size || '—'],
-    known ? [f.axes.length ? 'Variable' : 'Fija', 'fuente', f.axes.length ? 'fuente variable' : 'fuente fija'] : null,
-    [f.kind.split(' ')[0], 'formato', f.kind.split(' ')[0]],
+    known ? [f.glyphs ? R.num(f.glyphs) : '—', t('glyphs')] : [size || '—', t('size'), size || '—'],
+    known ? [f.axes.length ? t('Variable') : t('Fixed'), t('font'), f.axes.length ? t('variable font') : t('fixed font')] : null,
+    [f.kind.split(' ')[0], t('format'), f.kind.split(' ')[0]],
   ].filter(Boolean);
   const tryEl = $('.ft-try', mdBody);
-  tryEl.addEventListener('input', () => { const t = tryEl.textContent.replace(/\s+/g, ' ').trim() || FONT_SAMPLE; d.fontText = t; $$('.ft-sz p, .ft-w p', mdBody).forEach(p => { p.textContent = t; }); refind(); });
+  tryEl.addEventListener('input', () => { const s = tryEl.textContent.replace(/\s+/g, ' ').trim() || FONT_SAMPLE; d.fontText = s; $$('.ft-sz p, .ft-w p', mdBody).forEach(p => { p.textContent = s; }); refind(); });
 }
 /* books: one long sheet with a book's type; the place you got to is remembered (per file, on this PC) */
 const bookKey = d => d.node && d.node.real ? d.node.path : d.inZip ? `${docKey(d.inZip.doc)}:${d.inZip.path}` : d.name;
@@ -1579,11 +1588,11 @@ function renderBook() {
   mdBody.classList.add('book');
   md.toc = b.toc; md.words = b.words;
   const mins = Math.max(1, Math.round(b.words / 230)), time = mins < 60 ? `${mins} min` : `${Math.floor(mins / 60)} h ${mins % 60 ? `${mins % 60} min` : ''}`.trim();
-  md.stats = [[b.words.toLocaleString('es'), 'palabras'], [time, 'de lectura'], [b.chapters, b.chapters === 1 ? 'capítulo' : 'capítulos']];
+  md.stats = [[R.num(b.words), t('words')], [time, t('to read')], [b.chapters, b.chapters === 1 ? t('chapter') : t('chapters')]];
   /* back where you left it */
   if (d.restored) return; d.restored = true;
   const pos = R.load('sr.books', {})[bookKey(d)];
-  if (pos && pos.p > .002) requestAnimationFrame(() => requestAnimationFrame(() => { mdScroll.scrollTop = pos.p * (mdScroll.scrollHeight - mdScroll.clientHeight); if (!d.posToast) { d.posToast = true; toast('Sigues donde lo dejaste', { sub: `${Math.round(pos.p * 100)} % del libro`, sound: false, action: 'Al principio', onAction: () => mdScroll.scrollTo({ top: 0, behavior: 'smooth' }) }); } }));
+  if (pos && pos.p > .002) requestAnimationFrame(() => requestAnimationFrame(() => { mdScroll.scrollTop = pos.p * (mdScroll.scrollHeight - mdScroll.clientHeight); if (!d.posToast) { d.posToast = true; toast(t("You're where you left off"), { sub: t('{n} % of the book', { n: Math.round(pos.p * 100) }), sound: false, action: t('To the beginning'), onAction: () => mdScroll.scrollTo({ top: 0, behavior: 'smooth' }) }); } }));
 }
 /* Word: the document turned into HTML when it opened, laid out on A4 pages (Word documents are always paged) */
 function renderDocx() {
@@ -1603,7 +1612,7 @@ function renderDocx() {
   x.words = (body.textContent.match(/[\p{L}\p{N}]+/gu) || []).length;
   md.toc = x.toc; md.words = x.words;
   const pages = $$('.pg', mdBody).length;
-  md.stats = [[x.words.toLocaleString('es'), 'palabras'], [pages, pages === 1 ? 'página' : 'páginas'], [x.toc.length, 'secciones']];
+  md.stats = [[R.num(x.words), t('words')], [pages, pages === 1 ? t('page') : t('pages')], [x.toc.length, t('sections')]];
 }
 /* Word editing: the sheet itself is edited (one continuous sheet while editing, A4 pages when reading); saving writes
    a new .docx next to the original, never over it, because a document can hold things this editor does not keep */
@@ -1623,7 +1632,7 @@ function setDocxMode(mode, quiet) {
   clearHits && clearHits();
   md.mode = mode; if (!quiet) sound('tab_switch');
   renderDoc(false); paintStats(); paintToc();
-  if (mode === 'edit') { const pg = $('.pg.wedit', mdBody); if (pg) { pg.focus({ preventScroll: true }); if (!md.doc.editTip) { md.doc.editTip = true; toast('Editando el documento', { sub: 'Al guardar se crea una copia .docx nueva: el original no se toca.', sound: false }); } } }
+  if (mode === 'edit') { const pg = $('.pg.wedit', mdBody); if (pg) { pg.focus({ preventScroll: true }); if (!md.doc.editTip) { md.doc.editTip = true; toast(t('Editing the document'), { sub: t("Saving makes a new .docx copy: the original isn't touched."), sound: false }); } } }
   anim(mdBody, [{ opacity: 0, transform: 'translate3d(0,8px,0)' }, { opacity: 1, transform: 'none' }], { d: 340, e: EASE.out, clear: true });
   syncTools(); paintRail(); paintInfo(); requestAnimationFrame(spy);
 }
@@ -1661,36 +1670,36 @@ async function saveDocx() {
   const d = md.doc; if (!d || !d.docx) return;
   if (md.mode === 'edit') syncDocx();
   const box = document.createElement('div'); box.innerHTML = d.docx.html;
-  let bytes; try { bytes = await R.docxw.fromHtml(box, { margins: d.docx.margins, shift: true }); } catch (e) { toast('No se pudo crear el documento', { sub: errText(e), sound: 'error' }); return; }
-  const stem = d.name.replace(/\.docx$/i, ''), name = d.node || d.inZip || d.inMail || d.real ? `${stem} (editado).docx` : `${stem}.docx`;
+  let bytes; try { bytes = await R.docxw.fromHtml(box, { margins: d.docx.margins, shift: true }); } catch (e) { toast(t("Couldn't create the document"), { sub: errText(e), sound: 'error' }); return; }
+  const stem = d.name.replace(/\.docx$/i, ''), name = d.node || d.inZip || d.inMail || d.real ? t('{name} (edited).docx', { name: stem }) : `${stem}.docx`;
   if (!NATIVE) {
     const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([bytes], { type: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document' })); a.download = name; a.click();
-    setTimeout(() => URL.revokeObjectURL(a.href), 4000); md.dirty = false; syncTools(); paintInfo(); toast('Documento listo', { sub: name, sound: 'success' }); return;
+    setTimeout(() => URL.revokeObjectURL(a.href), 4000); md.dirty = false; syncTools(); paintInfo(); toast(t('Document ready'), { sub: name, sound: 'success' }); return;
   }
-  let path; try { path = await N.saveDialog(d.node && d.node.real ? d.node.path.replace(/[^\\/]+$/, name) : name, [{ name: 'Documento de Word', extensions: ['docx'] }]); } catch (e) { toast('No se pudo abrir el diálogo', { sub: errText(e), sound: 'error' }); return; }
+  let path; try { path = await N.saveDialog(d.node && d.node.real ? d.node.path.replace(/[^\\/]+$/, name) : name, [{ name: t('Word document'), extensions: ['docx'] }]); } catch (e) { toast(t("Couldn't open the dialog"), { sub: errText(e), sound: 'error' }); return; }
   if (!path) return;
   /* the same file however its path is written (slashes, case, a trailing dot): never the original */
   const samePath = (a, b) => { const n = p => String(p).replace(/[\\/]+/g, '/').replace(/[. ]+$/, '').toLowerCase(); return n(a) === n(b); };
-  if (d.node && d.node.real && samePath(path, d.node.path)) { toast('Elige otro nombre', { sub: 'StellarReader guarda los cambios en una copia y no reemplaza el documento original.', sound: 'warning' }); return; }
-  try { const e = await N.writeBytes(path, bytes, true); md.dirty = false; drafts.delete(docKey(d)); syncTools(); paintInfo(); paintDock(); toast('Guardado como copia', { sub: path, sound: 'success', action: 'Abrir la copia', onAction: () => openPath(e.path || path) }); }
-  catch (e) { toast('No se pudo guardar', { sub: errText(e), sound: 'error' }); }
+  if (d.node && d.node.real && samePath(path, d.node.path)) { toast(t('Choose another name'), { sub: t("StellarVisor saves the changes in a copy and doesn't replace the original document."), sound: 'warning' }); return; }
+  try { const e = await N.writeBytes(path, bytes, true); md.dirty = false; drafts.delete(docKey(d)); syncTools(); paintInfo(); paintDock(); toast(t('Saved as a copy'), { sub: path, sound: 'success', action: t('Open the copy'), onAction: () => openPath(e.path || path) }); }
+  catch (e) { toast(t("Couldn't save"), { sub: errText(e), sound: 'error' }); }
 }
 let untitledDocx = 0;
 function newDocx() {
   untitledDocx++;
-  const name = untitledDocx > 1 ? `Documento ${untitledDocx}.docx` : 'Documento.docx';
-  const doc = { name, node: null, kind: 'docx', key: `newdocx:${untitledDocx}`, docx: { html: '<h1 class="dx-title">Sin título</h1><p>Escribe aquí. Usa la barra para dar formato: negrita, tamaño, color, títulos, listas y alineación.</p>', toc: [], words: 0, urls: [] } };
+  const name = untitledDocx > 1 ? t('Document {n}.docx', { n: untitledDocx }) : t('Document.docx');
+  const doc = { name, node: null, kind: 'docx', key: `newdocx:${untitledDocx}`, docx: { html: `<h1 class="dx-title">${t('Untitled')}</h1><p>${t('Write here. Use the bar to format: bold, size, color, headings, lists and alignment.')}</p>`, toc: [], words: 0, urls: [] } };
   openMd(doc, { focus });
   setTimeout(() => { if (md.doc === doc) setMode('edit'); }, 420);
 }
-const docxErr = e => (e instanceof RangeError ? 'El archivo está dañado.' : null) || ({ bad_db: 'No es una base de datos SQLite o está dañada.', no_rowid: 'Esta tabla es WITHOUT ROWID y todavía no se puede mostrar.', bad_model: 'No es un modelo STL u OBJ válido.', no_webgl: 'Este equipo no puede dibujar en 3D (WebGL no está disponible).', bad_crc: 'El archivo comprimido está dañado (no coincide su comprobación).', bad_epub: 'El libro está dañado o no es un EPUB.', locked: 'Está protegido con contraseña.', not_zip: 'No es un documento .docx válido (quizá es un .doc antiguo con otro nombre).', bad_docx: 'El documento está dañado.', zip64: 'El documento es demasiado grande (ZIP64).', too_big_part: 'Una parte del documento es demasiado grande para abrirla.', zip_method: 'El documento usa una compresión que StellarReader no lee.' })[e && e.message] || errText(e);
+const docxErr = e => (e instanceof RangeError ? t('The file is damaged.') : null) || ({ bad_db: t("It isn't an SQLite database or it's damaged."), no_rowid: t("This table is WITHOUT ROWID and can't be shown yet."), bad_model: t("It isn't a valid STL or OBJ model."), no_webgl: t("This PC can't draw in 3D (WebGL isn't available)."), bad_crc: t("The archive is damaged (its checksum doesn't match)."), bad_epub: t("The book is damaged or isn't an EPUB."), locked: t("It's password protected."), not_zip: t("It isn't a valid .docx document (it may be an old .doc with another name)."), bad_docx: t('The document is damaged.'), zip64: t('The document is too large (ZIP64).'), too_big_part: t('A part of the document is too large to open.'), zip_method: t("The document uses a compression StellarVisor can't read.") })[e && e.message] || errText(e);
 /* PDF: the system's own viewer (WebView2's on Windows) inside the desk; it brings pages, zoom, find, rotate and print */
 function renderPdf() {
   const d = md.doc;
   mdBody.className = 'pages';
   mdBody.innerHTML = `<div class="pdfv"><iframe src="${d.url}#view=FitH" title="${esc(d.name)}"></iframe></div>`;
   const size = (d.node && d.node.size) || d.size || '';
-  md.stats = [[d.pages ? d.pages.toLocaleString('es') : '—', d.pages === 1 ? 'página' : 'páginas'], ['PDF', 'formato', 'PDF'], [size || '—', 'tamaño', size || null]].filter(s => s[2] !== null);
+  md.stats = [[d.pages ? R.num(d.pages) : '—', d.pages === 1 ? t('page') : t('pages')], ['PDF', t('format'), 'PDF'], [size || '—', t('size'), size || null]].filter(s => s[2] !== null);
 }
 /* how many pages: the page objects in the file (a good guess without parsing it; 0 when it cannot tell) */
 function pdfPages(buf) {
@@ -1701,7 +1710,9 @@ function pdfPages(buf) {
 /* the preview's sample PDFs: one page with the file's name, made on the spot */
 function samplePdf(name) {
   const title = name.replace(/\.pdf$/i, '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[()\\]/g, '').replace(/[^\x20-\x7e]/g, '?');
-  const text = `BT /F1 30 Tf 72 740 Td (${title}) Tj ET BT /F1 13 Tf 72 708 Td (Un PDF de ejemplo de la vista previa de StellarReader.) Tj ET`;
+  /* the PDF's own font only has plain ASCII: the line is folded like the title */
+  const line = t('A sample PDF from the StellarVisor preview.').normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[()\\]/g, '').replace(/[^\x20-\x7e]/g, '?');
+  const text = `BT /F1 30 Tf 72 740 Td (${title}) Tj ET BT /F1 13 Tf 72 708 Td (${line}) Tj ET`;
   const objs = ['<< /Type /Catalog /Pages 2 0 R >>', '<< /Type /Pages /Kids [3 0 R] /Count 1 >>',
     '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Contents 4 0 R /Resources << /Font << /F1 5 0 R >> >> >>',
     `<< /Length ${text.length} >>\nstream\n${text}\nendstream`, '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>'];
@@ -1714,22 +1725,22 @@ function samplePdf(name) {
 /* an image from an archive: the arrows walk the images in the same folder of the archive */
 function stepZipImage(dir) {
   const { doc: zd, path } = md.doc.inZip, folder = path.slice(0, path.lastIndexOf('/') + 1);
-  const list = zd.zip.files.filter(f => f.name.startsWith(folder) && !f.name.slice(folder.length).includes('/') && R.kindFor(f.name) === 'image').map(f => f.name).sort((a, b) => a.localeCompare(b, 'es', { numeric: true }));
-  const i = list.indexOf(path); if (list.length < 2 || i < 0) { toast('No hay más imágenes en esta carpeta', { sound: 'unavailable' }); return; }
+  const list = zd.zip.files.filter(f => f.name.startsWith(folder) && !f.name.slice(folder.length).includes('/') && R.kindFor(f.name) === 'image').map(f => f.name).sort((a, b) => a.localeCompare(b, R.i18n.locale, { numeric: true }));
+  const i = list.indexOf(path); if (list.length < 2 || i < 0) { toast(t('There are no more images in this folder'), { sound: 'unavailable' }); return; }
   openInZip(list[(i + dir + list.length) % list.length], zd);
 }
 async function stepImage(dir) {
   if (md.doc && md.doc.inZip) return stepZipImage(dir);
   const n = md.doc && md.doc.node; if (!n || !n.parent) return;
   if (NATIVE) { try { await loadDir(n.parent); } catch { return; } }
-  const list = (n.parent.children || []).filter(c => !c.dir && R.kindFor(c.name) === 'image').sort((a, b) => a.name.localeCompare(b.name, 'es', { numeric: true }));
-  const i = list.indexOf(n); if (list.length < 2 || i < 0) { toast('No hay más imágenes en esta carpeta', { sound: 'unavailable' }); return; }
+  const list = (n.parent.children || []).filter(c => !c.dir && R.kindFor(c.name) === 'image').sort((a, b) => a.name.localeCompare(b.name, R.i18n.locale, { numeric: true }));
+  const i = list.indexOf(n); if (list.length < 2 || i < 0) { toast(t('There are no more images in this folder'), { sound: 'unavailable' }); return; }
   openNode(list[(i + dir + list.length) % list.length], { focus });
 }
 const tocHTML = () => {
   const min = Math.min(...md.toc.map(t => t.lv), 6);
   return md.toc.length ? '<i class="ind"></i>' + md.toc.map(t => `<a data-h="${t.id}" class="l${t.lv - min + 1}" style="--lv:${t.lv - min}" title="${esc(t.text)}">${esc(t.text)}</a>`).join('')
-    : `<div class="es es-sm"><b>Sin secciones</b><p>${md.doc && md.doc.kind === 'md' ? 'Usa # para crear secciones y aparecerán aquí.' : 'Este documento no tiene secciones.'}</p></div>`;
+    : `<div class="es es-sm"><b>${t('No sections')}</b><p>${md.doc && md.doc.kind === 'md' ? t('Use # to make sections and they will show up here.') : t('This document has no sections.')}</p></div>`;
 };
 function paintToc() { $('#toc').innerHTML = tocHTML(); }
 function paintStats() {
@@ -1741,10 +1752,10 @@ function paintInfo() {
   const d = md.doc; if (!d) return;
   const editable = CAN_EDIT(d.kind);
   fInfo.innerHTML = `<div class="fi-file">${fic(R.fileIcon(d.name))}<span><b>${esc(d.name)}</b><small>${esc(docWhere(d))}</small></span></div>
-    <div class="fi-stats">${md.stats.map(([v, l]) => `<div><b>${esc(v)}</b><span>${esc(l)}</span></div>`).join('')}<div><b id="fPct">0 %</b><span>${BIN(d.kind) ? 'recorrido' : 'leído'}</span></div></div>
+    <div class="fi-stats">${md.stats.map(([v, l]) => `<div><b>${esc(v)}</b><span>${esc(l)}</span></div>`).join('')}<div><b id="fPct">0 %</b><span>${BIN(d.kind) ? t('viewed') : t('read')}</span></div></div>
     <i class="bar fi-bar"><span id="fBar"></span></i>
-    ${editable ? `<div class="fi-state${md.dirty ? ' dirty' : ''}">${md.dirty ? `${ic('edit')}<span>Cambios sin guardar</span><button class="btn sm pri" data-t="save">Guardar</button>` : `${ic('check')}<span>${d.node ? 'Todo guardado' : 'Sin cambios'}</span>`}</div>` : ''}
-    <div class="fi-keys">${d.kind === 'image' ? '<span><kbd>← →</kbd>Otra imagen</span>' : d.kind === 'pdf' ? '<span><kbd>Ctrl F</kbd>Buscar en el PDF</span>' : d.kind === 'model' ? '<span><kbd>Doble clic</kbd>Vista inicial</span>' : editable ? '<span><kbd>Ctrl E</kbd>Editar</span>' : '<span><kbd>Ctrl F</kbd>Buscar en el documento</span>'}<span><kbd>Ctrl K</kbd>Buscar archivos</span><span><kbd>Ctrl +</kbd>Acercar</span></div>`;
+    ${editable ? `<div class="fi-state${md.dirty ? ' dirty' : ''}">${md.dirty ? `${ic('edit')}<span>${t('Unsaved changes')}</span><button class="btn sm pri" data-t="save">${t('Save')}</button>` : `${ic('check')}<span>${d.node ? t('All saved') : t('No changes')}</span>`}</div>` : ''}
+    <div class="fi-keys">${d.kind === 'image' ? `<span><kbd>← →</kbd>${t('Another image')}</span>` : d.kind === 'pdf' ? `<span><kbd>Ctrl F</kbd>${t('Find in the PDF')}</span>` : d.kind === 'model' ? `<span><kbd>${t('Double-click')}</kbd>${t('Reset view')}</span>` : editable ? `<span><kbd>Ctrl E</kbd>${t('Edit')}</span>` : `<span><kbd>Ctrl F</kbd>${t('Find in the document')}</span>`}<span><kbd>Ctrl K</kbd>${t('Find files')}</span><span><kbd>Ctrl +</kbd>${t('Zoom in')}</span></div>`;
   spy();
 }
 /* the outline follows the reading position; the bar at the top shows how far you are */
@@ -1797,7 +1808,7 @@ function jumpTo(id) {
   el.classList.remove('flash'); void el.offsetWidth; el.classList.add('flash');
 }
 $('#toc').addEventListener('click', e => { const a = e.target.closest('a[data-h]'); if (a) jumpTo(a.dataset.h); });
-/* links in a document: the web in the browser, another file next to this one in StellarReader, #anchors here */
+/* links in a document: the web in the browser, another file next to this one in StellarVisor, #anchors here */
 mdBody.addEventListener('click', e => {
   const a = e.target.closest('a[href]'); if (!a) return;
   e.preventDefault();
@@ -1852,7 +1863,7 @@ mdSrc.addEventListener('input', () => {
   md.doc.src = mdSrc.value; if (md.doc.node && !md.doc.node.real) md.doc.node.src = md.doc.src; markDirty(); growSrc();
   if (md.doc.kind !== 'md') return;
   clearTimeout(edT); edT = setTimeout(() => { const r = R.md.render(md.doc.src); md.toc = r.toc; md.words = r.words;
-    md.stats = [[(r.words || 0).toLocaleString('es'), 'palabras'], [`${Math.max(1, Math.round(r.words / 200))} min`, 'de lectura'], [r.toc.length, 'secciones']];
+    md.stats = [[R.num(r.words || 0), t('words')], [`${Math.max(1, Math.round(r.words / 200))} min`, t('to read')], [r.toc.length, t('sections')]];
     paintToc(); paintStats(); paintInfo(); }, 220);
 });
 /* typing into the source through the browser's own editing, so Ctrl Z undoes it */
@@ -1874,10 +1885,10 @@ function prefixLines(prefix) {
 function fmt(k) {
   if (md.mode !== 'edit' || !md.doc || md.doc.kind !== 'md') return;
   const sel = mdSrc.value.slice(mdSrc.selectionStart, mdSrc.selectionEnd);
-  if (k === 'bold') wrapSel('**', '**', 'texto');
-  else if (k === 'italic') wrapSel('*', '*', 'texto');
-  else if (k === 'link') wrapSel('[', '](https://)', 'texto del enlace');
-  else if (k === 'code') sel.includes('\n') ? wrapSel('```\n', '\n```', '') : wrapSel('`', '`', 'código');
+  if (k === 'bold') wrapSel('**', '**', t('text'));
+  else if (k === 'italic') wrapSel('*', '*', t('text'));
+  else if (k === 'link') wrapSel('[', '](https://)', t('link text'));
+  else if (k === 'code') sel.includes('\n') ? wrapSel('```\n', '\n```', '') : wrapSel('`', '`', t('code'));
   else if (k === 'h') prefixLines('## ');
   else if (k === 'ul') prefixLines('- ');
   else if (k === 'task') prefixLines('- [ ] ');
@@ -1911,7 +1922,7 @@ function setPaper(p) {
 }
 function togglePages() {
   md.paged = !md.paged; R.save('sr.paged', md.paged); syncTools(); sound('tab_switch');
-  if (md.mode === 'edit') { toast(md.paged ? 'Páginas A4 al volver a leer' : 'Hoja continua al volver a leer', { sound: false }); return; }
+  if (md.mode === 'edit') { toast(md.paged ? t('A4 pages when you go back to reading') : t('One continuous sheet when you go back to reading'), { sound: false }); return; }
   /* only Markdown has the choice; other documents (a model, a database) are not drawn again for it */
   if (!md.doc || md.doc.kind !== 'md') return;
   const r = mdScroll.scrollTop / Math.max(1, mdScroll.scrollHeight - mdScroll.clientHeight);
@@ -1925,17 +1936,17 @@ async function saveDoc(o = {}) {
   if (o.doc && o.doc !== d) return;
   if (md.mode === 'edit') d.src = mdSrc.value;
   if (NATIVE && d.enc && d.enc.lossy && !o.force) {
-    toast('Este archivo no está en UTF-8', { sub: 'Guardarlo cambiaría los caracteres que no se pudieron leer. Puedes guardarlo como UTF-8 igualmente.', sound: 'warning', action: 'Guardar como UTF-8', onAction: () => saveDoc({ force: true, doc: d }) });
+    toast(t("This file isn't in UTF-8"), { sub: t("Saving it would change the characters that couldn't be read. You can save it as UTF-8 anyway."), sound: 'warning', action: t('Save as UTF-8'), onAction: () => saveDoc({ force: true, doc: d }) });
     return;
   }
   if (!NATIVE) {
     md.dirty = false; drafts.delete(docKey(d)); syncTools(); paintInfo(); paintOpen(); paintTree(); if (fmOpen) paintFmenu();
-    toast('Guardado', { sub: d.real ? 'En la vista previa queda en memoria; la app escribe en tu disco.' : `${d.name} · en la app se escribe en el disco.`, sound: 'success' });
+    toast(t('Saved'), { sub: d.real ? t('In the preview it stays in memory; the app writes to your disk.') : t('{name} · in the app it is written to the disk.', { name: d.name }), sound: 'success' });
     return;
   }
   let path = d.node && d.node.real ? d.node.path : null;
   if (!path) {
-    try { path = await N.saveDialog(d.name); } catch (e) { toast('No se pudo abrir el diálogo', { sub: errText(e), sound: 'error' }); return; }
+    try { path = await N.saveDialog(d.name); } catch (e) { toast(t("Couldn't open the dialog"), { sub: errText(e), sound: 'error' }); return; }
     if (!path) return;
   }
   try {
@@ -1947,28 +1958,28 @@ async function saveDoc(o = {}) {
     for (const k of new Set([oldKey, n.id])) { const dr = drafts.get(k); if (!dr) continue; if (dr.src === snap) drafts.delete(k); else if (k !== n.id) { drafts.delete(k); drafts.set(n.id, dr); } }
     { const oe = opened.find(x => sameKey(x.key, oldKey)); if (oe) { oe.key = n.id; oe.node = n; oe.doc = null; oe.name = n.name; } }
     addRecent(n); paintDocBar(); syncTools(); paintInfo(); paintDock(); paintOpen(); treeFollow(n); if (fmOpen) paintFmenu();
-    toast('Guardado', { sub: n.path, sound: 'success' });
-  } catch (e) { toast('No se pudo guardar', { sub: errText(e), sound: 'error' }); }
+    toast(t('Saved'), { sub: n.path, sound: 'success' });
+  } catch (e) { toast(t("Couldn't save"), { sub: errText(e), sound: 'error' }); }
 }
 /* the tools: the floating bar, the focus info panel */
 document.addEventListener('click', e => {
   const p = e.target.closest('[data-paper]'); if (p) return setPaper(p.dataset.paper);
   const b = e.target.closest('[data-t]'); if (!b) return;
-  const t = b.dataset.t;
-  if (t === 'zin') zoomStep(1); else if (t === 'zout') zoomStep(-1); else if (t === 'zreset') setZoom(1);
-  else if (t === 'pages') togglePages(); else if (t === 'toc') toggleOut(); else if (t === 'save') saveDoc(); else if (t === 'export') exportMenu(b);
-  else if (t === 'zipback' && md.doc && (md.doc.inZip || md.doc.inMail)) openMd((md.doc.inZip || md.doc.inMail).doc, { focus });
-  else if (t === 'zipall') extractAll();
-  else if (t === 'wire' && view3d) { md.wire = !md.wire; view3d.wire(md.wire); b.classList.toggle('on', md.wire); }
-  else if (t === 'view0' && view3d) view3d.reset();
-  else if (t === 'png' && view3d) saveModelPng();
-  else if (t === 'fit') toggleFit(); else if (t === 'prev') stepImage(-1); else if (t === 'next') stepImage(1);
-  else if (t === 'reveal' && md.doc && md.doc.node && md.doc.node.real) N.reveal(md.doc.node.path).catch(err => toast('No se pudo mostrar', { sub: errText(err), sound: 'error' }));
+  const act = b.dataset.t;
+  if (act === 'zin') zoomStep(1); else if (act === 'zout') zoomStep(-1); else if (act === 'zreset') setZoom(1);
+  else if (act === 'pages') togglePages(); else if (act === 'toc') toggleOut(); else if (act === 'save') saveDoc(); else if (act === 'export') exportMenu(b);
+  else if (act === 'zipback' && md.doc && (md.doc.inZip || md.doc.inMail)) openMd((md.doc.inZip || md.doc.inMail).doc, { focus });
+  else if (act === 'zipall') extractAll();
+  else if (act === 'wire' && view3d) { md.wire = !md.wire; view3d.wire(md.wire); b.classList.toggle('on', md.wire); }
+  else if (act === 'view0' && view3d) view3d.reset();
+  else if (act === 'png' && view3d) saveModelPng();
+  else if (act === 'fit') toggleFit(); else if (act === 'prev') stepImage(-1); else if (act === 'next') stepImage(1);
+  else if (act === 'reveal' && md.doc && md.doc.node && md.doc.node.real) N.reveal(md.doc.node.path).catch(err => toast(t("Couldn't show it"), { sub: errText(err), sound: 'error' }));
 });
 let untitled = 0;
 function newDoc() {
   untitled++;
-  openMd({ name: untitled > 1 ? `Sin título ${untitled}.md` : 'Sin título.md', node: null, kind: 'md', key: `new:${untitled}`, src: '# Sin título\n\nEscribe aquí. Usa **negrita**, *cursiva*, listas y `código`.\n' }, { focus });
+  openMd({ name: untitled > 1 ? t('Untitled {n}.md', { n: untitled }) : t('Untitled.md'), node: null, kind: 'md', key: `new:${untitled}`, src: t('# Untitled\n\nWrite here. Use **bold**, *italic*, lists and `code`.\n') }, { focus });
   setTimeout(() => setMode('edit'), 420);
 }
 
@@ -2017,7 +2028,7 @@ function runFind(keep) {
 }
 function paintFind(scroll) {
   const n = srcFind() ? srcHits.length : hits.length;
-  $('#findN').textContent = n ? `${hitI + 1} de ${n.toLocaleString('es')}` : fq.value ? 'Sin resultados' : '';
+  $('#findN').textContent = n ? t('{n} of {total}', { n: hitI + 1, total: R.num(n) }) : fq.value ? t('No results') : '';
   fb.classList.toggle('none', !!fq.value && !n);
   if (!n || !scroll) return;
   const st0 = mdScroll.getBoundingClientRect().top;
@@ -2037,7 +2048,7 @@ function stepFind(d) {
   hitI = (hitI + d + n) % n; sound('focus_move'); paintFind(true);
 }
 function openFind() {
-  if (md.doc && md.doc.kind === 'pdf') { const f = $('.pdfv iframe', mdBody); if (f) f.focus(); toast('Busca dentro del PDF', { sub: 'Haz clic en el documento y pulsa Ctrl F: el visor tiene su propia búsqueda.', sound: false }); return; }
+  if (md.doc && md.doc.kind === 'pdf') { const f = $('.pdfv iframe', mdBody); if (f) f.focus(); toast(t('Search inside the PDF'), { sub: t('Click the document and press Ctrl F: the viewer has its own search.'), sound: false }); return; }
   if (!md.doc || md.doc.kind === 'image') return;
   const sel = String(getSelection() || '').trim();
   if (sel && sel.length < 80 && !sel.includes('\n')) fq.value = sel;
@@ -2070,19 +2081,19 @@ function exportHtml() {
     .replace(/<button class="check( on)?"[^>]*>[\s\S]*?<\/button>/g, (_, on) => `<input type="checkbox" disabled${on ? ' checked' : ''}>`)
     .replace(/(<img\b[^>]*?) data-src=/g, '$1 src=')
     .replace(/href="#([^"]+)"/g, (all, h) => { const t = tocTarget(h); return t ? `href="#${t}"` : all; });
-  return `<!doctype html>\n<html lang="es">\n<head>\n<meta charset="utf-8">\n<meta name="viewport" content="width=device-width,initial-scale=1">\n<title>${esc(title)}</title>\n<meta name="generator" content="StellarReader ${R.VERSION}">\n<style>\n${EXPORT_CSS}\n</style>\n</head>\n<body>\n<main>\n${body}\n</main>\n</body>\n</html>\n`;
+  return `<!doctype html>\n<html lang="${R.i18n.lang}">\n<head>\n<meta charset="utf-8">\n<meta name="viewport" content="width=device-width,initial-scale=1">\n<title>${esc(title)}</title>\n<meta name="generator" content="StellarVisor ${R.VERSION}">\n<style>\n${EXPORT_CSS}\n</style>\n</head>\n<body>\n<main>\n${body}\n</main>\n</body>\n</html>\n`;
 }
 async function saveHtml() {
   const d = md.doc, name = d.name.replace(/\.[^.]+$/, '') + '.html', html = exportHtml();
   if (!NATIVE) {
     const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([html], { type: 'text/html' })); a.download = name; a.click();
-    setTimeout(() => URL.revokeObjectURL(a.href), 4000); toast('HTML listo', { sub: name, sound: 'success' }); return;
+    setTimeout(() => URL.revokeObjectURL(a.href), 4000); toast(t('HTML ready'), { sub: name, sound: 'success' }); return;
   }
   let path;
-  try { path = await N.saveDialog(d.node && d.node.real ? d.node.path.replace(/\.[^.\\/]+$/, '.html') : name, [{ name: 'Página web', extensions: ['html'] }]); } catch (e) { toast('No se pudo abrir el diálogo', { sub: errText(e), sound: 'error' }); return; }
+  try { path = await N.saveDialog(d.node && d.node.real ? d.node.path.replace(/\.[^.\\/]+$/, '.html') : name, [{ name: t('Web page'), extensions: ['html'] }]); } catch (e) { toast(t("Couldn't open the dialog"), { sub: errText(e), sound: 'error' }); return; }
   if (!path) return;
-  try { const e = await N.write(path, html); toast('Guardado como HTML', { sub: e.path, sound: 'success', action: 'Mostrar en la carpeta', onAction: () => N.reveal(e.path) }); }
-  catch (e) { toast('No se pudo guardar', { sub: errText(e), sound: 'error' }); }
+  try { const e = await N.write(path, html); toast(t('Saved as HTML'), { sub: e.path, sound: 'success', action: t('Show in folder'), onAction: () => N.reveal(e.path) }); }
+  catch (e) { toast(t("Couldn't save"), { sub: errText(e), sound: 'error' }); }
 }
 function printDoc() {
   if (md.mode === 'edit') setMode('read', true);
@@ -2093,8 +2104,8 @@ addEventListener('afterprint', () => document.body.classList.remove('printing'))
 function exportMenu(btn) {
   const r = btn.getBoundingClientRect();
   showMenu(r.left - 150, r.bottom + 8, [
-    ['share', 'Imprimir o guardar como PDF', printDoc, 'Con el diálogo de impresión del sistema'],
-    ['code', 'Guardar como HTML', saveHtml, 'Una página que se abre en cualquier navegador'],
+    ['share', t('Print or save as PDF'), printDoc, t("With the system's print dialog")],
+    ['code', t('Save as HTML'), saveHtml, t('A page that opens in any browser')],
   ]);
 }
 
@@ -2103,23 +2114,23 @@ let focus = false;
 const rail = $('#rail'), fmenu = $('#fmenu'), fmenuO = $('#fmenuO');
 function paintRail() {
   const ed = md.mode === 'edit', img = md.doc && !CAN_EDIT(md.doc.kind);
-  rail.innerHTML = `<button class="rl logo" data-f="menu" aria-label="Menú" title="Menú">${PLANET}</button><span class="rl-sep"></span>
-    ${img ? '' : `<button class="rl${ed ? ' on' : ''}" data-f="edit" title="${ed ? 'Volver a leer' : 'Editar'} (Ctrl E)" aria-label="${ed ? 'Leer' : 'Editar'}">${ic(ed ? 'eye' : 'edit')}</button>`}
-    <button class="rl" data-f="full" title="Abrir StellarReader completo" aria-label="Abrir StellarReader completo">${ic('collapse')}</button>`;
+  rail.innerHTML = `<button class="rl logo" data-f="menu" aria-label="${t('Menu')}" title="${t('Menu')}">${PLANET}</button><span class="rl-sep"></span>
+    ${img ? '' : `<button class="rl${ed ? ' on' : ''}" data-f="edit" title="${ed ? t('Back to reading (Ctrl E)') : t('Edit (Ctrl E)')}" aria-label="${ed ? t('Read') : t('Edit')}">${ic(ed ? 'eye' : 'edit')}</button>`}
+    <button class="rl" data-f="full" title="${t('Open the full StellarVisor')}" aria-label="${t('Open the full StellarVisor')}">${ic('collapse')}</button>`;
 }
 /* the menu behind the planet: the file, the recent ones, and the way to the full app */
 function paintFmenu() {
   const d = md.doc; if (!d) return;
-  fmenu.innerHTML = `<div class="fm-head">${PLANET}<b>StellarReader</b><button class="iconbtn" data-f="close" aria-label="Cerrar el menú">${ic('x')}</button></div>
-    <div class="fm-file">${fic(R.fileIcon(d.name))}<span><b>${esc(d.name)}</b><small>${esc(docWhere(d))}</small></span>${md.dirty ? '<span class="chip warn">Sin guardar</span>' : ''}</div>
-    <h5>Recientes</h5><div class="fm-rec">${recents().filter(r => r.n).slice(0, 7).map(({ n, when }) => { const m = needs(n);
-      return `<button class="si${d.node === n ? ' on' : ''}" data-id="${esc(n.id)}">${iconOf(n)}<span class="si-t"><b>${esc(n.name)}</b><small>${esc(when)}</small></span>${m ? `<span class="need-i" title="Pronto: ${esc(m.later || m.name)}">${ic('clock')}</span>` : ''}</button>`; }).join('') || '<p class="sp-empty">Lo que abras aparecerá aquí.</p>'}</div>
+  fmenu.innerHTML = `<div class="fm-head">${PLANET}<b>StellarVisor</b><button class="iconbtn" data-f="close" aria-label="${t('Close the menu')}">${ic('x')}</button></div>
+    <div class="fm-file">${fic(R.fileIcon(d.name))}<span><b>${esc(d.name)}</b><small>${esc(docWhere(d))}</small></span>${md.dirty ? `<span class="chip warn">${t('Unsaved')}</span>` : ''}</div>
+    <h5>${t('Recent')}</h5><div class="fm-rec">${recents().filter(r => r.n).slice(0, 7).map(({ n, when }) => { const m = needs(n);
+      return `<button class="si${d.node === n ? ' on' : ''}" data-id="${esc(n.id)}">${iconOf(n)}<span class="si-t"><b>${esc(n.name)}</b><small>${esc(when)}</small></span>${m ? `<span class="need-i" title="${t('Coming soon: {name}', { name: esc(m.later || m.name) })}">${ic('clock')}</span>` : ''}</button>`; }).join('') || `<p class="sp-empty">${t('What you open will show up here.')}</p>`}</div>
     <div class="fm-acts">
-      <button class="fm-a" data-f="open">${ic('open')}<span>Abrir otro archivo</span><kbd>Ctrl O</kbd></button>
-      <button class="fm-a" data-f="search">${ic('search')}<span>Buscar</span><kbd>Ctrl K</kbd></button>
-      ${d.kind === 'md' ? `<button class="fm-a" data-f="print">${ic('share')}<span>Imprimir o guardar como PDF</span><kbd>Ctrl P</kbd></button><button class="fm-a" data-f="html">${ic('code')}<span>Guardar como HTML</span></button>` : ''}
-      ${d.node && d.node.real && NATIVE ? `<button class="fm-a" data-f="reveal">${ic('folder')}<span>Mostrar en la carpeta</span></button>` : ''}
-      <button class="fm-a acc" data-f="full">${ic('collapse')}<span>Abrir StellarReader completo</span></button>
+      <button class="fm-a" data-f="open">${ic('open')}<span>${t('Open another file')}</span><kbd>Ctrl O</kbd></button>
+      <button class="fm-a" data-f="search">${ic('search')}<span>${t('Search')}</span><kbd>Ctrl K</kbd></button>
+      ${d.kind === 'md' ? `<button class="fm-a" data-f="print">${ic('share')}<span>${t('Print or save as PDF')}</span><kbd>Ctrl P</kbd></button><button class="fm-a" data-f="html">${ic('code')}<span>${t('Save as HTML')}</span></button>` : ''}
+      ${d.node && d.node.real && NATIVE ? `<button class="fm-a" data-f="reveal">${ic('folder')}<span>${t('Show in folder')}</span></button>` : ''}
+      <button class="fm-a acc" data-f="full">${ic('collapse')}<span>${t('Open the full StellarVisor')}</span></button>
     </div>`;
 }
 let fmOpen = false;
@@ -2176,14 +2187,14 @@ function openCtx(x, y, n) {
   const m = n.dir ? null : R.modFor(n.name), canOpen = !n.dir && !!R.kindFor(n.name);
   const full = n.real ? n.path : `C:\\${R.pathOf(n).slice(1).map(z => z.name).join('\\')}`;
   ctxActs = [
-    ['open', 'Abrir', () => openNode(n)],
-    canOpen && ['expand', 'Abrir en modo enfoque', () => openFocusNode(n), 'Solo el documento, sin el resto', 'acc'],
-    n.dir && ['side', 'Ver en el panel del lector', () => { setTreeRoot(n); if (md.doc) go('md'); }],
-    ['pin', isPinned(n) ? 'Quitar de fijados' : 'Fijar en Inicio', () => setPin(n, !isPinned(n))],
+    ['open', R.tc('action', 'Open'), () => openNode(n)],
+    canOpen && ['expand', t('Open in focus mode'), () => openFocusNode(n), t('Just the document, nothing else'), 'acc'],
+    n.dir && ['side', t("Show in the reader's panel"), () => { setTreeRoot(n); if (md.doc) go('md'); }],
+    ['pin', isPinned(n) ? t('Unpin') : t('Pin to Home'), () => setPin(n, !isPinned(n))],
     'sep',
-    NATIVE && n.real && ['folder', 'Mostrar en la carpeta', () => N.reveal(n.path).catch(e => toast('No se pudo mostrar', { sub: errText(e), sound: 'error' }))],
-    m && ['store', inst.has(m.id) ? `Ver el módulo ${m.name}` : `${m.name}: llega pronto`, () => openDetail(m, { file: n })],
-    ['copy', 'Copiar la ruta', () => { if (navigator.clipboard) navigator.clipboard.writeText(full).catch(() => {}); sound('copy'); toast('Ruta copiada', { sub: full, sound: false }); }],
+    NATIVE && n.real && ['folder', t('Show in folder'), () => N.reveal(n.path).catch(e => toast(t("Couldn't show it"), { sub: errText(e), sound: 'error' }))],
+    m && ['store', inst.has(m.id) ? t('See the {name} viewer', { name: m.name }) : t('{name}: coming soon', { name: m.name }), () => openDetail(m, { file: n })],
+    ['copy', t('Copy the path'), () => { if (navigator.clipboard) navigator.clipboard.writeText(full).catch(() => {}); sound('copy'); toast(t('Path copied'), { sub: full, sound: false }); }],
   ].filter(Boolean);
   showMenu(x, y, ctxActs);
 }
@@ -2202,41 +2213,42 @@ ctx.addEventListener('click', e => { const b = e.target.closest('.cx-i'); if (!b
 addEventListener('pointerdown', e => { if (!ctx.hidden && !e.target.closest('#ctx')) closeCtx(); }, true);
 addEventListener('wheel', closeCtx, { passive: true });
 addEventListener('blur', closeCtx);
-/* the webview's own menu (Back, Reload, Inspect) is not StellarReader's: only text keeps it (copy) */
+/* the webview's own menu (Back, Reload, Inspect) is not StellarVisor's: only text keeps it (copy) */
 addEventListener('contextmenu', e => { if (NATIVE && !e.target.closest('input, textarea, .md-body')) e.preventDefault(); });
 
 function openGuide() {
-  const k = NATIVE ? 'guide' : (R.nodeByName('Bienvenida.md') || {}).id || 'guide';
+  const k = NATIVE ? 'guide' : (R.nodeByName('Welcome.md') || {}).id || 'guide';
   if (drafts.has(k)) return reopenDraft(k);
-  openMd({ name: 'Bienvenida.md', node: NATIVE ? null : R.nodeByName('Bienvenida.md'), kind: 'md', key: 'guide', src: R.DOCS['Bienvenida.md'] }, { focus });
+  openMd({ name: t('Welcome.md'), node: NATIVE ? null : R.nodeByName('Welcome.md'), kind: 'md', key: 'guide', src: R.guideText() }, { focus });
 }
 /* ================= the palette (Ctrl K) ================= */
 let palOpen = false, palIdx = 0, palList = [];
 const palO = $('#palO'), palQ = $('#palQ'), palRes = $('#palRes');
 function palItems(q) {
   const nq = norm(q.trim());
+  const G_ACTS = t('Actions');
   const acts = [
-    { g: 'Acciones', t: 'Ir al inicio', ic: 'home', run: () => { setFocus(false, { instant: true }); go('home'); } },
-    { g: 'Acciones', t: 'Abrir un archivo', ic: 'open', small: 'Ctrl O', run: pickFile },
-    { g: 'Acciones', t: 'Nuevo documento', ic: 'plus', small: 'Ctrl N', run: newDoc },
-    { g: 'Acciones', t: 'Nuevo documento de Word', ic: 'doc', small: '.docx', run: newDocx },
-    { g: 'Acciones', t: 'Explorar los módulos', ic: 'store', run: () => { setFocus(false, { instant: true }); go('store'); } },
-    { g: 'Acciones', t: 'Abrir la guía de bienvenida', ic: 'book', run: openGuide },
-    !NATIVE && { g: 'Acciones', t: 'Simular clic derecho › Abrir con StellarReader', path: 'Bienvenida.md en modo enfoque', ic: 'expand', run: () => openFocusNode(R.nodeByName('Bienvenida.md')) },
-    { g: 'Acciones', t: 'Ajustes', ic: 'gear', small: 'Ctrl ,', run: () => R.openSettings() },
-    { g: 'Acciones', t: R.settings.sounds ? 'Silenciar los sonidos' : 'Activar los sonidos', ic: R.settings.sounds ? 'soundOff' : 'soundOn', run: toggleSound },
-    NATIVE && { g: 'Acciones', t: 'Vaciar la lista de recientes', ic: 'trash', run: () => { R.save('sr.recent', []); paintRecents(); toast('Recientes vaciados', { sound: 'delete' }); } },
-    !NATIVE && { g: 'Acciones', t: 'Restablecer la vista previa', ic: 'refresh', run: () => { ['sr.exView', 'sr.out', 'sr.zoom', 'sr.paper', 'sr.paged'].forEach(k => localStorage.removeItem(k)); location.href = location.pathname; } },
+    { g: G_ACTS, t: t('Go to Home'), ic: 'home', run: () => { setFocus(false, { instant: true }); go('home'); } },
+    { g: G_ACTS, t: t('Open a file'), ic: 'open', small: 'Ctrl O', run: pickFile },
+    { g: G_ACTS, t: t('New document'), ic: 'plus', small: 'Ctrl N', run: newDoc },
+    { g: G_ACTS, t: t('New Word document'), ic: 'doc', small: '.docx', run: newDocx },
+    { g: G_ACTS, t: t('Browse the viewers'), ic: 'store', run: () => { setFocus(false, { instant: true }); go('store'); } },
+    { g: G_ACTS, t: t('Open the welcome guide'), ic: 'book', run: openGuide },
+    !NATIVE && { g: G_ACTS, t: t('Simulate right-click › Open with StellarVisor'), path: t('{name} in focus mode', { name: t('Welcome.md') }), ic: 'expand', run: () => openFocusNode(R.nodeByName('Welcome.md')) },
+    { g: G_ACTS, t: t('Settings'), ic: 'gear', small: 'Ctrl ,', run: () => R.openSettings() },
+    { g: G_ACTS, t: R.settings.sounds ? t('Mute the sounds') : t('Turn on the sounds'), ic: R.settings.sounds ? 'soundOff' : 'soundOn', run: toggleSound },
+    NATIVE && { g: G_ACTS, t: t('Clear the recent list'), ic: 'trash', run: () => { R.save('sr.recent', []); paintRecents(); toast(t('Recent list cleared'), { sound: 'delete' }); } },
+    !NATIVE && { g: G_ACTS, t: t('Reset the preview'), ic: 'refresh', run: () => { ['sr.exView', 'sr.out', 'sr.zoom', 'sr.paper', 'sr.paged'].forEach(k => localStorage.removeItem(k)); location.href = location.pathname; } },
   ].filter(Boolean);
-  const file = (n, g = 'Archivos', when) => { const need = needs(n); return { g, t: n.name, path: where(n), fi: R.fileIcon(n.name), small: need ? `Pronto: ${need.later || need.name}` : when || n.ago, run: () => openNode(n, { focus }) }; };
-  const mods = R.MODS.map(m => ({ g: 'Módulos', t: m.name, path: m.blurb, ic: m.ic, small: inst.has(m.id) ? 'Incluido' : 'Pronto', run: () => { setFocus(false, { instant: true }); openDetail(m); } }));
-  const rec = recents().filter(r => r.n).map(r => file(r.n, 'Recientes', r.when));
-  const unsavedDocs = [...drafts.entries()].map(([k, d]) => ({ g: 'Sin guardar', t: d.doc.name, path: docWhere(d.doc), fi: R.fileIcon(d.doc.name), small: 'Cambios sin guardar', run: () => reopenDraft(k) }));
+  const file = (n, g = t('Files'), when) => { const need = needs(n); return { g, t: n.name, path: where(n), fi: R.fileIcon(n.name), small: need ? t('Coming soon: {name}', { name: need.later || need.name }) : when || n.ago, run: () => openNode(n, { focus }) }; };
+  const mods = R.MODS.map(m => ({ g: t('Viewers'), t: m.name, path: m.blurb, ic: m.ic, small: inst.has(m.id) ? t('Included') : t('Soon'), run: () => { setFocus(false, { instant: true }); openDetail(m); } }));
+  const rec = recents().filter(r => r.n).map(r => file(r.n, t('Recent'), r.when));
+  const unsavedDocs = [...drafts.entries()].map(([k, d]) => ({ g: t('Unsaved'), t: d.doc.name, path: docWhere(d.doc), fi: R.fileIcon(d.doc.name), small: t('Unsaved changes'), run: () => reopenDraft(k) }));
   if (!nq) return [...unsavedDocs, ...rec.slice(0, 5), ...acts.slice(0, 5)];
-  const here = NATIVE ? ((ex.cur && ex.cur.children) || []).filter(n => !n.dir).map(n => file(n, 'En esta carpeta')) : R.nodes.filter(n => !n.dir).map(n => file(n));
+  const here = NATIVE ? ((ex.cur && ex.cur.children) || []).filter(n => !n.dir).map(n => file(n, t('In this folder'))) : R.nodes.filter(n => !n.dir).map(n => file(n));
   const found = [...unsavedDocs, ...rec, ...here, ...mods, ...acts].filter(i => norm(`${i.t} ${i.path || ''}`).includes(nq));
   const seen = new Set(), uniq = found.filter(i => { const k = `${i.t}|${i.path}`; if (seen.has(k)) return false; seen.add(k); return true; }).slice(0, 40);
-  if (NATIVE) uniq.push({ g: 'Buscar', t: `Buscar «${q.trim()}» en tu carpeta personal`, ic: 'search', run: () => { setFocus(false, { instant: true }); homeMode('folder'); if (view !== 'home') go('home'); exQ.value = q.trim(); ex.q = q.trim(); runSearch(); } });
+  if (NATIVE) uniq.push({ g: t('Search'), t: t('Search for “{q}” in your home folder', { q: q.trim() }), ic: 'search', run: () => { setFocus(false, { instant: true }); homeMode('folder'); if (view !== 'home') go('home'); exQ.value = q.trim(); ex.q = q.trim(); runSearch(); } });
   return uniq;
 }
 function paintPal() {
@@ -2246,7 +2258,7 @@ function paintPal() {
     if (it.g !== g) { g = it.g; html += `<div class="grp">${g}</div>`; }
     html += `<button class="it" data-i="${i}"><span class="ic">${it.fi ? fic(it.fi) : ic(it.ic)}</span><span>${esc(it.t)}</span>${it.path ? `<span class="path">${esc(it.path)}</span>` : ''}${it.small ? `<small>${esc(it.small)}</small>` : ''}</button>`;
   });
-  palRes.innerHTML = palList.length ? html : '<div class="empty"><b>Sin resultados</b>Prueba con otra palabra.</div>';
+  palRes.innerHTML = palList.length ? html : `<div class="empty"><b>${t('No results')}</b>${t('Try another word.')}</div>`;
   palHL(true);
 }
 function palHL(instant) {
@@ -2302,7 +2314,7 @@ picker.addEventListener('change', () => { const f = picker.files[0]; if (f) open
 function toggleSound() {
   R.settings.sounds = !R.settings.sounds; R.saveSettings(); paintSound();
   if (R.settings.sounds) sound('toggle_on');
-  toast(R.settings.sounds ? 'Sonidos activados' : 'Sonidos silenciados', { sound: false });
+  toast(R.settings.sounds ? t('Sounds on') : t('Sounds muted'), { sound: false });
 }
 $('#sndBtn').addEventListener('click', toggleSound);
 $('#gearBtn').addEventListener('click', () => R.openSettings());
@@ -2312,17 +2324,20 @@ R.reader = {
   set: (k, v) => { if (k === 'paper') setPaper(v); else if (k === 'paged' && v !== md.paged) togglePages(); else if (k === 'out' && v !== md.out) toggleOut(); },
   reset: () => { setPaper('paper'); if (md.paged) togglePages(); if (md.out) toggleOut(); setZoom(1); },
 };
-R.onSetting = k => { if (k === 'sounds') paintSound(); if (k === 'recent' || k === 'reset') { paintRecents(); paintSound(); } if (k === 'reset') { sideW(SIDE_MAX); if (sideHidden) setSideHidden(false, true); } if (k === 'reset') { ex.view = 'grid'; ex.sort = 'name'; if (view === 'explorer') renderEx(true); }
-  if (k === 'corners' || k === 'density' || k === 'reset') requestAnimationFrame(() => { layoutInds(true); markSnav(true); }); };
+R.onSetting = k => { if (k === 'sounds' || k === 'import') paintSound(); if (k === 'recent' || k === 'reset' || k === 'import') { if (k === 'recent') posMap = {}; paintRecents(); paintSound(); } if (k === 'reset') { sideW(SIDE_MAX); if (sideHidden) setSideHidden(false, true); } if (k === 'reset') { ex.view = 'grid'; ex.sort = 'name'; if (view === 'explorer') renderEx(true); }
+  if (k === 'corners' || k === 'density' || k === 'reset' || k === 'import' || k === 'zoom' || k === 'theme' || k === 'mode') requestAnimationFrame(() => { layoutInds(true); markSnav(true); }); };
 const unsaved = () => md.dirty || drafts.size > 0;
+/* Settings asks before a change that reloads the window (the language) */
+R.unsaved = unsaved;
+R.forgetUnsaved = () => { md.dirty = false; drafts.clear(); };
 function askClose() {
   if (!unsaved()) return false;
-  toast('Hay cambios sin guardar', { sub: md.dirty ? md.doc.name : `${drafts.size} documento${drafts.size > 1 ? 's' : ''}`, sound: 'warning', action: 'Cerrar sin guardar',
+  toast(t('There are unsaved changes'), { sub: md.dirty ? md.doc.name : drafts.size > 1 ? t('{n} documents', { n: drafts.size }) : t('{n} document', { n: drafts.size }), sound: 'warning', action: t('Close without saving'),
     onAction: () => { md.dirty = false; drafts.clear(); N.win.close(); } });
   return true;
 }
 $$('[data-win]').forEach(b => b.addEventListener('click', () => {
-  if (!NATIVE) return toast('Controles de la ventana', { sub: 'Funcionan en la app de escritorio; en el navegador no hacen nada.' });
+  if (!NATIVE) return toast(t('Window controls'), { sub: t("They work in the desktop app; in the browser they don't do anything.") });
   const w = b.dataset.win;
   if (w === 'min') N.win.min(); else if (w === 'max') N.win.max(); else if (!askClose()) N.win.close();
 }));
@@ -2362,7 +2377,7 @@ addEventListener('keydown', e => {
   if (view === 'md' && md.doc) {
     if (mod && k === 'e') { e.preventDefault(); setMode(md.mode === 'read' ? 'edit' : 'read'); return; }
     if (mod && k === 'f') { e.preventDefault(); openFind(); return; }
-    if (mod && k === 'p') { e.preventDefault(); if (md.doc.kind === 'pdf') toast('Para imprimir un PDF', { sub: 'Usa el botón de imprimir de la barra del PDF.', sound: false }); else if (md.doc.kind === 'model') saveModelPng(); else printDoc(); return; }
+    if (mod && k === 'p') { e.preventDefault(); if (md.doc.kind === 'pdf') toast(t('To print a PDF'), { sub: t("Use the print button in the PDF's bar."), sound: false }); else if (md.doc.kind === 'model') saveModelPng(); else printDoc(); return; }
     if (mod && k === 's') { e.preventDefault(); saveDoc(); return; }
     if (mod && (k === '+' || k === '=' || k === '-' || k === '0') && (md.doc.kind === 'pdf' || md.doc.kind === 'model')) { e.preventDefault(); return; }
     if (mod && (k === '+' || k === '=')) { e.preventDefault(); zoomStep(1); return; }
@@ -2379,8 +2394,8 @@ addEventListener('mouseup', e => { if (view === 'home' && e.button === 3) exBack
 /* ================= boot ================= */
 async function boot() {
   if (NATIVE) { await N.win.restore(); N.win.show(); N.win.keep(); }  /* the window appears where you left it, with the start screen already painted */
-  try { await initPlaces(); } catch (e) { toast('No se pudieron leer tus carpetas', { sub: errText(e), sound: 'error' }); }
-  const startDir = NATIVE ? (PLACES.find(p => p.label === 'Documentos') || PLACES.find(p => p.label === 'Carpeta personal') || { n: DRIVES[0] && DRIVES[0].n }).n : R.nodeByName('Documentos');
+  try { await initPlaces(); } catch (e) { toast(t("Couldn't read your folders"), { sub: errText(e), sound: 'error' }); }
+  const startDir = NATIVE ? (PLACES.find(p => p.key === 'documents') || PLACES.find(p => p.key === 'home') || { n: DRIVES[0] && DRIVES[0].n }).n : R.nodeByName('Documents');
   if (startDir) { try { await loadDir(startDir); } catch { /* listed when visited */ } ex.cur = startDir; }
   else ex.cur = fsNode({ path: '/', dir: true });
   if (NATIVE) await Promise.all(PLACES.map(p => loadDir(p.n).catch(() => {})));
@@ -2391,6 +2406,8 @@ async function boot() {
   let file = null;
   if (NATIVE) { try { file = window.__SR_OPEN || await N.startup(); } catch { file = null; } }
   if (file) await openPath(file, { instant: true });
+  /* Settings > General > When the app opens: Where I left off (the last document you had, if it is still there) */
+  else if (R.settings.startView === 'last') { const last = recents().find(r => r.n && !r.n.dir && R.kindFor(r.n.name)); if (last) await openNode(last.n, { instant: true }); }
   else if (!NATIVE) { const s = new URLSearchParams(location.search).get('abrir'), sn = s && R.nodeByName(s); if (sn) { file = s; openNode(sn, { instant: true }); } }
   const t0 = performance.now();
   await Promise.race([document.fonts.ready, new Promise(r => setTimeout(r, 1500))]);

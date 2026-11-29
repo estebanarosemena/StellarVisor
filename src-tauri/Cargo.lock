@@ -3445,8 +3445,8 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "ff7589a1859b09232522bb9edf076ca7fcf14ded96685d3fa629db73023ffbb7"
 
 [[package]]
-name = "stellarreader"
-version = "1.13.0"
+name = "stellarvisor"
+version = "1.14.0"
 dependencies = [
  "libc",
  "serde",

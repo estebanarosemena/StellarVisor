@@ -1,7 +1,22 @@
 # Changelog
 
-All notable changes to StellarReader. Versions follow [Semantic Versioning](https://semver.org): small fixes are
+All notable changes to StellarVisor. Versions follow [Semantic Versioning](https://semver.org): small fixes are
 patches (1.0.x), new things and medium changes are minor versions (1.x.0).
+
+## [1.14.0] - 2026-11-29
+
+### Changed
+- StellarReader is now **StellarVisor**, and its modules are **viewers**: the store is the Viewer store. The app has a
+  new identity on Windows and Linux (name, program, settings folder), so it installs as a new app; uninstall the old
+  StellarReader if you had it.
+- Eight languages, the same as StellarHub: English, Español, Português (Brasil), Italiano, Français, 简体中文, 日本語 and
+  Русский. It follows the Windows language by default and can be changed in Settings > Language. The interface is
+  written in English and translated with StellarHub's files, rules and glossary (src/i18n).
+- Settings now have StellarHub's sections: Appearance (mode, the three themes with their light and dark versions,
+  colors with custom ones, interface size, density, corners, solid panels), Language, Background (stardust, number of
+  stars, drift, brightness, twinkle, shooting stars, nebula), Animation (intensity, speed, mouse depth, lighter
+  effects) and Sound (volume and its four groups, a sample), then Reader, General (where the app starts, remembering
+  the window), Data (export and import settings), Shortcuts and About.
 
 ## [1.13.0] - 2026-11-29
 
@@ -60,7 +75,7 @@ patches (1.0.x), new things and medium changes are minor versions (1.x.0).
 ## [1.12.4] - 2026-11-29
 
 ### Fixed
-- StellarReader rests when you do: after a few seconds without input the sky holds still, the frame loop sleeps
+- StellarVisor rests when you do: after a few seconds without input the sky holds still, the frame loop sleeps
   (waking at once on any input), and nothing animates in views that are not on screen. Measured in the app, an idle
   window now does no layout, no style work and draws no frames; the CPU it used while idle dropped by about two
   thirds.
@@ -126,13 +141,13 @@ patches (1.0.x), new things and medium changes are minor versions (1.x.0).
 ### Fixed
 - Saving keeps a file's hidden or system mark on Windows, and works in folders where a file can be changed but no
   new file made (it is then written in place).
-- Starting StellarReader again after closing its main window, while a document window is still open, opens a new
+- Starting StellarVisor again after closing its main window, while a document window is still open, opens a new
   main window.
 
 ## [1.11.1] - 2026-11-29
 
 ### Security
-- StellarReader only writes where you decided: a file you opened, a path you chose in a *Save* dialog, or inside a
+- StellarVisor only writes where you decided: a file you opened, a path you chose in a *Save* dialog, or inside a
   folder you chose to extract into. The save and folder dialogs now run in the engine, which keeps that list; any
   other write is refused, so not even a script that got into the page could place a file anywhere else (for example
   in Windows' startup folder).
@@ -149,9 +164,9 @@ patches (1.0.x), new things and medium changes are minor versions (1.x.0).
 - Changes to a Word document you leave stay as a draft under *Sin guardar*.
 - Word documents show the fonts they choose (Georgia, Times New Roman, Arial...) when reading.
 ### Security and packaging
-- A content security policy: the window only loads StellarReader's own files, pictures made in the app and nothing
+- A content security policy: the window only loads StellarVisor's own files, pictures made in the app and nothing
   from the internet, even if a document ever managed to carry a script; links open only on the web or in mail.
-- Windows file associations have names of their own (*StellarReader.Markdown*...) and no longer cover kinds whose
+- Windows file associations have names of their own (*StellarVisor.Markdown*...) and no longer cover kinds whose
   system handler they could shadow (ZIP archives, fonts, PDF, Word, images, .ini, .xml): those still open from
   *Open with* and from the app. Linux registers its file types too.
 - Extracting never writes over a file that appeared meanwhile and flushes each file to the disk; Explorer selects a
@@ -167,12 +182,12 @@ patches (1.0.x), new things and medium changes are minor versions (1.x.0).
 - Big files open much faster: a 2.5 MB Markdown shows in under a second instead of eight (only the first pieces of a
   page animate in), a 6 MB CSV in under half a second, and filtering a log of 600 000 lines takes half a second.
 - Files in an archive and e-mail attachments can be reached with the keyboard and opened with `Enter`.
-- Settings, *About*: what StellarReader opens today and the shortcuts for find, print, the image arrows and settings.
+- Settings, *About*: what StellarVisor opens today and the shortcuts for find, print, the image arrows and settings.
 
 ## [1.10.1] - 2026-11-29
 
 ### Fixed
-- Windows offers StellarReader for every kind it opens: PDF, Word, books, e-mails, archives, databases, 3D models,
+- Windows offers StellarVisor for every kind it opens: PDF, Word, books, e-mails, archives, databases, 3D models,
   fonts, logs and images, besides Markdown, text and data.
 - `Ctrl P` prints the document for every kind (a PDF points to its own print button, a 3D model saves a picture)
   and never the whole window.
@@ -188,7 +203,7 @@ patches (1.0.x), new things and medium changes are minor versions (1.x.0).
 
 ### New
 - **SQLite databases** (`.sqlite`, `.db`) are a built-in module, read only: every table as a tab, its first 5000 rows
-  as a table you can sort by any column, and how each table is made. StellarReader reads the file's own pages (long
+  as a table you can sort by any column, and how each table is made. StellarVisor reads the file's own pages (long
   values on overflow pages too); no SQL runs and the file is never changed. Queries come later.
 - **Logs** (`.log`) are a built-in module: each line in its level's colour (errors, warnings, information,
   debugging), lines that follow an error (a stack trace) go with it, filters by level and by text at once, and a jump
@@ -301,7 +316,7 @@ patches (1.0.x), new things and medium changes are minor versions (1.x.0).
 - JSON with comments (`.jsonc`) opens as a tree.
 
 ### Fixed
-- **Files that are not UTF-8** (old Windows text, UTF-16) no longer get silently changed: StellarReader asks before a
+- **Files that are not UTF-8** (old Windows text, UTF-16) no longer get silently changed: StellarVisor asks before a
   save would change their characters. UTF-8 files keep their BOM and their CRLF line ends.
 - Opening the document you are editing again no longer reads it from the disk over your changes.
 - Saving marks the document saved only if nothing was typed meanwhile; the file is flushed to the disk before it
@@ -358,7 +373,7 @@ The first version: a very light reader and editor for your files, with StellarHu
   photos, search across your user folder as you type, a context menu (open, open in focus mode, show in folder, copy
   the path).
 - **Focus mode**: a file opened from the system opens alone, with the outline outside the sheet, the document's facts
-  beside it, the tools floating above and a minimal rail. A second file opened while StellarReader runs gets a window
+  beside it, the tools floating above and a minimal rail. A second file opened while StellarVisor runs gets a window
   of its own.
 - **Modules**: a store in the App Store's shapes (a hero carousel, shelves, every module with screenshots, formats and
   information). Five modules are included; PDF, Word documents, archives, books, e-mail, SQLite, 3D models and fonts

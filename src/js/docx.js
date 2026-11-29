@@ -1,4 +1,4 @@
-/* StellarReader · Word documents (.docx) as HTML for the sheet.
+/* StellarVisor · Word documents (.docx) as HTML for the sheet.
    A .docx is a ZIP of XML: word/document.xml holds the text, styles.xml the headings, numbering.xml the lists and
    document.xml.rels the images and links. Everything is read here, in the app; nothing leaves the PC. The HTML is built
    from the XML with every text escaped, so nothing in a document can run. */
@@ -111,11 +111,11 @@ async function toHtml(buf) {
   const picture = async (rid, w, h, descr) => {
     const rel = rid && relOf[rid];
     if (!rel) return '';
-    if (rel.external) return `<span class="img-off" title="${esc(descr || 'Imagen enlazada')}"><span>${esc(descr || 'Imagen enlazada')}</span></span>`;
+    if (rel.external) return `<span class="img-off" title="${esc(descr || R.t('Linked image'))}"><span>${esc(descr || R.t('Linked image'))}</span></span>`;
     const path = resolve(rel.target), data = await z.read(path);
     if (!data) return '';
     const e = (path.split('.').pop() || '').toLowerCase();
-    if (!MIME[e]) return `<span class="img-off" title="${esc(path)}"><span>${esc(descr || 'Imagen')}</span></span>`;
+    if (!MIME[e]) return `<span class="img-off" title="${esc(path)}"><span>${esc(descr || R.t('Image'))}</span></span>`;
     const url = URL.createObjectURL(new Blob([data], { type: MIME[e] })); urls.push(url);
     return `<img src="${url}" alt="${esc(descr)}" draggable="false"${w && h ? ` width="${w}" height="${h}" style="aspect-ratio:${w}/${h}"` : ''}>`;
   };
@@ -266,7 +266,7 @@ async function toHtml(buf) {
     const endXml = xml(await z.text(`${dir}endnotes.xml`)), find = (x, tag, id) => x && [...x.getElementsByTagName(tag)].find(n => n.getAttribute('w:id') === id);
     let list = '';
     for (const n of notes) { const el = n.kind === 'w:footnoteReference' ? find(notesXml, 'w:footnote', n.id) : find(endXml, 'w:endnote', n.id); list += `<li>${el ? (await blocks(el, true)) : ''}</li>`; }
-    html += `<h6 class="dx-notes-h">Notas</h6><ol class="dx-notes">${list}</ol>`;
+    html += `<h6 class="dx-notes-h">${esc(R.t('Notes'))}</h6><ol class="dx-notes">${list}</ol>`;
   }
   return { html, toc, words, urls };
 }
@@ -296,7 +296,7 @@ function sampleDocx(name) {
   const cells = r => `<w:tr>${r.map(c => `<w:tc>${p(c)}</w:tc>`).join('')}</w:tr>`;
   const docXml = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:document ${W}><w:body>
 ${p(title, { style: 'Title' })}
-${p('Un documento de Word de ejemplo, leído por StellarReader en páginas A4.', { style: 'Subtitle' })}
+${p('Un documento de Word de ejemplo, leído por StellarVisor en páginas A4.', { style: 'Subtitle' })}
 ${p('Primera. Las partes', { style: 'Heading1' })}
 ${p([['De una parte, '], ['la arrendadora', '<w:b/>'], [', y de otra, '], ['la arrendataria', '<w:b/>'], [', acuerdan el alquiler de la vivienda descrita en este contrato, con las condiciones que siguen.']], { jc: 'both' })}
 ${p('Segunda. Duración y renta', { style: 'Heading1' })}

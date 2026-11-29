@@ -1,4 +1,4 @@
-/* StellarReader · the bridge to the engine (src-tauri/src/main.rs). R.native is null in a plain browser (the
+/* StellarVisor · the bridge to the engine (src-tauri/src/main.rs). R.native is null in a plain browser (the
    preview, with its sample disk); in the app it reads the real disk, saves, searches, and runs the window. */
 'use strict';
 (() => {
@@ -8,9 +8,9 @@ const invoke = T.core.invoke;
 const W = T.window && T.window.getCurrentWindow ? T.window.getCurrentWindow() : null;
 const WV = T.webviewWindow && T.webviewWindow.getCurrentWebviewWindow ? T.webviewWindow.getCurrentWebviewWindow() : null;
 const FILTERS = [
-  { name: 'Todo lo que abre StellarReader', extensions: ['md', 'markdown', 'mdown', 'mkd', 'txt', 'json', 'yaml', 'yml', 'toml', 'xml', 'csv', 'tsv', 'png', 'jpg', 'jpeg', 'webp', 'gif', 'svg', 'avif', 'bmp', 'ico', 'pdf', 'docx', 'zip', 'jsonc', 'epub', 'ttf', 'otf', 'woff', 'woff2', 'ttc', 'eml', 'stl', 'obj', 'sqlite', 'sqlite3', 'db', 'db3',
+  { name: R.t('Everything StellarVisor opens'), extensions: ['md', 'markdown', 'mdown', 'mkd', 'txt', 'json', 'yaml', 'yml', 'toml', 'xml', 'csv', 'tsv', 'png', 'jpg', 'jpeg', 'webp', 'gif', 'svg', 'avif', 'bmp', 'ico', 'pdf', 'docx', 'zip', 'jsonc', 'epub', 'ttf', 'otf', 'woff', 'woff2', 'ttc', 'eml', 'stl', 'obj', 'sqlite', 'sqlite3', 'db', 'db3',
     'rs', 'py', 'js', 'ts', 'c', 'cpp', 'h', 'cs', 'java', 'go', 'html', 'css', 'sql', 'sh', 'ps1', 'lua', 'php', 'kt', 'swift', 'rb', 'log', 'ini', 'cfg', 'conf'] },
-  { name: 'Todos los archivos', extensions: ['*'] },
+  { name: R.t('All files'), extensions: ['*'] },
 ];
 R.native = {
   places: () => invoke('places'),
@@ -21,13 +21,13 @@ R.native = {
   write: (path, text, bom = false, crlf = false) => invoke('write_text', { path, text, bom, crlf }),
   /* bytes go as the raw body (no JSON array of numbers); the path as an ASCII header */
   writeBytes: (path, bytes, replace = false) => invoke('write_bytes', bytes, { headers: { 'x-path': encodeURIComponent(path), 'x-replace': replace ? '1' : '0' } }),
-  /* the save and folder dialogs run in the engine, which then lets StellarReader write there (and nowhere else new) */
+  /* the save and folder dialogs run in the engine, which then lets StellarVisor write there (and nowhere else new) */
   pickFolder: title => invoke('pick_folder', { title }),
   search: (root, query, limit = 200) => invoke('search', { root, query, limit }),
   reveal: path => invoke('reveal', { path }),
   startup: () => invoke('startup_file'),
-  openDialog: () => invoke('plugin:dialog|open', { options: { multiple: false, directory: false, filters: FILTERS, title: 'Abrir con StellarReader' } }),
-  saveDialog: (name, filters) => invoke('pick_save', { name, title: 'Guardar como', filters: filters || [{ name: 'Markdown', extensions: ['md'] }, { name: 'Texto', extensions: ['txt'] }] }),
+  openDialog: () => invoke('plugin:dialog|open', { options: { multiple: false, directory: false, filters: FILTERS, title: R.t('Open with StellarVisor') } }),
+  saveDialog: (name, filters) => invoke('pick_save', { name, title: R.t('Save as'), filters: filters || [{ name: 'Markdown', extensions: ['md'] }, { name: R.t('Text'), extensions: ['txt'] }] }),
   openUrl: url => invoke('plugin:opener|open_url', { url }),
   win: {
     min: () => W && W.minimize(),
@@ -38,7 +38,7 @@ R.native = {
     /* the window opens the size and in the place you left the last one (on a screen that is still there), maximized if
        it was; every change is kept (in logical pixels, so a screen with another scale keeps the same size) */
     restore: async () => {
-      if (!W) return;
+      if (!W || (R.settings && R.settings.keepWindow === false)) return;
       let st = null; try { st = JSON.parse(localStorage.getItem('sr.win') || 'null'); } catch { st = null; }
       if (!st || !(st.w > 300) || !(st.h > 200)) return;
       const D = T.dpi || T.window || {};

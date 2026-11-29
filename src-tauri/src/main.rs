@@ -1,6 +1,6 @@
-// StellarReader · the engine. The interface (../src) is plain HTML/CSS/JS drawn by the system's webview; everything
+// StellarVisor · the engine. The interface (../src) is plain HTML/CSS/JS drawn by the system's webview; everything
 // that touches the disk is here: folders, drives, reading and saving files, search, and the file the app was opened
-// with. Opening a second file (right click > Open with, while StellarReader is running) opens it in a window of its
+// with. Opening a second file (right click > Open with, while StellarVisor is running) opens it in a window of its
 // own, in focus mode.
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
@@ -138,7 +138,7 @@ fn entry(path: &Path, md: &fs::Metadata) -> Entry {
     }
 }
 
-/// The file StellarReader was started with (`stellarreader "C:\...\notes.md"`), handed out once.
+/// The file StellarVisor was started with (`stellarvisor "C:\...\notes.md"`), handed out once.
 #[tauri::command]
 fn startup_file(state: State<Startup>) -> Option<String> {
     state.0.lock().ok().and_then(|mut f| f.take())
@@ -232,7 +232,7 @@ fn write_text(path: String, text: String, bom: Option<bool>, crlf: Option<bool>,
     let p = if link { fs::canonicalize(&asked).unwrap_or_else(|_| asked.clone()) } else { asked.clone() };
     let dir = p.parent().ok_or("bad_path")?;
     let name = p.file_name().ok_or("bad_path")?.to_string_lossy().into_owned();
-    let tmp = dir.join(format!(".{name}.{}-{}.stellarreader-tmp", std::process::id(), SAVES.fetch_add(1, Ordering::Relaxed)));
+    let tmp = dir.join(format!(".{name}.{}-{}.stellarvisor-tmp", std::process::id(), SAVES.fetch_add(1, Ordering::Relaxed)));
     let body = if crlf.unwrap_or(false) { text.replace("\r\n", "\n").replace('\n', "\r\n") } else { text };
     let write = || -> std::io::Result<()> {
         let mut f = fs::File::create(&tmp)?;
@@ -535,7 +535,7 @@ fn show_later(w: tauri::WebviewWindow) {
     });
 }
 
-/// Another start while StellarReader runs: a file opens in a focus-mode window of its own; no file brings the main
+/// Another start while StellarVisor runs: a file opens in a focus-mode window of its own; no file brings the main
 /// window forward.
 fn second_start(app: &AppHandle, argv: Vec<String>, cwd: String) {
     match argv.into_iter().skip(1).find(|a| !a.starts_with('-')) {
@@ -544,7 +544,7 @@ fn second_start(app: &AppHandle, argv: Vec<String>, cwd: String) {
             let n = WINDOWS.fetch_add(1, Ordering::Relaxed);
             let script = format!("window.__SR_OPEN = {};", serde_json::to_string(&file).unwrap_or_else(|_| "null".into()));
             let built = WebviewWindowBuilder::new(app, format!("doc{n}"), WebviewUrl::App("index.html".into()))
-                .title("StellarReader")
+                .title("StellarVisor")
                 .inner_size(1180.0, 860.0)
                 .min_inner_size(720.0, 560.0)
                 .decorations(false)
@@ -564,7 +564,7 @@ fn second_start(app: &AppHandle, argv: Vec<String>, cwd: String) {
             } else {
                 // the main window was closed while a document window stayed open: starting again opens a new one
                 let built = WebviewWindowBuilder::new(app, "main", WebviewUrl::App("index.html".into()))
-                    .title("StellarReader")
+                    .title("StellarVisor")
                     .inner_size(1320.0, 840.0)
                     .min_inner_size(1100.0, 700.0)
                     .decorations(false)
@@ -596,5 +596,5 @@ fn main() {
             Ok(())
         })
         .run(tauri::generate_context!())
-        .expect("StellarReader could not start");
+        .expect("StellarVisor could not start");
 }

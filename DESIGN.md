@@ -1,5 +1,5 @@
 ---
-name: StellarReader
+name: StellarVisor
 description: StellarHub's Orbital design system (observatory glass), with a desk and a sheet for documents.
 inherits: StellarHub DESIGN.md (src/css/stellar.css is its base.css, copied as it is)
 sheet:
@@ -9,29 +9,34 @@ sheet:
   themes: { night: "the app's glass", paper: "StellarHub's Star chart day tokens", sepia: "warm paper" }
 ---
 
-# StellarReader design system
+# StellarVisor design system
 
 ## Overview
 Everything StellarHub promises holds here: the sky is alive (starfield, nebula wash, shooting stars, the warp of a
 view change), the work sits on dark lit glass in front of it, the brand lives in the details. `src/css/stellar.css`
-is StellarHub's `base.css`, unchanged; `src/css/reader.css` adds StellarReader's pieces with tokens only
+is StellarHub's `base.css`, unchanged; `src/css/reader.css` adds StellarVisor's pieces with tokens only
 (`tools/check.mjs` fails on a stray hex colour).
 
 ## The frame
-- One left panel on every screen (`#side`, 21 vw, 262 to 320 px): recent files, places and drives; in Modules it
-  becomes the store's sections. Its content cross-fades when the view changes; the frame never moves.
-- The content is large on the right (`#views`); the dock is below, centred, with StellarHub's magnification.
+- One left panel on every screen (`#side`, 300 px, narrower by dragging its edge down to 220, hidden with `Ctrl B`),
+  flat on the sky. Its top part follows the view: on Home pinned folders, places and drives; in the reader the
+  document's folder as a tree (guides for the levels, the open file in the accent, the keyboard's row ringed); in the
+  Viewer store its sections, with Official / Community at the foot. Below it on every screen: what is open (a close
+  button each, a dot for unsaved changes) and the three sections (Home, Viewers, Document) in a row. It cross-fades
+  when the view changes; the frame never moves.
+- The content is large on the right (`#views`), up to 12 px from the window's edges, so the sky shows around it.
 - The top bar: the brand, the search (`Ctrl K`), sound and settings, the window's buttons (the window is frameless).
 
 ## The desk and the sheet
 - A document is a sheet on a desk: 860 px wide (A4, a little larger), text at 16 px / 1.75.
 - Markdown is one endless sheet; *A4 pages* deals the blocks into pages of A4 proportion (a heading never stays alone
-  at a page's foot), numbered "1 de 3". Word documents always open as pages; a list or table longer than a page
+  at a page's foot), numbered "1 of 3". Word documents always open as pages; a list or table longer than a page
   goes on on the next one.
 - Three sheet colours, set as tokens on the sheet itself so code, tables and quotes follow: Night (the app's glass),
   Paper (StellarHub's Star chart day tokens), Sepia.
-- The tools float above the sheet in a pill: read / edit, zoom, the sheet's colour, endless / pages, the outline,
-  save (a dot when there are changes), export. The sheet is scaled to fit a narrow window, on top of the zoom.
+- The document sits on a light desk (white paper by default) with one bar on top: the file, its folder, whether it
+  is saved, then read / edit, zoom, the sheet's colour, endless / pages, the outline, save, export, focus mode and
+  close. In focus mode the tools float above the sheet in a pill. The sheet is scaled to fit a narrow window.
 
 ## The viewers
 Every kind of file is drawn on the same desk, under the same floating tools, with the facts of the file in the
@@ -56,11 +61,11 @@ header line and, in focus mode, in the info panel. Each keeps the sheet's langua
 
 ## The store
 - App Store / Play Store shapes in the Orbital look: a hero carousel (7 s, waits under the pointer), shelves, a
-  numbered list, an editorial card; a module's page with its icon, a strip of facts, screenshots drawn in HTML
+  numbered list, an editorial card; a viewer's page with its icon, a strip of facts, screenshots drawn in HTML
   (`js/mocks.js`, no images), what's new, formats and information.
-- Module icons: a squircle in the module's tone with the glyph in white and a faint orbit across it.
-- The button: *Abrir* for what is included (today, all fourteen), *Pronto* for a module still on its way; nothing
-  pretends to download. A format a module does not open yet is named on its page as coming later.
+- Viewer icons: a squircle in the viewer's tone with the glyph in white and a faint orbit across it.
+- The button: *Open* for what is included (today, all fourteen), *Coming soon* for a viewer still on its way; nothing
+  pretends to download. A format a viewer does not open yet is named on its page as coming later.
 
 ## File icons
 Material Icon Theme (VS Code's), looked up like VS Code does: the whole file name, then the longest extension; folders

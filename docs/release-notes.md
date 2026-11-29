@@ -1,4 +1,11 @@
-StellarReader 1.13.0: a new layout.
+StellarVisor 1.14.0: StellarReader is now StellarVisor, in eight languages.
+
+- Modules are now viewers, and the store is the Viewer store.
+- English, Español, Português (Brasil), Italiano, Français, 简体中文, 日本語 and Русский, following Windows by default.
+- Settings like StellarHub's: themes, custom colors, interface size, background, animation and sound groups.
+- A new app identity: uninstall StellarReader if you had it.
+
+From 1.13.0: a new layout.
 
 - The panel on the left follows the screen: pinned and places on Home, the document's folder as a tree in the reader, the store's sections in the store; what is open stays below.
 - The document is a white sheet on a light desk, with one bar for the file and its tools.
@@ -21,7 +28,7 @@ From 1.12.5: resting, done right.
 
 - Fixes to 1.12.4's resting loop: never twice at once, never stuck awake, smooth shooting stars.
 
-From 1.12.4: StellarReader rests when you do.
+From 1.12.4: StellarVisor rests when you do.
 
 - Idle, it draws nothing and does no work: the CPU it used while idle dropped by about two thirds.
 
@@ -43,7 +50,7 @@ From 1.12.0: Markdown reads as GitHub shows it.
 - Lists with code blocks inside, numbered lists that keep their numbers, inline HTML and entities, reference links,
   bare addresses, `===` headings, escapes, nested emphasis and GitHub's coloured alerts.
 - A malformed heading can no longer freeze the app.
-- From 1.11: edit Word documents, a content security policy, and StellarReader writes only where you decided.
+- From 1.11: edit Word documents, a content security policy, and StellarVisor writes only where you decided.
 
-**Install:** `StellarReader_1.13.0_x64-setup.exe` (Windows, no administrator needed) or the `.msi`; `.deb` or
-`.AppImage` for Linux. Everything is in [CHANGELOG.md](https://github.com/estebanarosemena/StellarReader/blob/main/CHANGELOG.md).
+**Install:** `StellarVisor_1.14.0_x64-setup.exe` (Windows, no administrator needed) or the `.msi`; `.deb` or
+`.AppImage` for Linux. Everything is in [CHANGELOG.md](https://github.com/estebanarosemena/StellarVisor/blob/main/CHANGELOG.md).

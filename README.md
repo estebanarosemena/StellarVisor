@@ -1,6 +1,6 @@
 <div align="center">
 
-# 🪐 StellarReader
+# 🪐 StellarVisor
 
 **A very light reader and editor for your files.**
 Markdown on a real sheet, Word documents you can edit, PDF, books, e-mails, archives, databases, code, logs, fonts,
@@ -9,18 +9,18 @@ Markdown on a real sheet, Word documents you can edit, PDF, books, e-mails, arch
 [![License: GPL v3](https://img.shields.io/badge/license-GPLv3-FF7A66.svg)](LICENSE)
 ![Windows | Linux](https://img.shields.io/badge/Windows%20%7C%20Linux-9ED6FF.svg)
 ![Rust + Tauri 2](https://img.shields.io/badge/Rust-Tauri%202-F4C26B.svg)
-[![Release](https://img.shields.io/github/v/release/estebanarosemena/StellarReader?color=7FE0B4)](https://github.com/estebanarosemena/StellarReader/releases/latest)
+[![Release](https://img.shields.io/github/v/release/estebanarosemena/StellarVisor?color=7FE0B4)](https://github.com/estebanarosemena/StellarVisor/releases/latest)
 
-![StellarReader: Home, the explorer](docs/img/home.png)
+![StellarVisor: a document on a real sheet, its folder beside it](docs/img/reader.png)
 
 <table>
 <tr>
-<td width="50%"><img src="docs/img/focus.png" alt="Focus mode: a file opened from the system, only the sheet" width="100%"></td>
-<td width="50%"><img src="docs/img/store.png" alt="The module store" width="100%"></td>
+<td width="50%"><img src="docs/img/home.png" alt="Home: where you left off and your recent files" width="100%"></td>
+<td width="50%"><img src="docs/img/store.png" alt="The Viewer store" width="100%"></td>
 </tr>
 <tr>
-<td align="center"><sub>Focus mode: a file opened from Windows, only the sheet and what is around it</sub></td>
-<td align="center"><sub>Modules: the fourteen kinds of file StellarReader opens, all included</sub></td>
+<td align="center"><sub>Home: where you left off, a place to drop files, your recent files</sub></td>
+<td align="center"><sub>The Viewer store: the fourteen viewers, all included</sub></td>
 </tr>
 <tr>
 <td colspan="2"><img src="docs/img/light.png" alt="Light mode: editing a Word document over StellarHub's daylight sky" width="100%"></td>
@@ -36,7 +36,8 @@ Markdown on a real sheet, Word documents you can edit, PDF, books, e-mails, arch
 
 - [What it is](#-what-it-is)
 - [What it opens](#-what-it-opens)
-- [Two windows](#-two-windows)
+- [How it is laid out](#-how-it-is-laid-out)
+- [Languages](#-languages)
 - [Getting started](#-getting-started)
 - [Keyboard shortcuts](#-keyboard-shortcuts)
 - [Privacy](#-privacy)
@@ -47,7 +48,7 @@ Markdown on a real sheet, Word documents you can edit, PDF, books, e-mails, arch
 
 ## ✨ What it is
 
-StellarReader is the reading side of the Stellar family: one small app that opens the files you keep around
+StellarVisor is the reading side of the Stellar family: one small app that opens the files you keep around
 (notes, documentation, Word documents, PDF, books, e-mails, archives, code, data, pictures) quickly, shows them well
 and lets you change the ones you write without opening a heavy editor.
 
@@ -57,9 +58,9 @@ moment.
 
 ## 📄 What it opens
 
-| Module | Opens | What you can do |
+| Viewer | Opens | What you can do |
 | --- | --- | --- |
-| **Markdown** | `.md` `.markdown` `.txt` | Read it as GitHub shows it (lists with code inside, tables, inline HTML, footnotes, alerts) on a sheet (one endless sheet or A4 pages, Night, Paper or Sepia), edit it with one click (`Ctrl E`) and a format bar, tick tasks from the reading view, outline that follows you |
+| **Markdown** | `.md` `.markdown` `.txt` | Read it as GitHub shows it (lists with code inside, tables, inline HTML, footnotes, alerts) on a sheet (one endless sheet or A4 pages, Paper, Sepia or Night), edit it with one click (`Ctrl E`) and a format bar, tick tasks from the reading view, outline that follows you |
 | **Code** | 16 languages and plain text | Colours for each language, line numbers, edit and save |
 | **JSON and data** | `.json` `.jsonc` `.yaml` `.toml` `.xml` | JSON as a tree you can fold, the rest with colours |
 | **Tables** | `.csv` `.tsv` | A table with a fixed header, sorted by any column |
@@ -74,22 +75,34 @@ moment.
 | **Archives** | `.zip` | Walk through it like a folder, open what is inside, save one file or extract everything |
 | **Images** | `.png` `.jpg` `.webp` `.gif` `.svg` `.avif` `.bmp` | Fit, zoom, the next and previous picture in the folder |
 
-The **Modules** screen shows all fourteen, each with what it does today and what comes next for it (editing Word
-documents, 7z and RAR, Outlook `.msg`, SQL queries, glTF, logs of several GB).
+The **Viewer store** shows all fourteen, each with what it does today and what comes next for it (7z and RAR, Outlook
+`.msg`, SQL queries, glTF, logs of several GB). Official viewers come with the app; a Community section for viewers
+other people make is coming.
 
-## 🪟 Two windows
+## 🪟 How it is laid out
 
-- **StellarReader**: the left panel (recent files, places and drives; in Modules, its sections), what you are doing
-  large on the right, and the dock below. Home is an explorer of its own, with search across your folders.
-- **Focus mode**: opening a file from the system (*right click > Open with > StellarReader*, or a double click once
-  it is the default app) opens just that file: the sheet in the middle, the outline outside it on the left, the
-  document's facts on the right, the tools floating above it and a minimal rail on the edge. The rail's planet opens a
-  menu; *Open StellarReader* takes you to the full app.
+- **The left panel** follows the screen. On Home: your pinned folders and files, your places and drives. In the
+  reader: the document's folder as a tree, like a code editor's (arrows to move, `Enter` to open, folders that unfold).
+  In the store: its sections, with Official and Community at the foot. Below it, on every screen, what you have open
+  (each with its own button to close it) and the three sections: Home, Viewers and Document. Drag its edge to make it
+  narrower; `Ctrl B` hides it.
+- **The document** is a real sheet: white paper by default on a light desk, with one bar for the file, whether it is
+  saved, and its tools. It opens where you stopped reading it.
+- **Home** is a start page: where you left off and how far you read, a place to drop files, and your recent files with
+  a small picture of each. Folders open in its explorer.
+- **Focus mode** (the bar's full-screen button) leaves only the sheet. A file opened from Windows opens in the reader
+  with its folder beside it, and every window opens the size and in the place you left the last one.
+
+## 🌍 Languages
+
+English, Español, Português (Brasil), Italiano, Français, 简体中文, 日本語 and Русский: the same eight as StellarHub. It
+follows the Windows language by default and can be changed in *Settings > Language*. Translations live in
+[`src/i18n/`](src/i18n/): one JSON file per language and area, with the rules and glossary in its README.
 
 ## 🚀 Getting started
 
-Download the installer from [Releases](https://github.com/estebanarosemena/StellarReader/releases/latest):
-`StellarReader_x.y.z_x64-setup.exe` (Windows, no administrator needed), the `.msi`, or the `.deb` / `.AppImage` for
+Download the installer from [Releases](https://github.com/estebanarosemena/StellarVisor/releases/latest):
+`StellarVisor_x.y.z_x64-setup.exe` (Windows, no administrator needed), the `.msi`, or the `.deb` / `.AppImage` for
 Linux.
 
 To look at the interface without building anything, serve `src/` and open it in a browser (the disk is a sample one
@@ -100,7 +113,7 @@ cd src
 python -m http.server 47821 --bind 127.0.0.1
 ```
 
-`http://127.0.0.1:47821/?abrir=Bienvenida.md` shows focus mode.
+`http://127.0.0.1:47821/?abrir=Welcome.md` opens the welcome guide, as a file opened from Windows does.
 
 To build the app you need [Rust](https://rustup.rs) and, on Windows, the MSVC build tools; then:
 
@@ -113,23 +126,25 @@ npx @tauri-apps/cli@2 build    # installers in src-tauri/target/release/bundle
 
 | Keys | Does |
 | --- | --- |
-| `Ctrl K` | Search files, modules and actions |
+| `Ctrl K` | Search files, viewers and actions |
 | `Ctrl O` | Open a file with the system's dialog |
 | `Ctrl N` | New document |
 | `Ctrl E` | Read / edit |
 | `Ctrl S` | Save |
 | `Ctrl F` | Find in the document |
 | `Ctrl P` | Print or save as PDF |
-| `Ctrl B` `Ctrl I` `Ctrl U` | Bold, italic, underline while editing |
+| `Ctrl B` | Hide or show the left panel (bold while editing) |
+| `Ctrl I` `Ctrl U` | Italic, underline while editing |
+| `↑` `↓` `←` `→` `Enter` | Move through the folder in the panel, fold and unfold, open |
 | `←` `→` | The previous or next image |
 | `Ctrl ,` | Settings |
 | `Ctrl +` `Ctrl −` `Ctrl 0` | Zoom the sheet |
 | `Alt ←` `Alt →` `Backspace` | Back, forward and up in the explorer |
-| `Esc` | Close what is open (search, menu, a module's page) |
+| `Esc` | Close what is open (search, menu, a viewer's page) |
 
 ## 🔒 Privacy
 
-StellarReader has **no account, no telemetry and no ads**, and it never goes online by itself: pictures from the
+StellarVisor has **no account, no telemetry and no ads**, and it never goes online by itself: pictures from the
 internet in a document or an e-mail are not fetched. Your files are read and written only when you open and save
 them, and the engine writes only where you decided (a file you opened, a path you chose to save to, a folder you
 chose to extract into); the recent files list and your settings stay on your PC. See
@@ -146,12 +161,14 @@ chose to extract into); the recent files list and your settings stay on your PC.
   (`js/font.js`), 3D models (`js/model.js`); ZIP is read and written in `js/docx.js`. PDF uses the system's viewer.
 - **Interface**: plain HTML, CSS and JavaScript with no framework (`src/`), drawn by the system's webview (WebView2 on
   Windows, WebKitGTK on Linux). `css/stellar.css` is StellarHub's design system, copied as it is; `css/reader.css` is
-  StellarReader's own, with tokens only.
+  StellarVisor's own, with tokens only.
 - **File icons**: [Material Icon Theme](https://github.com/material-extensions/vscode-material-icon-theme) (MIT),
   generated with `tools/build-icons.mjs` (1 362 extensions, 2 148 file names, folders in Spanish too).
+- **Translations**: `js/i18n.js` and `src/i18n/<lang>/<area>.json`, StellarHub's system: the code is written in
+  English and every visible sentence goes through `R.t()`.
 - **Releases** are built on GitHub from this repository (`.github/workflows/build.yml`), never on a personal computer.
 - `node tools/check.mjs && node tools/test.mjs` checks the interface (scripts parse, nothing points to a missing file, one version
-  everywhere, tokens only).
+  everywhere, tokens only, every sentence translated into every language).
 
 The design rules are in [DESIGN.md](DESIGN.md) and the product's in [PRODUCT.md](PRODUCT.md).
 
@@ -160,10 +177,12 @@ The design rules are in [DESIGN.md](DESIGN.md) and the product's in [PRODUCT.md]
 - [x] Explorer of its own, recent files, places and drives
 - [x] Markdown: a real sheet, A4 pages, Night, Paper and Sepia, edit and save
 - [x] Code, JSON, tables and images
-- [x] Focus mode for files opened from the system
-- [x] Module store
+- [x] Focus mode
+- [x] Viewer store
+- [x] A left panel that follows the screen: a folder tree in the reader, what is open, pinned folders
+- [x] Eight languages, StellarHub's settings and themes
 - [x] Light mode with StellarHub's daylight sky
-- [ ] Modules downloaded on demand, signed and verified (the store's *Get*)
+- [ ] Viewers downloaded on demand, signed and verified (the store's *Get*); Community viewers with ratings and comments
 - [x] PDF: read
 - [ ] PDF: highlight, sign, merge
 - [x] Word documents: read `.docx`
@@ -177,18 +196,19 @@ The design rules are in [DESIGN.md](DESIGN.md) and the product's in [PRODUCT.md]
 - [x] SQLite: read
 - [ ] Archives: 7z, RAR, TAR; Outlook `.msg`, SQL queries, glTF; installing fonts
 - [ ] Conversion between formats (Markdown to PDF and HTML)
-- [ ] macOS build, the eight languages of StellarHub
+- [ ] macOS build
 
 ## 🤝 Contributing
 
 Ideas, bug reports and improvements are welcome: open an issue or a pull request. Keep to the design system
 (`css/stellar.css` comes from StellarHub and is not edited here) and run `node tools/check.mjs` before you send it.
+Corrections to the translations from native speakers are especially welcome ([`src/i18n/`](src/i18n/)).
 
 ## 📜 License and credits
 
 Created by **Esteban Arosemena** and **Claude**.
 
-StellarReader is free software: you can redistribute it and/or modify it under the terms of the
+StellarVisor is free software: you can redistribute it and/or modify it under the terms of the
 **GNU General Public License v3.0**. See [LICENSE](LICENSE).
 
 Built with [Tauri](https://tauri.app) (MIT / Apache-2.0), the

@@ -1,4 +1,4 @@
-/* StellarReader · SQLite databases, read only.
+/* StellarVisor · SQLite databases, read only.
    The file is read page by page as SQLite lays it out: the schema table on page 1 lists every table, each table is a
    B-tree of rows, each row a record of typed values (overflowing to further pages when it is long). Nothing is
    written, nothing is run: no SQL engine, only the bytes. WITHOUT ROWID tables and a pending -wal file are not read. */

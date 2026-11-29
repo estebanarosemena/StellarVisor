@@ -1,9 +1,9 @@
-/* StellarReader · core: helpers, springs, animation, the frame loop, interface sounds and toasts.
+/* StellarVisor · core: helpers, springs, animation, the frame loop, interface sounds and toasts.
    The motion, curves and sound rules are StellarHub's (ui/js/core.js), trimmed to what this app uses. */
 'use strict';
 (() => {
 const R = window.R = window.R || {};
-R.VERSION = '1.13.0';
+R.VERSION = '1.14.0';
 R.$ = (s, r = document) => r.querySelector(s);
 R.$$ = (s, r = document) => Array.from(r.querySelectorAll(s));
 R.esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -289,18 +289,19 @@ R.placeToasts = () => {
 addEventListener('resize', R.placeToasts);
 
 /* ---------- small formatting helpers ---------- */
-R.bytes = b => { b = +b || 0; return b < 1024 ? `${b} B` : b < 1048576 ? `${Math.round(b / 1024)} KB` : b < 1073741824 ? `${(b / 1048576).toFixed(1).replace('.', ',')} MB` : `${(b / 1073741824).toFixed(1).replace('.', ',')} GB`; };
+/* decimals in the language's own way (R.num: 1,5 MB in Spanish, 1.5 MB in English) */
+R.bytes = b => { b = +b || 0; return b < 1024 ? `${b} B` : b < 1048576 ? `${Math.round(b / 1024)} KB` : b < 1073741824 ? `${R.num(b / 1048576, 1)} MB` : `${R.num(b / 1073741824, 1)} GB`; };
 R.ago = ms => {
   if (!ms) return '';
   const s = (Date.now() - ms) / 1000;
-  if (s < 60) return 'ahora';
-  if (s < 3600) return `hace ${Math.round(s / 60)} min`;
-  if (s < 86400) return `hace ${Math.round(s / 3600)} h`;
+  if (s < 60) return R.t('just now');
+  if (s < 3600) return R.t('{n} min ago', { n: Math.round(s / 60) });
+  if (s < 86400) return R.t('{n} h ago', { n: Math.round(s / 3600) });
   const d = Math.round(s / 86400);
-  if (d === 1) return 'ayer';
-  if (d < 7) return `hace ${d} días`;
-  return new Date(ms).toLocaleDateString('es', { day: 'numeric', month: 'short', year: d > 300 ? 'numeric' : undefined });
+  if (d === 1) return R.t('yesterday');
+  if (d < 7) return R.t('{n} days ago', { n: d });
+  return new Date(ms).toLocaleDateString(R.i18n.locale, { day: 'numeric', month: 'short', year: d > 300 ? 'numeric' : undefined });
 };
-R.mb = v => v < 1 ? `${Math.round(v * 1000)} KB` : `${v.toFixed(1).replace('.', ',')} MB`;
+R.mb = v => v < 1 ? `${Math.round(v * 1000)} KB` : `${R.num(v, 1)} MB`;
 R.ext = name => { const m = /\.([^.]+)$/.exec(name || ''); return m ? m[1].toLowerCase() : ''; };
 })();

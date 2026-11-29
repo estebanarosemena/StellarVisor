@@ -1,4 +1,4 @@
-/* StellarReader · the sky: StellarHub's starfield (ui/js/shell.js drawStars), with parallax, twinkle, shooting stars and the
+/* StellarVisor · the sky: StellarHub's starfield (ui/js/shell.js drawStars), with parallax, twinkle, shooting stars and the
    warp streaks of a view change. Redrawn at 25 fps (8 fps when idle) unless something quick happens; a still canvas
    costs the compositor nothing. */
 'use strict';
@@ -183,6 +183,8 @@ R.tickers.add((dt, t) => {
   }
   const warping = Math.abs(w) > .02, tw0 = t / 1000, twk = moving && S.twinkle;
   const bk = warping ? null : {};
+  /* Settings > Background > Number of stars: the field grows or shrinks to it */
+  { const want = Math.max(0, Math.min(900, Math.round(S.count ?? 240))); if (stars.length !== want) { if (stars.length < want) while (stars.length < want) stars.push(star()); else stars.length = want; starDirty = true; } }
   for (const s of stars) {
     s.x -= drift * s.z; if (!(s.x >= 0)) s.x = Number.isFinite(s.x) ? s.x + 1 : Math.random();
     const x = s.x * SW - mouse.x.v * 22 * s.z * par, y = s.y * SH_ - mouse.y.v * 16 * s.z * par;

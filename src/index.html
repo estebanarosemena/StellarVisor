@@ -1,13 +1,13 @@
 <!doctype html>
-<html lang="es" data-theme="deep" data-mode="dark">
+<html lang="en" data-theme="deep" data-mode="dark">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>StellarReader</title>
+<title>StellarVisor</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Ccircle cx='12' cy='12' r='3.2' fill='%23FF7A66'/%3E%3Cellipse cx='12' cy='12' rx='10' ry='4' transform='rotate(-24 12 12)' fill='none' stroke='%239ED6FF' stroke-width='1.4'/%3E%3C/svg%3E">
 <script>
 /* light or dark before the first paint, from the saved setting (js/settings.js applies it again with everything else) */
-(function () { try { var s = JSON.parse(localStorage.getItem('sr.settings') || '{}'), m = s.mode === 'system' ? (matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark') : s.mode; if (m === 'light') document.documentElement.dataset.mode = 'light'; } catch (e) {} })();
+(function () { try { var s = JSON.parse(localStorage.getItem('sr.settings') || '{}'), m = s.mode === 'system' ? (matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark') : s.mode; if (m === 'light') document.documentElement.dataset.mode = 'light'; if (s.theme === 'dusk' || s.theme === 'eclipse') document.documentElement.dataset.theme = s.theme; } catch (e) {} })();
 </script>
 <style>
 /* loading screen (same as StellarHub): painted before the stylesheets, gone once the app is ready */
@@ -36,34 +36,34 @@ html[data-mode=light] #boot .bar{background:rgba(14,22,38,.09)}
 <body class="frameless">
 <div id="boot" aria-busy="true"><div class="bt">
   <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M1.8 12.6A10.2 3 0 0 1 22.2 12.6" transform="rotate(-20 12 12.6)" stroke="#9ED6FF" stroke-opacity=".5" stroke-width="1.1"/><circle class="planet" cx="12" cy="12.6" r="5.2" fill="#FF7A66"/><path d="M22.2 12.6A10.2 3 0 0 1 1.8 12.6" transform="rotate(-20 12 12.6)" stroke="#9ED6FF" stroke-width="1.1"/><circle class="moon" cx="19.6" cy="4.4" r="1.4" fill="#9ED6FF"/></svg>
-  <b>StellarReader</b><div class="bar"><i></i></div></div></div>
+  <b>StellarVisor</b><div class="bar"><i></i></div></div></div>
 
 <div class="atmo"></div>
 <canvas id="stars"></canvas>
 
 <header class="top">
   <div class="top-l">
-    <div class="brand" id="brand" title="Ir al inicio">
+    <div class="brand" id="brand" title="Go to Home" data-t-attr="title">
     <svg viewBox="0 0 24 24" fill="none"><defs><radialGradient id="brandShade" cx="10" cy="10.2" r="7.8" gradientUnits="userSpaceOnUse"><stop offset=".35" stop-opacity="0"/><stop offset="1" stop-opacity=".32"/></radialGradient><mask id="brandGap"><rect width="24" height="24" fill="#fff"/><path d="M22.2 12.6A10.2 3 0 0 1 1.8 12.6" transform="rotate(-20 12 12.6)" fill="none" stroke="#000" stroke-width="2.5"/></mask></defs><path d="M1.8 12.6A10.2 3 0 0 1 22.2 12.6" transform="rotate(-20 12 12.6)" style="stroke:var(--brand2)" stroke-opacity=".55" stroke-width="1.6"/><g mask="url(#brandGap)"><circle cx="12" cy="12.6" r="5.2" style="fill:var(--brand)"/><circle cx="12" cy="12.6" r="5.2" fill="url(#brandShade)"/></g><path d="M22.2 12.6A10.2 3 0 0 1 1.8 12.6" transform="rotate(-20 12 12.6)" style="stroke:var(--brand2)" stroke-width="1.6"/><circle cx="19.6" cy="4.4" r="1.5" style="fill:var(--brand2)"/></svg>
-      StellarReader
+      StellarVisor
     </div>
-    <button class="iconbtn" id="sideBtn" aria-label="Ocultar el panel" title="Ocultar el panel (Ctrl B)"></button>
-    <nav class="top-nav" id="topNav" aria-label="Secciones"></nav>
+    <button class="iconbtn" id="sideBtn" aria-label="Hide the panel" title="Hide the panel (Ctrl B)" data-t-attr="title aria-label"></button>
+    <nav class="top-nav" id="topNav" aria-label="Sections" data-t-attr="aria-label"></nav>
   </div>
-  <button class="search" id="searchBtn" aria-label="Buscar">
+  <button class="search" id="searchBtn" aria-label="Search" data-t-attr="aria-label">
     <svg class="i" viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="m20 20-4.2-4.2"/></svg>
-    <span>Buscar archivos, módulos o acciones</span>
+    <span data-t>Search files, viewers or actions</span>
     <span class="kbd">Ctrl K</span>
   </button>
   <div class="right">
-    <button class="iconbtn" id="sndBtn" aria-label="Sonidos" title="Sonidos"></button>
-    <button class="iconbtn" id="gearBtn" aria-label="Ajustes" title="Ajustes">
+    <button class="iconbtn" id="sndBtn" aria-label="Sounds" title="Sounds" data-t-attr="title aria-label"></button>
+    <button class="iconbtn" id="gearBtn" aria-label="Settings" title="Settings" data-t-attr="title aria-label">
       <svg class="i" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>
     </button>
-    <div class="winctl" aria-label="Ventana">
-      <button class="wc" data-win="min" aria-label="Minimizar" title="Minimizar"><svg class="i" viewBox="0 0 24 24"><path d="M6 12.5h12"/></svg></button>
-      <button class="wc" data-win="max" aria-label="Maximizar" title="Maximizar"><svg class="i" viewBox="0 0 24 24"><rect x="6" y="6" width="12" height="12" rx="1.8"/></svg></button>
-      <button class="wc close" data-win="close" aria-label="Cerrar" title="Cerrar"><svg class="i" viewBox="0 0 24 24"><path d="M7 7l10 10M17 7 7 17"/></svg></button>
+    <div class="winctl" aria-label="Window" data-t-attr="aria-label">
+      <button class="wc" data-win="min" aria-label="Minimize" title="Minimize" data-t-attr="title aria-label"><svg class="i" viewBox="0 0 24 24"><path d="M6 12.5h12"/></svg></button>
+      <button class="wc" data-win="max" aria-label="Maximize" title="Maximize" data-t-attr="title aria-label"><svg class="i" viewBox="0 0 24 24"><rect x="6" y="6" width="12" height="12" rx="1.8"/></svg></button>
+      <button class="wc close" data-win="close" aria-label="Close" title="Close" data-t-attr="title aria-label"><svg class="i" viewBox="0 0 24 24"><path d="M7 7l10 10M17 7 7 17"/></svg></button>
     </div>
   </div>
 </header>
@@ -73,50 +73,50 @@ html[data-mode=light] #boot .bar{background:rgba(14,22,38,.09)}
 <aside class="side" id="side">
   <div class="side-pane" id="sideHome">
     <div class="sp-sec">
-      <h5>Fijados <button class="sp-add" id="pinAdd" aria-label="Fijar una carpeta" title="Fijar una carpeta"></button></h5>
+      <h5><span data-t>Pinned</span> <button class="sp-add" id="pinAdd" aria-label="Pin a folder" title="Pin a folder" data-t-attr="title aria-label"></button></h5>
       <div class="sp-list" id="pins"></div>
     </div>
     <div class="sp-sec">
-      <h5>Lugares</h5>
+      <h5 data-t>Places</h5>
       <div class="sp-list" id="places"></div>
     </div>
     <div class="sp-sec sp-drives">
-      <h5>Discos</h5>
+      <h5 data-t>Drives</h5>
       <div class="sp-list" id="drives"></div>
     </div>
   </div>
   <div class="side-pane" id="sideTree" hidden>
-    <h5 class="tr-head"><span id="trTitle">Carpeta</span><span class="tr-acts">
-      <button class="sp-add" data-tr="new" aria-label="Nuevo documento" title="Nuevo documento (Ctrl N)"></button>
-      <button class="sp-add" data-tr="pick" aria-label="Abrir otra carpeta" title="Abrir otra carpeta"></button>
-      <button class="sp-add" data-tr="up" aria-label="Carpeta superior" title="Carpeta superior"></button>
-      <button class="sp-add" data-tr="fold" aria-label="Plegar todo" title="Plegar todo"></button>
+    <h5 class="tr-head"><span id="trTitle" data-t>Folder</span><span class="tr-acts">
+      <button class="sp-add" data-tr="new" aria-label="New document" title="New document (Ctrl N)" data-t-attr="title aria-label"></button>
+      <button class="sp-add" data-tr="pick" aria-label="Open another folder" title="Open another folder" data-t-attr="title aria-label"></button>
+      <button class="sp-add" data-tr="up" aria-label="Parent folder" title="Parent folder" data-t-attr="title aria-label"></button>
+      <button class="sp-add" data-tr="fold" aria-label="Collapse all" title="Collapse all" data-t-attr="title aria-label"></button>
     </span></h5>
-    <div class="tree sf" id="tree" role="tree" tabindex="0" aria-label="Carpeta"></div>
+    <div class="tree sf" id="tree" role="tree" tabindex="0" aria-label="Folder" data-t-attr="aria-label"></div>
   </div>
   <div class="side-pane" id="sideStore" hidden>
-    <div class="sp-head"><label class="field"><input id="stQ" placeholder="Buscar módulos" spellcheck="false" autocomplete="off"></label></div>
+    <div class="sp-head"><label class="field"><input id="stQ" placeholder="Search viewers" data-t-attr="placeholder" spellcheck="false" autocomplete="off"></label></div>
     <div class="snav" id="snav"><i class="ind"></i></div>
     <div class="sp-foot" id="stFoot"></div>
   </div>
   <div class="side-open" id="sideOpen">
-    <h5>Abiertos <span id="openN"></span></h5>
+    <h5><span data-t>Open documents</span> <span id="openN"></span></h5>
     <div class="sp-list" id="openList"></div>
   </div>
-  <p class="side-hint" id="sideHint" hidden>↑ ↓ moverte · ← → plegar · Enter abrir</p>
-  <nav class="dock" id="dock" aria-label="Secciones"></nav>
-  <div class="side-grip" id="sideGrip" role="separator" aria-orientation="vertical" aria-label="Ancho del panel" title="Arrastra para cambiar el ancho · doble clic para volver al normal"></div>
+  <p class="side-hint" id="sideHint" data-t hidden>↑ ↓ to move · ← → to fold · Enter to open</p>
+  <nav class="dock" id="dock" aria-label="Sections" data-t-attr="aria-label"></nav>
+  <div class="side-grip" id="sideGrip" role="separator" aria-orientation="vertical" aria-label="Panel width" title="Drag to change the width · double-click to reset it" data-t-attr="title aria-label"></div>
 </aside>
 
 <main id="views">
-  <!-- Inicio: el explorador propio -->
+  <!-- Home: the app's own file explorer -->
   <section class="view is-on" data-view="home" id="v-home">
     <div class="r-home">
       <div class="hm-dash sf" id="hmDash">
         <div class="hero" data-asm>
           <div class="hello">
-            <h1 id="hello">Hola</h1>
-            <p class="sub">Abre algo para leer, o sigue donde lo dejaste.</p>
+            <h1 id="hello" data-t>Hello</h1>
+            <p class="sub" data-t>Open something to read, or pick up where you left off.</p>
           </div>
           <div class="h-acts">
             <button class="btn sec" data-act="new" id="newBtn"></button>
@@ -129,20 +129,20 @@ html[data-mode=light] #boot .bar{background:rgba(14,22,38,.09)}
           <button class="hm-drop" data-act="picker" id="hmDrop"></button>
         </div>
         <section class="hm-rec" data-asm>
-          <div class="hm-h"><h2>Recientes</h2><button class="lnk" data-act="palette">Ver todo</button></div>
+          <div class="hm-h"><h2 data-t>Recent</h2><button class="lnk" data-act="palette" data-t>See all</button></div>
           <div class="hm-grid" id="recents"></div>
         </section>
         <div class="hm-strip" id="caps" data-asm></div>
       </div>
       <div class="pan ex" id="hmEx" hidden>
         <div class="ex-bar">
-          <button class="nb" id="exBack" aria-label="Atrás" title="Atrás (Alt ←)"></button>
-          <button class="nb" id="exFwd" aria-label="Adelante" title="Adelante (Alt →)"></button>
-          <button class="nb" id="exUp" aria-label="Subir" title="Carpeta superior"></button>
-          <button class="nb" id="exRe" aria-label="Actualizar" title="Actualizar (F5)"></button>
+          <button class="nb" id="exBack" aria-label="Back" title="Back (Alt ←)" data-t-attr="title aria-label"></button>
+          <button class="nb" id="exFwd" aria-label="Forward" title="Forward (Alt →)" data-t-attr="title aria-label"></button>
+          <button class="nb" id="exUp" aria-label="Up" title="Parent folder" data-t-attr="title aria-label"></button>
+          <button class="nb" id="exRe" aria-label="Refresh" title="Refresh (F5)" data-t-attr="title aria-label"></button>
           <div class="crumbs" id="crumbs"></div>
-          <label class="field" id="exFind"><input id="exQ" placeholder="Buscar en tu carpeta personal" spellcheck="false"></label>
-          <button class="nb" id="exSort" aria-label="Ordenar" title="Ordenar"><svg class="i" viewBox="0 0 24 24"><path d="M7 5v14M3.5 15.5 7 19l3.5-3.5M13 7h8M13 12h6M13 17h4"/></svg></button>
+          <label class="field" id="exFind"><input id="exQ" placeholder="Search your home folder" data-t-attr="placeholder" spellcheck="false"></label>
+          <button class="nb" id="exSort" aria-label="Sort" title="Sort" data-t-attr="title aria-label"><svg class="i" viewBox="0 0 24 24"><path d="M7 5v14M3.5 15.5 7 19l3.5-3.5M13 7h8M13 12h6M13 17h4"/></svg></button>
           <div class="seg" id="exView"><i class="ind"></i></div>
         </div>
         <div class="ex-grid sf" id="exGrid"></div>
@@ -151,68 +151,69 @@ html[data-mode=light] #boot .bar{background:rgba(14,22,38,.09)}
     </div>
   </section>
 
-  <!-- Módulos: la tienda -->
+  <!-- Viewers: the store -->
   <section class="view" data-view="store" id="v-store">
     <div class="st-scroll sf" id="stScroll"><div class="st-page" id="stPage"></div></div>
   </section>
 
-  <!-- Lector de Markdown: la hoja sobre el escritorio -->
+  <!-- the document reader: the sheet on the desk -->
   <section class="view" data-view="md" id="v-md">
     <div class="pan md-doc" id="mdDoc" data-asm>
       <div class="md-bar">
         <span class="md-ic" id="mdIc"></span>
         <div class="nm"><b id="mdName"></b><span><span id="mdPath"></span><span class="md-meta" id="mdMeta"></span></span></div>
-        <span class="md-state" id="mdSaved" hidden><i></i>Guardado</span>
-        <span class="md-state warn" id="mdDirty" hidden><i></i>Sin guardar</span>
+        <span class="md-state" id="mdSaved" hidden><i></i><span data-t>Saved</span></span>
+        <span class="md-state warn" id="mdDirty" hidden><i></i><span data-t>Unsaved</span></span>
         <div class="dtools" id="dtools"></div>
-        <button class="iconbtn" data-act="focus" id="mdFocusBtn" aria-label="Modo enfoque" title="Modo enfoque: solo el documento"></button>
-        <button class="iconbtn" data-act="closeDoc" id="mdClose" aria-label="Cerrar documento" title="Cerrar documento"></button>
+        <button class="iconbtn" data-act="focus" id="mdFocusBtn" aria-label="Focus mode" title="Focus mode: just the document" data-t-attr="title aria-label"></button>
+        <button class="iconbtn" data-act="closeDoc" id="mdClose" aria-label="Close document" title="Close document" data-t-attr="title aria-label"></button>
         <i class="md-prog" id="mdProg"></i>
       </div>
       <div class="md-main">
         <div class="md-read">
-          <div class="findbar" id="findbar" hidden><svg class="i" viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="m20 20-4.2-4.2"/></svg><input id="findQ" placeholder="Buscar en el documento" spellcheck="false" autocomplete="off" aria-label="Buscar en el documento"><span id="findN"></span>
-            <button class="tb" data-find="prev" aria-label="Anterior" title="Anterior (Mayús Enter)"><svg class="i" viewBox="0 0 24 24"><path d="M12 19V5M6.5 10.5 12 5l5.5 5.5"/></svg></button><button class="tb" data-find="next" aria-label="Siguiente" title="Siguiente (Enter)"><svg class="i" viewBox="0 0 24 24"><path d="M12 5v14M6.5 13.5 12 19l5.5-5.5"/></svg></button><button class="tb" data-find="close" aria-label="Cerrar" title="Cerrar (Esc)"><svg class="i" viewBox="0 0 24 24"><path d="M7 7l10 10M17 7 7 17"/></svg></button></div>
+          <div class="findbar" id="findbar" hidden><svg class="i" viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="m20 20-4.2-4.2"/></svg><input id="findQ" placeholder="Find in the document" spellcheck="false" autocomplete="off" aria-label="Find in the document" data-t-attr="placeholder aria-label"><span id="findN"></span>
+            <button class="tb" data-find="prev" aria-label="Previous" title="Previous (Shift Enter)" data-t-attr="title aria-label"><svg class="i" viewBox="0 0 24 24"><path d="M12 19V5M6.5 10.5 12 5l5.5 5.5"/></svg></button><button class="tb" data-find="next" aria-label="Next" title="Next (Enter)" data-t-attr="title aria-label"><svg class="i" viewBox="0 0 24 24"><path d="M12 5v14M6.5 13.5 12 19l5.5-5.5"/></svg></button><button class="tb" data-find="close" aria-label="Close" title="Close (Esc)" data-t-attr="title aria-label"><svg class="i" viewBox="0 0 24 24"><path d="M7 7l10 10M17 7 7 17"/></svg></button></div>
           <div class="md-scroll" id="mdScroll">
             <div class="desk" id="desk">
               <div class="pages" id="mdBody"></div>
-              <div class="pg src-pg" id="srcPg" hidden><textarea class="md-src" id="mdSrc" spellcheck="false" aria-label="Texto del documento"></textarea></div>
+              <div class="pg src-pg" id="srcPg" hidden><textarea class="md-src" id="mdSrc" spellcheck="false" aria-label="Document text" data-t-attr="aria-label"></textarea></div>
             </div>
           </div>
         </div>
-        <aside class="md-out"><div class="md-out-in"><h5>En este documento</h5><div class="toc" id="toc"></div><div class="md-stats" id="mdStats"></div></div></aside>
+        <aside class="md-out"><div class="md-out-in"><h5 data-t>In this document</h5><div class="toc" id="toc"></div><div class="md-stats" id="mdStats"></div></div></aside>
       </div>
     </div>
   </section>
 </main>
 
-<!-- modo enfoque: lo que se ve al abrir un archivo con clic derecho > Abrir con StellarReader -->
+<!-- focus mode: what shows when a file is opened with right click > Open with StellarVisor -->
 <div id="fdrag"></div>
 <div class="fhot" id="fhot">
   <div class="fwin">
-    <button class="wc" data-win="min" aria-label="Minimizar"><svg class="i" viewBox="0 0 24 24"><path d="M6 12.5h12"/></svg></button>
-    <button class="wc" data-win="max" aria-label="Maximizar"><svg class="i" viewBox="0 0 24 24"><rect x="6" y="6" width="12" height="12" rx="1.8"/></svg></button>
-    <button class="wc close" data-win="close" aria-label="Cerrar"><svg class="i" viewBox="0 0 24 24"><path d="M7 7l10 10M17 7 7 17"/></svg></button>
+    <button class="wc" data-win="min" aria-label="Minimize" data-t-attr="aria-label"><svg class="i" viewBox="0 0 24 24"><path d="M6 12.5h12"/></svg></button>
+    <button class="wc" data-win="max" aria-label="Maximize" data-t-attr="aria-label"><svg class="i" viewBox="0 0 24 24"><rect x="6" y="6" width="12" height="12" rx="1.8"/></svg></button>
+    <button class="wc close" data-win="close" aria-label="Close" data-t-attr="aria-label"><svg class="i" viewBox="0 0 24 24"><path d="M7 7l10 10M17 7 7 17"/></svg></button>
   </div>
 </div>
-<nav class="rail" id="rail" aria-label="Menú"></nav>
-<aside class="finfo" id="fInfo" aria-label="Información del documento"></aside>
-<div class="fmenu-o" id="fmenuO"><div class="fmenu" id="fmenu" role="dialog" aria-label="Menú del documento"></div></div>
+<nav class="rail" id="rail" aria-label="Menu" data-t-attr="aria-label"></nav>
+<aside class="finfo" id="fInfo" aria-label="Document info" data-t-attr="aria-label"></aside>
+<div class="fmenu-o" id="fmenuO"><div class="fmenu" id="fmenu" role="dialog" aria-label="Document menu" data-t-attr="aria-label"></div></div>
 
-<!-- capas: paleta, menú contextual, arrastrar y soltar, avisos -->
+<!-- layers: the palette, the context menu, drag and drop, toasts -->
 <div class="overlay" id="palO">
   <div class="scrim"></div>
-  <div class="pal" role="dialog" aria-label="Buscar">
-    <div class="in"><svg class="i" viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="m20 20-4.2-4.2"/></svg><input id="palQ" placeholder="Busca un archivo, un módulo o una acción" spellcheck="false" autocomplete="off"><span class="kbd">Esc</span></div>
+  <div class="pal" role="dialog" aria-label="Search" data-t-attr="aria-label">
+    <div class="in"><svg class="i" viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="m20 20-4.2-4.2"/></svg><input id="palQ" placeholder="Search for a file, a viewer or an action" data-t-attr="placeholder" spellcheck="false" autocomplete="off"><span class="kbd">Esc</span></div>
     <div class="res" id="palRes"></div>
-    <div class="foot"><span>↑ ↓ para moverte</span><span>Enter para abrir</span><span>Esc para cerrar</span></div>
+    <div class="foot"><span data-t>↑ ↓ to move</span><span data-t>Enter to open</span><span data-t>Esc to close</span></div>
   </div>
 </div>
 <div class="ctx" id="ctx" role="menu" hidden></div>
-<div class="drop-o" id="dropO"><div class="ring"><div><div class="ring-ic" id="dropIc"></div><b>Suelta para abrir</b><span>StellarReader elige el módulo adecuado</span></div></div></div>
+<div class="drop-o" id="dropO"><div class="ring"><div><div class="ring-ic" id="dropIc"></div><b data-t>Drop to open</b><span data-t>StellarVisor picks the right viewer</span></div></div></div>
 <div class="toasts" id="toasts"></div>
 <input type="file" id="picker" hidden>
 
+<script src="js/i18n.js"></script>
 <script src="icons/map.js"></script>
 <script src="js/core.js"></script>
 <script src="js/native.js"></script>

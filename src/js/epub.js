@@ -1,4 +1,4 @@
-/* StellarReader · books (.epub) as one long sheet.
+/* StellarVisor · books (.epub) as one long sheet.
    An EPUB is a ZIP: META-INF/container.xml points to the package (.opf), whose spine lists the chapters (XHTML) in
    reading order and whose navigation (nav.xhtml or the older toc.ncx) is the table of contents. Each chapter is
    rebuilt from its DOM with a short list of harmless tags and no attributes of its own (no styles, no scripts, no
@@ -128,7 +128,7 @@ async function open(buf) {
   return { title, author, html, toc: toc.slice(0, 400), words, urls, chapters: spine.length };
 }
 
-/* the preview's sample book: three short chapters written for StellarReader */
+/* the preview's sample book: three short chapters written for StellarVisor */
 function sample() {
   const ch = (t, ps) => `<?xml version="1.0" encoding="utf-8"?><html xmlns="http://www.w3.org/1999/xhtml"><head><title>${t}</title></head><body><h1>${t}</h1>${ps.map(p => `<p>${p}</p>`).join('')}</body></html>`;
   const chapters = [
@@ -136,7 +136,7 @@ function sample() {
     ['La estrella', ['Irene abrió la ventana de la linterna y el viento le trajo olor a sal y a lluvia lejana. La estrella parpadeaba al ritmo del faro, como si respondiera.', '—¿Me estás contestando? —preguntó en voz alta, y se rio de sí misma.', 'Apagó la luz un instante, la volvió a encender, y la estrella hizo lo mismo.']],
     ['La respuesta', ['Durante semanas se escribieron así: destellos largos y cortos, pausas, silencios. Irene llenó tres cuadernos con lo que creía entender.', 'Una mañana de niebla llegó al puerto un barco pequeño, sin nombre en el casco. Su capitana llevaba un cuaderno igual al suyo.', 'No hizo falta decir nada. Subieron juntas los ciento doce escalones, y esa noche el faro brilló más que nunca.']],
   ];
-  const opf = `<?xml version="1.0" encoding="utf-8"?><package xmlns="http://www.idpf.org/2007/opf" version="3.0" unique-identifier="id"><metadata xmlns:dc="http://purl.org/dc/elements/1.1/"><dc:identifier id="id">stellarreader-sample</dc:identifier><dc:title>Cuentos del faro</dc:title><dc:creator>StellarReader</dc:creator><dc:language>es</dc:language></metadata><manifest><item id="nav" href="nav.xhtml" media-type="application/xhtml+xml" properties="nav"/>${chapters.map((_, i) => `<item id="c${i}" href="c${i}.xhtml" media-type="application/xhtml+xml"/>`).join('')}</manifest><spine>${chapters.map((_, i) => `<itemref idref="c${i}"/>`).join('')}</spine></package>`;
+  const opf = `<?xml version="1.0" encoding="utf-8"?><package xmlns="http://www.idpf.org/2007/opf" version="3.0" unique-identifier="id"><metadata xmlns:dc="http://purl.org/dc/elements/1.1/"><dc:identifier id="id">stellarvisor-sample</dc:identifier><dc:title>Cuentos del faro</dc:title><dc:creator>StellarVisor</dc:creator><dc:language>es</dc:language></metadata><manifest><item id="nav" href="nav.xhtml" media-type="application/xhtml+xml" properties="nav"/>${chapters.map((_, i) => `<item id="c${i}" href="c${i}.xhtml" media-type="application/xhtml+xml"/>`).join('')}</manifest><spine>${chapters.map((_, i) => `<itemref idref="c${i}"/>`).join('')}</spine></package>`;
   const nav = `<?xml version="1.0" encoding="utf-8"?><html xmlns="http://www.w3.org/1999/xhtml" xmlns:epub="http://www.idpf.org/2007/ops"><body><nav epub:type="toc"><ol>${chapters.map(([t], i) => `<li><a href="c${i}.xhtml">${t}</a></li>`).join('')}</ol></nav></body></html>`;
   return R.zip.make([['mimetype', 'application/epub+zip'], ['META-INF/container.xml', '<?xml version="1.0"?><container version="1.0" xmlns="urn:oasis:names:tc:opendocument:xmlns:container"><rootfiles><rootfile full-path="OEBPS/content.opf" media-type="application/oebps-package+xml"/></rootfiles></container>'],
     ['OEBPS/content.opf', opf], ['OEBPS/nav.xhtml', nav], ...chapters.map(([t, ps], i) => [`OEBPS/c${i}.xhtml`, ch(t, ps)])]);
