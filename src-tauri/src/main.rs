@@ -253,15 +253,24 @@ async fn write_bytes(request: tauri::ipc::Request<'_>) -> Result<Entry, String> 
     if !p.is_absolute() {
         return Err("bad_path".into());
     }
-    if p.exists() && !replace {
-        return Err("exists".into());
-    }
-    if let Some(dir) = p.parent() {
-        fs::create_dir_all(dir).map_err(err)?;
-    }
-    fs::write(&p, data).map_err(err)?;
-    let md = fs::metadata(&p).map_err(err)?;
-    Ok(entry(&p, &md))
+    let data = data.clone();
+    tauri::async_runtime::spawn_blocking(move || -> Result<Entry, String> {
+        use std::io::Write;
+        if let Some(dir) = p.parent() {
+            fs::create_dir_all(dir).map_err(err)?;
+        }
+        let mut f = if replace {
+            fs::File::create(&p).map_err(err)?
+        } else {
+            fs::OpenOptions::new().write(true).create_new(true).open(&p).map_err(|e| if e.kind() == std::io::ErrorKind::AlreadyExists { "exists".to_string() } else { err(e) })?
+        };
+        f.write_all(&data).map_err(err)?;
+        f.sync_all().map_err(err)?;
+        let md = fs::metadata(&p).map_err(err)?;
+        Ok(entry(&p, &md))
+    })
+    .await
+    .map_err(err)?
 }
 
 /// Lower case without accents, so "imagenes" finds "Imágenes".
@@ -330,7 +339,10 @@ async fn search(root: String, query: String, limit: Option<usize>) -> Result<Vec
 #[tauri::command(async)]
 fn reveal(path: String) -> Result<(), String> {
     #[cfg(windows)]
-    std::process::Command::new("explorer").args(["/select,", &path]).spawn().map_err(err)?;
+    {
+        use std::os::windows::process::CommandExt;
+        std::process::Command::new("explorer").raw_arg(format!("/select,\"{}\"", path.replace('"', ""))).spawn().map_err(err)?;
+    }
     #[cfg(target_os = "macos")]
     std::process::Command::new("open").args(["-R", &path]).spawn().map_err(err)?;
     #[cfg(all(unix, not(target_os = "macos")))]
@@ -359,13 +371,13 @@ fn drives() -> Vec<Drive> {
             continue;
         }
         let (mut free, mut total, mut all_free) = (0u64, 0u64, 0u64);
-        if unsafe { GetDiskFreeSpaceExW(wide.as_ptr(), &mut free, &mut total, &mut all_free) } == 0 {
+        if kind != 4 && unsafe { GetDiskFreeSpaceExW(wide.as_ptr(), &mut free, &mut total, &mut all_free) } == 0 {
             continue;
         }
         let mut name = [0u16; 261];
-        let got = unsafe {
+        let got = if kind == 4 { 0 } else { unsafe {
             GetVolumeInformationW(wide.as_ptr(), name.as_mut_ptr(), name.len() as u32, std::ptr::null_mut(), std::ptr::null_mut(), std::ptr::null_mut(), std::ptr::null_mut(), 0)
-        };
+        } };
         let len = name.iter().position(|&c| c == 0).unwrap_or(0);
         let label = if got != 0 { String::from_utf16_lossy(&name[..len]) } else { String::new() };
         out.push(Drive { path: root, label, total, free, removable: kind == 2 });

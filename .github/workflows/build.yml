@@ -28,6 +28,12 @@ jobs:
           node-version: 22
       - name: Interface checks
         run: node tools/check.mjs
+      # a release is only made from a tag that names the version the app says it is
+      - name: The tag matches the version
+        if: startsWith(github.ref, 'refs/tags/v')
+        run: |
+          v=$(node -p "require('./src-tauri/tauri.conf.json').version")
+          if [ "v$v" != "${GITHUB_REF_NAME}" ]; then echo "Tag ${GITHUB_REF_NAME} but the app is version $v"; exit 1; fi
 
   build:
     needs: check
@@ -76,6 +82,13 @@ jobs:
             src-tauri/target/release/bundle/msi/*.msi
             src-tauri/target/release/bundle/deb/*.deb
             src-tauri/target/release/bundle/appimage/*.AppImage
+
+      # the exact versions of every crate this build used, to keep in the repository (src-tauri/Cargo.lock)
+      - uses: actions/upload-artifact@v4
+        if: runner.os == 'Windows'
+        with:
+          name: Cargo-lock
+          path: src-tauri/Cargo.lock
 
       # the bare program, to try a build without installing it (Windows)
       - uses: actions/upload-artifact@v4

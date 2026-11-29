@@ -22,7 +22,7 @@
       }
     ],
     "security": {
-      "csp": null
+      "csp": "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data:; font-src 'self' data: blob:; frame-src blob:; connect-src 'self' blob: ipc: http://ipc.localhost; media-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'"
     }
   },
   "bundle": {
@@ -48,40 +48,57 @@
           "mdown",
           "mkd"
         ],
-        "name": "Markdown",
+        "name": "StellarReader.Markdown",
         "description": "Documento Markdown",
+        "mimeType": "text/markdown",
         "role": "Editor"
       },
       {
         "ext": [
           "txt",
-          "ini",
-          "cfg",
           "conf"
         ],
-        "name": "Text",
+        "name": "StellarReader.Text",
         "description": "Texto",
+        "mimeType": "text/plain",
         "role": "Editor"
       },
       {
         "ext": [
           "log"
         ],
-        "name": "Log",
+        "name": "StellarReader.Log",
         "description": "Registro",
+        "mimeType": "text/x-log",
         "role": "Viewer"
       },
       {
         "ext": [
           "json",
-          "jsonc",
-          "yaml",
-          "yml",
-          "toml",
-          "xml"
+          "jsonc"
         ],
-        "name": "Data",
-        "description": "Datos",
+        "name": "StellarReader.Json",
+        "description": "Datos JSON",
+        "mimeType": "application/json",
+        "role": "Editor"
+      },
+      {
+        "ext": [
+          "yaml",
+          "yml"
+        ],
+        "name": "StellarReader.Yaml",
+        "description": "Datos YAML",
+        "mimeType": "application/yaml",
+        "role": "Editor"
+      },
+      {
+        "ext": [
+          "toml"
+        ],
+        "name": "StellarReader.Toml",
+        "description": "Datos TOML",
+        "mimeType": "application/toml",
         "role": "Editor"
       },
       {
@@ -89,48 +106,27 @@
           "csv",
           "tsv"
         ],
-        "name": "Table",
+        "name": "StellarReader.Table",
         "description": "Tabla",
+        "mimeType": "text/csv",
         "role": "Editor"
-      },
-      {
-        "ext": [
-          "pdf"
-        ],
-        "name": "PDF",
-        "description": "Documento PDF",
-        "role": "Viewer"
-      },
-      {
-        "ext": [
-          "docx"
-        ],
-        "name": "Word",
-        "description": "Documento de Word",
-        "role": "Viewer"
       },
       {
         "ext": [
           "epub"
         ],
-        "name": "Book",
+        "name": "StellarReader.Book",
         "description": "Libro electrónico",
+        "mimeType": "application/epub+zip",
         "role": "Viewer"
       },
       {
         "ext": [
           "eml"
         ],
-        "name": "Mail",
+        "name": "StellarReader.Mail",
         "description": "Correo",
-        "role": "Viewer"
-      },
-      {
-        "ext": [
-          "zip"
-        ],
-        "name": "Archive",
-        "description": "Archivo comprimido",
+        "mimeType": "message/rfc822",
         "role": "Viewer"
       },
       {
@@ -139,43 +135,27 @@
           "sqlite3",
           "db3"
         ],
-        "name": "Database",
+        "name": "StellarReader.Database",
         "description": "Base de datos SQLite",
+        "mimeType": "application/vnd.sqlite3",
         "role": "Viewer"
       },
       {
         "ext": [
-          "stl",
+          "stl"
+        ],
+        "name": "StellarReader.Model",
+        "description": "Modelo 3D",
+        "mimeType": "model/stl",
+        "role": "Viewer"
+      },
+      {
+        "ext": [
           "obj"
         ],
-        "name": "Model",
+        "name": "StellarReader.ModelObj",
         "description": "Modelo 3D",
-        "role": "Viewer"
-      },
-      {
-        "ext": [
-          "ttf",
-          "otf",
-          "woff",
-          "woff2"
-        ],
-        "name": "Font",
-        "description": "Fuente",
-        "role": "Viewer"
-      },
-      {
-        "ext": [
-          "png",
-          "jpg",
-          "jpeg",
-          "webp",
-          "gif",
-          "svg",
-          "avif",
-          "bmp"
-        ],
-        "name": "Image",
-        "description": "Imagen",
+        "mimeType": "model/obj",
         "role": "Viewer"
       }
     ],

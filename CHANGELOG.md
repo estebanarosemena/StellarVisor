@@ -14,6 +14,16 @@ patches (1.0.x), new things and medium changes are minor versions (1.x.0).
 - **New Word document** in the search (`Ctrl K`).
 - Changes to a Word document you leave stay as a draft under *Sin guardar*.
 - Word documents show the fonts they choose (Georgia, Times New Roman, Arial...) when reading.
+### Security and packaging
+- A content security policy: the window only loads StellarReader's own files, pictures made in the app and nothing
+  from the internet, even if a document ever managed to carry a script; links open only on the web or in mail.
+- Windows file associations have names of their own (*StellarReader.Markdown*...) and no longer cover kinds whose
+  system handler they could shadow (ZIP archives, fonts, PDF, Word, images, .ini, .xml): those still open from
+  *Open with* and from the app. Linux registers its file types too.
+- Extracting never writes over a file that appeared meanwhile and flushes each file to the disk; Explorer selects a
+  file whose path has a comma; a network drive no longer slows down the list of drives.
+
+### Fixed
 - Pasting into a Word document brings the text, without pictures from the internet or foreign markup; find works on
   the sheet being edited; links open with `Ctrl` + click while editing.
 
