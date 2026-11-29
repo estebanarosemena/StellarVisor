@@ -174,24 +174,26 @@ const T = '```';
 R.DOCS = {
 'Bienvenida.md': `# Bienvenido a StellarReader
 
-Un lector y editor **ultraligero** para casi cualquier archivo. Todo empieza en modo lectura; cuando quieras cambiar algo, pulsa **Editar** o \`Ctrl E\`.
+Un lector y editor **muy ligero** para tus archivos. Todo empieza en modo lectura; cuando quieras cambiar algo, pulsa **Editar** o \`Ctrl E\`, y guarda con \`Ctrl S\`.
 
-> Cada formato es un módulo. Instalas solo lo que usas, y todo funciona sin conexión.
+> Cada formato es un módulo. Cinco vienen incluidos y el resto está en camino. Todo funciona sin conexión.
 
 ## Cómo funciona
 
-1. Abre un archivo desde el explorador del inicio, o arrástralo a la ventana.
-2. Si su módulo no está instalado, StellarReader te ofrece instalarlo en segundos.
+1. Abre un archivo desde el explorador del inicio, arrástralo a la ventana o usa \`Ctrl O\`.
+2. Con clic derecho en Windows, *Abrir con › StellarReader* lo abre en modo enfoque: solo la hoja.
 3. Lee, edita y guarda. Nada sale de tu equipo.
 
-## Módulos disponibles
+## Lo que abre
 
-| Módulo | Formatos | Peso |
-| --- | --- | ---: |
-| Markdown | .md, .markdown | 0,6 MB |
-| PDF | .pdf | 2,4 MB |
-| Documentos | .docx, .odt, .rtf | 3,1 MB |
-| Código | 16 lenguajes | 0,9 MB + lenguajes |
+| Módulo | Formatos | Estado |
+| --- | --- | --- |
+| Markdown | .md, .markdown | Incluido |
+| Código y texto | 16 lenguajes, .txt, .log | Incluido |
+| JSON y datos | .json, .yaml, .toml, .xml | Incluido |
+| Tablas | .csv, .tsv | Incluido |
+| Imágenes | .png, .jpg, .webp, .svg | Incluido |
+| PDF, Word, comprimidos | .pdf, .docx, .zip | Pronto |
 
 ## Código con colores
 
@@ -199,9 +201,9 @@ El módulo de código colorea cada lenguaje con la paleta de Stellar:
 
 ${T}rust
 fn main() {
-    let modules = ["markdown", "pdf", "code"];
-    for name in modules.iter() {
-        println!("Instalando {}", name); // menos de un segundo
+    let modulos = ["markdown", "codigo", "json"];
+    for nombre in modulos.iter() {
+        println!("Incluido: {}", nombre);
     }
 }
 ${T}
@@ -211,16 +213,16 @@ ${T}
 Las casillas se marcan desde la propia vista:
 
 - [x] Explorador de archivos propio
-- [x] Biblioteca de módulos
+- [x] Hoja continua y páginas A4
 - [ ] Lector de PDF
-- [ ] Editor de documentos
+- [ ] Editor de documentos de Word
 
 ## Atajos
 
 - \`Ctrl K\` busca archivos, módulos y acciones
 - \`Ctrl E\` cambia entre leer y editar
 - \`Ctrl S\` guarda
-- \`Ctrl O\` abre con el selector del sistema
+- \`Ctrl +\` y \`Ctrl −\` acercan y alejan la hoja
 
 ---
 
