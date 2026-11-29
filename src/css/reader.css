@@ -909,7 +909,8 @@ body.focus .md-doc[data-kind=pdf] .desk{padding-bottom:16px}
 
 /* books: a book's type on the sheet (a serif, first lines indented, chapters that start apart) */
 .book{--bk-font:'Iowan Old Style','Palatino Linotype',Palatino,Georgia,'Times New Roman',serif}
-.book .md-body.cont{font-family:var(--bk-font);font-size:1.12em;line-height:1.72}
+.book .md-body.cont{font-family:var(--bk-font)}
+.book :is(.bk-ch,.bk-title){font-size:1.12em;line-height:1.72}
 .book p{margin:0;text-indent:1.5em;text-align:justify;hyphens:auto}
 .book :is(h1,h2,h3,h4)+p,.book .bk-ch>p:first-child,.book blockquote p,.book li p,.book figure p{text-indent:0}
 .book :is(h1,h2,h3){font-family:var(--bk-font);letter-spacing:0;text-align:center;margin:1.6em 0 1em}
