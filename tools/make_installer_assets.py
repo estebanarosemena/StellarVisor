@@ -369,6 +369,9 @@ KINDS = {
     "database": "#4F64C4",  # slate blue
     "zip": "#AE7330",       # amber brown
     "image": "#23A46A",     # green
+    "subtitles": "#C9961A", # gold
+    "calendar": "#E8604C",  # coral red
+    "contacts": "#1E9E86",  # teal
 }
 ICO_SIZES = (16, 20, 24, 32, 40, 48, 64, 256)
 WHITE = (255, 255, 255)
@@ -478,6 +481,25 @@ PIXELS = {
                      "++###+++++",
                      "+#####+#++",
                      "##########"]),
+    "subtitles": (2, 3, ["##########",
+                         "##########",
+                         "#www#wwww#",
+                         "##########",
+                         "#wwwwww###",
+                         "##########"]),
+    "calendar": (3, 3, [".o...o.",
+                        "#######",
+                        "#wwwww#",
+                        "#w+w+w#",
+                        "#wwwww#",
+                        "#w+w+w#",
+                        "#######"]),
+    "contacts": (3, 3, ["#########",
+                        "##w######",
+                        "#www#ww##",
+                        "#########",
+                        "#www#www#",
+                        "#########"]),
 }
 
 # the badge below 12 px, pixel by pixel: N navy, L / C / c the lit, middle and shaded planet, I the ring in front of
@@ -683,6 +705,25 @@ def _mark(kind, p, col, tier):
         p.rect(1.5, 5, 22.5, 19.5, t, r=2)
         p.poly([(1.5, 19.5), (8.5, 10.5), (13.5, 16.2), (16.3, 13.2), (22.5, 19.5)], c)
         p.ellipse(15.2, 6.8, 19.2, 10.8, SUN + (255,))
+    elif kind == "subtitles":  # a screen with two lines of captions
+        p.rect(1.5, 5, 22.5, 19.5, c, r=2.5)
+        p.rect(4.5, 11.6, 10.5, 13.8, w, r=1)
+        p.rect(12.5, 11.6, 19.5, 13.8, w, r=1)
+        p.rect(4.5, 15.4, 15.5, 17.6, w, r=1)
+    elif kind == "calendar":  # a page with its rings and the days
+        p.rect(2.5, 5, 21.5, 20, c, r=2.5)
+        p.rect(4.5, 9.5, 19.5, 18.2, w, r=1)
+        for y in (10.9, 14.6):
+            for x in (6.2, 10.6, 15):
+                p.rect(x, y, x + 2.8, y + 2.4, t if (x, y) != (10.6, 14.6) else c, r=.5)
+        p.rect(6.8, 3, 8.8, 7.2, dk, r=.9)
+        p.rect(15.2, 3, 17.2, 7.2, dk, r=.9)
+    elif kind == "contacts":  # a card with a person and two lines
+        p.rect(1.5, 5, 22.5, 19.5, c, r=2.5)
+        p.ellipse(4.6, 7.8, 9.8, 13, w)
+        p.rect(3.8, 13.8, 10.6, 17.4, w, r=3)
+        p.rect(12.6, 9.2, 19.6, 11.2, t, r=.9)
+        p.rect(12.6, 13.4, 18, 15.4, t, r=.9)
 
 
 def _sheet_poly(x0, y0, x1, y1, r, f, d=0.0):

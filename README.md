@@ -3,8 +3,8 @@
 # 🪐 StellarVisor
 
 **A very light reader and editor for your files.**
-Markdown on a real sheet, Word documents you can edit, PDF, books, e-mails, archives, databases, code, logs, fonts,
-3D models and your images: fourteen kinds of file in one calm window.
+Markdown on a real sheet, Word documents you can edit, PDF, books, e-mails, archives, databases, code, logs, fonts, subtitles,
+calendars, contacts, 3D models and your images: seventeen kinds of file in one calm window.
 
 [![License: GPL v3](https://img.shields.io/badge/license-GPLv3-FF7A66.svg)](LICENSE)
 ![Windows | Linux](https://img.shields.io/badge/Windows%20%7C%20Linux-9ED6FF.svg)
@@ -20,7 +20,7 @@ Markdown on a real sheet, Word documents you can edit, PDF, books, e-mails, arch
 </tr>
 <tr>
 <td align="center"><sub>Home: where you left off, a place to drop files, your recent files</sub></td>
-<td align="center"><sub>The Viewer store: the fourteen viewers, all included</sub></td>
+<td align="center"><sub>The Viewer store: the seventeen viewers, all included</sub></td>
 </tr>
 <tr>
 <td colspan="2"><img src="docs/img/light.png" alt="Light mode: editing a Word document over StellarHub's daylight sky" width="100%"></td>
@@ -72,11 +72,14 @@ moment.
 | **3D models** | `.stl` `.obj` | Turn it, come closer, see its wire, its size, and save a picture |
 | **Fonts** | `.ttf` `.otf` `.woff` `.woff2` | Your text at several sizes, the characters, the weights and what the font says about itself |
 | **Logs** | `.log` | Each line in its level's colour, filters by level and text |
+| **Subtitles** | `.srt` `.vtt` `.ass` `.ssa` `.sbv` `.lrc` | Every cue with its times, a timeline of the whole film and search, in UTF-8, UTF-16 or Windows-1252. Edit: the text and the times, shift every cue, two-point sync ("cue N should start at X"), fix cues that run over the next; saved as a new SRT or VTT copy, never over the original |
+| **Calendars** | `.ics` | A month or an agenda in your time zone (TZID, UTC and floating times; repeating events with their exceptions), an event's time, place, organizer, guests and description; one event saved as its own `.ics`, the list as CSV |
+| **Contacts** | `.vcf` | vCard 2.1, 3.0 and 4.0 as cards with their photo or initials, search, a contact's phones, e-mails, addresses, birthday and notes, a QR code to scan with a phone; all of them as CSV, or one `.vcf` per contact in a folder you pick |
 | **SQLite** | `.sqlite` `.db` | Its tables and rows, sortable, read only |
 | **Archives** | `.zip` | Walk through it like a folder, open what is inside, save one file or extract everything |
 | **Images** | `.png` `.jpg` `.webp` `.gif` `.svg` `.avif` `.bmp` | Fit, zoom, the next and previous picture in the folder. Edit: pencil, pen, marker, highlighter, shapes, arrows and text that stay movable; light, colour and effects (exposure, contrast, highlights, shadows, saturation, vibrance, warmth, tint, hue, sharpen, blur, vignette, grain, fade) live on the GPU; 12 filters; crop with ratios, straighten, rotate and flip; undo, redo and hold-to-compare; saved as a new copy ("name (edited).png", PNG, JPEG or WebP at the size you choose), never over the original |
 
-The **Viewer store** shows all fourteen, each with what it does today and what comes next for it (7z and RAR, Outlook
+The **Viewer store** shows all seventeen, each with what it does today and what comes next for it (7z and RAR, Outlook
 `.msg`, SQL queries, glTF, logs of several GB). Official viewers come with the app; a Community section for viewers
 other people make is coming.
 

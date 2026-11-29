@@ -1,0 +1,99 @@
+/* StellarVisor · calendars (js/ical.js): a month or an agenda on the sheet, an event's details beside it. Tokens only. */
+.pg.ical-pg{width:min(var(--avail,1100px),1100px);padding:26px 28px 30px}
+.pg.ical-pg.has-sel{width:min(var(--avail,1240px),1240px)}
+.ic-head{display:grid;grid-template-columns:minmax(0,1fr) auto;grid-template-areas:"nav acts" "sub acts";align-items:center;gap:2px 16px;margin-bottom:18px}
+.ic-nav{grid-area:nav;display:flex;align-items:center;gap:6px}
+.ic-nav h2{margin:0 6px;min-width:0;font:500 24px/1.2 var(--display);letter-spacing:-.02em;color:var(--ink)}
+.ic-nav h2::first-letter,.ic-ag-day h3 span::first-letter,.ic-ag-day h3 small::first-letter,.ic-when::first-letter{text-transform:uppercase}
+.ic-nav .tb svg{width:18px;height:18px}
+.ic-sub{grid-area:sub;font-size:12.5px;color:var(--faint);padding-left:44px}
+.ic-sub b{font-weight:600;color:var(--mute)}
+.ic-acts{grid-area:acts;display:flex;align-items:center;gap:10px}
+.ic-acts .btn svg{width:15px;height:15px}
+.ic-seg button{height:28px;padding:0 14px}
+.ic-body{display:grid;grid-template-columns:minmax(0,1fr);gap:20px;align-items:start}
+.has-sel .ic-body{grid-template-columns:minmax(0,1fr) 330px}
+/* the month: weekdays, then whole weeks */
+.ic-wd{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));padding:0 0 8px}
+.ic-wd span{padding:0 10px;font-size:12px;font-weight:600;color:var(--faint);text-transform:capitalize}
+.ic-cells{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));grid-auto-rows:minmax(104px,auto);border:1px solid var(--line);border-radius:var(--r-m);overflow:hidden}
+.ic-day{display:flex;flex-direction:column;gap:3px;min-width:0;container-type:inline-size;padding:6px 6px 8px;border-right:1px solid var(--line);border-bottom:1px solid var(--line)}
+.ic-day:nth-child(7n){border-right:0}
+.ic-day:nth-last-child(-n+7){border-bottom:0}
+.ic-day>b{align-self:flex-start;min-width:24px;height:24px;padding:0 6px;display:grid;place-items:center;border-radius:var(--r-pill);font:500 12.5px var(--text);color:var(--mute);font-variant-numeric:tabular-nums}
+.ic-day.out{background:color-mix(in oklab,var(--raise) 60%,transparent)}
+.ic-day.out>b{color:color-mix(in oklab,var(--faint) 60%,transparent)}
+.ic-day.today>b{background:var(--accent);color:var(--on-accent);font-weight:600}
+.ic-ev{display:flex;align-items:center;gap:5px;min-width:0;padding:3px 6px;border-radius:var(--r-xs);text-align:left;font:500 12px/1.3 var(--text);color:var(--ink);background:color-mix(in oklab,var(--accent2) 12%,transparent);transition:background-color calc(140ms*var(--f))}
+.ic-ev time{flex:none;font-size:11px;color:var(--accent2);font-variant-numeric:tabular-nums}
+.ic-ev span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ic-ev:hover{background:color-mix(in oklab,var(--accent2) 22%,transparent)}
+.ic-ev.all{background:color-mix(in oklab,var(--accent) 16%,transparent)}
+.ic-ev.all:hover{background:color-mix(in oklab,var(--accent) 26%,transparent)}
+.ic-ev.on{box-shadow:inset 0 0 0 1.5px var(--accent)}
+.ic-ev.off span,.ic-row.off b{text-decoration:line-through;color:var(--faint)}
+.ic-more{align-self:flex-start;padding:1px 6px;border-radius:var(--r-xs);font:500 11.5px var(--text);color:var(--mute)}
+.ic-more:hover{color:var(--ink);background:var(--raise2)}
+/* a narrow day keeps the title and drops the time (the details have it) */
+@container (max-width:118px){.ic-ev time{display:none}}
+/* the agenda: a day per block */
+.ic-agenda{display:flex;flex-direction:column;gap:6px}
+.ic-ag-day{display:grid;grid-template-columns:150px minmax(0,1fr);align-items:start;gap:14px;padding:8px 0;border-top:1px solid var(--line)}
+.ic-ag-day:first-child{border-top:0}
+.ical-pg .ic-ag-day h3{display:flex;align-items:center;gap:10px;margin:2px 0 0;font-weight:400}
+.ic-ag-day h3 b{min-width:38px;height:38px;display:grid;place-items:center;border-radius:var(--r-s);background:var(--raise2);font:500 18px var(--display);color:var(--ink)}
+.ic-ag-day.today h3 b{background:var(--accent);color:var(--on-accent)}
+.ic-ag-day h3 span{display:flex;flex-direction:column;font-size:14px;color:var(--ink);line-height:1.3}
+.ic-ag-day h3 small{font-size:12px;color:var(--faint)}
+.ic-row{display:grid;grid-template-columns:150px minmax(0,1fr) auto;align-items:baseline;gap:12px;width:100%;padding:7px 10px;border-radius:var(--r-s);text-align:left;transition:background-color calc(140ms*var(--f))}
+.ic-row:hover{background:var(--raise2)}
+.ic-row.on{background:var(--raise2);box-shadow:inset 2px 0 0 var(--accent)}
+.ic-row time{font-size:13px;color:var(--accent2);font-variant-numeric:tabular-nums}
+.ic-row span{display:flex;flex-direction:column;min-width:0}
+.ic-row b{font-weight:500;font-size:14.5px;color:var(--ink)}
+.ic-row small{font-size:12.5px;color:var(--mute);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ic-rep svg{width:14px;height:14px;color:var(--faint)}
+/* an event */
+.ic-detail{position:sticky;top:calc(var(--stick,64px) + 14px);display:flex;flex-direction:column;gap:12px;padding:18px 18px 16px;border:1px solid var(--line2);border-radius:var(--r-m);background:var(--raise);box-shadow:var(--rim)}
+.ic-dh{display:flex;align-items:flex-start;gap:8px}
+.ic-dh h3{flex:1;margin:2px 0 0;font:500 19px/1.3 var(--display);letter-spacing:-.01em;color:var(--ink);overflow-wrap:anywhere}
+.ic-detail .chip{align-self:flex-start;margin:0}
+.ic-detail dl{display:grid;grid-template-columns:20px minmax(0,1fr);gap:12px 10px;margin:0}
+.ic-detail dt svg{width:17px;height:17px;color:var(--mute);margin-top:2px}
+.ic-detail dd{margin:0;font-size:14px;line-height:1.45;color:var(--ink);overflow-wrap:anywhere;text-transform:none}
+.ic-detail dd small{display:block;font-size:12.5px;color:var(--mute)}
+.ic-detail dd small:first-child{margin-bottom:2px}
+.ic-detail dd>small+small,.ic-detail dd br+small{margin-top:2px}
+.ical-pg .ic-who{list-style:none;margin:6px 0 0;padding:0;display:flex;flex-direction:column;gap:8px}
+.ical-pg .ic-who li{display:flex;align-items:center;gap:8px;margin:0;padding:0;font-size:13.5px}
+.ic-p{display:flex;flex-direction:column;min-width:0;flex:1}
+.ic-p b{font-weight:500}
+.ic-p a{font-size:12.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ic-who .ic-st{flex:none}
+.ic-st{padding:1px 7px;border-radius:var(--r-pill);font-size:11.5px;color:var(--mute);background:var(--raise2)}
+.ic-st.s-accepted{color:var(--ok);background:color-mix(in oklab,var(--ok) 12%,transparent)}
+.ic-st.s-declined{color:var(--bad);background:color-mix(in oklab,var(--bad) 12%,transparent)}
+.ic-st.s-tentative{color:var(--warn);background:color-mix(in oklab,var(--warn) 12%,transparent)}
+.ic-desc{padding-top:12px;border-top:1px solid var(--line);font-size:14px;line-height:1.55;color:var(--ink);overflow-wrap:anywhere;max-height:320px;overflow:auto}
+.ic-detail>.btn{align-self:flex-start}
+.ic-detail .btn svg{width:15px;height:15px}
+.desk.narrow .has-sel .ic-body{grid-template-columns:minmax(0,1fr)}
+.desk.narrow .ic-detail{position:static;order:-1}
+.desk.narrow .ic-head{grid-template-columns:minmax(0,1fr);grid-template-areas:"nav" "sub" "acts"}
+.desk.narrow .ic-ag-day{grid-template-columns:minmax(0,1fr)}
+.desk.narrow .ic-cells{grid-auto-rows:minmax(84px,auto)}
+
+/* the store's screenshots */
+.mk-cal{display:grid;grid-template-columns:repeat(7,1fr);gap:3px;flex:1;min-height:0}
+.mk-cal i{display:flex;flex-direction:column;gap:2px;padding:3px;border-radius:3px;background:var(--raise);min-height:20px}
+.mk-cal i.out{opacity:.45}
+.mk-cal i.td{box-shadow:inset 0 0 0 1.5px var(--accent)}
+.mk-cal b{display:block;height:4px;border-radius:2px;background:color-mix(in oklab,var(--accent2) 60%,transparent)}
+.mk-cal b.c1{background:color-mix(in oklab,var(--accent) 70%,transparent)}
+.mk-cal b.c2{background:color-mix(in oklab,var(--ok) 60%,transparent)}
+.mk-cal.s{grid-template-columns:repeat(4,1fr)}
+.mk-ev{display:flex;flex-direction:column;gap:6px;padding:10px;border-radius:7px;background:var(--raise2);font:500 10px var(--text);color:var(--mute)}
+.mk-ev b{font:600 12px var(--text);color:var(--ink)}
+.mk-ev p{margin:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.mk-ev span{display:flex;gap:3px}
+.mk-ev span i{width:16px;height:16px;border-radius:50%;display:grid;place-items:center;font:600 8px var(--text);font-style:normal;color:var(--ink);--c:var(--accent2);background:color-mix(in oklab,var(--c) 30%,transparent)}

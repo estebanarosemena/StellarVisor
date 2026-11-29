@@ -276,8 +276,11 @@ function watchThumbs(box) { if (!NATIVE || !thumbIO) return; $$('.thumb.lazy', b
 /* the kinds read as bytes and shown, never edited as text */
 /* the kinds whose text can be edited and saved */
 const EDITABLE = k => k === 'md' || k === 'code' || k === 'json' || k === 'table';
-const CAN_EDIT = k => EDITABLE(k) || k === 'docx' || k === 'pdf' || k === 'image';
-const BIN = k => k === 'community' || k === 'image' || k === 'pdf' || k === 'docx' || k === 'zip' || k === 'epub' || k === 'font' || k === 'mail' || k === 'model' || k === 'db';
+/* viewers in their own files, read from bytes and drawn by themselves (open, sample, render; save when they edit):
+   subtitles (js/subs.js), calendars (js/ical.js), contacts (js/vcard.js) */
+const VIEWS = { subs: R.subs, ical: R.ical, vcard: R.vcard };
+const CAN_EDIT = k => EDITABLE(k) || k === 'docx' || k === 'pdf' || k === 'image' || !!(VIEWS[k] && VIEWS[k].editable);
+const BIN = k => k === 'community' || k === 'image' || k === 'pdf' || k === 'docx' || k === 'zip' || k === 'epub' || k === 'font' || k === 'mail' || k === 'model' || k === 'db' || k in VIEWS;
 const mimeOf = name => ({ pdf: 'application/pdf', png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', webp: 'image/webp', gif: 'image/gif', avif: 'image/avif', bmp: 'image/bmp', svg: 'image/svg+xml', ico: 'image/x-icon' })[R.ext(name)] || 'application/octet-stream';
 
 /* ================= Home: the start page (and the explorer, for a folder you pick) ================= */
@@ -298,7 +301,7 @@ function savePos(p) {
 function miniOf(n) {
   const k = R.kindFor(n.name) || '';
   if (k === 'image') return `<span class="mini img">${iconOf(n, 'xl')}</span>`;
-  const cls = k === 'table' || k === 'db' ? 'grid' : k === 'epub' ? 'cover' : /^(zip|font|mail|model)$/.test(k) || !k ? 'solo' : 'page';
+  const cls = k === 'table' || k === 'db' || k === 'ical' ? 'grid' : k === 'epub' ? 'cover' : /^(zip|font|mail|model|vcard)$/.test(k) || !k ? 'solo' : 'page';
   const inner = cls === 'solo' ? fic(R.fileIcon(n.name)) : cls === 'grid' ? '<i></i>'.repeat(15) : cls === 'cover' ? '<b></b><i></i><i></i>' : '<b></b><i></i><i></i><i></i><u></u><i></i><i></i>';
   return `<span class="mini ${cls} k-${k || 'x'}"><span class="mp">${inner}</span></span>`;
 }
@@ -1045,16 +1048,16 @@ const mdBody = $('#mdBody'), mdScroll = $('#mdScroll'), mdSrc = $('#mdSrc'), src
 mdDoc.classList.toggle('out-on', md.out);
 desk.dataset.paper = md.paper; mdDoc.dataset.paper = md.paper;
 /* data-k: the kinds of document a tool is for */
-dtools.innerHTML = `<div class="seg" id="modeSeg" data-k="md code json table docx pdf image"><i class="ind"></i><button data-mode="read" class="on">${ic('eye')}${t('Read')}</button><button data-mode="edit">${ic('edit')}${t('Edit')}</button></div>
+dtools.innerHTML = `<div class="seg" id="modeSeg" data-k="md code json table docx pdf image subs"><i class="ind"></i><button data-mode="read" class="on">${ic('eye')}${t('Read')}</button><button data-mode="edit">${ic('edit')}${t('Edit')}</button></div>
   <button class="tb" data-t="prev" data-k="image" title="${t('Previous (←)')}" aria-label="${t('Previous image')}">${ic('back')}</button><button class="tb" data-t="next" data-k="image" title="${t('Next (→)')}" aria-label="${t('Next image')}">${ic('fwd')}</button>
   <span class="dt-sep" data-k="image"></span>
-  <span class="zoom" data-k="md code json table image docx epub font mail db log pdf"><button class="tb" data-t="zout" title="${t('Zoom out (Ctrl −)')}" aria-label="${t('Zoom out')}">${ic('minus')}</button><button class="tb zv" data-t="zreset" title="${t('Actual size (Ctrl 0)')}" id="zv">100 %</button><button class="tb" data-t="zin" title="${t('Zoom in (Ctrl +)')}" aria-label="${t('Zoom in')}">${ic('plus')}</button></span>
+  <span class="zoom" data-k="md code json table image docx epub font mail db log pdf subs ical vcard"><button class="tb" data-t="zout" title="${t('Zoom out (Ctrl −)')}" aria-label="${t('Zoom out')}">${ic('minus')}</button><button class="tb zv" data-t="zreset" title="${t('Actual size (Ctrl 0)')}" id="zv">100 %</button><button class="tb" data-t="zin" title="${t('Zoom in (Ctrl +)')}" aria-label="${t('Zoom in')}">${ic('plus')}</button></span>
   <button class="tb" data-t="zipall" data-k="zip" title="${t('Extract all to a folder')}" aria-label="${t('Extract all')}">${ic('down')}<span class="tb-l">${t('Extract all')}</span></button>
   <button class="tb" data-t="wire" data-k="model" id="tbWire" title="${t('Wireframe')}" aria-label="${t('Show as wireframe')}">${ic('grid')}</button><button class="tb" data-t="view0" data-k="model" title="${t('Reset view (double-click)')}" aria-label="${t('Reset view')}">${ic('refresh')}</button><button class="tb" data-t="png" data-k="model" title="${t('Save an image')}" aria-label="${t('Save an image')}">${ic('img')}</button>
   <span class="dt-sep" data-k="pdf"></span>${R.pdf.bar()}
   <button class="tb" data-t="fit" data-k="image" id="tbFit" title="${t('Fit to window')}" aria-label="${t('Fit to window')}">${ic('expand')}</button>${R.imgedit.bar()}
-  <span class="dt-sep" data-k="md code json table docx epub font mail db log pdf"></span>
-  <span class="papers" data-k="md code json table docx epub font mail db log pdf">${[['night', t('Night (Light in light mode)')], ['paper', t('Paper')], ['sepia', t('Sepia')]].map(([k, name]) => `<button class="pp ${k}" data-paper="${k}" title="${t('Sheet: {name}', { name })}" aria-label="${t('Sheet {name}', { name })}"></button>`).join('')}</span>
+  <span class="dt-sep" data-k="md code json table docx epub font mail db log pdf subs ical vcard"></span>
+  <span class="papers" data-k="md code json table docx epub font mail db log pdf subs ical vcard">${[['night', t('Night (Light in light mode)')], ['paper', t('Paper')], ['sepia', t('Sepia')]].map(([k, name]) => `<button class="pp ${k}" data-paper="${k}" title="${t('Sheet: {name}', { name })}" aria-label="${t('Sheet {name}', { name })}"></button>`).join('')}</span>
   <button class="tb" data-t="pages" data-k="md" id="tbPages"></button>
   <span class="fmt-tools" data-k="md">${[['bold', t('Bold (Ctrl B)'), '<b>B</b>'], ['italic', t('Italic (Ctrl I)'), '<i>I</i>'], ['h', t('Heading'), 'H'], ['ul', t('Bulleted list'), ic('list')], ['task', t('Task'), ic('check')], ['link', t('Link'), ic('share')], ['code', t('Code'), ic('code')], ['quote', t('Quote'), '<b>“</b>']]
     .map(([k, label, g]) => `<button class="tb ft" data-fmt="${k}" title="${label}" aria-label="${label}">${g}</button>`).join('')}</span>
@@ -1066,10 +1069,10 @@ dtools.innerHTML = `<div class="seg" id="modeSeg" data-k="md code json table doc
     .map(([k, label, g]) => `<button class="tb ft" data-w="${k}" title="${label}" aria-label="${label}"><i class="wi wi-${g}"></i></button>`).join('')}
     <select class="wsel" data-wsel="margins" title="${t('Page margins')}" aria-label="${t('Page margins')}"><option value="normal">${R.tc('margins', 'Normal')}</option><option value="narrow">${R.tc('margins', 'Narrow')}</option><option value="wide">${R.tc('margins', 'Wide')}</option></select></span>
   <span class="dt-sep" data-k="md code json table docx epub"></span>
-  <button class="tb" data-t="toc" data-k="md json docx epub pdf" id="tbToc" title="${t('Contents')}" aria-label="${t('Contents')}">${ic('toc')}</button>
+  <button class="tb" data-t="toc" data-k="md json docx epub pdf subs ical vcard" id="tbToc" title="${t('Contents')}" aria-label="${t('Contents')}">${ic('toc')}</button>
   <button class="tb" data-t="zipback" id="tbZip" title="${t('Back to the archive')}" aria-label="${t('Back to the archive')}">${ic('zip')}</button>
   <button class="tb" data-t="reveal" id="tbReveal" title="${t('Show in folder')}" aria-label="${t('Show in folder')}">${ic('folder')}</button>
-  <button class="tb save" data-t="save" data-k="md code json table docx pdf image" id="tbSave" title="${t('Save (Ctrl S)')}" aria-label="${t('Save')}">${ic('save')}<i></i></button>
+  <button class="tb save" data-t="save" data-k="md code json table docx pdf image subs" id="tbSave" title="${t('Save (Ctrl S)')}" aria-label="${t('Save')}">${ic('save')}<i></i></button>
   <button class="tb" data-t="export" data-k="md" title="${t('Export')}" aria-label="${t('Export')}">${ic('share')}</button>`;
 function syncTools() {
   const k = md.doc ? md.doc.kind : 'md';
@@ -1125,9 +1128,9 @@ let openTok = 0;
 async function openDoc(n, kind, o = {}) {
   /* the document already open, with changes: shown as it is, never read again over them */
   if (md.doc && md.doc.node === n && md.dirty) { if (o.focus && !focus) setFocus(true, o); else if (view !== 'md') go('md'); return; }
-  { const dr = drafts.get(n.id); if (dr && (dr.doc.docx || dr.doc.kind === 'pdf' || dr.doc.kind === 'image')) { reopenDraft(n.id); return; } }
+  { const dr = drafts.get(n.id); if (dr && (dr.doc.docx || dr.doc.kind === 'pdf' || dr.doc.kind === 'image' || dr.doc.view)) { reopenDraft(n.id); return; } }
   const tok = ++openTok;
-  let src = null, url = null, enc = null, pages = 0, docx = null, zip = null, book = null, font = null, mail = null, model = null, db = null, cvBuf = null;
+  let src = null, url = null, enc = null, pages = 0, docx = null, zip = null, book = null, font = null, mail = null, model = null, db = null, cvBuf = null, view = null;
   const draft = drafts.get(n.id);
   if (n.real) {
     try {
@@ -1139,6 +1142,7 @@ async function openDoc(n, kind, o = {}) {
       else if (kind === 'mail') mail = R.mail.open(await N.bytes(n.path));
       else if (kind === 'model') model = R.model.open(await N.bytes(n.path), n.name);
       else if (kind === 'db') db = R.sqlite.open(await N.bytes(n.path));
+      else if (VIEWS[kind]) view = await VIEWS[kind].open(await N.bytes(n.path), n.name);
       else if (BIN(kind)) { const buf = await N.bytes(n.path); url = URL.createObjectURL(new Blob([buf], { type: mimeOf(n.name) })); }
       else if (draft) { src = draft.src; enc = draft.doc.enc; }
       else { const r = await N.read(n.path); src = r.text; enc = { lossy: r.lossy, bom: r.bom, crlf: r.crlf }; }
@@ -1151,6 +1155,7 @@ async function openDoc(n, kind, o = {}) {
     if (tok !== openTok) { freeDoc({ url, docx, book, mail, font }); return; }
     addRecent(n);
   } else if (kind === 'mail') { mail = R.mail.open(R.mail.sample()); }
+  else if (VIEWS[kind]) { view = await VIEWS[kind].open(VIEWS[kind].sample(n.name), n.name); if (tok !== openTok) return; }
   else if (kind === 'model') { model = R.model.open(R.model.sample(), n.name); }
   else if (kind === 'db') { db = R.sqlite.open(R.sqlite.sample()); }
   else if (kind === 'font') { try { font = await R.font.open(await (await fetch('fonts/unbounded-latin.woff2')).arrayBuffer(), 'Unbounded.woff2'); } catch (e) { toast(t("Couldn't read the font"), { sub: errText(e), sound: 'error' }); return; } if (tok !== openTok) return; }
@@ -1160,7 +1165,7 @@ async function openDoc(n, kind, o = {}) {
   else if (kind === 'pdf') { const buf = R.pdf.sample(n.name); url = URL.createObjectURL(new Blob([buf], { type: 'application/pdf' })); }
   else if (kind !== 'image') src = draft ? draft.src : n.src ?? R.docFor(n.name);
   if (kind === 'community' && !cvBuf) { toast(t('Community viewers open files in the app'), { sound: 'unavailable' }); return; }
-  openMd({ name: n.name, node: n, kind, src, url, enc, pages, docx, zip, book, font, mail, model, db, cv: o.cv, cvBuf, dirty: !!draft }, o);
+  openMd({ name: n.name, node: n, kind, src, url, enc, pages, docx, zip, book, font, mail, model, db, view, cv: o.cv, cvBuf, dirty: !!draft }, o);
   if (enc && enc.lossy) toast(t("This file isn't in UTF-8"), { sub: t("It's shown as well as possible; when you save it, StellarVisor will ask before changing its characters."), sound: 'warning' });
 }
 async function openBrowserFile(file, o = {}) {
@@ -1170,6 +1175,7 @@ async function openBrowserFile(file, o = {}) {
   if (kind === 'db') { try { doc.db = R.sqlite.open(await file.arrayBuffer()); } catch (e) { toast(t("Couldn't read the database"), { sub: `${file.name}: ${docxErr(e)}`, sound: 'error' }); return; } }
   else if (kind === 'model') { try { doc.model = R.model.open(await file.arrayBuffer(), file.name); } catch (e) { toast(t("Couldn't read the model"), { sub: `${file.name}: ${docxErr(e)}`, sound: 'error' }); return; } }
   else if (kind === 'mail') { try { doc.mail = R.mail.open(await file.arrayBuffer()); } catch (e) { toast(t("Couldn't read the email"), { sub: `${file.name}: ${errText(e)}`, sound: 'error' }); return; } }
+  else if (VIEWS[kind]) { try { doc.view = await VIEWS[kind].open(await file.arrayBuffer(), file.name); } catch (e) { toast(t("Couldn't read the file"), { sub: `${file.name}: ${errText(e)}`, sound: 'error' }); return; } }
   else if (kind === 'font') { try { doc.font = await R.font.open(await file.arrayBuffer(), file.name); } catch (e) { toast(t("Couldn't read the font"), { sub: `${file.name}: ${fontErr(e)}`, sound: 'error' }); return; } }
   else if (kind === 'epub') { try { doc.book = await R.epub.open(await file.arrayBuffer()); } catch (e) { toast(t("Couldn't read the book"), { sub: `${file.name}: ${docxErr(e)}`, sound: 'error' }); return; } }
   else if (kind === 'zip') { try { doc.zip = await openZip(await file.arrayBuffer()); } catch (e) { toast(t("Couldn't read the file"), { sub: `${file.name}: ${docxErr(e)}`, sound: 'error' }); return; } }
@@ -1182,7 +1188,7 @@ function openMd(doc, o = {}) {
   if (doc.src != null) doc.src = String(doc.src).replace(/\r\n?/g, '\n');
   /* what you leave with changes is kept as a draft (and the window asks before closing) */
   if (md.doc && md.dirty && docKey(md.doc) !== docKey(doc)) {
-    if (md.mode === 'edit') { if (md.doc.kind === 'docx') syncDocx(); else md.doc.src = mdSrc.value; }
+    if (md.mode === 'edit') { if (md.doc.kind === 'docx') syncDocx(); else if (!md.doc.view) md.doc.src = mdSrc.value; }
     const left = md.doc; drafts.set(docKey(left), { doc: left, src: left.src });
     if (!left.node || !left.node.real) toast(t('“{name}” has unsaved changes', { name: left.name }), { sub: t("You'll find it in search (Ctrl K), under Unsaved."), sound: false, action: t('Go back'), onAction: () => reopenDraft(docKey(left)) });
   }
@@ -1242,6 +1248,7 @@ function renderDoc(animate) {
   else if (k === 'model') renderModel();
   else if (k === 'db') renderDb();
   else if (k === 'log') renderLog();
+  else if (VIEWS[k]) renderView();
   else if (k === 'community') renderCommunity();
   paintToc(); paintStats(); paintInfo();
   if (!fb.hidden && fq.value) requestAnimationFrame(() => runFind(true));
@@ -1493,6 +1500,7 @@ async function fillFromBytes(doc, data) {
     else if (kind === 'mail') doc.mail = R.mail.open(buf());
     else if (kind === 'model') doc.model = R.model.open(buf(), base);
     else if (kind === 'db') doc.db = R.sqlite.open(buf());
+    else if (VIEWS[kind]) doc.view = await VIEWS[kind].open(buf(), base);
     else if (BIN(kind)) doc.url = URL.createObjectURL(new Blob([data], { type: mimeOf(base) }));
     else doc.src = new TextDecoder().decode(data).replace(/^﻿/, '').replace(/\r\n?/g, '\n');
     return true;
@@ -1603,6 +1611,33 @@ mdBody.addEventListener('click', e => {
   const f = e.target.closest('[data-lv]'); if (f) { const L = md.doc.log, j = +f.dataset.lv; L.on[j] = L.on[j] ? 0 : 1; if (!L.on.some(Boolean)) L.on[j] = 1; f.classList.toggle('on', !!L.on[j]); sound('tab_switch'); paintLog(); return; }
   if (e.target.closest('[data-lgend]')) mdScroll.scrollTo({ top: mdScroll.scrollHeight, behavior: 'smooth' });
 });
+/* viewers in their own files (VIEWS): they draw on the sheet with what the reader lends them, and save copies through
+   saveCopy (a new file you name, never the original) */
+function viewCtx(d) {
+  return { body: mdBody, native: N, editing: md.mode === 'edit', refind,
+    dirty: () => { if (md.doc === d) markDirty(); }, dirtyNow: () => md.doc === d && md.dirty,
+    saved: () => { if (md.doc === d) md.dirty = false; drafts.delete(docKey(d)); syncTools(); paintInfo(); paintOpen(); paintTree(); paintDock(); },
+    redraw: () => { if (md.doc === d) { renderDoc(false); } },
+    meta: m => { if (md.doc !== d) return; if (m.stats) md.stats = m.stats; if (m.toc) md.toc = m.toc; paintStats(); paintToc(); paintInfo(); },
+    jump: id => jumpTo(id), top: () => { mdScroll.scrollTop = 0; },
+    save: (bytes, name, filter, mime) => saveCopy(d, bytes, name, filter, mime) };
+}
+function renderView() { const d = md.doc, r = VIEWS[d.kind].render(d, viewCtx(d)) || {}; md.stats = r.stats || []; md.toc = r.toc || []; }
+/* a file made from the document (a converted copy, an export): in the app the save dialog, next to the original but
+   never over it; in the preview a download. Resolves to the path (or the name), or null */
+async function saveCopy(d, bytes, name, filter, mime = 'application/octet-stream') {
+  if (!NATIVE) {
+    const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([bytes], { type: mime })); a.download = name; a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 4000); toast(t('File ready'), { sub: name, sound: 'success' }); return name;
+  }
+  let path; try { path = await N.saveDialog(d.node && d.node.real ? d.node.path.replace(/[^\\/]+$/, name) : name, [filter]); } catch (e) { toast(t("Couldn't open the dialog"), { sub: errText(e), sound: 'error' }); return null; }
+  if (!path) return null;
+  /* the same file however its path is written (slashes, case, a trailing dot): never the original */
+  const samePath = (a, b) => { const n = p => String(p).replace(/[\\/]+/g, '/').replace(/[. ]+$/, '').toLowerCase(); return n(a) === n(b); };
+  if (d.node && d.node.real && samePath(path, d.node.path)) { toast(t('Choose another name'), { sub: t("StellarVisor saves the changes in a copy and doesn't replace the original document."), sound: 'warning' }); return null; }
+  try { const e = await N.writeBytes(path, bytes, true); const p = e && e.path || path; toast(t('Saved'), { sub: p, sound: 'success', action: t('Show in folder'), onAction: () => N.reveal(p).catch(() => {}) }); return p; }
+  catch (e) { toast(t("Couldn't save"), { sub: errText(e), sound: 'error' }); return null; }
+}
 /* SQLite: the tables as tabs, the chosen one as a table you can sort (its first rows), and how it is made */
 const dbCell = v => v == null ? '' : typeof v === 'object' && 'blob' in v ? `[BLOB · ${R.bytes(v.blob)}]` : String(v);
 function renderDb() {
@@ -1956,7 +1991,7 @@ function spy() {
 mdScroll.addEventListener('scroll', () => { if (!spyQ) { spyQ = true; requestAnimationFrame(spy); } }, { passive: true });
 function jumpTo(id) {
   const st0 = mdScroll.getBoundingClientRect().top;
-  if (md.mode === 'edit') {
+  if (md.mode === 'edit' && !(md.doc && VIEWS[md.doc.kind])) {
     const t = md.toc.find(x => x.id === id), lines = mdSrc.value.split('\n');
     /* the k-th heading of the outline is the k-th heading line of the source (also inside quotes and lists, and
        === / --- headings; never inside code), so repeated titles land on the right one */
@@ -2018,6 +2053,14 @@ function setMode(mode, quiet) {
       redraw: () => { if (md.doc === d && md.mode === 'read') { renderImage(); paintStats(); paintInfo(); } },
       change: dirty => { if (md.doc !== d) return; if (dirty) markDirty(); else if (md.dirty) { md.dirty = false; syncTools(); paintInfo(); paintOpen(); paintTree(); } } });
     return;
+  }
+  /* a viewer of its own that edits (subtitles): drawn again with its editing tools */
+  if (md.doc && VIEWS[md.doc.kind]) {
+    if (!CAN_EDIT(md.doc.kind)) return;
+    setOn($('#modeSeg'), $(`[data-mode="${mode}"]`, $('#modeSeg'))); if (mode === md.mode) return;
+    md.mode = mode; if (!quiet) sound('tab_switch'); clearHits();
+    renderDoc(false); anim(mdBody, [{ opacity: 0, transform: 'translate3d(0,8px,0)' }, { opacity: 1, transform: 'none' }], { d: 340, e: EASE.out, clear: true });
+    syncTools(); paintRail(); paintInfo(); requestAnimationFrame(spy); return;
   }
   if (!md.doc || !EDITABLE(md.doc.kind)) return;
   setOn($('#modeSeg'), $(`[data-mode="${mode}"]`, $('#modeSeg')));
@@ -2120,6 +2163,7 @@ async function saveDoc(o = {}) {
   if (md.doc && md.doc.kind === 'docx') return saveDocx();
   if (md.doc && md.doc.kind === 'pdf') return savePdf();
   if (md.doc && md.doc.kind === 'image') return saveImage();
+  if (md.doc && VIEWS[md.doc.kind]) return VIEWS[md.doc.kind].save ? VIEWS[md.doc.kind].save(md.doc, viewCtx(md.doc)) : undefined;
   const d = md.doc; if (!d || !EDITABLE(d.kind)) return;
   if (o.doc && o.doc !== d) return;
   if (md.mode === 'edit') d.src = mdSrc.value;
@@ -2187,7 +2231,7 @@ function clearHits() {
   hits = []; hitI = -1;
 }
 /* the source is searched while text is edited; a Word document being edited is searched on its sheet */
-const srcFind = () => md.mode === 'edit' && md.doc && md.doc.kind !== 'docx' && md.doc.kind !== 'pdf';
+const srcFind = () => md.mode === 'edit' && md.doc && md.doc.kind !== 'docx' && md.doc.kind !== 'pdf' && !VIEWS[md.doc.kind];
 function runFind(keep) {
   clearHits(); srcHits = [];
   const q = fq.value.normalize('NFC'), nq = fold1(q);

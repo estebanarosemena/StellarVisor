@@ -46,7 +46,7 @@
 ;   /OPTIONS=desktop,run   (the ones listed are turned on, the rest off)
 ;   /FILES=pdf,docx,md     (the kinds that open with StellarVisor, the rest get nothing; /FILES=all and /FILES=none
 ;                          work too. Without /FILES: the previous choice, or pdf,docx,md on a first install.)
-;   The kinds: pdf docx md txt epub eml (documents), csv json yaml toml xml log sqlite (data), images fonts 3d zip.
+;   The kinds: pdf docx md txt epub eml ics (documents), csv json yaml toml xml log sqlite (data), images fonts 3d zip subs vcf.
 
 #ifndef AppVersion
   #error Pass the version: ISCC /DAppVersion=x.y.z /DAppExeSrc=<path of stellarvisor.exe> StellarVisor.iss
@@ -228,6 +228,9 @@ english.TypeZip=ZIP archive
 english.TypeFont=Font
 english.TypeImage=Image
 english.TypeXml=XML document
+english.TypeSubtitles=Subtitles
+english.TypeCalendar=Calendar
+english.TypeContacts=Contacts (vCard)
 english.GroupDocs=Documents
 english.GroupData=Data
 english.GroupMore=Media and more
@@ -248,6 +251,9 @@ english.KindImage=Images
 english.KindFont=Fonts
 english.KindModel=3D models
 english.KindZip=ZIP archives
+english.KindSubtitles=Subtitles
+english.KindCalendar=Calendars
+english.KindContacts=Contacts
 
 spanish.AppTagline=Un lector y editor muy ligero para tus archivos
 spanish.InfoInstalls=Instala StellarVisor. Si Windows aún no tiene Microsoft Edge WebView2 Runtime, también lo descarga de Microsoft y lo instala.
@@ -279,6 +285,9 @@ spanish.TypeZip=Archivo ZIP
 spanish.TypeFont=Fuente
 spanish.TypeImage=Imagen
 spanish.TypeXml=Documento XML
+spanish.TypeSubtitles=Subtítulos
+spanish.TypeCalendar=Calendario
+spanish.TypeContacts=Contactos (vCard)
 spanish.GroupDocs=Documentos
 spanish.GroupData=Datos
 spanish.GroupMore=Multimedia y más
@@ -299,6 +308,9 @@ spanish.KindImage=Imágenes
 spanish.KindFont=Fuentes
 spanish.KindModel=Modelos 3D
 spanish.KindZip=Archivos ZIP
+spanish.KindSubtitles=Subtítulos
+spanish.KindCalendar=Calendarios
+spanish.KindContacts=Contactos
 
 portuguese.AppTagline=Um leitor e editor muito leve para os seus arquivos
 portuguese.InfoInstalls=Instala o StellarVisor. Se o Windows ainda não tiver o Microsoft Edge WebView2 Runtime, ele também é baixado da Microsoft e instalado.
@@ -330,6 +342,9 @@ portuguese.TypeZip=Arquivo ZIP
 portuguese.TypeFont=Fonte
 portuguese.TypeImage=Imagem
 portuguese.TypeXml=Documento XML
+portuguese.TypeSubtitles=Legendas
+portuguese.TypeCalendar=Calendário
+portuguese.TypeContacts=Contatos (vCard)
 portuguese.GroupDocs=Documentos
 portuguese.GroupData=Dados
 portuguese.GroupMore=Mídia e mais
@@ -350,6 +365,9 @@ portuguese.KindImage=Imagens
 portuguese.KindFont=Fontes
 portuguese.KindModel=Modelos 3D
 portuguese.KindZip=Arquivos ZIP
+portuguese.KindSubtitles=Legendas
+portuguese.KindCalendar=Calendários
+portuguese.KindContacts=Contatos
 
 italian.AppTagline=Un lettore ed editor leggerissimo per i tuoi file
 italian.InfoInstalls=Installa StellarVisor. Se Windows non ha ancora Microsoft Edge WebView2 Runtime, viene scaricato da Microsoft e installato.
@@ -381,6 +399,9 @@ italian.TypeZip=Archivio ZIP
 italian.TypeFont=Font
 italian.TypeImage=Immagine
 italian.TypeXml=Documento XML
+italian.TypeSubtitles=Sottotitoli
+italian.TypeCalendar=Calendario
+italian.TypeContacts=Contatti (vCard)
 italian.GroupDocs=Documenti
 italian.GroupData=Dati
 italian.GroupMore=Media e altro
@@ -401,6 +422,9 @@ italian.KindImage=Immagini
 italian.KindFont=Font
 italian.KindModel=Modelli 3D
 italian.KindZip=Archivi ZIP
+italian.KindSubtitles=Sottotitoli
+italian.KindCalendar=Calendari
+italian.KindContacts=Contatti
 
 french.AppTagline=Un lecteur et éditeur très léger pour vos fichiers
 french.InfoInstalls=Installe StellarVisor. Si Windows n'a pas encore Microsoft Edge WebView2 Runtime, il est aussi téléchargé depuis Microsoft et installé.
@@ -432,6 +456,9 @@ french.TypeZip=Archive ZIP
 french.TypeFont=Police
 french.TypeImage=Image
 french.TypeXml=Document XML
+french.TypeSubtitles=Sous-titres
+french.TypeCalendar=Calendrier
+french.TypeContacts=Contacts (vCard)
 french.GroupDocs=Documents
 french.GroupData=Données
 french.GroupMore=Médias et plus
@@ -452,6 +479,9 @@ french.KindImage=Images
 french.KindFont=Polices
 french.KindModel=Modèles 3D
 french.KindZip=Archives ZIP
+french.KindSubtitles=Sous-titres
+french.KindCalendar=Calendriers
+french.KindContacts=Contacts
 
 chinesesimplified.AppTagline=一款非常轻巧的文件阅读器和编辑器
 chinesesimplified.InfoInstalls=安装 StellarVisor。如果 Windows 尚未安装 Microsoft Edge WebView2 Runtime，也会从 Microsoft 下载并安装。
@@ -483,6 +513,9 @@ chinesesimplified.TypeZip=ZIP 压缩文件
 chinesesimplified.TypeFont=字体
 chinesesimplified.TypeImage=图片
 chinesesimplified.TypeXml=XML 文档
+chinesesimplified.TypeSubtitles=字幕
+chinesesimplified.TypeCalendar=日历
+chinesesimplified.TypeContacts=联系人 (vCard)
 chinesesimplified.GroupDocs=文档
 chinesesimplified.GroupData=数据
 chinesesimplified.GroupMore=媒体及其他
@@ -503,6 +536,9 @@ chinesesimplified.KindImage=图片
 chinesesimplified.KindFont=字体
 chinesesimplified.KindModel=3D 模型
 chinesesimplified.KindZip=ZIP 压缩文件
+chinesesimplified.KindSubtitles=字幕
+chinesesimplified.KindCalendar=日历
+chinesesimplified.KindContacts=联系人
 
 japanese.AppTagline=ファイルのためのとても軽いリーダー兼エディター
 japanese.InfoInstalls=StellarVisor をインストールします。Windows に Microsoft Edge WebView2 Runtime がまだない場合は、Microsoft からダウンロードしてインストールします。
@@ -534,6 +570,9 @@ japanese.TypeZip=ZIP アーカイブ
 japanese.TypeFont=フォント
 japanese.TypeImage=画像
 japanese.TypeXml=XML ドキュメント
+japanese.TypeSubtitles=字幕
+japanese.TypeCalendar=カレンダー
+japanese.TypeContacts=連絡先 (vCard)
 japanese.GroupDocs=ドキュメント
 japanese.GroupData=データ
 japanese.GroupMore=メディアなど
@@ -554,6 +593,9 @@ japanese.KindImage=画像
 japanese.KindFont=フォント
 japanese.KindModel=3D モデル
 japanese.KindZip=ZIP アーカイブ
+japanese.KindSubtitles=字幕
+japanese.KindCalendar=カレンダー
+japanese.KindContacts=連絡先
 
 russian.AppTagline=Очень лёгкая программа для чтения и правки ваших файлов
 russian.InfoInstalls=Устанавливает StellarVisor. Если в Windows ещё нет Microsoft Edge WebView2 Runtime, он тоже будет скачан с сайта Microsoft и установлен.
@@ -585,6 +627,9 @@ russian.TypeZip=Архив ZIP
 russian.TypeFont=Шрифт
 russian.TypeImage=Изображение
 russian.TypeXml=Документ XML
+russian.TypeSubtitles=Субтитры
+russian.TypeCalendar=Календарь
+russian.TypeContacts=Контакты (vCard)
 russian.GroupDocs=Документы
 russian.GroupData=Данные
 russian.GroupMore=Медиа и прочее
@@ -605,6 +650,9 @@ russian.KindImage=Изображения
 russian.KindFont=Шрифты
 russian.KindModel=3D-модели
 russian.KindZip=Архивы ZIP
+russian.KindSubtitles=Субтитры
+russian.KindCalendar=Календари
+russian.KindContacts=Контакты
 
 [Files]
 ; the file-type icons (tools/make_installer_assets.py): the ProgIDs of the ticked kinds point at them, and the options
@@ -694,6 +742,8 @@ Root: HKA; Subkey: "Software\Classes\StellarVisor.{#Kind}\shell\open\command"; V
 #expr KindLines
 #expr Type("eml", "Mail", "mail", 0, "eml")
 #expr KindLines
+#expr Type("ics", "Calendar", "calendar", 0, "ics")
+#expr KindLines
 ; data
 #expr Type("csv", "Table", "table", 1, "csv tsv")
 #expr KindLines
@@ -717,6 +767,10 @@ Root: HKA; Subkey: "Software\Classes\StellarVisor.{#Kind}\shell\open\command"; V
 #expr Type("3d", "Model", "model", 2, "stl obj")
 #expr KindLines
 #expr Type("zip", "Zip", "zip", 2, "zip")
+#expr KindLines
+#expr Type("subs", "Subtitles", "subtitles", 2, "srt vtt ass ssa sbv lrc")
+#expr KindLines
+#expr Type("vcf", "Contacts", "contacts", 2, "vcf")
 #expr KindLines
 ; PDF thumbnails in File Explorer, with the PDF kind only (see the header); removed with it in [Code] (RemovePdfThumbs)
 Root: HKA; Subkey: "Software\Classes\CLSID\{#ThumbClsid}"; ValueType: string; ValueName: ""; ValueData: "StellarVisor PDF thumbnails"; Flags: uninsdeletekey; Check: WantPdfThumbs

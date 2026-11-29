@@ -1,0 +1,78 @@
+/* StellarVisor · subtitles (js/subs.js): the cues as a list on the sheet, a bar and a timeline that stay on top.
+   Tokens only, so the sheet's Night, Paper and Sepia carry through. */
+.pg.subs-pg{width:min(var(--avail,1000px),1000px);padding:0 0 22px}
+#mdBody{--stick:64px}
+body:not(.focus) #mdBody{--stick:0px}
+.sb-head{position:sticky;top:var(--stick);z-index:2;background:var(--sheet-bg);border-bottom:1px solid var(--line);border-radius:5px 5px 0 0}
+.sb-bar{display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:12px 16px 10px}
+.sb-q{margin-left:0}
+.sb-q input{width:220px}
+.sb-count{font-size:12.5px;color:var(--faint);font-variant-numeric:tabular-nums}
+.sb-sp{flex:1}
+.sb-bar .btn svg,.sb-tools .btn svg{width:15px;height:15px}
+.sb-enc{height:24px;font-size:12px}
+.sb-ov{height:24px;font-size:12px}
+/* the editing tools: three groups on one line when they fit */
+.sb-tools{display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:0 16px 12px}
+.sb-tool{display:flex;flex-wrap:wrap;align-items:center;gap:6px;padding:5px 6px 5px 12px;border-radius:var(--r-m);background:var(--raise);border:1px solid var(--line);font-size:13px;color:var(--mute)}
+.sb-tool>b{font-weight:600;font-size:12.5px;color:var(--ink);margin-right:2px}
+.sb-tool.plain{padding:0;background:none;border:0}
+.sb-num{display:flex;align-items:center;gap:4px;height:28px;padding:0 8px;border:1px solid var(--line);border-radius:var(--r-s);background:var(--raise)}
+.sb-num input{width:46px;border:0;background:none;outline:none;font:500 13px var(--text);color:var(--ink);text-align:right;font-variant-numeric:tabular-nums}
+.sb-num span{color:var(--faint);font-size:12px}
+.sb-sync{display:inline-flex;align-items:center;gap:5px;white-space:nowrap}
+.sb-in{height:28px;padding:0 7px;border:1px solid var(--line);border-radius:var(--r-s);background:var(--raise);outline:none;font:500 12.5px 'Cascadia Mono',Consolas,monospace;color:var(--ink);font-variant-numeric:tabular-nums}
+.sb-in.n{width:52px;text-align:center}
+.sb-in.tm{width:112px}
+.sb-in:focus,.sb-num:focus-within{border-color:color-mix(in oklab,var(--accent) 60%,transparent)}
+.sb-tool .btn[disabled]{opacity:.45;pointer-events:none}
+/* the whole film: one mark per cue; the matches of the search lit, the cues that run over the next in amber */
+.sb-tl{position:relative;margin:0 16px 12px;height:30px;cursor:pointer}
+.sb-tl-in{position:absolute;left:0;right:0;top:4px;height:12px;border-radius:4px;background:var(--raise2);overflow:hidden}
+.sb-tl-in i{position:absolute;top:0;bottom:0;background:color-mix(in oklab,var(--accent2) 55%,transparent);border-radius:1px}
+.sb-tl-in i.hit{background:var(--accent);top:-2px;bottom:-2px;z-index:1}
+.sb-tl-in i.ov{background:var(--warn)}
+.sb-tl:hover .sb-tl-in{box-shadow:inset 0 0 0 1px var(--line2)}
+.sb-tl span{position:absolute;top:18px;font-size:11px;color:var(--faint);font-variant-numeric:tabular-nums}
+.sb-t0{left:0}.sb-t1{right:0}
+/* a cue: its number, its times, its text */
+.sb-list{padding:6px 6px 0}
+.sb-c{display:grid;grid-template-columns:44px 200px minmax(0,1fr) auto;align-items:baseline;gap:14px;padding:10px 12px;border-radius:var(--r-s);transition:background-color calc(140ms*var(--f))}
+.sb-c:hover{background:var(--raise)}
+.sb-c+.sb-c{border-top:1px solid color-mix(in oklab,var(--line) 70%,transparent)}
+.sb-c:hover+.sb-c,.sb-c:hover{border-top-color:transparent}
+.sb-n{text-align:right;font-size:12.5px;color:var(--faint);font-variant-numeric:tabular-nums}
+.sb-time{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 6px;font:400 12.5px 'Cascadia Mono',Consolas,monospace;color:var(--mute);font-variant-numeric:tabular-nums}
+.sb-time i{font-style:normal;color:var(--faint)}
+.sb-time small{flex-basis:100%;font:400 11.5px var(--text);color:var(--faint)}
+.sb-x{font-size:16px;line-height:1.5;color:var(--ink);overflow-wrap:anywhere}
+.sb-empty{color:var(--faint)}
+.sb-meta{display:flex;gap:6px;align-self:center}
+.sb-st{padding:2px 8px;border-radius:var(--r-pill);background:var(--raise2);font-size:11.5px;color:var(--mute);white-space:nowrap}
+.sb-ovb{padding:2px 8px;border-radius:var(--r-pill);font-size:11.5px;color:var(--warn);background:color-mix(in oklab,var(--warn) 12%,transparent);white-space:nowrap}
+.sb-c.ov .sb-time span:nth-of-type(2){color:var(--warn)}
+.sb-c.flash{border-radius:var(--r-s)}
+/* editing: the times and the text as fields */
+.subs-pg.editing .sb-c{grid-template-columns:44px 248px minmax(0,1fr) auto;align-items:start}
+.subs-pg.editing .sb-n{padding-top:8px}
+.subs-pg.editing .sb-time{flex-wrap:nowrap;padding-top:2px}
+.sb-tm{width:108px;height:30px;padding:0 7px;border:1px solid transparent;border-radius:var(--r-xs);background:var(--raise);outline:none;font:inherit;color:var(--ink);transition:border-color calc(140ms*var(--f))}
+.sb-tm:hover{border-color:var(--line)}
+.sb-tm:focus{border-color:color-mix(in oklab,var(--accent) 60%,transparent);background:var(--raise2)}
+.sb-tm.bad{border-color:var(--bad)}
+textarea.sb-x{display:block;width:100%;min-height:34px;resize:none;field-sizing:content;padding:5px 9px;border:1px solid transparent;border-radius:var(--r-xs);background:var(--raise);outline:none;font:400 15.5px/1.45 var(--text);color:var(--ink);caret-color:var(--accent);transition:border-color calc(140ms*var(--f))}
+textarea.sb-x:hover{border-color:var(--line)}
+textarea.sb-x:focus{border-color:color-mix(in oklab,var(--accent) 60%,transparent);background:var(--raise2)}
+.desk.narrow .sb-c,.desk.narrow .subs-pg.editing .sb-c{grid-template-columns:36px minmax(0,1fr);gap:4px 12px}
+.desk.narrow .sb-x,.desk.narrow .sb-meta{grid-column:2}
+.desk.narrow .sb-q input{width:150px}
+
+/* the store's screenshot */
+.mk-tl{position:relative;flex:none;height:9px;border-radius:3px;background:var(--raise2);overflow:hidden}
+.mk-tl i{position:absolute;top:0;bottom:0;background:color-mix(in oklab,var(--accent2) 55%,transparent)}
+.mk-tl i.ov{background:var(--warn)}
+.mk-subs{display:flex;flex-direction:column}
+.mk-subs p{display:grid;grid-template-columns:14px 74px minmax(0,1fr);gap:8px;align-items:baseline;padding:6px 4px;border-bottom:1px solid var(--line);font:500 10.5px var(--text);color:var(--ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.mk-subs b{font-weight:500;color:var(--faint);text-align:right}
+.mk-subs span{font:400 9.5px 'Cascadia Mono',Consolas,monospace;color:var(--mute)}
+.mk-subs p.ed{background:var(--raise2);border-radius:5px;box-shadow:inset 0 0 0 1px color-mix(in oklab,var(--accent) 50%,transparent)}

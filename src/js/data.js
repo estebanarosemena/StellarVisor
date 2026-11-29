@@ -72,6 +72,18 @@ R.MODS = [
     blurb: R.t('See it with your text, without installing it.'),
     long: R.t("See how a font looks with your own text and at several sizes, its characters, its weights if it's variable, and what it says about itself: version, designer and license. Nothing gets installed. One-click install and comparing fonts are coming in a future version."),
     feats: [R.t('Preview with your text'), R.t('Several sizes at a glance'), R.t('Characters and weights'), R.t('Version, designer and license')] },
+  { id: 'subs', name: R.t('Subtitles'), short: R.t('Subtitles'), ic: 'subs', tone: 'amber', cat: 'media', size: .1, ver: '1.0.0', builtin: true, hot: R.t('New'), ext: ['srt', 'vtt', 'ass', 'ssa', 'sbv', 'lrc'], kind: R.t('Subtitles'),
+    blurb: R.t('Read, fix and sync any subtitle file.'),
+    long: R.t('Opens SRT, WebVTT, ASS/SSA, SBV and LRC as a clean list of cues, with their times, a timeline of the whole film and search, in any encoding (UTF-8, UTF-16 or Windows-1252). Press Edit to change the text and the times, move every cue earlier or later, sync them from two points and fix cues that run over the next one. Saving creates an SRT or VTT copy and leaves the original untouched.'),
+    feats: [R.t('SRT, VTT, ASS/SSA, SBV and LRC'), R.t('Shift and two-point sync'), R.t('Fixes overlapping cues'), R.t('Saves an SRT or VTT copy')] },
+  { id: 'ical', name: R.t('Calendars'), short: R.t('Calendar'), ic: 'cal', tone: 'coral', cat: 'data', size: .1, ver: '1.0.0', builtin: true, hot: R.t('New'), ext: ['ics', 'ical', 'icalendar'], kind: R.t('Calendar'),
+    blurb: R.t('An invitation or a whole calendar, in your time zone.'),
+    long: R.t('Opens .ics calendars and invitations as a month or an agenda, with every time in your time zone, repeating events and their exceptions. An event shows when and where it is, who organizes it, who is invited and its description with links. Save one event as its own .ics or the whole list as CSV. Nothing is sent anywhere.'),
+    feats: [R.t('Month and agenda'), R.t('In your time zone'), R.t('Repeating events'), R.t('One event as .ics, all as CSV')] },
+  { id: 'vcard', name: R.t('Contacts'), short: R.t('Contacts'), ic: 'contact', tone: 'mint', cat: 'data', size: .1, ver: '1.0.0', builtin: true, hot: R.t('New'), ext: ['vcf', 'vcard'], kind: R.t('Contacts'),
+    blurb: R.t('Your contacts as cards, with a QR code for each.'),
+    long: R.t('Opens .vcf contacts from any phone or app (vCard 2.1, 3.0 and 4.0) as cards with their photo or initials. Search them, open one to see its phones, emails, addresses, birthday and notes, and show it as a QR code a phone can scan. Save them all as CSV, or split a big file into one .vcf per contact.'),
+    feats: [R.t('vCard 2.1, 3.0 and 4.0'), R.t('Photos, phones and addresses'), R.t('A QR code for each contact'), R.t('CSV, or one file per contact')] },
 ];
 
 /* ---------- the store: screenshots per viewer, categories, the hero carousel and the shelves ---------- */
@@ -90,6 +102,9 @@ const SHOTS = {
   sqlite: [[R.t('Your tables'), 'table'], [R.t("How it's built"), 'sql']],
   '3d': [[R.t('Rotate and zoom in'), 'model'], [R.t('Wireframe mode'), 'modelWire'], [R.t('Its dimensions'), 'modelMeasure']],
   font: [[R.t('Its characters'), 'font'], [R.t('Your own text'), 'fontText'], [R.t("A variable font's weights"), 'fontWeights']],
+  subs: [[R.t('Every cue, with its times'), 'subs'], [R.t('Shift and sync'), 'subsSync']],
+  ical: [[R.t('The month at a glance'), 'cal'], [R.t('Every detail of an event'), 'calEvent']],
+  vcard: [[R.t('Your contacts as cards'), 'contacts'], [R.t('A QR code for each'), 'contactQr']],
 };
 R.MODS.forEach(m => { m.shots = SHOTS[m.id] || []; });
 R.CAT = {
@@ -108,12 +123,12 @@ R.HERO = [
   { mod: 'img', eyebrow: R.t('Included'), title: R.t('Your photos, instantly'), sub: R.t('PNG, JPG, WebP, AVIF and SVG. Move from one to the next with the arrow keys.'), shot: 'photo' },
 ];
 R.SHELVES = [
-  { t: R.t('Built-in'), p: R.t('Included with StellarVisor, ready to open'), ids: ['md', 'pdf', 'doc', 'book', 'mail', 'code', 'log', 'json', 'sheet', 'sqlite', 'img', 'zip', 'font', '3d'] },
+  { t: R.t('Built-in'), p: R.t('Included with StellarVisor, ready to open'), ids: ['md', 'pdf', 'doc', 'book', 'mail', 'code', 'log', 'json', 'sheet', 'sqlite', 'img', 'zip', 'font', '3d', 'subs', 'ical', 'vcard'] },
   { t: R.t('For reading'), p: R.t('Documents, books and emails, on a real sheet'), ids: ['md', 'doc', 'pdf', 'book', 'mail'] },
-  { t: R.t('Data and code'), p: R.t('For anyone who works with text files, tables and databases'), ids: ['code', 'log', 'json', 'sheet', 'sqlite', 'zip'] },
-  { t: R.t('Images and media'), p: R.t('Take a look before opening another app'), ids: ['img', '3d', 'font'] },
+  { t: R.t('Data and code'), p: R.t('For anyone who works with text files, tables and databases'), ids: ['code', 'log', 'json', 'sheet', 'sqlite', 'zip', 'ical', 'vcard'] },
+  { t: R.t('Images and media'), p: R.t('Take a look before opening another app'), ids: ['img', '3d', 'font', 'subs'] },
 ];
-R.TOP = ['md', 'pdf', 'doc', 'code', 'img', 'json', 'sheet', 'zip', 'book', 'mail', 'log', 'sqlite', 'font', '3d'];
+R.TOP = ['md', 'pdf', 'doc', 'code', 'img', 'json', 'sheet', 'zip', 'book', 'mail', 'log', 'sqlite', 'font', '3d', 'subs', 'ical', 'vcard'];
 R.modById = id => R.MODS.find(m => m.id === id);
 R.modFor = name => { const e = R.ext(name), n = String(name).toLowerCase(); return R.MODS.find(m => m.ext.includes(e)) || (n.startsWith('.') ? R.MODS.find(m => m.ext.includes(n.slice(1))) : null) || null; };
 R.BUILTIN = new Set(R.MODS.filter(m => m.builtin).map(m => m.id));
@@ -131,6 +146,7 @@ R.kindFor = name => {
   if (m.id === '3d') return e === 'stl' || e === 'obj' ? 'model' : null;
   if (m.id === 'sqlite') return 'db';
   if (m.id === 'log') return 'log';
+  if (m.id === 'subs' || m.id === 'ical' || m.id === 'vcard') return m.id;
   if (m.id === 'sheet') return ['csv', 'tsv'].includes(e) ? 'table' : null;
   if (m.id === 'json') return e === 'json' || e === 'jsonc' ? 'json' : 'code';
   return 'code';
@@ -173,11 +189,11 @@ R.TREE = d('This PC', [
       f('Results.csv', '2,1 MB', A.tue()), f('analysis.py', '6 KB', A.tue())]),
     f('Welcome.md', '3 KB', A.min(5)), f('Meeting notes.md', '4 KB', A.todayAt('09:12')), f('Quarterly report.pdf', '3,2 MB', A.h(1)),
     f('Rental agreement.docx', '96 KB', A.mon()), f('Budget 2027.xlsx', '180 KB', A.yesterday()), f('november-sales.csv', '740 KB', A.yesterday()),
-    f('config.json', '3 KB', A.today()), f('trip-photos.zip', '212 MB', A.sat()),
+    f('config.json', '3 KB', A.today()), f('trip-photos.zip', '212 MB', A.sat()), f('Contacts.vcf', '24 KB', A.mon()),
   ], 'docs'),
   d('Downloads', [f('User manual.pdf', '8,4 MB', A.today()), f('Lighthouse tales.epub', '1,1 MB', A.sun()), f('Invoice 0042.eml', '220 KB', A.fri()),
     f('Unbounded.woff2', '48 KB', A.thu()), f('server.log', '1,6 GB', A.today()), f('inventory.sqlite', '18 MB', A.wed()),
-    f('gear.stl', '3,9 MB', A.wed()), f('open-data.csv', '96 MB', A.tue())], 'down'),
+    f('gear.stl', '3,9 MB', A.wed()), f('open-data.csv', '96 MB', A.tue()), f('Night train.srt', '42 KB', A.today()), f('Team calendar.ics', '8 KB', A.yesterday())], 'down'),
   d('Pictures', [f('Beach sunset.jpg', '4,2 MB', A.sat()), f('Nebula.png', '7,9 MB', A.fri()), f('Mountains.heic', '2,6 MB', A.fri()),
     f('Logo.svg', '12 KB', A.thu()), f('Portrait.webp', '640 KB', A.wed()), f('City at night.jpg', '5,1 MB', A.tue())], 'pics'),
   d('Data (D:)', [d('Backup 2026', [f('october-backup.zip', '4,8 GB', A.oct()), f('list.txt', '1 KB', A.oct())]),
@@ -194,6 +210,7 @@ R.pathOf = n => { const p = []; for (let x = n; x; x = x.parent) p.unshift(x); r
 R.RECENT = [['Welcome.md', A.min(5)], ['Quarterly report.pdf', A.h(1)], ['README.md', A.h(1)],
   ['Meeting notes.md', A.todayAt('09:12')], ['Budget 2027.xlsx', A.yesterday()], ['main.rs', A.yesterday()], ['Lighthouse tales.epub', A.sun()]];
 
+/* subtitles, calendars and contacts make their own samples (R.subs.sample, R.ical.sample, R.vcard.sample) */
 /* ---------- sample documents ---------- */
 const T = '```';
 /* the welcome guide in English; other languages have it whole in i18n/<lang>/guide.json */

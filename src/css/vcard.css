@@ -1,0 +1,61 @@
+/* StellarVisor · contacts (js/vcard.js): cards on the sheet, a contact's details beside them. Tokens only. */
+.pg.vcard-pg{width:min(var(--avail,1100px),1100px);padding:22px 24px 28px}
+.pg.vcard-pg.has-sel{width:min(var(--avail,1240px),1240px)}
+.pg.vcard-pg>.vc-head{position:sticky;top:var(--stick,64px);z-index:2;display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:-22px -24px 16px;padding:14px 24px 12px;background:var(--sheet-bg);border-bottom:1px solid var(--line);border-radius:5px 5px 0 0}
+.vc-q{margin-left:0}
+.vc-q input{width:240px}
+.vc-count{font-size:12.5px;color:var(--faint)}
+.vc-head .btn svg,.vc-detail .btn svg{width:15px;height:15px}
+.vc-body{display:grid;grid-template-columns:minmax(0,1fr);gap:20px;align-items:start}
+.has-sel .vc-body{grid-template-columns:minmax(0,1fr) 340px}
+.vc-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:10px}
+.vc-grid .es{grid-column:1/-1}
+.vc-card{display:flex;align-items:flex-start;gap:12px;padding:12px 14px;border:1px solid var(--line);border-radius:var(--r-m);background:var(--raise);cursor:pointer;transition:background-color calc(140ms*var(--f)),border-color calc(140ms*var(--f))}
+.vc-card:hover{background:var(--raise2);border-color:var(--line2)}
+.vc-card.on{border-color:color-mix(in oklab,var(--accent) 60%,transparent);background:color-mix(in oklab,var(--accent) 8%,var(--raise))}
+.vc-card:focus-visible{outline:2px solid color-mix(in oklab,var(--accent) 70%,transparent);outline-offset:-2px}
+.vc-t{display:flex;flex-direction:column;min-width:0;gap:1px}
+.vc-t b{font-weight:600;font-size:14.5px;color:var(--ink);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.vc-t small{font-size:12.5px;color:var(--mute);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;margin-bottom:3px}
+.vc-line{display:flex;align-items:center;gap:6px;font-size:12.5px;color:var(--mute);overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.vc-line svg{width:13px;height:13px;flex:none;color:var(--faint)}
+/* the photo, or the initials on one of the app's tones */
+.vc-av{flex:none;width:44px;height:44px;border-radius:50%;display:grid;place-items:center;overflow:hidden;font:600 15px var(--text);letter-spacing:.02em;color:var(--ink);--c:var(--accent2);background:color-mix(in oklab,var(--c) 24%,transparent);box-shadow:inset 0 0 0 1px color-mix(in oklab,var(--c) 40%,transparent)}
+.vc-av img{width:100%;height:100%;object-fit:cover}
+.vc-av.big{width:72px;height:72px;font-size:24px}
+.vc-av.h0,.mk-ev i.h0,.mk-vc i.h0{--c:var(--accent)}.vc-av.h1,.mk-ev i.h1,.mk-vc i.h1{--c:var(--accent2)}.vc-av.h2,.mk-ev i.h2,.mk-vc i.h2{--c:var(--ok)}
+.vc-av.h3,.mk-vc i.h3{--c:var(--warn)}.vc-av.h4,.mk-vc i.h4{--c:var(--bad)}.vc-av.h5,.mk-vc i.h5{--c:color-mix(in oklab,var(--accent2) 45%,var(--mute))}
+/* a contact */
+.vc-detail{position:sticky;top:calc(var(--stick,64px) + 80px);display:flex;flex-direction:column;gap:14px;padding:18px;border:1px solid var(--line2);border-radius:var(--r-m);background:var(--raise);box-shadow:var(--rim)}
+.vc-dh{display:flex;align-items:center;gap:14px}
+.vc-dh>div{flex:1;min-width:0}
+.vc-dh h3{margin:0;font:500 19px/1.25 var(--display);letter-spacing:-.01em;color:var(--ink);overflow-wrap:anywhere}
+.vc-sub{margin:3px 0 0;font-size:13px;color:var(--mute)}
+.vc-dh .tb{align-self:flex-start}
+.vc-acts{display:flex;flex-wrap:wrap;gap:8px}
+.vc-qr{display:flex;flex-direction:column;align-items:center;gap:8px;padding:14px;border-radius:var(--r-m);background:var(--paper)}
+.vc-qr svg{width:100%;max-width:230px;height:auto;image-rendering:pixelated}
+.vc-qr p{margin:0;font-size:12.5px;color:var(--void);opacity:.7;text-align:center}
+.vc-rows{display:flex;flex-direction:column;gap:12px}
+.vc-row{display:grid;grid-template-columns:18px minmax(0,1fr);gap:10px;line-height:1.45}
+.vc-row>svg{width:17px;height:17px;color:var(--mute);margin-top:2px}
+.vc-row small{display:block;font-size:12px;color:var(--faint);text-transform:capitalize}
+.vc-row .vc-v,.vc-row a{font-size:14px;line-height:1.45;color:var(--ink);overflow-wrap:anywhere}
+.vc-row a{color:var(--accent2)}
+.vc-v small{display:inline;text-transform:none;font-size:12.5px;color:var(--mute)}
+.vc-notes{white-space:normal}
+.vc-note{display:flex;align-items:center;gap:8px;margin:0;font-size:12.5px;color:var(--mute)}
+.vc-note svg{width:15px;height:15px;color:var(--ok);flex:none}
+.desk.narrow .has-sel .vc-body{grid-template-columns:minmax(0,1fr)}
+.desk.narrow .vc-detail{position:static;order:-1}
+.desk.narrow .vc-q input{width:150px}
+
+/* the store's screenshots */
+.mk-vc{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.mk-vc p{display:flex;align-items:center;gap:7px;padding:6px;border-radius:6px;background:var(--raise2)}
+.mk-vc p>i,.mk-ev i.big{width:22px;height:22px;flex:none;border-radius:50%;display:grid;place-items:center;font:600 8.5px var(--text);font-style:normal;color:var(--ink);--c:var(--accent2);background:color-mix(in oklab,var(--c) 30%,transparent)}
+.mk-ev i.big{width:30px;height:30px;font-size:10px}
+.mk-vc span{display:flex;flex-direction:column;gap:3px;flex:1;min-width:0}
+.mk-vc b{font:600 9.5px var(--text);color:var(--ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.mk-qr{display:grid;place-items:center;padding:8px;border-radius:7px;background:var(--paper)}
+.mk-qr svg{width:100%;max-width:120px;height:auto}
