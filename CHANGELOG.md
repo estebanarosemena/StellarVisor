@@ -3,6 +3,15 @@
 All notable changes to StellarReader. Versions follow [Semantic Versioning](https://semver.org): small fixes are
 patches (1.0.x), new things and medium changes are minor versions (1.x.0).
 
+## [1.4.0] - 2026-11-29
+
+### New
+- **Word documents** (`.docx`) are a built-in module: they open on A4 pages, in Night, Paper or Sepia, with their
+  title and headings (and the outline that follows your reading), alignment, bold, italic, underline, sizes, colours
+  and highlights, numbered and bulleted lists, quotes, tables, images, web links and Word's own page breaks. `Ctrl F`
+  finds in them. Everything is read inside the app; nothing in a document can run. Editing with Word's tools, and
+  `.doc`, `.odt` and `.rtf`, come later.
+
 ## [1.3.0] - 2026-11-29
 
 ### New

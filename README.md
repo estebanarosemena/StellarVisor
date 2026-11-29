@@ -57,9 +57,10 @@ moment.
 | **JSON and data** | `.json` `.jsonc` `.yaml` `.toml` `.xml` | JSON as a tree you can fold, the rest with colours |
 | **Tables** | `.csv` `.tsv` | A table with a fixed header, sorted by any column |
 | **PDF** | `.pdf` | Opens at once with the system's own viewer: pages, zoom, find, rotate, print |
+| **Word** | `.docx` | A4 pages with headings, lists, tables, images and the outline |
 | **Images** | `.png` `.jpg` `.webp` `.gif` `.svg` `.avif` `.bmp` | Fit, zoom, the next and previous picture in the folder |
 
-The **Modules** screen shows them all, and the ones that are coming next (Word documents, archives, books,
+The **Modules** screen shows them all, and the ones that are coming next (editing Word documents, archives, books,
 e-mail, SQLite, 3D models, fonts).
 
 ## 🪟 Two windows
@@ -140,7 +141,8 @@ The design rules are in [DESIGN.md](DESIGN.md) and the product's in [PRODUCT.md]
 - [ ] Modules downloaded on demand, signed and verified (the store's *Get*)
 - [x] PDF: read
 - [ ] PDF: highlight, sign, merge
-- [ ] Word documents (`.docx`, `.odt`, `.rtf`)
+- [x] Word documents: read `.docx`
+- [ ] Word documents: edit, `.doc`, `.odt`, `.rtf`
 - [ ] Archives, books, e-mail, SQLite, 3D models, fonts
 - [ ] Conversion between formats (Markdown to PDF and HTML)
 - [ ] macOS build, the eight languages of StellarHub
