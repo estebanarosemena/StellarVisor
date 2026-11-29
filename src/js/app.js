@@ -959,7 +959,8 @@ function renderImage() {
    modules, one file can be saved, or everything extracted into a new folder ---------- */
 async function openZip(buf) {
   const z = await R.zip.open(buf);
-  const files = [...z.files.values()].filter(f => !f.name.endsWith('/') && !/(^|\/)__MACOSX\//.test(f.name));
+  /* each entry is shown by its cleaned path (no '..', no drive letters, no characters Windows refuses) and read by its own */
+  const files = [...z.files.values()].filter(f => !f.name.endsWith('/') && !/(^|\/)__MACOSX\//.test(f.name)).map(f => ({ ...f, raw: f.name, name: zipPath(null, f.name) })).filter(f => f.name);
   return { z, files, cwd: '', total: files.reduce((s, f) => s + f.full, 0), packed: files.reduce((s, f) => s + f.size, 0) };
 }
 /* the preview's sample archive, made on the spot */
@@ -1005,7 +1006,7 @@ async function openInZip(name, zd = md.doc) {
   if (f.locked) { toast('Este archivo tiene contraseña', { sub: 'StellarReader todavía no abre archivos comprimidos protegidos.', sound: 'unavailable' }); return; }
   if (!kind) { const m = R.modFor(base); toast(m ? `${m.later || m.name}, pronto` : `StellarReader todavía no abre archivos .${R.ext(base) || '?'}`, { sub: NATIVE ? 'Puedes guardarlo con el botón de su fila.' : base, sound: 'unavailable' }); return; }
   let data;
-  try { data = await zv.z.read(f.name); } catch (e) { toast('No se pudo leer', { sub: `${base}: ${docxErr(e)}`, sound: 'error' }); return; }
+  try { data = await zv.z.read(f.raw); } catch (e) { toast('No se pudo leer', { sub: `${base}: ${docxErr(e)}`, sound: 'error' }); return; }
   const doc = { name: base, node: null, kind, key: `zip:${docKey(zd)}:${name}`, inZip: { doc: zd, path: name }, size: R.bytes(f.full) };
   if (kind === 'docx') { try { doc.docx = await R.docx.toHtml(data.slice().buffer); } catch (e) { toast('No se pudo leer el documento', { sub: docxErr(e), sound: 'error' }); return; } }
   else if (kind === 'zip') { try { doc.zip = await openZip(data.slice().buffer); } catch (e) { toast('No se pudo leer', { sub: docxErr(e), sound: 'error' }); return; } }
@@ -1018,7 +1019,7 @@ async function saveFromZip(name) {
   let path; try { path = await N.saveDialog(name.split('/').pop(), [{ name: 'Archivo', extensions: [R.ext(name) || '*'] }]); } catch (e) { toast('No se pudo abrir el diálogo', { sub: errText(e), sound: 'error' }); return; }
   if (!path) return;
   try {
-    const data = await zv.z.read(f.name);
+    const data = await zv.z.read(f.raw);
     /* the save dialog has already asked before replacing a file */
     await N.writeBytes(path, data, true);
     toast('Guardado', { sub: path, sound: 'success' });
@@ -1037,8 +1038,8 @@ async function extractAll() {
   let done = 0, fail = 0;
   const t = toast(`Extrayendo ${d.name}…`, { sub: `0 de ${list.length}`, sound: false, sticky: true });
   for (const f of list) {
-    const rel = zipPath(zv, f.name); if (!rel) { fail++; continue; }
-    try { await N.writeBytes(root + sep + rel.split('/').join(sep), await zv.z.read(f.name)); done++; } catch { fail++; }
+    const rel = f.name;
+    try { await N.writeBytes(root + sep + rel.split('/').join(sep), await zv.z.read(f.raw)); done++; } catch { fail++; }
     if (t && t.sub && (done + fail) % 10 === 0) t.sub(`${done + fail} de ${list.length}`);
   }
   if (t && t.close) t.close();
