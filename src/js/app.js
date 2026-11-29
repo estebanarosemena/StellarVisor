@@ -617,7 +617,7 @@ dtools.innerHTML = `<div class="seg" id="modeSeg" data-k="md code json table"><i
   <button class="tb" data-t="zout" title="Alejar (Ctrl −)" aria-label="Alejar">${ic('minus')}</button><button class="tb zv" data-t="zreset" title="Tamaño normal (Ctrl 0)" id="zv">100 %</button><button class="tb" data-t="zin" title="Acercar (Ctrl +)" aria-label="Acercar">${ic('plus')}</button>
   <button class="tb" data-t="fit" data-k="image" id="tbFit" title="Ajustar a la ventana" aria-label="Ajustar a la ventana">${ic('expand')}</button>
   <span class="dt-sep" data-k="md code json table"></span>
-  <span class="papers" data-k="md code json table">${[['night', 'Noche'], ['paper', 'Papel'], ['sepia', 'Sepia']].map(([k, t]) => `<button class="pp ${k}" data-paper="${k}" title="Hoja: ${t}" aria-label="Hoja ${t}"></button>`).join('')}</span>
+  <span class="papers" data-k="md code json table">${[['night', 'Noche (clara en el modo claro)'], ['paper', 'Papel'], ['sepia', 'Sepia']].map(([k, t]) => `<button class="pp ${k}" data-paper="${k}" title="Hoja: ${t}" aria-label="Hoja ${t}"></button>`).join('')}</span>
   <button class="tb" data-t="pages" data-k="md" id="tbPages"></button>
   <span class="fmt-tools" data-k="md">${[['bold', 'Negrita (Ctrl B)', '<b>B</b>'], ['italic', 'Cursiva (Ctrl I)', '<i>I</i>'], ['h', 'Título', 'H'], ['ul', 'Lista', ic('list')], ['task', 'Tarea', ic('check')], ['link', 'Enlace', ic('share')], ['code', 'Código', ic('code')], ['quote', 'Cita', '<b>“</b>']]
     .map(([k, t, g]) => `<button class="tb ft" data-fmt="${k}" title="${t}" aria-label="${t}">${g}</button>`).join('')}</span>

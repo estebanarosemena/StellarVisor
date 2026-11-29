@@ -62,7 +62,7 @@ function page(id) {
     ${block('Esquinas', '', seg('corners', [['soft', 'Muy redondas'], ['mid', 'Redondas'], ['sharp', 'Rectas']], S.corners))}
     ${block('Densidad', '', seg('density', [['comfortable', 'Cómoda'], ['compact', 'Compacta']], S.density))}</div>`;
   if (id === 'reader') return `<div class="sec"><h3>Lector</h3><p>Cómo se abre un documento.</p>
-    ${block('Hoja', 'También se cambia en la barra de la hoja.', seg('paper', [['night', 'Noche'], ['paper', 'Papel'], ['sepia', 'Sepia']], rd.paper))}
+    ${block('Hoja', 'También se cambia en la barra de la hoja.', seg('paper', [['night', R.ROOT.dataset.mode === 'light' ? 'Clara' : 'Noche'], ['paper', 'Papel'], ['sepia', 'Sepia']], rd.paper))}
     ${block('Markdown', 'Una hoja que no se acaba, o páginas A4 numeradas.', seg('paged', [['false', 'Hoja continua'], ['true', 'Páginas A4']], rd.paged))}
     ${row('Índice al lado de la hoja', 'Las secciones del documento, siguiendo tu lectura.', tog('out', rd.out))}</div>`;
   if (id === 'data') return `<div class="sec"><h3>Datos</h3><p>StellarReader no tiene cuenta ni envía nada. Esto es todo lo que guarda en tu equipo.</p>
