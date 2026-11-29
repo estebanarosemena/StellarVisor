@@ -63,6 +63,7 @@ moment.
 | --- | --- | --- |
 | **Markdown** | `.md` `.markdown` `.txt` | Read it as GitHub shows it (lists with code inside, tables, inline HTML, footnotes, alerts) on a sheet (one endless sheet or A4 pages, Paper, Sepia or Night), edit it with one click (`Ctrl E`) and a format bar, tick tasks from the reading view, outline that follows you |
 | **Code** | 16 languages and plain text | Colours for each language, line numbers, edit and save |
+| **Diagrams** | `.mmd` `.mermaid` | Mermaid diagrams (flowcharts, sequence, class, state, ER, Gantt, pie, mind maps, timelines and more) drawn on the sheet in its colours; Edit puts the text beside the diagram, redrawn as you type, with a mistake shown where it is; save in place; save any diagram as SVG or PNG. ` ```mermaid ` blocks in Markdown are drawn too, each with its source a click away |
 | **JSON and data** | `.json` `.jsonc` `.yaml` `.toml` `.xml` | JSON as a tree you can fold, the rest with colours |
 | **Tables** | `.csv` `.tsv` | A table with a fixed header, sorted by any column |
 | **PDF** | `.pdf` | Every page drawn on the sheet, sharp at any zoom: select and find the text (`Ctrl F`), its bookmarks in the outline, its links, print. Edit: highlight, text boxes, pen, your signature, undo; saved as a new copy ("name (edited).pdf"), never over the original |
@@ -74,7 +75,7 @@ moment.
 | **Logs** | `.log` | Each line in its level's colour, filters by level and text |
 | **SQLite** | `.sqlite` `.db` | Its tables and rows, sortable, read only |
 | **Archives** | `.zip` | Walk through it like a folder, open what is inside, save one file or extract everything |
-| **Images** | `.png` `.jpg` `.webp` `.gif` `.svg` `.avif` `.bmp` | Fit, zoom, the next and previous picture in the folder. Edit: pencil, pen, marker, highlighter, shapes, arrows and text that stay movable; light, colour and effects (exposure, contrast, highlights, shadows, saturation, vibrance, warmth, tint, hue, sharpen, blur, vignette, grain, fade) live on the GPU; 12 filters; crop with ratios, straighten, rotate and flip; undo, redo and hold-to-compare; saved as a new copy ("name (edited).png", PNG, JPEG or WebP at the size you choose), never over the original |
+| **Images** | `.png` `.jpg` `.webp` `.gif` `.svg` `.avif` `.bmp` | Fit, zoom, the next and previous picture in the folder. Edit: pencil, pen, marker, highlighter, shapes, arrows and text that stay movable; light, colour and effects (exposure, contrast, highlights, shadows, saturation, vibrance, warmth, tint, hue, sharpen, blur, vignette, grain, fade) live on the GPU; 12 filters; crop with ratios, straighten, rotate and flip; undo, redo and hold-to-compare; saved as a new copy ("name (edited).png", PNG, JPEG or WebP at the size you choose), never over the original. Privacy: what a photo reveals (where it was taken, as coordinates and the nearest city with no map and nothing online; when; the camera, lens and their serial numbers; the author, owner, people tagged and contacts; the hidden thumbnail), read from EXIF, XMP and IPTC; *Save a clean copy* writes "name (clean).jpg" with all of it removed and the picture's bytes untouched (JPEG, PNG, WebP) |
 
 The **Viewer store** shows all fourteen, each with what it does today and what comes next for it (7z and RAR, Outlook
 `.msg`, SQL queries, glTF, logs of several GB). Official viewers come with the app; a Community section for viewers
@@ -205,7 +206,9 @@ chose to extract into); the recent files list and your settings stay on your PC.
   `js/docxw.js` to write it), books (`js/epub.js`), e-mails (`js/mail.js`), SQLite (`js/sqlite.js`), fonts
   (`js/font.js`), 3D models (`js/model.js`); ZIP is read and written in `js/docx.js`. PDF (`js/pdf.js`) is drawn by
   [pdf.js](https://mozilla.github.io/pdf.js/) and its marks are written by [pdf-lib](https://pdf-lib.js.org), both in
-  `src/vendor/` and loaded only when a PDF is opened or saved.
+  `src/vendor/` and loaded only when a PDF is opened or saved. A photo's EXIF, XMP and IPTC are read and removed by
+  `js/exif.js` (the panel is `js/privacy.js`). Mermaid diagrams (`js/diagram.js`) are drawn by
+  [Mermaid](https://mermaid.js.org) (`src/vendor/mermaid/`, loaded with the first diagram, securityLevel strict).
 - **Interface**: plain HTML, CSS and JavaScript with no framework (`src/`), drawn by the system's webview (WebView2 on
   Windows, WebKitGTK on Linux). `css/stellar.css` is StellarHub's design system, copied as it is; `css/reader.css` is
   StellarVisor's own, with tokens only.
@@ -264,7 +267,8 @@ StellarVisor is free software: you can redistribute it and/or modify it under th
 Built with [Tauri](https://tauri.app) (MIT / Apache-2.0), the
 [Material Icon Theme](https://github.com/material-extensions/vscode-material-icon-theme) icons (MIT, see
 `src/icons/LICENSE`), [pdf.js](https://github.com/mozilla/pdf.js) (Apache-2.0, see `src/vendor/pdfjs/LICENSE`),
-[pdf-lib](https://github.com/Hopding/pdf-lib) (MIT, see `src/vendor/pdf-lib/LICENSE.md`) and the [Unbounded](https://github.com/googlefonts/unbounded) and
+[pdf-lib](https://github.com/Hopding/pdf-lib) (MIT, see `src/vendor/pdf-lib/LICENSE.md`),
+[Mermaid](https://github.com/mermaid-js/mermaid) (MIT, see `src/vendor/mermaid/LICENSE` and `THIRD_PARTY_NOTICES`) and the [Unbounded](https://github.com/googlefonts/unbounded) and
 [Onest](https://github.com/simpals/onest) fonts (SIL Open Font License 1.1).
 
 Sounds: StellarHub's **Orbital** set (CC0), except the soft hover of secondary elements, based on

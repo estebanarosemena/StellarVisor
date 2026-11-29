@@ -29,7 +29,7 @@ R.MODS = [
   { id: 'img', name: R.t('Images'), ic: 'img', tone: 'mint', cat: 'media', size: .2, ver: '2.0.0', builtin: true, ext: ['png', 'jpg', 'jpeg', 'webp', 'gif', 'svg', 'avif', 'bmp', 'ico'], kind: R.t('Image'), hot: R.t('New'),
     blurb: R.t('View your photos and edit them: draw, adjust, filter and crop.'),
     long: R.t('Opens photos instantly and moves between the ones in the same folder with the arrow keys. Press Edit to draw with a pencil, pen, marker or highlighter, add shapes, arrows and text you can move and recolor, adjust light and color (exposure, contrast, warmth, vibrance, sharpness, vignette, grain…), pick one of 12 filters, and crop, straighten, rotate or flip. Nothing changes until you save: a new copy (PNG, JPEG or WebP, at the size you choose) next to the original, which stays untouched.'),
-    feats: [R.t('PNG, JPG, WebP, AVIF, GIF and SVG'), R.t('Pen, marker, shapes, arrows and text'), R.t('Light, color and 12 filters, live'), R.t('Crop, straighten, rotate and flip'), R.t('Saves an edited copy, the original untouched'), R.t('Previous and next with the arrow keys')] },
+    feats: [R.t('PNG, JPG, WebP, AVIF, GIF and SVG'), R.t('Pen, marker, shapes, arrows and text'), R.t('Light, color and 12 filters, live'), R.t('Crop, straighten, rotate and flip'), R.t('Saves an edited copy, the original untouched'), R.t('Previous and next with the arrow keys'), R.t('See what a photo reveals and save a clean copy')] },
   { id: 'sheet', name: R.t('Tables'), ic: 'sheet', tone: 'sun', cat: 'data', size: .2, ver: '1.0.0', builtin: true, ext: ['csv', 'tsv', 'xlsx', 'xls', 'ods'], later: R.t('Excel and LibreOffice'), kind: R.t('Table'),
     blurb: R.t('CSV and TSV as a real table.'),
     long: R.t('Opens CSV and TSV as a table with a fixed header; sort by any column and edit the text if needed. Excel and LibreOffice (.xlsx, .xls, .ods) are coming in a future version.'),
@@ -44,6 +44,10 @@ R.MODS = [
     blurb: R.t('Code and text, with colors and line numbers.'),
     long: R.t('Opens code and text with the colors of its language and line numbers: 16 languages, plus plain text, logs and configuration. Switch to editing with one click and save with Ctrl S.'),
     feats: [R.t('16 languages in color'), R.t('Line numbers'), R.t('Plain text, logs and configuration'), R.t('Edit and save')] },
+  { id: 'mermaid', name: R.t('Diagrams'), short: 'Mermaid', ic: 'flow', tone: 'mint', cat: 'code', size: 4.1, ver: '1.0.0', builtin: true, hot: R.t('New'), ext: ['mmd', 'mermaid'], kind: R.t('Mermaid diagram'),
+    blurb: R.t('Mermaid diagrams, drawn as you type.'),
+    long: R.t('Opens Mermaid diagrams (.mmd): flowcharts, sequence, class and state diagrams, Gantt charts, pie charts, mind maps, timelines and more, drawn on the sheet in Night, Paper or Sepia. Press Edit to change the text with the diagram beside it, redrawn as you type, and save the file in place. Diagrams inside Markdown documents are drawn too, and any of them can be saved as SVG or PNG. Everything is drawn on your PC.'),
+    feats: [R.t('Flowcharts, sequences, Gantt and more'), R.t('Edit with the diagram beside it'), R.t('Diagrams inside Markdown, too'), R.t('Save as SVG or PNG')] },
   { id: 'zip', name: R.t('Archives'), short: 'ZIP', ic: 'zip', tone: 'sun', cat: 'data', size: .1, ver: '1.5.0', builtin: true, hot: R.t('New'), ext: ['zip', '7z', 'rar', 'tar', 'gz'], later: R.t('7z, RAR and TAR'), kind: R.t('Compressed archive'),
     blurb: R.t('Look inside without extracting.'),
     long: R.t("Browse a ZIP as if it were a folder and open what's inside with the other viewers, without extracting anything. Save just the file you want or extract everything to a new folder. 7z, RAR and TAR are coming in a future version."),
@@ -79,7 +83,8 @@ const SHOTS = {
   md: [[R.t('Reads with formatting'), 'md'], [R.t('Edit with one click'), 'mdEdit'], [R.t('Automatic outline'), 'mdToc']],
   pdf: [[R.t('Opens instantly'), 'page'], [R.t('Hundreds of pages, no waiting'), 'thumbs']],
   doc: [[R.t('A4 pages'), 'doc'], [R.t('Edit the basics'), 'docMargins'], [R.t('Tables and images'), 'docTable']],
-  img: [[R.t('Every format'), 'photo'], [R.t('From one to the next with the arrow keys'), 'photoGrid']],
+  img: [[R.t('Every format'), 'photo'], [R.t('From one to the next with the arrow keys'), 'photoGrid'], [R.t('What a photo reveals'), 'privacy']],
+  mermaid: [[R.t('Drawn as you type'), 'flowEdit'], [R.t('On the sheet you like'), 'flow']],
   sheet: [[R.t('Fixed header'), 'table'], [R.t('Sort by column'), 'tableFilter']],
   json: [[R.t('Collapsible tree'), 'tree'], [R.t('Validates instantly'), 'treeOk']],
   code: [[R.t('Colors by language'), 'code'], [R.t('16 languages'), 'codeLangs'], [R.t('Search with Ctrl F'), 'codeFind']],
@@ -108,12 +113,12 @@ R.HERO = [
   { mod: 'img', eyebrow: R.t('Included'), title: R.t('Your photos, instantly'), sub: R.t('PNG, JPG, WebP, AVIF and SVG. Move from one to the next with the arrow keys.'), shot: 'photo' },
 ];
 R.SHELVES = [
-  { t: R.t('Built-in'), p: R.t('Included with StellarVisor, ready to open'), ids: ['md', 'pdf', 'doc', 'book', 'mail', 'code', 'log', 'json', 'sheet', 'sqlite', 'img', 'zip', 'font', '3d'] },
+  { t: R.t('Built-in'), p: R.t('Included with StellarVisor, ready to open'), ids: ['md', 'pdf', 'doc', 'book', 'mail', 'code', 'mermaid', 'log', 'json', 'sheet', 'sqlite', 'img', 'zip', 'font', '3d'] },
   { t: R.t('For reading'), p: R.t('Documents, books and emails, on a real sheet'), ids: ['md', 'doc', 'pdf', 'book', 'mail'] },
-  { t: R.t('Data and code'), p: R.t('For anyone who works with text files, tables and databases'), ids: ['code', 'log', 'json', 'sheet', 'sqlite', 'zip'] },
+  { t: R.t('Data and code'), p: R.t('For anyone who works with text files, tables and databases'), ids: ['code', 'mermaid', 'log', 'json', 'sheet', 'sqlite', 'zip'] },
   { t: R.t('Images and media'), p: R.t('Take a look before opening another app'), ids: ['img', '3d', 'font'] },
 ];
-R.TOP = ['md', 'pdf', 'doc', 'code', 'img', 'json', 'sheet', 'zip', 'book', 'mail', 'log', 'sqlite', 'font', '3d'];
+R.TOP = ['md', 'pdf', 'doc', 'code', 'img', 'json', 'sheet', 'zip', 'book', 'mail', 'mermaid', 'log', 'sqlite', 'font', '3d'];
 R.modById = id => R.MODS.find(m => m.id === id);
 R.modFor = name => { const e = R.ext(name), n = String(name).toLowerCase(); return R.MODS.find(m => m.ext.includes(e)) || (n.startsWith('.') ? R.MODS.find(m => m.ext.includes(n.slice(1))) : null) || null; };
 R.BUILTIN = new Set(R.MODS.filter(m => m.builtin).map(m => m.id));
@@ -131,6 +136,7 @@ R.kindFor = name => {
   if (m.id === '3d') return e === 'stl' || e === 'obj' ? 'model' : null;
   if (m.id === 'sqlite') return 'db';
   if (m.id === 'log') return 'log';
+  if (m.id === 'mermaid') return 'diagram';
   if (m.id === 'sheet') return ['csv', 'tsv'].includes(e) ? 'table' : null;
   if (m.id === 'json') return e === 'json' || e === 'jsonc' ? 'json' : 'code';
   return 'code';
@@ -166,7 +172,8 @@ R.TREE = d('This PC', [
   d('Documents', [
     d('Projects', [
       d('StellarVisor', [f('README.md', '6 KB', A.h(1)), f('roadmap.md', '3 KB', A.today()), f('design-notes.md', '4 KB', A.yesterday()),
-        f('main.rs', '2 KB', A.today()), f('Cargo.toml', '1 KB', A.today()), f('tauri.conf.json', '2 KB', A.today())]),
+        f('main.rs', '2 KB', A.today()), f('Cargo.toml', '1 KB', A.today()), f('tauri.conf.json', '2 KB', A.today()),
+        f('architecture.md', '3 KB', A.today()), f('release-flow.mmd', '1 KB', A.today())]),
       d('Personal website', [f('index.html', '8 KB', A.mon()), f('styles.css', '5 KB', A.mon()), f('app.js', '11 KB', A.mon())]),
     ]),
     d('University', [f('Thesis - draft 3.docx', '412 KB', A.yesterday()), f('Bibliography.md', '9 KB', A.tue()),
@@ -179,7 +186,8 @@ R.TREE = d('This PC', [
     f('Unbounded.woff2', '48 KB', A.thu()), f('server.log', '1,6 GB', A.today()), f('inventory.sqlite', '18 MB', A.wed()),
     f('gear.stl', '3,9 MB', A.wed()), f('open-data.csv', '96 MB', A.tue())], 'down'),
   d('Pictures', [f('Beach sunset.jpg', '4,2 MB', A.sat()), f('Nebula.png', '7,9 MB', A.fri()), f('Mountains.heic', '2,6 MB', A.fri()),
-    f('Logo.svg', '12 KB', A.thu()), f('Portrait.webp', '640 KB', A.wed()), f('City at night.jpg', '5,1 MB', A.tue())], 'pics'),
+    f('Logo.svg', '12 KB', A.thu()), f('Portrait.webp', '640 KB', A.wed()), f('City at night.jpg', '5,1 MB', A.tue()),
+    f('IMG_20260814_193512.jpg', '3,8 MB', A.sat())], 'pics'),
   d('Data (D:)', [d('Backup 2026', [f('october-backup.zip', '4,8 GB', A.oct()), f('list.txt', '1 KB', A.oct())]),
     f('Contacts.csv', '84 KB', A.sep()), f('Notes.md', '5 KB', A.sep())], 'drive'),
 ]);

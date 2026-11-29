@@ -1,0 +1,12 @@
+mermaid 12.4.0 (MIT, see LICENSE and THIRD_PARTY_NOTICES), from npm: dist/mermaid.esm.min.mjs and
+dist/chunks/mermaid.esm.min/*.mjs, without source maps.
+
+Changed for StellarVisor (no code changed):
+- the files end in .js instead of .mjs (served as JavaScript by every web view) and the chunks sit in chunks/;
+  the import paths are rewritten to match;
+- the ELK layout chunk (elk-*.mjs, elkjs, EPL-2.0) is left out: js/diagram.js registers the elk layout names to
+  dagre (chunks/dagre-HYZIYJDO.js), Mermaid's classic layout, so a diagram asking for ELK (mermaid 12's default) is
+  still drawn. Every other diagram and layout is included. Updating mermaid: check that file name in js/diagram.js.
+
+Loaded by js/diagram.js the first time a diagram is drawn, with securityLevel 'strict'. It runs under the app's CSP
+(script-src 'self'): nothing in it needs eval.

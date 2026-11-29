@@ -77,6 +77,16 @@
       },
       {
         "ext": [
+          "mmd",
+          "mermaid"
+        ],
+        "name": "StellarVisor.Diagram",
+        "description": "Diagrama Mermaid",
+        "mimeType": "text/vnd.mermaid",
+        "role": "Editor"
+      },
+      {
+        "ext": [
           "json",
           "jsonc"
         ],
