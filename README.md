@@ -19,13 +19,13 @@ Markdown on a real sheet, code with colours, JSON as a tree, CSV as a table and 
 </tr>
 <tr>
 <td align="center"><sub>Focus mode: a file opened from Windows, only the sheet and what is around it</sub></td>
-<td align="center"><sub>Modules: everything StellarReader opens, and what comes next</sub></td>
+<td align="center"><sub>Modules: the fourteen kinds of file StellarReader opens, all included</sub></td>
 </tr>
 <tr>
-<td colspan="2"><img src="docs/img/light.png" alt="Light mode: a Word document on A4 pages over StellarHub's daylight sky" width="100%"></td>
+<td colspan="2"><img src="docs/img/light.png" alt="Light mode: editing a Word document over StellarHub's daylight sky" width="100%"></td>
 </tr>
 <tr>
-<td colspan="2" align="center"><sub>Light mode, with StellarHub's daylight sky: a Word document on A4 pages</sub></td>
+<td colspan="2" align="center"><sub>Light mode, with StellarHub's daylight sky: editing a Word document</sub></td>
 </tr>
 </table>
 
