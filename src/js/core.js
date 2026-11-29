@@ -128,8 +128,9 @@ R.anim = (el, kf, o = {}) => {
   return a;
 };
 /* the entrance of a view or a list: each [data-asm] rises into place, one after the other */
+/* only the first pieces animate in (the rest are below the fold): a long document never starts thousands of animations */
 R.assemble = (root, base = 0, step = 40, sel = '[data-asm]') => {
-  R.$$(sel, root).forEach((el, i) => R.anim(el, [
+  R.$$(sel, root).slice(0, 40).forEach((el, i) => R.anim(el, [
     { opacity: 0, transform: 'translate3d(0,14px,0) scale(.97)' },
     { opacity: 1, transform: 'translate3d(0,0,0) scale(1)' }
   ], { d: 520, delay: base + Math.min(i, 14) * step, e: R.EASE.spring, clear: true }));

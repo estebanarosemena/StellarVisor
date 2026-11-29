@@ -1138,7 +1138,8 @@ function renderLog() {
 function paintLog() {
   const L = md.doc.log, q = L.q.trim().toLowerCase(), box = $('.lgv', mdBody); if (!box) return;
   /* a search without accents: each line lower-cased and folded once, the first time a search needs it */
-  const fq = q && fold1(q), hay = q ? (L.fold || (L.fold = L.lines.map(l => fold1(l.length > 4000 ? l.slice(0, 4000) : l)))) : null;
+  const fast = t => t.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+  const fq = q && fast(q), hay = q ? (L.fold || (L.fold = L.lines.map(l => fast(l.length > 4000 ? l.slice(0, 4000) : l)))) : null;
   const parts = []; let n = 0;
   for (let i = 0; i < L.lines.length; i++) {
     if (!L.on[L.lv[i]] || (q && !hay[i].includes(fq))) continue;
@@ -1374,7 +1375,8 @@ function spy() {
   if (md.mode !== 'read' || !md.toc.length) return;
   const st0 = mdScroll.getBoundingClientRect().top;
   let cur = md.toc[0].id;
-  for (const t of md.toc) { const el = document.getElementById(t.id); if (el && el.getBoundingClientRect().top - st0 <= 120) cur = t.id; }
+  /* headings come in page order: the first one below the line ends the search */
+  for (const t of md.toc) { const el = document.getElementById(t.id); if (!el) continue; if (el.getBoundingClientRect().top - st0 <= 120) cur = t.id; else break; }
   if (max > 0 && top >= max - 2) cur = md.toc[md.toc.length - 1].id;
   const box = $('#toc'); let on = null;
   $$('a', box).forEach(a => { const y = a.dataset.h === cur; a.classList.toggle('on', y); if (y) on = a; });
