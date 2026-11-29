@@ -4,7 +4,8 @@
 'use strict';
 (() => {
 const cv = R.$('#stars'), cx = cv.getContext('2d'); let SW = 0, SH_ = 0, DPR = 1;
-const S = { stars: true, twinkle: true, parallax: true, shooting: true, starSpeed: 1, starBright: 1 };
+const S = R.sky = { stars: true, twinkle: true, parallax: true, shooting: true, starSpeed: 1, starBright: 1 };
+let cleared = false;
 const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
 let stars = [];
 const star = () => ({ x: Math.random(), y: Math.random(), z: .15 + Math.random() * .85, r: Math.random() * 1.1 + .25, p: Math.random() * 6.28, tw: .4 + Math.random() * 1.4 });
@@ -22,7 +23,11 @@ document.addEventListener('visibilitychange', () => { if (!document.hidden) { st
 R.tickers.add((dt, t) => {
   if (!(innerWidth > 0 && innerHeight > 0)) { starDirty = true; return; }
   if (innerWidth !== SW || innerHeight !== SH_) sizeStars();
+  starAlpha.t = S.stars ? 1 : 0;
   mouse.x.step(dt); mouse.y.step(dt); warp.step(dt); starAlpha.step(dt);
+  /* stars off: the sky fades out, is cleared once, and nothing is drawn until they come back */
+  if (starAlpha.v < .01 && !S.stars) { if (!cleared) { cx.setTransform(DPR, 0, 0, DPR, 0, 0); cx.clearRect(0, 0, SW, SH_); cleared = true; } return; }
+  cleared = false;
   const moving = !reduced, par = S.parallax && moving ? 1 : 0;
   const fast = Math.abs(warp.v) > .02 || (par && (!mouse.x.idle || !mouse.y.idle)) || shooters.length > 0 || starAlpha.v < .99;
   starAcc += dt; if (t > nextShot && S.shooting && moving) starDirty = true;

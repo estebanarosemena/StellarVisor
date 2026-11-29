@@ -18,7 +18,7 @@ R.saveSettings = () => R.save('sr.settings', R.settings);
 
 /* reduced motion: the same transitions, near instant */
 const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
-R.motion = () => reduced ? .05 : 1;
+R.motion = () => reduced ? .05 : R.settings.motion === 'calm' ? .55 : 1;
 
 /* ---------- icons: 24-unit drawings, one 1.4 px line (svg.i in stellar.css) ---------- */
 const DOC = '<path d="M14 3.5H7.5a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2h9a2 2 0 0 0 2-2V8z"/><path d="M14 3.5V8h4.5"/>';

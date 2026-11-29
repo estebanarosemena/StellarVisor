@@ -1112,6 +1112,7 @@ function palItems(q) {
     { g: 'Acciones', t: 'Explorar los módulos', ic: 'store', run: () => { setFocus(false, { instant: true }); go('store'); } },
     { g: 'Acciones', t: 'Abrir la guía de bienvenida', ic: 'book', run: () => openMd({ name: 'Bienvenida.md', node: NATIVE ? null : R.nodeByName('Bienvenida.md'), kind: 'md', key: 'guide', src: R.DOCS['Bienvenida.md'] }, { focus }) },
     !NATIVE && { g: 'Acciones', t: 'Simular clic derecho › Abrir con StellarReader', path: 'Bienvenida.md en modo enfoque', ic: 'expand', run: () => openFocusNode(R.nodeByName('Bienvenida.md')) },
+    { g: 'Acciones', t: 'Ajustes', ic: 'gear', small: 'Ctrl ,', run: () => R.openSettings() },
     { g: 'Acciones', t: R.settings.sounds ? 'Silenciar los sonidos' : 'Activar los sonidos', ic: R.settings.sounds ? 'soundOff' : 'soundOn', run: toggleSound },
     NATIVE && { g: 'Acciones', t: 'Vaciar la lista de recientes', ic: 'trash', run: () => { R.save('sr.recent', []); paintRecents(); toast('Recientes vaciados', { sound: 'delete' }); } },
     !NATIVE && { g: 'Acciones', t: 'Restablecer la vista previa', ic: 'refresh', run: () => { ['sr.exView', 'sr.out', 'sr.zoom', 'sr.paper', 'sr.paged'].forEach(k => localStorage.removeItem(k)); location.href = location.pathname; } },
@@ -1192,7 +1193,14 @@ function toggleSound() {
   toast(R.settings.sounds ? 'Sonidos activados' : 'Sonidos silenciados', { sound: false });
 }
 $('#sndBtn').addEventListener('click', toggleSound);
-$('#gearBtn').addEventListener('click', () => toast('Ajustes', { sub: 'Tema, acentos y sonidos, como en StellarHub. Llegan en una próxima versión; el sonido se cambia con el botón de al lado.' }));
+$('#gearBtn').addEventListener('click', () => R.openSettings());
+/* what Settings changes here (js/settings.js) */
+R.reader = {
+  get: () => ({ paper: md.paper, paged: md.paged, out: md.out }),
+  set: (k, v) => { if (k === 'paper') setPaper(v); else if (k === 'paged' && v !== md.paged) togglePages(); else if (k === 'out' && v !== md.out) toggleOut(); },
+  reset: () => { setPaper('night'); if (md.paged) togglePages(); if (!md.out) toggleOut(); setZoom(1); },
+};
+R.onSetting = k => { if (k === 'sounds') paintSound(); if (k === 'recent' || k === 'reset') { paintRecents(); paintSound(); } if (k === 'corners' || k === 'density') requestAnimationFrame(() => { layoutInds(true); markSnav(true); }); };
 const unsaved = () => md.dirty || drafts.size > 0;
 function askClose() {
   if (!unsaved()) return false;
@@ -1221,8 +1229,10 @@ const typing = e => e.target.closest('input,textarea,[contenteditable]');
 addEventListener('keydown', e => {
   const k = e.key.toLowerCase(), mod = e.ctrlKey || e.metaKey;
   if (mod && k === 'k') { e.preventDefault(); if (palOpen) closePal(); else openPal(); return; }
+  if (mod && e.key === ',') { e.preventDefault(); R.openSettings(); return; }
   if (e.key === 'Escape') {
     if (!ctx.hidden) return closeCtx();
+    if (R.settingsOpen()) return R.closeSettings();
     if (palOpen) return closePal();
     if (fmOpen) return closeFmenu();
     if (view === 'store' && st.page === 'detail' && !typing(e)) return storeBack();
