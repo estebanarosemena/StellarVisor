@@ -414,7 +414,10 @@ fn fold(s: &str) -> String {
 
 const SKIP: [&str; 9] = ["node_modules", "target", "AppData", "Library", "__pycache__", "venv", "site-packages", "Windows", "Program Files"];
 
-fn search_blocking(root: PathBuf, query: String, limit: usize) -> Vec<Entry> {
+/// Each search takes a number; a newer one makes the older stop (typing starts a search per pause, not a pile of them).
+static SEARCH_GEN: AtomicUsize = AtomicUsize::new(0);
+
+fn search_blocking(root: PathBuf, query: String, limit: usize, gen: usize) -> Vec<Entry> {
     let q = fold(query.trim());
     let mut out = Vec::new();
     if q.is_empty() {
@@ -425,7 +428,7 @@ fn search_blocking(root: PathBuf, query: String, limit: usize) -> Vec<Entry> {
     let mut seen = 0usize;
     // breadth first: what is near the top comes first; it stops at the limit, after 2.5 s or 400 000 entries
     while let Some(dir) = queue.pop_front() {
-        if out.len() >= limit || seen > 400_000 || start.elapsed() > Duration::from_millis(2500) {
+        if out.len() >= limit || seen > 400_000 || start.elapsed() > Duration::from_millis(2500) || SEARCH_GEN.load(Ordering::Relaxed) != gen {
             break;
         }
         let Ok(rd) = fs::read_dir(&dir) else { continue };
@@ -453,7 +456,8 @@ fn search_blocking(root: PathBuf, query: String, limit: usize) -> Vec<Entry> {
 #[tauri::command]
 async fn search(root: String, query: String, limit: Option<usize>) -> Result<Vec<Entry>, String> {
     let limit = limit.unwrap_or(200).min(1000);
-    tauri::async_runtime::spawn_blocking(move || search_blocking(PathBuf::from(root), query, limit))
+    let gen = SEARCH_GEN.fetch_add(1, Ordering::Relaxed) + 1;
+    tauri::async_runtime::spawn_blocking(move || search_blocking(PathBuf::from(root), query, limit, gen))
         .await
         .map_err(err)
 }

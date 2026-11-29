@@ -65,7 +65,8 @@ jobs:
           node-version: 22
 
       - name: Build the app and its installers
-        run: npx --yes @tauri-apps/cli@2 build
+        # the CLI's exact version (as Cargo.lock does for the crates): a release never changes by itself
+        run: npx --yes @tauri-apps/cli@2.13.0 build
 
       - name: Sizes
         shell: bash
