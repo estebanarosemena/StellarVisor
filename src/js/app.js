@@ -1492,7 +1492,17 @@ function jumpTo(id) {
   const st0 = mdScroll.getBoundingClientRect().top;
   if (md.mode === 'edit') {
     const t = md.toc.find(x => x.id === id), lines = mdSrc.value.split('\n');
-    const i = md.doc.kind === 'md' && t ? lines.findIndex(l => /^#{1,6}\s/.test(l) && l.replace(/^#+\s+/, '').replace(/[*_`~]/g, '').trim() === t.text.trim()) : -1;
+    /* the k-th heading of the outline is the k-th heading line of the source (also inside quotes and lists, and
+       === / --- headings; never inside code), so repeated titles land on the right one */
+    const heads = []; let fence = null;
+    lines.forEach((l, k) => {
+      const f = /^\s*(`{3,}|~{3,})/.exec(l); if (f) { fence = fence ? (l.trim().startsWith(fence[0]) ? null : fence) : f[1]; return; }
+      if (fence) return;
+      const bare = l.replace(/^\s*(?:>\s?)*/, '').replace(/^\s*(?:[-*+]|\d+[.)])\s+/, '');
+      if (/^ {0,3}#{1,6}(\s|$)/.test(bare) || (l.trim() && k + 1 < lines.length && /^ {0,3}(=+|-+)\s*$/.test(lines[k + 1]) && !/^\s*$/.test(l) && (!k || !lines[k - 1].trim()))) heads.push(k);
+    });
+    const ti = t ? md.toc.indexOf(t) : -1;
+    const i = md.doc.kind !== 'md' || !t ? -1 : heads.length === md.toc.length ? heads[ti] : lines.findIndex(l => /^#{1,6}\s/.test(l) && l.replace(/^#+\s+/, '').replace(/[*_`~]/g, '').trim() === t.text.trim());
     if (i < 0) return;
     const pos = lines.slice(0, i).join('\n').length + (i ? 1 : 0); mdSrc.focus({ preventScroll: true }); mdSrc.setSelectionRange(pos, pos);
     mdScroll.scrollBy({ top: mdSrc.getBoundingClientRect().top - st0 + i * 25.4 * md.ez - 120, behavior: 'smooth' });
