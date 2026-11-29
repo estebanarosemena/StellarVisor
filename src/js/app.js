@@ -238,7 +238,7 @@ function pumpThumbs() {
 }
 function watchThumbs(box) { if (!NATIVE || !thumbIO) return; $$('.thumb.lazy', box).forEach(t => thumbIO.observe(t)); }
 /* the kinds read as bytes and shown, never edited as text */
-const BIN = k => k === 'image' || k === 'pdf' || k === 'docx' || k === 'zip' || k === 'epub' || k === 'font' || k === 'mail';
+const BIN = k => k === 'image' || k === 'pdf' || k === 'docx' || k === 'zip' || k === 'epub' || k === 'font' || k === 'mail' || k === 'model';
 const mimeOf = name => ({ pdf: 'application/pdf', png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', webp: 'image/webp', gif: 'image/gif', avif: 'image/avif', bmp: 'image/bmp', svg: 'image/svg+xml', ico: 'image/x-icon' })[R.ext(name)] || 'application/octet-stream';
 
 /* ================= the left panel: files ================= */
@@ -622,6 +622,7 @@ dtools.innerHTML = `<div class="seg" id="modeSeg" data-k="md code json table"><i
   <span class="dt-sep" data-k="image"></span>
   <span class="zoom" data-k="md code json table image docx epub font mail"><button class="tb" data-t="zout" title="Alejar (Ctrl −)" aria-label="Alejar">${ic('minus')}</button><button class="tb zv" data-t="zreset" title="Tamaño normal (Ctrl 0)" id="zv">100 %</button><button class="tb" data-t="zin" title="Acercar (Ctrl +)" aria-label="Acercar">${ic('plus')}</button></span>
   <button class="tb" data-t="zipall" data-k="zip" title="Extraer todo en una carpeta" aria-label="Extraer todo">${ic('down')}<span class="tb-l">Extraer todo</span></button>
+  <button class="tb" data-t="wire" data-k="model" id="tbWire" title="Alambre" aria-label="Ver en alambre">${ic('grid')}</button><button class="tb" data-t="view0" data-k="model" title="Empezar de nuevo (doble clic)" aria-label="Empezar de nuevo">${ic('refresh')}</button><button class="tb" data-t="png" data-k="model" title="Guardar una imagen" aria-label="Guardar una imagen">${ic('img')}</button>
   <span class="pdf-note" data-k="pdf">${ic('pdf')}<span>Zoom, buscar e imprimir en la barra del PDF</span></span>
   <span class="dt-sep" data-k="pdf"></span>
   <button class="tb" data-t="fit" data-k="image" id="tbFit" title="Ajustar a la ventana" aria-label="Ajustar a la ventana">${ic('expand')}</button>
@@ -658,7 +659,7 @@ function fitZoom() {
   /* the sheet narrows down to 560 px; below that the whole desk is scaled. The desk's own side padding (wider when the
      focus outline sits beside the sheet) is taken out of the room the sheet has */
   const cs = getComputedStyle(desk), pad = (parseFloat(cs.paddingLeft) || 0) + (parseFloat(cs.paddingRight) || 0);
-  const pdf = md.doc && md.doc.kind === 'pdf';
+  const pdf = md.doc && (md.doc.kind === 'pdf' || md.doc.kind === 'model');
   md.ez = pdf ? 1 : Math.min(md.zoom, w / (560 + pad)); desk.style.zoom = md.ez.toFixed(4);
   desk.style.setProperty('--fh', `${mdScroll.clientHeight}px`);
   const avail = w / md.ez - pad;
@@ -688,7 +689,7 @@ async function openDoc(n, kind, o = {}) {
   /* the document already open, with changes: shown as it is, never read again over them */
   if (md.doc && md.doc.node === n && md.dirty) { if (o.focus && !focus) setFocus(true, o); else if (view !== 'md') go('md'); return; }
   const tok = ++openTok;
-  let src = null, url = null, enc = null, pages = 0, docx = null, zip = null, book = null, font = null, mail = null;
+  let src = null, url = null, enc = null, pages = 0, docx = null, zip = null, book = null, font = null, mail = null, model = null;
   const draft = drafts.get(n.id);
   if (n.real) {
     try {
@@ -697,6 +698,7 @@ async function openDoc(n, kind, o = {}) {
       else if (kind === 'epub') book = await R.epub.open(await N.bytes(n.path));
       else if (kind === 'font') font = await R.font.open(await N.bytes(n.path), n.name);
       else if (kind === 'mail') mail = R.mail.open(await N.bytes(n.path));
+      else if (kind === 'model') model = R.model.open(await N.bytes(n.path), n.name);
       else if (BIN(kind)) { const buf = await N.bytes(n.path); url = URL.createObjectURL(new Blob([buf], { type: mimeOf(n.name) })); if (kind === 'pdf') pages = pdfPages(buf); }
       else if (draft) { src = draft.src; enc = draft.doc.enc; }
       else { const r = await N.read(n.path); src = r.text; enc = { lossy: r.lossy, bom: r.bom, crlf: r.crlf }; }
@@ -709,20 +711,22 @@ async function openDoc(n, kind, o = {}) {
     if (tok !== openTok) { if (url) URL.revokeObjectURL(url); [docx, book, mail].forEach(x => x && x.urls.forEach(u => URL.revokeObjectURL(u))); return; }
     addRecent(n);
   } else if (kind === 'mail') { mail = R.mail.open(R.mail.sample()); }
+  else if (kind === 'model') { model = R.model.open(R.model.sample(), n.name); }
   else if (kind === 'font') { try { font = await R.font.open(await (await fetch('fonts/unbounded-latin.woff2')).arrayBuffer(), 'Unbounded.woff2'); } catch (e) { toast('No se pudo leer la fuente', { sub: errText(e), sound: 'error' }); return; } if (tok !== openTok) return; }
   else if (kind === 'epub') { try { book = await R.epub.open(await R.epub.sample()); } catch (e) { toast('No se pudo leer el libro', { sub: docxErr(e), sound: 'error' }); return; } if (tok !== openTok) return; }
   else if (kind === 'zip') { try { zip = await openZip(await sampleZip()); } catch (e) { toast('No se pudo leer el archivo', { sub: errText(e), sound: 'error' }); return; } if (tok !== openTok) return; }
   else if (kind === 'docx') { try { docx = await R.docx.toHtml(await R.docx.sample(n.name)); } catch (e) { toast('No se pudo leer el documento', { sub: errText(e), sound: 'error' }); return; } if (tok !== openTok) return; }
   else if (kind === 'pdf') { const buf = samplePdf(n.name); url = URL.createObjectURL(new Blob([buf], { type: 'application/pdf' })); pages = 1; }
   else if (kind !== 'image') src = draft ? draft.src : n.src ?? R.docFor(n.name);
-  openMd({ name: n.name, node: n, kind, src, url, enc, pages, docx, zip, book, font, mail, dirty: !!draft }, o);
+  openMd({ name: n.name, node: n, kind, src, url, enc, pages, docx, zip, book, font, mail, model, dirty: !!draft }, o);
   if (enc && enc.lossy) toast('Este archivo no está en UTF-8', { sub: 'Se muestra lo mejor posible; al guardarlo, StellarReader te preguntará antes de cambiar sus caracteres.', sound: 'warning' });
 }
 async function openBrowserFile(file, o = {}) {
   const kind = R.kindFor(file.name), tok = ++openTok;
   if (!kind) { const m = R.modFor(file.name); if (m) return openDetail(m, { file: { name: file.name } }); toast(`StellarReader todavía no abre archivos .${R.ext(file.name) || '?'}`, { sub: file.name, sound: 'unavailable' }); return; }
   const doc = { name: file.name, node: null, kind, real: true, key: `file:${file.name}` };
-  if (kind === 'mail') { try { doc.mail = R.mail.open(await file.arrayBuffer()); } catch (e) { toast('No se pudo leer el correo', { sub: `${file.name}: ${errText(e)}`, sound: 'error' }); return; } }
+  if (kind === 'model') { try { doc.model = R.model.open(await file.arrayBuffer(), file.name); } catch (e) { toast('No se pudo leer el modelo', { sub: `${file.name}: ${docxErr(e)}`, sound: 'error' }); return; } }
+  else if (kind === 'mail') { try { doc.mail = R.mail.open(await file.arrayBuffer()); } catch (e) { toast('No se pudo leer el correo', { sub: `${file.name}: ${errText(e)}`, sound: 'error' }); return; } }
   else if (kind === 'font') { try { doc.font = await R.font.open(await file.arrayBuffer(), file.name); } catch (e) { toast('No se pudo leer la fuente', { sub: `${file.name}: ${fontErr(e)}`, sound: 'error' }); return; } }
   else if (kind === 'epub') { try { doc.book = await R.epub.open(await file.arrayBuffer()); } catch (e) { toast('No se pudo leer el libro', { sub: `${file.name}: ${docxErr(e)}`, sound: 'error' }); return; } }
   else if (kind === 'zip') { try { doc.zip = await openZip(await file.arrayBuffer()); } catch (e) { toast('No se pudo leer el archivo', { sub: `${file.name}: ${docxErr(e)}`, sound: 'error' }); return; } }
@@ -768,6 +772,7 @@ function paintDocBar() {
 /* ---------- drawing a document, by kind ---------- */
 function renderDoc(animate) {
   const d = md.doc, k = d.kind;
+  if (view3d) { view3d.destroy(); view3d = null; }
   md.toc = []; md.stats = [];
   if (k === 'md') {
     const r = R.md.render(d.src); md.toc = r.toc; md.words = r.words;
@@ -783,6 +788,7 @@ function renderDoc(animate) {
   else if (k === 'epub') renderBook();
   else if (k === 'font') renderFont();
   else if (k === 'mail') renderMail();
+  else if (k === 'model') renderModel();
   paintToc(); paintStats(); paintInfo();
   if (!fb.hidden && fq.value) requestAnimationFrame(() => runFind(true));
   if (animate) assemble(mdBody, 160, 26, '.pg:first-child .pg-in > *, .pg.cont > *, .pg.wide, .imgv, .pdfv');
@@ -1027,6 +1033,7 @@ async function fillFromBytes(doc, data) {
     else if (kind === 'epub') doc.book = await R.epub.open(buf());
     else if (kind === 'zip') doc.zip = await openZip(buf());
     else if (kind === 'mail') doc.mail = R.mail.open(buf());
+    else if (kind === 'model') doc.model = R.model.open(buf(), base);
     else if (BIN(kind)) { doc.url = URL.createObjectURL(new Blob([data], { type: mimeOf(base) })); if (kind === 'pdf') doc.pages = pdfPages(data); }
     else doc.src = new TextDecoder().decode(data).replace(/^﻿/, '').replace(/\r\n?/g, '\n');
     return true;
@@ -1088,6 +1095,26 @@ mdBody.addEventListener('click', e => {
   const dbtn = e.target.closest('[data-zd]'); if (dbtn) { md.doc.zip.cwd = dbtn.dataset.zd; sound('tab_switch'); renderZip(); mdScroll.scrollTop = 0; assemble(mdBody, 0, 18, '.zp-row'); return; }
   const r = e.target.closest('[data-zp]'); if (r) openInZip(r.dataset.zp);
 });
+/* 3D models: a canvas in the desk, the model turned with the mouse */
+let view3d = null;
+function renderModel() {
+  const d = md.doc, m = d.model;
+  mdBody.className = 'pages';
+  mdBody.innerHTML = `<div class="pdfv mdl-v"><canvas class="mdl" aria-label="${esc(d.name)}"></canvas><p class="mdl-hint">Arrastra para girar · rueda para acercar · doble clic para empezar de nuevo</p></div>`;
+  const fmt = v => (Math.round(v * 100) / 100).toLocaleString('es');
+  md.stats = [[m.tris.toLocaleString('es'), 'triángulos'], (dims => [dims, 'medidas', dims])(m.size.map(fmt).join(' × ')), [R.ext(d.name).toUpperCase(), 'formato', R.ext(d.name).toUpperCase()]];
+  try { view3d = R.model.mount($('.mdl', mdBody), m, getComputedStyle(R.ROOT).getPropertyValue('--accent').trim()); if (md.wire) view3d.wire(true); }
+  catch (e) { mdBody.innerHTML = `<div class="es"><b>No se puede mostrar en 3D</b><p>${esc(docxErr(e))}</p></div>`; view3d = null; }
+  const w = $('#tbWire'); if (w) w.classList.toggle('on', !!md.wire);
+}
+async function saveModelPng() {
+  const name = md.doc.name.replace(/\.[^.]+$/, '') + '.png', url = view3d.png();
+  if (!NATIVE) { const a = document.createElement('a'); a.href = url; a.download = name; a.click(); toast('Imagen lista', { sub: name, sound: 'success' }); return; }
+  let path; try { path = await N.saveDialog(name, [{ name: 'Imagen PNG', extensions: ['png'] }]); } catch (e) { toast('No se pudo abrir el diálogo', { sub: errText(e), sound: 'error' }); return; }
+  if (!path) return;
+  const bin = atob(url.split(',')[1]), bytes = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+  try { await N.writeBytes(path, bytes, true); toast('Imagen guardada', { sub: path, sound: 'success' }); } catch (e) { toast('No se pudo guardar', { sub: errText(e), sound: 'error' }); }
+}
 /* e-mails: the message as a letter on the sheet, its attachments as rows that open or save */
 function renderMail() {
   const d = md.doc, m = d.mail;
@@ -1149,7 +1176,7 @@ function renderFont() {
   </div>`;
   const known = f.kind !== 'WOFF2', size = (d.node && d.node.size) || d.size || '';
   md.stats = [
-    known ? [f.glyphs ? f.glyphs.toLocaleString('es') : '—', 'glifos'] : [size || '—', 'tamaño'],
+    known ? [f.glyphs ? f.glyphs.toLocaleString('es') : '—', 'glifos'] : [size || '—', 'tamaño', size || '—'],
     known ? [f.axes.length ? 'Variable' : 'Fija', 'fuente', f.axes.length ? 'fuente variable' : 'fuente fija'] : null,
     [f.kind.split(' ')[0], 'formato', f.kind.split(' ')[0]],
   ].filter(Boolean);
@@ -1188,7 +1215,7 @@ function renderDocx() {
   const pages = $$('.pg', mdBody).length;
   md.stats = [[x.words.toLocaleString('es'), 'palabras'], [pages, pages === 1 ? 'página' : 'páginas'], [x.toc.length, 'secciones']];
 }
-const docxErr = e => ({ bad_crc: 'El archivo comprimido está dañado (no coincide su comprobación).', bad_epub: 'El libro está dañado o no es un EPUB.', locked: 'Está protegido con contraseña.', not_zip: 'No es un documento .docx válido (quizá es un .doc antiguo con otro nombre).', bad_docx: 'El documento está dañado.', zip64: 'El documento es demasiado grande (ZIP64).', too_big_part: 'Una parte del documento es demasiado grande para abrirla.', zip_method: 'El documento usa una compresión que StellarReader no lee.' })[e && e.message] || errText(e);
+const docxErr = e => ({ bad_model: 'No es un modelo STL u OBJ válido.', no_webgl: 'Este equipo no puede dibujar en 3D (WebGL no está disponible).', bad_crc: 'El archivo comprimido está dañado (no coincide su comprobación).', bad_epub: 'El libro está dañado o no es un EPUB.', locked: 'Está protegido con contraseña.', not_zip: 'No es un documento .docx válido (quizá es un .doc antiguo con otro nombre).', bad_docx: 'El documento está dañado.', zip64: 'El documento es demasiado grande (ZIP64).', too_big_part: 'Una parte del documento es demasiado grande para abrirla.', zip_method: 'El documento usa una compresión que StellarReader no lee.' })[e && e.message] || errText(e);
 /* PDF: the system's own viewer (WebView2's on Windows) inside the desk; it brings pages, zoom, find, rotate and print */
 function renderPdf() {
   const d = md.doc;
@@ -1442,6 +1469,9 @@ document.addEventListener('click', e => {
   else if (t === 'pages') togglePages(); else if (t === 'toc') toggleOut(); else if (t === 'save') saveDoc(); else if (t === 'export') exportMenu(b);
   else if (t === 'zipback' && md.doc && (md.doc.inZip || md.doc.inMail)) openMd((md.doc.inZip || md.doc.inMail).doc, { focus });
   else if (t === 'zipall') extractAll();
+  else if (t === 'wire' && view3d) { md.wire = !md.wire; view3d.wire(md.wire); b.classList.toggle('on', md.wire); }
+  else if (t === 'view0' && view3d) view3d.reset();
+  else if (t === 'png' && view3d) saveModelPng();
   else if (t === 'fit') toggleFit(); else if (t === 'prev') stepImage(-1); else if (t === 'next') stepImage(1);
   else if (t === 'reveal' && md.doc && md.doc.node && md.doc.node.real) N.reveal(md.doc.node.path).catch(err => toast('No se pudo mostrar', { sub: errText(err), sound: 'error' }));
 });

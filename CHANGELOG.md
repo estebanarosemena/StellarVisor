@@ -3,6 +3,13 @@
 All notable changes to StellarReader. Versions follow [Semantic Versioning](https://semver.org): small fixes are
 patches (1.0.x), new things and medium changes are minor versions (1.x.0).
 
+## [1.9.0] - 2026-11-29
+
+### New
+- **3D models** (`.stl`, `.obj`) are a built-in module: the model in soft light, in the accent colour; drag to turn it,
+  scroll to come closer, double click to start again; a wire mode that shows its triangles; its size along each axis
+  and how many triangles it has; and a picture of the view saved as PNG. glTF comes later.
+
 ## [1.8.0] - 2026-11-29
 
 ### New

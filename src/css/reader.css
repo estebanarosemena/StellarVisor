@@ -750,11 +750,11 @@ body.focus .imgv.fit img{max-height:calc(100vh - 150px)}
 #fdrag{display:none;position:fixed;z-index:44;top:0;left:0;right:0;height:14px}
 body.focus #fdrag{display:block}
 /* the outline is for documents with sections (Markdown, JSON); the rest show their facts in the bar */
-.md-doc:is([data-kind=code],[data-kind=table],[data-kind=image],[data-kind=pdf],[data-kind=zip],[data-kind=font],[data-kind=mail]) .md-main{grid-template-columns:minmax(0,1fr) 0px}
-.md-doc:is([data-kind=code],[data-kind=table],[data-kind=image],[data-kind=pdf],[data-kind=zip],[data-kind=font],[data-kind=mail]) .md-out{border-left-color:transparent}
+.md-doc:is([data-kind=code],[data-kind=table],[data-kind=image],[data-kind=pdf],[data-kind=zip],[data-kind=font],[data-kind=mail],[data-kind=model]) .md-main{grid-template-columns:minmax(0,1fr) 0px}
+.md-doc:is([data-kind=code],[data-kind=table],[data-kind=image],[data-kind=pdf],[data-kind=zip],[data-kind=font],[data-kind=mail],[data-kind=model]) .md-out{border-left-color:transparent}
 .md-meta{font-size:var(--fs-cap);color:var(--faint);white-space:nowrap;margin-right:6px}
 .md-doc:is([data-kind=md],[data-kind=json],[data-kind=docx],[data-kind=epub]).out-on .md-meta{display:none}
-body.focus .md-doc:is([data-kind=code],[data-kind=table],[data-kind=image],[data-kind=pdf],[data-kind=zip],[data-kind=font],[data-kind=mail]) .md-out{display:none}
+body.focus .md-doc:is([data-kind=code],[data-kind=table],[data-kind=image],[data-kind=pdf],[data-kind=zip],[data-kind=font],[data-kind=mail],[data-kind=model]) .md-out{display:none}
 /* narrow windows: the sheet follows the width (A4's at most) instead of shrinking; wide sheets scroll sideways */
 .pg{max-width:var(--avail,none)}
 .pg.wide{max-width:none}
@@ -965,3 +965,10 @@ body.focus .md-doc[data-kind=pdf] .desk{padding-bottom:16px}
 .ml-body table{border-collapse:collapse;max-width:100%}
 .ml-empty{color:var(--mute)}
 .fmt.later{color:var(--faint);border-style:dashed}
+
+/* 3D models: the canvas in the desk */
+.mdl-v{position:relative;background:radial-gradient(120% 90% at 50% 30%,color-mix(in oklab,var(--raise3) 80%,transparent),transparent 70%),var(--deep)}
+.mdl{display:block;width:100%;height:100%;cursor:grab;touch-action:none}
+.mdl.grab{cursor:grabbing}
+.mdl-hint{position:absolute;left:0;right:0;bottom:12px;margin:0;text-align:center;font-size:12.5px;color:var(--faint);pointer-events:none}
+.md-doc[data-kind=model] .desk{padding-bottom:24px}

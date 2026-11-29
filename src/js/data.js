@@ -62,10 +62,10 @@ R.MODS = [
     blurb: 'Tablas y consultas, sin nada más.',
     long: 'Abre bases de datos SQLite, recorre sus tablas y ejecuta consultas.',
     feats: ['Ver tablas y esquemas', 'Consultas SQL', 'Exportar a CSV', 'Solo lectura por defecto'] },
-  { id: '3d', name: 'Modelos 3D', ic: 'cube', tone: 'ice', cat: 'media', size: 1.5, ver: '1.1.0', soon: true, ext: ['stl', 'obj', 'glb', 'gltf'], kind: 'Modelo 3D',
+  { id: '3d', name: 'Modelos 3D', short: '3D', ic: 'cube', tone: 'ice', cat: 'media', size: .1, ver: '1.9.0', builtin: true, hot: 'Nuevo', ext: ['stl', 'obj', 'glb', 'gltf'], later: 'glTF', kind: 'Modelo 3D',
     blurb: 'Gira y mide modelos para imprimir.',
-    long: 'Mira modelos STL, OBJ y glTF, gíralos, mide sus dimensiones y revisa que estén listos para imprimir.',
-    feats: ['STL, OBJ y glTF', 'Girar, acercar y medir', 'Modo alambre', 'Captura en PNG'] },
+    long: 'Mira modelos STL y OBJ, gíralos con el ratón, acércate, míralos en alambre, conoce sus medidas y cuántos triángulos tienen, y guarda una imagen. glTF llegará en una próxima versión.',
+    feats: ['STL y OBJ', 'Girar y acercar', 'Modo alambre', 'Medidas y una imagen en PNG'] },
   { id: 'font', name: 'Fuentes', ic: 'font', tone: 'rose', cat: 'media', size: .1, ver: '1.7.0', builtin: true, hot: 'Nuevo', ext: ['ttf', 'otf', 'woff', 'woff2', 'ttc'], kind: 'Fuente',
     blurb: 'Mírala con tu texto, sin instalarla.',
     long: 'Mira cómo se ve una fuente con tu propio texto y a varios tamaños, sus caracteres, sus pesos si es variable, y lo que dice de sí misma: versión, diseño y licencia. No se instala nada. Instalarla con un clic y comparar fuentes llegarán en una próxima versión.',
@@ -86,7 +86,7 @@ const SHOTS = {
   mail: [['Correos .eml', 'mail'], ['Con sus adjuntos', 'mailAtt']],
   log: [['Archivos gigantes', 'log'], ['Filtra por nivel', 'logFilter'], ['Sigue en vivo', 'logLive']],
   sqlite: [['Tus tablas', 'table'], ['Consultas SQL', 'sql'], ['El esquema', 'tree']],
-  '3d': [['Gira y acerca', 'model'], ['Modo alambre', 'modelWire'], ['Mide', 'modelMeasure']],
+  '3d': [['Gira y acerca', 'model'], ['Modo alambre', 'modelWire'], ['Sus medidas', 'modelMeasure']],
   font: [['Sus caracteres', 'font'], ['Tu propio texto', 'fontText'], ['Los pesos de una variable', 'fontWeights']],
 };
 R.MODS.forEach(m => { m.shots = SHOTS[m.id] || []; });
@@ -106,8 +106,8 @@ R.HERO = [
   { mod: 'img', eyebrow: 'Incluido', title: 'Tus fotos, al instante', sub: 'PNG, JPG, WebP, AVIF y SVG. Pasa de una a otra con las flechas.', shot: 'photo' },
 ];
 R.SHELVES = [
-  { t: 'Incluidos', p: 'Vienen con StellarReader, listos para abrir', ids: ['md', 'pdf', 'doc', 'book', 'mail', 'code', 'json', 'sheet', 'img', 'zip', 'font'] },
-  { t: 'Muy pronto', p: 'Los siguientes módulos en llegar', ids: ['sqlite', 'log', '3d'] },
+  { t: 'Incluidos', p: 'Vienen con StellarReader, listos para abrir', ids: ['md', 'pdf', 'doc', 'book', 'mail', 'code', 'json', 'sheet', 'img', 'zip', 'font', '3d'] },
+  { t: 'Muy pronto', p: 'Los siguientes módulos en llegar', ids: ['sqlite', 'log'] },
   { t: 'Imágenes y medios', p: 'Mira antes de abrir otro programa', ids: ['img', '3d', 'font', 'book', 'mail'] },
 ];
 R.TOP = ['md', 'code', 'json', 'sheet', 'img', 'pdf', 'doc', 'zip', 'mail'];
@@ -125,6 +125,7 @@ R.kindFor = name => {
   if (m.id === 'book') return 'epub';
   if (m.id === 'font') return 'font';
   if (m.id === 'mail') return e === 'eml' ? 'mail' : null;
+  if (m.id === '3d') return e === 'stl' || e === 'obj' ? 'model' : null;
   if (m.id === 'sheet') return ['csv', 'tsv'].includes(e) ? 'table' : null;
   if (m.id === 'json') return e === 'json' || e === 'jsonc' ? 'json' : 'code';
   return 'code';
@@ -186,7 +187,7 @@ R.DOCS = {
 
 Un lector y editor **muy ligero** para tus archivos. Todo empieza en modo lectura; cuando quieras cambiar algo, pulsa **Editar** o \`Ctrl E\`, y guarda con \`Ctrl S\`.
 
-> Cada formato es un módulo. Once vienen incluidos y el resto está en camino. Todo funciona sin conexión.
+> Cada formato es un módulo. Doce vienen incluidos y el resto está en camino. Todo funciona sin conexión.
 
 ## Cómo funciona
 
@@ -209,7 +210,8 @@ Un lector y editor **muy ligero** para tus archivos. Todo empieza en modo lectur
 | Libros | .epub | Incluido: recuerda por dónde ibas |
 | Fuentes | .ttf, .otf, .woff2 | Incluido: con tu texto |
 | Correos | .eml | Incluido: con sus adjuntos |
-| Bases de datos, modelos 3D | .sqlite, .stl | Pronto |
+| Modelos 3D | .stl, .obj | Incluido: gíralos y mídelos |
+| Bases de datos | .sqlite | Pronto |
 
 ## Código con colores
 

@@ -66,6 +66,7 @@ moment.
 | **Word** | `.docx` | A4 pages with headings, lists, tables, images and the outline |
 | **Books** | `.epub` | A book's type on one sheet, its table of contents, and it opens where you left it |
 | **E-mails** | `.eml` | The message without trackers, and its attachments opened or saved |
+| **3D models** | `.stl` `.obj` | Turn it, come closer, see its wire, its size, and save a picture |
 | **Fonts** | `.ttf` `.otf` `.woff` `.woff2` | Your text at several sizes, the characters, the weights and what the font says about itself |
 | **Archives** | `.zip` | Walk through it like a folder, open what is inside, save one file or extract everything |
 | **Images** | `.png` `.jpg` `.webp` `.gif` `.svg` `.avif` `.bmp` | Fit, zoom, the next and previous picture in the folder |
@@ -157,7 +158,8 @@ The design rules are in [DESIGN.md](DESIGN.md) and the product's in [PRODUCT.md]
 - [x] Books: `.epub`
 - [x] Fonts: preview
 - [x] E-mails: `.eml`
-- [ ] Archives: 7z, RAR, TAR; Outlook `.msg`, SQLite, 3D models; installing fonts
+- [x] 3D models: `.stl`, `.obj`
+- [ ] Archives: 7z, RAR, TAR; Outlook `.msg`, SQLite, glTF; installing fonts
 - [ ] Conversion between formats (Markdown to PDF and HTML)
 - [ ] macOS build, the eight languages of StellarHub
 
