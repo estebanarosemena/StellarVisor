@@ -272,7 +272,9 @@ addEventListener('click', e => {
 /* a disabled button takes no click: the press itself, under the pointer, says it is not available */
 addEventListener('pointerdown', e => {
   if (e.button !== 0 || !e.isTrusted) return;
-  const hit = el => { const r = el.getBoundingClientRect(); return r.width && e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom; };
+  /* under the pointer and on top: a menu, a dialog's backdrop or a toast over it takes the press, not the button */
+  const top = document.elementFromPoint(e.clientX, e.clientY);
+  const hit = el => { const r = el.getBoundingClientRect(); return r.width && e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom && top && (top === el || el.contains(top)); };
   const b = R.$$('button[disabled], [role=button][aria-disabled="true"]').find(el => !el.closest('.view:not(.is-on), [hidden]') && hit(el));
   if (b) { deadAt = performance.now(); R.sound('unavailable'); }
 }, { capture: true, passive: true });

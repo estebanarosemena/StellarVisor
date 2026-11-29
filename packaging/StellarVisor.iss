@@ -923,9 +923,9 @@ begin
   if Result = '' then
   begin
     Result := GetPreviousData('OpenFiles', '');
-    { the old switch on kept every kind; off (often flipped by its own hint text, a bug) gets the new default }
+    { the old switch on keeps the kinds it could make default (plus PDF and Word, the new default); off (often flipped by its own hint text, a bug) gets the new default }
     if Result = '1' then
-      Result := 'all'
+      Result := 'md,txt,log,json,yaml,toml,csv,epub,eml,sqlite,3d,pdf,docx'
     else
       Result := DefaultKinds;
   end;

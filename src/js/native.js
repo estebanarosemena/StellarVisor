@@ -72,7 +72,8 @@ R.native = {
     /* ...and when it does close, the closing sound plays (the app waits for it to end before it exits: sound.rs) */
     guard: ask => W && W.onCloseRequested && W.onCloseRequested(e => {
       e.preventDefault(); if (ask()) return;
-      R.sound('app_exit'); setTimeout(() => W.destroy().catch(() => {}), 90);  /* the sound reaches the app before the window goes */
+      /* the main window closing ends the app (the exit sound); a document's own window only closes */
+      R.sound(W.label === 'main' ? 'app_exit' : 'panel_close'); setTimeout(() => W.destroy().catch(() => {}), 90);  /* the sound reaches the app before the window goes */
     }),
   },
   /* files dragged from the system onto the window: enter, leave, drop (with their paths) */

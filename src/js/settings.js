@@ -97,6 +97,11 @@ let zT = 0; addEventListener('resize', () => { clearTimeout(zT); zT = setTimeout
 
 R.applySettings = apply;
 apply();
+/* another window changed the settings: take its copy, so saving here never puts the old one back */
+addEventListener('storage', e => {
+  if (e.key !== 'sr.settings' || !e.newValue) return;
+  try { Object.assign(R.settings, JSON.parse(e.newValue)); apply(); } catch {}
+});
 function set(k, v) { S[k] = v; R.saveSettings(); apply(); if (R.onSetting) R.onSetting(k, v); }
 
 /* ---------- the sheet ---------- */

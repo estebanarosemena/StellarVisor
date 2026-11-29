@@ -100,6 +100,9 @@ pub async fn play_sound(app: AppHandle, sounds: State<'_, Sounds>, name: String,
         return Err("bad_name".into());
     }
     let tx = sounds.tx.lock().map_err(|_| "busy")?.clone().ok_or("no_output")?;
+    /* busy at once, before the decoding: an exit that comes meanwhile still waits for this sound */
+    let soon = Instant::now() + Duration::from_millis(400);
+    if let Ok(mut b) = sounds.busy.lock() { if soon > *b { *b = soon; } }
     let clip = sounds.clip(&app, &name)?;
     let secs = clip.samples.len() as f32 / (clip.channels.max(1) as f32 * clip.rate.max(1) as f32) + delay.clamp(0.0, 1.0);
     let end = Instant::now() + Duration::from_secs_f32(secs.clamp(0.0, 10.0));
