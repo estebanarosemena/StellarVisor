@@ -3,6 +3,13 @@
 All notable changes to StellarReader. Versions follow [Semantic Versioning](https://semver.org): small fixes are
 patches (1.0.x), new things and medium changes are minor versions (1.x.0).
 
+## [1.12.8] - 2026-11-29
+
+### Fixed
+- Restoring the settings also puts the explorer back to a grid sorted by name, and every indicator in its place.
+- Choosing compact density or other corners leaves the settings' indicators the right size.
+- Moving the window to a monitor with another scale keeps the sky sharp.
+
 ## [1.12.7] - 2026-11-29
 
 ### Fixed

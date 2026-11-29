@@ -1,4 +1,8 @@
-StellarReader 1.12.7: sturdier settings and sound.
+StellarReader 1.12.8: settings, in their place.
+
+- Restoring the settings resets the explorer too; indicators keep their size; a sharp sky on any monitor.
+
+From 1.12.7: sturdier settings and sound.
 
 - Damaged settings fall back to defaults; the first click sounds; progress messages stay.
 
@@ -34,5 +38,5 @@ From 1.12.0: Markdown reads as GitHub shows it.
 - A malformed heading can no longer freeze the app.
 - From 1.11: edit Word documents, a content security policy, and StellarReader writes only where you decided.
 
-**Install:** `StellarReader_1.12.7_x64-setup.exe` (Windows, no administrator needed) or the `.msi`; `.deb` or
+**Install:** `StellarReader_1.12.8_x64-setup.exe` (Windows, no administrator needed) or the `.msi`; `.deb` or
 `.AppImage` for Linux. Everything is in [CHANGELOG.md](https://github.com/estebanarosemena/StellarReader/blob/main/CHANGELOG.md).

@@ -146,7 +146,7 @@ R.skyLook = () => { sky = null; starDirty = true; dayKey = ''; };
 R.tickers.add((dt, t) => {
   R.animating = false;
   if (!(innerWidth > 0 && innerHeight > 0)) { starDirty = true; return; }
-  if (innerWidth !== SW || innerHeight !== SH_) sizeStars();
+  if (innerWidth !== SW || innerHeight !== SH_ || Math.min(1.5, devicePixelRatio || 1) !== DPR) sizeStars();  /* also a monitor with another scale */
   starAlpha.t = S.stars ? 1 : 0;
   mouse.x.step(dt); mouse.y.step(dt); warp.step(dt); starAlpha.step(dt);
   /* stars off: the sky fades out, is cleared once, and nothing is drawn until they come back */

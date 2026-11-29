@@ -133,7 +133,7 @@ O.addEventListener('click', e => {
   if (t.dataset.set === 'recent') { R.save('sr.recent', []); if (R.onSetting) R.onSetting('recent'); toast('Recientes vaciados', { sound: 'delete' }); return; }
   if (t.dataset.set === 'reset') {
     Object.assign(S, DEF); R.saveSettings(); apply(); if (R.onSetting) R.onSetting('reset');
-    ['sr.paper', 'sr.paged', 'sr.out', 'sr.zoom', 'sr.exView'].forEach(k => localStorage.removeItem(k));
+    ['sr.paper', 'sr.paged', 'sr.out', 'sr.zoom', 'sr.exView', 'sr.sort'].forEach(k => { try { localStorage.removeItem(k); } catch {} });
     if (R.reader) R.reader.reset();
     show(sec, true); toast('Ajustes restablecidos', { sound: 'undo' }); return;
   }
@@ -144,6 +144,8 @@ O.addEventListener('click', e => {
   sound('tab_switch');
   if (k === 'paper' || k === 'paged') R.reader && R.reader.set(k, k === 'paged' ? v === 'true' : v);
   else set(k, v);
+  /* corners and density change the sizes the indicators were measured with */
+  if (k === 'corners' || k === 'density') requestAnimationFrame(() => { placeSegs(); placeNav(true); });
 });
 O.addEventListener('input', e => {
   const r = e.target.closest('[data-rng]'); if (!r) return;

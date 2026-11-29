@@ -2021,7 +2021,8 @@ R.reader = {
   set: (k, v) => { if (k === 'paper') setPaper(v); else if (k === 'paged' && v !== md.paged) togglePages(); else if (k === 'out' && v !== md.out) toggleOut(); },
   reset: () => { setPaper('night'); if (md.paged) togglePages(); if (!md.out) toggleOut(); setZoom(1); },
 };
-R.onSetting = k => { if (k === 'sounds') paintSound(); if (k === 'recent' || k === 'reset') { paintRecents(); paintSound(); } if (k === 'corners' || k === 'density') requestAnimationFrame(() => { layoutInds(true); markSnav(true); }); };
+R.onSetting = k => { if (k === 'sounds') paintSound(); if (k === 'recent' || k === 'reset') { paintRecents(); paintSound(); } if (k === 'reset') { ex.view = 'grid'; ex.sort = 'name'; if (view === 'explorer') renderEx(true); }
+  if (k === 'corners' || k === 'density' || k === 'reset') requestAnimationFrame(() => { layoutInds(true); markSnav(true); }); };
 const unsaved = () => md.dirty || drafts.size > 0;
 function askClose() {
   if (!unsaved()) return false;
