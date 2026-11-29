@@ -1,7 +1,7 @@
 // Unit tests for the readers that do not need a browser, run by CI after the interface checks and locally with
 // `node tools/test.mjs`: the Markdown renderer's sanitizer, the SQLite reader (also on damaged files), the 3D model
-// parsers, and the ZIP reader and writer (with their checksum). The modules are loaded as the page loads them, into
-// a context with a `window`.
+// parsers, the ZIP reader and writer (with their checksum), and the photo metadata reader and cleaner (a clean copy
+// keeps the picture's bytes). The modules are loaded as the page loads them, into a context with a `window`.
 import { readFileSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -168,6 +168,100 @@ await test('update: release notes are text, not markup', () => {
     ok(/pub const TRUSTED_KEYS: &\[&str\] = &\[/.test(src), 'TRUSTED_KEYS not found in update.rs');
     ok(Array.isArray(rs.trustedKeys()), 'trustedKeys');
     ok(src.includes('"StellarVisor release\\nfile: {name}\\nversion: {ver}\\nsha256: {}\\n"'), 'update.rs signs another text than the tool');
+  });
+}
+
+await test('markdown leaves a mermaid block to js/diagram.js, as escaped text', () => {
+  const { html } = R.md.render('```mermaid\nflowchart TD\n  A["<img src=x onerror=alert(1)>"] --> B\n```\n\n```js\nx\n```');
+  ok(/<pre class="mmd-src" data-mmd><span class="cb-lang">Mermaid<\/span><code>flowchart TD\n/.test(html), 'no mermaid block');
+  ok(!/<img/i.test(html) && html.includes('&lt;img src=x'), 'its text is not escaped');
+  ok((html.match(/data-mmd/g) || []).length === 1, 'another block taken for a diagram');
+});
+
+// ---------- photo privacy (js/exif.js): what a photo says is read; the clean copy keeps the picture's bytes ----------
+vm.runInContext(readFileSync(join(root, 'src/js', 'exif.js'), 'utf8'), ctx, { filename: 'exif.js' });
+{
+  const X = R.exif, enc = s => new TextEncoder().encode(s), cat = (...p) => { const o = new Uint8Array(p.reduce((s, x) => s + x.length, 0)); let i = 0; for (const x of p) { o.set(x, i); i += x.length; } return o; };
+  const seg = (m, body) => cat(new Uint8Array([0xFF, m, (body.length + 2) >> 8, (body.length + 2) & 255]), body);
+  const exifSeg = spec => seg(0xE1, cat(enc('Exif\0\0'), X.writeTiff(spec)));
+  /* a JPEG's structure (the bytes need not decode): tables, two scans with a table between them, stuffed 0xFF00
+     bytes and restart markers in the entropy data, then EOI and a trailer (as a phone's motion photo) */
+  const scans = cat(seg(0xDA, new Uint8Array([1, 1, 0, 0, 63, 0])), new Uint8Array([0x12, 0xFF, 0x00, 0x34, 0xFF, 0xD0, 0x56, 0xFF, 0xFF, 0x00, 0x78]),
+    seg(0xC4, new Uint8Array(20).fill(7)), seg(0xDA, new Uint8Array([1, 1, 0, 0, 63, 0])), new Uint8Array([0x9A, 0xFF, 0x00, 0xBC, 0xFF, 0xD7, 0xDE]), new Uint8Array([0xFF, 0xD9]));
+  const spec = X.sampleSpec({ make: 'Canon', model: 'Canon EOS R6', software: 'Firmware 1.8', date: '2026:05:01 10:20:30', tz: '+02:00', f: 4, fl: 50, iso: 200,
+    serial: '012345678901', lens: 'RF50mm F1.8 STM', lensSerial: '0000c1234', owner: 'Jo Example', artist: 'Jo Example', copyright: '(c) Jo',
+    lat: 38.69788, lon: -9.42153, alt: 12.5, dir: 270, utc: [8, 20, 30], utcDate: '2026:05:01' });
+  spec.ifd0 = spec.ifd0.map(e => e[0] === 0x0112 ? [0x0112, 3, 6] : e);   /* a photo taken sideways */
+  const thumb = cat(new Uint8Array([0xFF, 0xD8]), new Uint8Array(300).fill(1), new Uint8Array([0xFF, 0xD9]));
+  const xmp = seg(0xE1, cat(enc('http://ns.adobe.com/xap/1.0/\0'), enc('<x:xmpmeta><rdf:RDF><rdf:Description photoshop:City="Cascais" xmlns:photoshop="p"><dc:creator><rdf:Seq><rdf:li>Jo Example</rdf:li></rdf:Seq></dc:creator><Iptc4xmpExt:PersonInImage><rdf:Bag><rdf:li>Kim</rdf:li></rdf:Bag></Iptc4xmpExt:PersonInImage></rdf:Description></rdf:RDF></x:xmpmeta>')));
+  const iptc = (() => { const v = enc('Lisbon'), ds = cat(new Uint8Array([0x1C, 2, 90, 0, v.length]), v), res = cat(enc('8BIM'), new Uint8Array([4, 4, 0, 0, 0, 0, 0, ds.length]), ds, new Uint8Array(ds.length & 1)); return seg(0xED, cat(enc('Photoshop 3.0\0'), res)); })();
+  const jfif = seg(0xE0, cat(enc('JFIF\0'), new Uint8Array([1, 1, 1, 0, 72, 0, 72, 2, 1, 9, 9, 9, 8, 8, 8])));   /* with a 2 × 1 thumbnail */
+  const icc = seg(0xE2, cat(enc('ICC_PROFILE\0'), new Uint8Array([1, 1]), new Uint8Array(40).fill(3)));
+  const tables = cat(seg(0xDB, new Uint8Array(65).fill(2)), seg(0xC0, new Uint8Array([8, 0, 16, 0, 16, 1, 1, 0x11, 0])), seg(0xC4, new Uint8Array(30).fill(5)));
+  const photo = cat(new Uint8Array([0xFF, 0xD8]), jfif, exifSeg(Object.assign({}, spec, { thumb })), xmp, iptc, icc, seg(0xFE, enc('Taken by Jo')), seg(0xE2, cat(enc('MPF\0'), new Uint8Array(20))), tables, scans, enc('MotionPhoto_Data trailer'));
+  const sos = b => { const J = X.jpegSegments(b); return b.slice(J.sos, J.eoi); };
+
+  await test('exif: everything a photo says is read', async () => {
+    const I = await X.read(photo);
+    ok(I.format === 'jpeg', 'format');
+    ok(I.gps && Math.abs(I.gps.lat - 38.69788) < 1e-4 && Math.abs(I.gps.lon + 9.42153) < 1e-4, `GPS ${I.gps && [I.gps.lat, I.gps.lon]}`);
+    ok(Math.abs(I.gps.alt - 12.5) < .01 && I.gps.dir === 270 && /2026-05-01 08:20:30 UTC/.test(I.gps.time), 'altitude, direction, GPS time');
+    ok(I.taken && I.taken.y === 2026 && I.taken.h === 10 && I.taken.tz === '+02:00', 'date taken');
+    ok(I.camera.make === 'Canon' && I.camera.model === 'Canon EOS R6' && I.camera.serial === '012345678901' && I.camera.lensSerial === '0000c1234' && I.camera.lens === 'RF50mm F1.8 STM', 'camera, lens, serials');
+    ok(I.who.artist.includes('Jo Example') && I.who.owner.includes('Jo Example') && I.who.copyright.includes('(c) Jo') && I.who.people.includes('Kim'), 'who');
+    ok(I.place.city === 'Cascais', 'XMP city');
+    ok(I.words.caption.includes('Taken by Jo'), 'the comment');
+    ok(I.thumb && I.thumb.length === thumb.length, 'the EXIF thumbnail');
+    ok(I.extras.jfifThumb && I.extras.mpf && I.extras.trailer === 24 && I.extras.icc, 'JFIF thumbnail, MPF, trailer, ICC');
+    ok(I.orientation === 6 && I.level === 'high', 'orientation, level');
+    const n = X.nearest(I.gps.lat, I.gps.lon); ok(n.city === 'Lisbon' && n.km > 15 && n.km < 40, `nearest ${n.city} ${n.km}`);
+  });
+  await test('exif: a clean JPEG keeps its pixels byte for byte', async () => {
+    const r = X.strip(photo, 6), b = r.bytes;
+    ok(r.format === 'jpeg' && r.removed > 0, 'removed nothing');
+    const a = sos(photo), c = sos(b);
+    ok(a.length === scans.length && c.length === a.length && a.every((v, i) => v === c[i]), 'SOS to EOI is not identical');
+    ok(b.at(-2) === 0xFF && b.at(-1) === 0xD9, 'ends at EOI (the trailer goes)');
+    const J = X.jpegSegments(b), names = J.segs.map(s => s.m);
+    ok(names.includes(0xDB) && names.includes(0xC0) && names.includes(0xC4), 'the tables stay');
+    ok(names.filter(m => m === 0xE2).length === 1 && !names.includes(0xED) && !names.includes(0xFE), 'ICC stays; IPTC, MPF and the comment go');
+    const jf = J.segs.find(s => s.m === 0xE0); ok(jf && jf.len === 16, 'JFIF without its thumbnail');
+    const ex = J.segs.filter(s => s.m === 0xE1); ok(ex.length === 1 && ex[0].len === 2 + 6 + 26, `one minimal EXIF (${ex.map(s => s.len)})`);
+    const I = await X.read(b);
+    ok(!I.gps && !I.camera && !I.who && !I.words && !I.thumb && !I.taken && !I.place && I.orientation === 6, 'something personal is left');
+    ok(X.strip(photo, 1).bytes.length === b.length - 36 && !X.jpegSegments(X.strip(photo, 1).bytes).segs.some(s => s.m === 0xE1), 'no EXIF at all when the photo is upright');
+    ok(X.strip(b, 6).bytes.length === b.length, 'cleaning a clean copy changes nothing');
+  });
+  await test('exif: PNG keeps colour and pixels, drops text, eXIf and tIME', async () => {
+    const chunk = (type, data) => { const o = new Uint8Array(12 + data.length), dv = new DataView(o.buffer); dv.setUint32(0, data.length); o.set(enc(type), 4); o.set(data, 8); dv.setUint32(8 + data.length, X.crc32(o.subarray(4, 8 + data.length))); return o; };
+    const idat = chunk('IDAT', new Uint8Array([120, 156, 99, 0, 1, 0, 0, 5, 0, 1])), ihdr = chunk('IHDR', new Uint8Array([0, 0, 0, 1, 0, 0, 0, 1, 8, 2, 0, 0, 0]));
+    const png = cat(new Uint8Array([137, 80, 78, 71, 13, 10, 26, 10]), ihdr, chunk('sRGB', new Uint8Array([0])), chunk('gAMA', new Uint8Array([0, 0, 177, 143])),
+      chunk('eXIf', X.writeTiff(spec)), chunk('tEXt', enc('Author\0Jo Example')), chunk('iTXt', cat(enc('XML:com.adobe.xmp\0\0\0\0\0'), enc('<x><rdf:li>a</rdf:li><dc:creator><rdf:Seq><rdf:li>Jo PNG</rdf:li></rdf:Seq></dc:creator></x>'))),
+      chunk('tIME', new Uint8Array([7, 234, 5, 1, 10, 0, 0])), idat, chunk('IEND', new Uint8Array(0)));
+    const I = await X.read(png);
+    ok(I.format === 'png' && I.gps && I.camera.serial === '012345678901' && I.who.artist.includes('Jo PNG') && I.words.texts.some(([k]) => k === 'Author') && I.pngTime === '2026-05-01 10:00:00', 'PNG read');
+    const out = X.strip(png, 6).bytes, cs = X.pngChunks(out).map(c => c.type);
+    ok(cs.join() === 'IHDR,sRGB,gAMA,eXIf,IDAT,IEND', `chunks ${cs}`);
+    const id = X.pngChunks(out).find(c => c.type === 'IDAT'); ok(out.slice(id.o, id.end).every((v, i) => v === idat[i]), 'IDAT changed');
+    for (const c of X.pngChunks(out)) { const crc = new DataView(out.buffer, out.byteOffset).getUint32(c.end - 4); ok(crc === X.crc32(out.subarray(c.o + 4, c.end - 4)), `bad CRC in ${c.type}`); }
+    const J = await X.read(out); ok(!J.gps && !J.camera && !J.who && J.orientation === 6, 'PNG still says something');
+  });
+  await test('exif: WebP drops EXIF and XMP and fixes its sizes', async () => {
+    const ck = (type, data) => { const o = new Uint8Array(8 + data.length + (data.length & 1)); o.set(enc(type)); new DataView(o.buffer).setUint32(4, data.length, true); o.set(data, 8); return o; };
+    const vp8x = ck('VP8X', new Uint8Array([0x2C, 0, 0, 0, 0, 0, 0, 0, 0, 0])), vp8l = ck('VP8L', new Uint8Array([0x2F, 1, 2, 3, 4, 5, 6]));
+    const body = cat(enc('WEBP'), vp8x, ck('ICCP', new Uint8Array(12).fill(4)), vp8l, ck('EXIF', X.writeTiff(spec)), ck('XMP ', enc('<dc:creator><rdf:Seq><rdf:li>Jo W</rdf:li></rdf:Seq></dc:creator>')));
+    const webp = cat(enc('RIFF'), new Uint8Array(new Uint32Array([body.length]).buffer), body);
+    const I = await X.read(webp); ok(I.format === 'webp' && I.gps && I.who.artist.includes('Jo W'), 'WebP read');
+    const out = X.strip(webp, 1).bytes, cs = X.webpChunks(out);
+    ok(cs.map(c => c.type).join() === 'VP8X,ICCP,VP8L', `chunks ${cs.map(c => c.type)}`);
+    ok(new DataView(out.buffer, out.byteOffset).getUint32(4, true) === out.length - 8, 'RIFF size');
+    ok((out[20] & 0x0C) === 0 && (out[20] & 0x20) === 0x20, `VP8X flags ${out[20].toString(16)}`);
+    const v = cs.find(c => c.type === 'VP8L'); ok(out.slice(v.o, v.end).every((x, i) => x === vp8l[i]), 'VP8L changed');
+  });
+  await test('exif: damaged files never throw', async () => {
+    for (let n = 0; n < photo.length; n += 37) { const cut = photo.slice(0, n); await X.read(cut); try { X.strip(cut, 1); } catch (e) { ok(/bad_jpeg/.test(e.message), `strip threw ${e.message}`); } }
+    const I = await X.read(new Uint8Array([0xFF, 0xD8, 0xFF, 0xE1, 0, 10, 0x45, 0x78, 0x69, 0x66, 0, 0, 0x49, 0x49])); ok(I.level === 'low' || I.level === 'none', 'a broken EXIF');
+    ok(X.xmpCoord('41,24.5N') === 41 + 24.5 / 60 && X.xmpCoord('2,10,30W') < 0, 'XMP coordinates');
   });
 }
 

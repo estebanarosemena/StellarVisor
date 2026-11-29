@@ -1,0 +1,63 @@
+/* StellarVisor · Mermaid diagrams (js/diagram.js): a diagram in a Markdown sheet or a .mmd file, its small bar (the
+   source, SVG, PNG), the drawing in progress, a mistake, and Edit with the text beside the diagram. Tokens only: the
+   drawing takes the sheet's colours from js/diagram.js. */
+
+.mmd{position:relative;margin:8px 0 22px;padding:30px 18px 18px;border-radius:var(--r-m);background:color-mix(in oklab,var(--ink) 2.5%,transparent);border:1px solid var(--line)}
+.mmd-view{display:flex;justify-content:center;min-height:60px;overflow:auto}
+.mmd-view>svg{display:block;max-width:100%;height:auto}
+.mmd-bar{position:absolute;top:6px;left:10px;right:8px;display:flex;align-items:center;gap:2px;font-size:var(--fs-cap);color:var(--faint)}
+.mmd-kind{flex:1;min-width:0;display:flex;align-items:center;gap:6px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;user-select:none}
+.mmd-kind svg{width:13px;height:13px;flex:none}
+.mmd-b{height:22px;min-width:24px;padding:0 6px;border-radius:var(--r-pill);display:grid;place-items:center;font:600 10px/1 var(--text);letter-spacing:.04em;color:var(--mute);
+  opacity:0;transform:translateY(-2px);transition:opacity calc(160ms*var(--f)),transform calc(200ms*var(--f)) var(--e-snap),background-color calc(150ms*var(--f)),color calc(150ms*var(--f))}
+.mmd-b svg{width:14px;height:14px}
+.mmd:hover .mmd-b,.mmd:focus-within .mmd-b,.mmd-b.on,.mmd.file .mmd-b{opacity:1;transform:none}
+.mmd-b:hover{background:var(--raise2);color:var(--ink)}
+.mmd-b.on{color:var(--accent);background:var(--raise2)}
+.mmd.err .mmd-b:not([data-mmd=src]){display:none}
+.mmd-code{display:none;margin:0!important}
+.mmd.show-src .mmd-code{display:block}
+.mmd.show-src .mmd-view,.mmd.show-src .mmd-note{display:none}
+.mmd.wait .mmd-view{min-height:120px;align-items:center}
+.mmd-spin{display:flex;align-items:center;gap:10px;font-size:var(--fs-sm);color:var(--faint)}
+.mmd-spin i{width:18px;height:18px;border-radius:50%;border:2px solid color-mix(in oklab,var(--faint) 30%,transparent);border-top-color:var(--accent2);animation:mmdSpin 1s linear infinite}
+@keyframes mmdSpin{to{transform:rotate(360deg)}}
+@media (prefers-reduced-motion:reduce){.mmd-spin i{animation-duration:3s}}
+
+/* a mistake: what the engine says, where */
+.mmd-err{display:flex;gap:12px;align-items:flex-start;width:100%;padding:12px 14px;border-radius:var(--r-s);text-align:left;
+  background:color-mix(in oklab,var(--bad) 8%,transparent);border:1px solid color-mix(in oklab,var(--bad) 28%,transparent)}
+.mmd-err>svg{flex:none;width:18px;height:18px;margin-top:1px;color:var(--bad)}
+.mmd-err>div{min-width:0;display:flex;flex-direction:column;gap:4px;font-size:var(--fs-sm);color:var(--mute)}
+.mmd-err b{color:var(--ink);font-weight:600}
+.md-body .mmd-err pre,.mmd-err pre{margin:4px 0 0;padding:8px 10px;border-radius:var(--r-xs);background:color-mix(in oklab,var(--void) 30%,transparent);border:0;box-shadow:none;
+  font:400 12px/1.5 'Cascadia Mono',Consolas,monospace;color:var(--ink);white-space:pre;overflow:auto}
+.mmd.stale .mmd-view{opacity:.38;filter:saturate(.4);transition:opacity calc(200ms*var(--f))}
+.mmd-note{margin-top:12px}
+
+/* a .mmd file: the diagram alone on a wide sheet */
+.mmd-pg{min-width:min(860px,var(--avail,860px));padding:56px 48px 56px}
+.mmd.file{margin:0;padding:34px 8px 8px;background:none;border:0}
+.mmd.file .mmd-view{min-height:min(560px,calc(100vh - 330px));align-items:center}
+.mmd.file .mmd-bar{left:0;right:0;top:0}
+.md-doc[data-kind=diagram] .md-main{grid-template-columns:minmax(0,1fr) 0px}
+
+/* Edit: the source on the left, the diagram on the right, kept in view while the text scrolls */
+.desk:has(>.src-pg:not([hidden])):has(>.pages:not([hidden])){flex-direction:row;align-items:flex-start;justify-content:center;gap:18px;width:100%;min-width:0}
+.desk:has(>.src-pg:not([hidden])):has(>.pages:not([hidden]))>.src-pg{order:-1;flex:1 1 0;width:auto;min-width:300px;max-width:640px;min-height:calc(var(--fh,800px) - 170px);padding:40px 30px}
+.desk:has(>.src-pg:not([hidden])):has(>.pages:not([hidden]))>.src-pg .md-src{min-height:calc(var(--fh,800px) - 260px);white-space:pre-wrap;font-size:13px;line-height:1.7}
+.desk:has(>.src-pg:not([hidden])):has(>.pages:not([hidden]))>.pages{flex:1.35 1 0;min-width:0;position:sticky;top:0}
+.desk:has(>.src-pg:not([hidden])):has(>.pages:not([hidden])) .mmd-pg{width:100%;min-width:0;padding:30px 20px;min-height:calc(var(--fh,800px) - 170px)}
+.desk:has(>.src-pg:not([hidden])):has(>.pages:not([hidden])) .mmd.file .mmd-view>svg{max-height:calc(var(--fh,800px) - 240px)}
+
+/* the store's screenshot of a diagram */
+.mk-flowp{align-items:center;justify-content:center}
+.mk-flow{width:100%;height:100%;max-height:150px}
+.mk-flow rect{fill:color-mix(in oklab,var(--accent2) 22%,var(--paper));stroke:var(--accent2);stroke-width:1}
+.mk-flow rect.b{fill:color-mix(in oklab,var(--accent) 18%,var(--paper));stroke:var(--accent)}
+.mk-flow rect.c{fill:color-mix(in oklab,var(--ok) 20%,var(--paper));stroke:var(--ok)}
+.mk-flow .dm{fill:color-mix(in oklab,var(--warn) 22%,var(--paper));stroke:var(--warn);stroke-width:1}
+.mk-flow .ln{fill:none;stroke:#7A8194;stroke-width:1.2}
+.mk-flow marker path{fill:#7A8194}
+.mk-flow .tx rect{fill:#5A6072;opacity:.55;stroke:none}
+.mk-paper.mk-flowp{display:flex}

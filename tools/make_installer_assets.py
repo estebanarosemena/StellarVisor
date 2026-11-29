@@ -369,6 +369,7 @@ KINDS = {
     "database": "#4F64C4",  # slate blue
     "zip": "#AE7330",       # amber brown
     "image": "#23A46A",     # green
+    "diagram": "#1A9C8C",   # teal, the Diagrams viewer's mint a little deeper
 }
 ICO_SIZES = (16, 20, 24, 32, 40, 48, 64, 256)
 WHITE = (255, 255, 255)
@@ -473,6 +474,11 @@ PIXELS = {
                    "##+++##",
                    "##+o+##",
                    "#######"]),
+    "diagram": (3, 4, ["..#####..",
+                       "....#....",
+                       ".#######.",
+                       ".#.....#.",
+                       "+++...ooo"]),
     "image": (2, 4, ["+++++++yy+",
                      "+++#+++yy+",
                      "++###+++++",
@@ -679,6 +685,12 @@ def _mark(kind, p, col, tier):
             p.rect(10 if i % 2 == 0 else 12, y, 12 if i % 2 == 0 else 14, y + 2.2, t)
         p.rect(9.5, 14.5, 14.5, 19.5, w, r=1.2)
         p.rect(11, 16.4, 13, 17.6, c, r=.4)
+    elif kind == "diagram":
+        p.line([(12, 8), (12, 12.25), (6, 12.25), (6, 15)], 1.7, c, cap=False)
+        p.line([(12, 12.25), (18, 12.25), (18, 15)], 1.7, c, cap=False)
+        p.rect(7, 3.5, 17, 8.5, c, r=1.6)
+        p.rect(1.5, 15, 10.5, 20.5, t, r=1.6)
+        p.rect(13.5, 15, 22.5, 20.5, dk, r=1.6)
     elif kind == "image":
         p.rect(1.5, 5, 22.5, 19.5, t, r=2)
         p.poly([(1.5, 19.5), (8.5, 10.5), (13.5, 16.2), (16.3, 13.2), (22.5, 19.5)], c)

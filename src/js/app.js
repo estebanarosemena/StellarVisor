@@ -275,7 +275,7 @@ function pumpThumbs() {
 function watchThumbs(box) { if (!NATIVE || !thumbIO) return; $$('.thumb.lazy', box).forEach(t => thumbIO.observe(t)); }
 /* the kinds read as bytes and shown, never edited as text */
 /* the kinds whose text can be edited and saved */
-const EDITABLE = k => k === 'md' || k === 'code' || k === 'json' || k === 'table';
+const EDITABLE = k => k === 'md' || k === 'code' || k === 'json' || k === 'table' || k === 'diagram';
 const CAN_EDIT = k => EDITABLE(k) || k === 'docx' || k === 'pdf' || k === 'image';
 const BIN = k => k === 'community' || k === 'image' || k === 'pdf' || k === 'docx' || k === 'zip' || k === 'epub' || k === 'comic' || k === 'font' || k === 'mail' || k === 'model' || k === 'db';
 const mimeOf = name => ({ pdf: 'application/pdf', png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', webp: 'image/webp', gif: 'image/gif', avif: 'image/avif', bmp: 'image/bmp', svg: 'image/svg+xml', ico: 'image/x-icon' })[R.ext(name)] || 'application/octet-stream';
@@ -721,7 +721,7 @@ function openNode(n, o = {}) {
 }
 /* the dock's Document and a module's Open with nothing open: the system's dialog in the app, a sample in the preview */
 const SAMPLE = { md: 'Welcome.md', code: 'main.rs', json: 'config.json', sheet: 'november-sales.csv', img: 'Nebula.png', pdf: 'Quarterly report.pdf', doc: 'Rental agreement.docx', book: 'Lighthouse tales.epub',
-  mail: 'Invoice 0042.eml', zip: 'trip-photos.zip', font: 'Unbounded.woff2', '3d': 'gear.stl', sqlite: 'inventory.sqlite', log: 'server.log' };
+  mail: 'Invoice 0042.eml', zip: 'trip-photos.zip', font: 'Unbounded.woff2', '3d': 'gear.stl', sqlite: 'inventory.sqlite', log: 'server.log', mermaid: 'release-flow.mmd' };
 function openSomething(modId) {
   if (md.doc && (!modId || (R.modFor(md.doc.name) || {}).id === modId)) return go('md');
   if (NATIVE) return pickFile();
@@ -1045,16 +1045,16 @@ const mdBody = $('#mdBody'), mdScroll = $('#mdScroll'), mdSrc = $('#mdSrc'), src
 mdDoc.classList.toggle('out-on', md.out);
 desk.dataset.paper = md.paper; mdDoc.dataset.paper = md.paper;
 /* data-k: the kinds of document a tool is for */
-dtools.innerHTML = `<div class="seg" id="modeSeg" data-k="md code json table docx pdf image"><i class="ind"></i><button data-mode="read" class="on">${ic('eye')}${t('Read')}</button><button data-mode="edit">${ic('edit')}${t('Edit')}</button></div>
+dtools.innerHTML = `<div class="seg" id="modeSeg" data-k="md code json table docx pdf image diagram"><i class="ind"></i><button data-mode="read" class="on">${ic('eye')}${t('Read')}</button><button data-mode="edit">${ic('edit')}${t('Edit')}</button></div>
   <button class="tb" data-t="prev" data-k="image" title="${t('Previous (←)')}" aria-label="${t('Previous image')}">${ic('back')}</button><button class="tb" data-t="next" data-k="image" title="${t('Next (→)')}" aria-label="${t('Next image')}">${ic('fwd')}</button>
   <span class="dt-sep" data-k="image"></span>
-  <span class="zoom" data-k="md code json table image docx epub comic font mail db log pdf"><button class="tb" data-t="zout" title="${t('Zoom out (Ctrl −)')}" aria-label="${t('Zoom out')}">${ic('minus')}</button><button class="tb zv" data-t="zreset" title="${t('Actual size (Ctrl 0)')}" id="zv">100 %</button><button class="tb" data-t="zin" title="${t('Zoom in (Ctrl +)')}" aria-label="${t('Zoom in')}">${ic('plus')}</button></span>
+  <span class="zoom" data-k="md code json table image docx epub comic font mail db log pdf diagram"><button class="tb" data-t="zout" title="${t('Zoom out (Ctrl −)')}" aria-label="${t('Zoom out')}">${ic('minus')}</button><button class="tb zv" data-t="zreset" title="${t('Actual size (Ctrl 0)')}" id="zv">100 %</button><button class="tb" data-t="zin" title="${t('Zoom in (Ctrl +)')}" aria-label="${t('Zoom in')}">${ic('plus')}</button></span>
   <button class="tb" data-t="zipall" data-k="zip" title="${t('Extract all to a folder')}" aria-label="${t('Extract all')}">${ic('down')}<span class="tb-l">${t('Extract all')}</span></button>
   <button class="tb" data-t="wire" data-k="model" id="tbWire" title="${t('Wireframe')}" aria-label="${t('Show as wireframe')}">${ic('grid')}</button><button class="tb" data-t="view0" data-k="model" title="${t('Reset view (double-click)')}" aria-label="${t('Reset view')}">${ic('refresh')}</button><button class="tb" data-t="png" data-k="model" title="${t('Save an image')}" aria-label="${t('Save an image')}">${ic('img')}</button>
   <span class="dt-sep" data-k="pdf"></span>${R.pdf.bar()}
-  <button class="tb" data-t="fit" data-k="image" id="tbFit" title="${t('Fit to window')}" aria-label="${t('Fit to window')}">${ic('expand')}</button>${R.imgedit.bar()}${R.comic.bar()}
-  <span class="dt-sep" data-k="md code json table docx epub font mail db log pdf"></span>
-  <span class="papers" data-k="md code json table docx epub font mail db log pdf">${[['night', t('Night (Light in light mode)')], ['paper', t('Paper')], ['sepia', t('Sepia')]].map(([k, name]) => `<button class="pp ${k}" data-paper="${k}" title="${t('Sheet: {name}', { name })}" aria-label="${t('Sheet {name}', { name })}"></button>`).join('')}</span>
+  <button class="tb" data-t="fit" data-k="image" id="tbFit" title="${t('Fit to window')}" aria-label="${t('Fit to window')}">${ic('expand')}</button>${R.privacy.button()}${R.imgedit.bar()}${R.comic.bar()}
+  <span class="dt-sep" data-k="md code json table docx epub font mail db log pdf diagram"></span>
+  <span class="papers" data-k="md code json table docx epub font mail db log pdf diagram">${[['night', t('Night (Light in light mode)')], ['paper', t('Paper')], ['sepia', t('Sepia')]].map(([k, name]) => `<button class="pp ${k}" data-paper="${k}" title="${t('Sheet: {name}', { name })}" aria-label="${t('Sheet {name}', { name })}"></button>`).join('')}</span>
   <button class="tb" data-t="pages" data-k="md" id="tbPages"></button>
   <span class="fmt-tools" data-k="md">${[['bold', t('Bold (Ctrl B)'), '<b>B</b>'], ['italic', t('Italic (Ctrl I)'), '<i>I</i>'], ['h', t('Heading'), 'H'], ['ul', t('Bulleted list'), ic('list')], ['task', t('Task'), ic('check')], ['link', t('Link'), ic('share')], ['code', t('Code'), ic('code')], ['quote', t('Quote'), '<b>“</b>']]
     .map(([k, label, g]) => `<button class="tb ft" data-fmt="${k}" title="${label}" aria-label="${label}">${g}</button>`).join('')}</span>
@@ -1069,7 +1069,7 @@ dtools.innerHTML = `<div class="seg" id="modeSeg" data-k="md code json table doc
   <button class="tb" data-t="toc" data-k="md json docx epub comic pdf" id="tbToc" title="${t('Contents')}" aria-label="${t('Contents')}">${ic('toc')}</button>
   <button class="tb" data-t="zipback" id="tbZip" title="${t('Back to the archive')}" aria-label="${t('Back to the archive')}">${ic('zip')}</button>
   <button class="tb" data-t="reveal" id="tbReveal" title="${t('Show in folder')}" aria-label="${t('Show in folder')}">${ic('folder')}</button>
-  <button class="tb save" data-t="save" data-k="md code json table docx pdf image" id="tbSave" title="${t('Save (Ctrl S)')}" aria-label="${t('Save')}">${ic('save')}<i></i></button>
+  <button class="tb save" data-t="save" data-k="md code json table docx pdf image diagram" id="tbSave" title="${t('Save (Ctrl S)')}" aria-label="${t('Save')}">${ic('save')}<i></i></button>
   <button class="tb" data-t="export" data-k="md" title="${t('Export')}" aria-label="${t('Export')}">${ic('share')}</button>`;
 function syncTools() {
   const k = md.doc ? md.doc.kind : 'md';
@@ -1231,7 +1231,8 @@ function renderDoc(animate) {
   md.toc = []; md.stats = [];
   if (k === 'md') {
     const r = R.md.render(d.src); md.toc = r.toc; md.words = r.words;
-    layoutPages(r.html); fixImages();
+    layoutPages(R.mmd.prep(r.html)); fixImages();
+    R.mmd.hydrate(mdBody, md.paged ? () => { if (md.doc === d && md.mode === 'read' && md.paged) renderDoc(false); } : null);  /* Mermaid blocks (js/diagram.js) */
     md.stats = [[R.num(r.words || 0), t('words')], [`${Math.max(1, Math.round(r.words / 200))} min`, t('to read')], [r.toc.length, t('sections')]];
   } else if (k === 'code') renderCode(d.src, R.md.langOf(d.name));
   else if (k === 'json') renderJson(d.src);
@@ -1247,6 +1248,7 @@ function renderDoc(animate) {
   else if (k === 'model') renderModel();
   else if (k === 'db') renderDb();
   else if (k === 'log') renderLog();
+  else if (k === 'diagram') md.stats = R.mmd.file(mdBody, d);
   else if (k === 'community') renderCommunity();
   paintToc(); paintStats(); paintInfo();
   if (!fb.hidden && fq.value) requestAnimationFrame(() => runFind(true));
@@ -1437,6 +1439,7 @@ function renderImage() {
   const img = $('.imgv img', mdBody);
   if (img) img.addEventListener('load', () => { md.stats[0] = [`${img.naturalWidth} × ${img.naturalHeight}`, t('pixels')]; paintStats(); paintInfo(); }, { once: true });
   else md.stats[0] = ['1920 × 1280', t('pixels')];
+  R.privacy.attach(d, { open: p => openPath(p, { focus }) });  /* what the photo reveals (js/privacy.js) */
 }
 /* ---------- archives (.zip): a folder you walk through without extracting; what is inside opens with the other
    modules, one file can be saved, or everything extracted into a new folder ---------- */
@@ -2034,7 +2037,7 @@ function setMode(mode, quiet) {
   if (!quiet) sound('tab_switch');
   srcPg.classList.toggle('mono', md.doc.kind !== 'md');
   if (mode === 'edit') {
-    mdSrc.value = md.doc.src; srcPg.hidden = false; mdBody.hidden = true; growSrc();
+    mdSrc.value = md.doc.src; srcPg.hidden = false; mdBody.hidden = md.doc.kind !== 'diagram'; growSrc();  /* a diagram: the text beside it */
     mdScroll.scrollTop = ratio * (mdScroll.scrollHeight - mdScroll.clientHeight);
     mdSrc.focus({ preventScroll: true });
     anim(srcPg, [{ opacity: 0, transform: 'translate3d(0,8px,0)' }, { opacity: 1, transform: 'none' }], { d: 340, e: EASE.out, clear: true });
@@ -2054,6 +2057,7 @@ const markDirty = () => {
 let edT = 0;
 mdSrc.addEventListener('input', () => {
   md.doc.src = mdSrc.value; if (md.doc.node && !md.doc.node.real) md.doc.node.src = md.doc.src; markDirty(); growSrc();
+  if (md.doc.kind === 'diagram') R.mmd.live(mdBody, md.doc);
   if (md.doc.kind !== 'md') return;
   clearTimeout(edT); edT = setTimeout(() => { const r = R.md.render(md.doc.src); md.toc = r.toc; md.words = r.words;
     md.stats = [[R.num(r.words || 0), t('words')], [`${Math.max(1, Math.round(r.words / 200))} min`, t('to read')], [r.toc.length, t('sections')]];

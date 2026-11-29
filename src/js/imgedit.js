@@ -1319,6 +1319,7 @@ R.imgedit.sample = name => {
   }
   /* a little grain, as a camera's */
   const id = c.getImageData(0, 0, W, H), px = id.data; for (let i = 0; i < px.length; i += 4) { const g = (rnd() - .5) * 10; px[i] += g; px[i + 1] += g; px[i + 2] += g; } c.putImageData(id, 0, 0);
-  const url = cv.toDataURL('image/jpeg', .9); SAMPLES.set(url, cv); return url;
+  let url = cv.toDataURL('image/jpeg', .9); if (R.privacy) url = R.privacy.sample(name, url, cv);  /* some carry made-up metadata */
+  SAMPLES.set(url, cv); return url;
 };
 })();

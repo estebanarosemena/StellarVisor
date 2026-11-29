@@ -147,6 +147,8 @@ function render(src, off = 0, ids = {}, depth = 0) {
       const close = new RegExp(`^ {0,3}${mark[0] === '`' ? '`' : '~'}{${mark.length},}\\s*$`);
       while (i < lines.length && !close.test(lines[i])) buf.push(lines[i++].replace(new RegExp(`^ {0,${ind}}`), ''));
       i++;
+      /* a Mermaid diagram: drawn by js/diagram.js once the page is on screen; until then (and in an export) its text */
+      if (lang === 'mermaid') { out.push(`<pre class="mmd-src" data-mmd><span class="cb-lang">Mermaid</span><code>${esc(buf.join('\n'))}</code></pre>`); continue; }
       out.push(`<pre><span class="cb-lang">${esc(langName(lang) || lang || R.t('Text'))}</span><code>${highlight(buf.join('\n'), lang)}</code></pre>`);
       continue;
     }
