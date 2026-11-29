@@ -18,7 +18,7 @@
 /* ================= the frame ================= */
 #side{position:fixed;z-index:6;top:calc(var(--top) + 8px);left:var(--sidex);bottom:var(--dockspace);width:var(--sidew);padding:0;display:flex;flex-direction:column;overflow:hidden}
 #views{left:calc(var(--sidex) + var(--sidew) + var(--gap))}
-.side-pane{flex:1;min-height:0;display:flex;flex-direction:column;padding:14px 8px 10px;overflow-y:auto;scrollbar-width:thin}
+.side-pane{flex:1;min-height:0;display:flex;flex-direction:column;padding:14px 8px 10px;overflow-y:auto}
 .sp-sec+.sp-sec{margin-top:14px}
 .sp-sec h5{display:flex;align-items:center;justify-content:space-between;height:20px;font-size:var(--fs-cap);font-weight:600;color:var(--faint);padding:0 10px;margin-bottom:4px}
 .sp-more{font-size:var(--fs-cap);font-weight:500;color:var(--accent2);padding:2px 4px;border-radius:5px;transition:color calc(150ms*var(--f))}
@@ -283,7 +283,7 @@ html[data-idle="1"] .lgi{animation-play-state:paused}
 .feats{display:grid;grid-template-columns:1fr 1fr;gap:9px 18px}
 .feats div{display:flex;gap:9px;align-items:flex-start;font-size:var(--fs-sm);line-height:1.4}
 .feats svg{width:15px;height:15px;color:var(--ok);stroke-width:var(--ic-w-bold);margin-top:1px}
-.shots{display:flex;gap:14px;overflow-x:auto;scroll-snap-type:x mandatory;padding:2px 2px 10px;scrollbar-width:thin}
+.shots{display:flex;gap:14px;overflow-x:auto;scroll-snap-type:x mandatory;padding:2px 2px 10px}
 .shot{--tone:var(--accent2);flex:none;width:310px;height:252px;scroll-snap-align:start;border-radius:var(--r-l);padding:18px 18px 0;overflow:hidden;display:flex;flex-direction:column;gap:14px;margin:0;
   background:linear-gradient(170deg,color-mix(in oklab,var(--tone) 24%,var(--deep)),color-mix(in oklab,var(--tone) 5%,var(--deep)));border:1px solid var(--line)}
 .shot figcaption{font:500 var(--fs-lg)/1.2 var(--display);letter-spacing:-.01em;color:var(--ink)}
@@ -437,7 +437,7 @@ html[data-idle="1"] .lgi{animation-play-state:paused}
 .md-doc:not(.out-on) .md-out{border-left-color:transparent}
 .md-out-in{width:252px;height:100%;display:flex;flex-direction:column;padding:16px 8px 10px}
 .md-out h5,.fmenu h5{font-size:var(--fs-cap);font-weight:600;color:var(--faint);padding:0 10px 8px}
-.toc{position:relative;flex:1;min-height:0;overflow:auto;padding:0 2px;scrollbar-width:thin}
+.toc{position:relative;flex:1;min-height:0;overflow:auto;padding:0 2px}
 .toc .ind{position:absolute;left:2px;right:2px;top:0;height:32px;opacity:0;border-radius:var(--r-s);background:var(--raise2);box-shadow:inset 0 0 0 1px var(--line);pointer-events:none;
   transition:transform calc(380ms*var(--f)) var(--e-snap),height calc(380ms*var(--f)) var(--e-snap),opacity calc(200ms*var(--f))}
 .toc .ind::before{content:"";position:absolute;left:0;top:8px;bottom:8px;width:2px;border-radius:2px;background:var(--accent)}
@@ -489,7 +489,7 @@ html[data-idle="1"] .lgi{animation-play-state:paused}
 .tk-k{color:var(--accent)} .tk-s{color:var(--ok)} .tk-n{color:var(--warn)} .tk-f{color:var(--accent2)}
 .tk-t{color:color-mix(in oklab,var(--accent2) 55%,var(--ink))} .tk-c{color:var(--faint);font-style:italic}
 /* the desk and the sheet: A4 width (210 mm at 96 dpi, a little larger), one endless sheet or A4 pages */
-.desk{--pw:860px;--ph:1216px;display:flex;flex-direction:column;align-items:center;padding:78px 20px 90px}
+.desk{--pw:860px;--ph:1216px;display:flex;flex-direction:column;align-items:center;padding:78px 20px 90px;min-width:100%;width:max-content}
 .pages{display:flex;flex-direction:column;align-items:center;gap:30px}
 .pg{position:relative;width:var(--pw);padding:84px 92px 96px;border-radius:5px;
   --sheet-bg:color-mix(in oklab,var(--deep) 96%,var(--accent2) 4%);background:var(--sheen),var(--sheet-bg);border:1px solid var(--line2);
@@ -752,3 +752,30 @@ body.focus #fdrag{display:block}
 .md-meta{font-size:var(--fs-cap);color:var(--faint);white-space:nowrap;margin-right:6px}
 .md-doc:is([data-kind=md],[data-kind=json]).out-on .md-meta{display:none}
 body.focus .md-doc:is([data-kind=code],[data-kind=table],[data-kind=image]) .md-out{display:none}
+/* narrow windows: the sheet follows the width (A4's at most) instead of shrinking; wide sheets scroll sideways */
+.pg{max-width:var(--avail,none)}
+.pg.wide{max-width:none}
+.desk.narrow .pg:not(.wide){padding:60px 44px 72px}
+.desk.narrow .src-pg:not(.mono){padding-left:44px;padding-right:44px}
+.md-read{container-type:inline-size}
+@container (max-width:700px){
+  .dtools .papers,.dtools [data-t=export],.dtools [data-t=pages]{display:none!important}
+  .dtools .seg button{padding:0 10px}
+}
+@container (max-width:540px){
+  .dtools #zv,.dtools [data-t=reveal]{display:none!important}
+}
+@media (max-width:1399px){
+  .caps{display:none}
+  .md-doc.out-on .md-main{grid-template-columns:minmax(0,1fr) 208px}
+  .md-out-in{width:208px}
+  .md-stats b{font-size:var(--fs-body);white-space:nowrap}
+  .md-stats span{white-space:nowrap}
+}
+/* short windows: the left panel tightens so recent files, places and drives fit */
+@media (max-height:800px){
+  #recents .si:nth-child(n+5){display:none}
+  .side-pane .si{min-height:32px;padding-top:4px;padding-bottom:4px}
+  .side-pane .si.drv-i{padding-top:6px;padding-bottom:6px}
+  .sp-sec+.sp-sec{margin-top:8px}
+}

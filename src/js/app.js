@@ -595,9 +595,11 @@ function syncTools() {
 /* the sheet keeps its A4 width; a narrower window scales it down to fit, on top of the reader's zoom */
 function fitZoom() {
   const w = mdScroll.clientWidth; if (!w) return;
-  const k = md.doc ? md.doc.kind : 'md', base = k === 'md' ? 860 : k === 'image' ? 0 : 960;
-  const fit = base ? Math.min(1, (w - 40) / (base * md.zoom)) : 1;
+  /* the sheet narrows down to 560 px; below that the whole desk is scaled */
+  const fit = Math.min(1, (w - 40) / (560 * md.zoom));
   md.ez = md.zoom * fit; desk.style.zoom = md.ez.toFixed(4);
+  const avail = (w - 40) / md.ez;
+  desk.style.setProperty('--avail', `${Math.floor(avail)}px`); desk.classList.toggle('narrow', avail < 860);
   if (!mdSrc.hidden) growSrc();
 }
 addEventListener('resize', () => { if (view === 'md') { fitZoom(); spy(); } });
