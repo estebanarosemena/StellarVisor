@@ -1025,7 +1025,7 @@ function renderZip() {
     <div class="zp-list" role="list">
       ${zv.cwd ? `<button class="zp-row up" data-zd="${esc(zv.cwd.split('/').slice(0, -2).join('/') + (zv.cwd.split('/').length > 2 ? '/' : ''))}">${ic('up')}<b>Subir</b><span></span><span></span><span></span></button>` : ''}
       ${dirs.map(x => `<button class="zp-row" data-zd="${esc(zv.cwd + x.name + '/')}" role="listitem">${fic(R.fileIcon(x.name, true))}<b>${esc(x.name)}</b><span>${x.count} ${x.count === 1 ? 'archivo' : 'archivos'}</span><span>${R.bytes(x.full)}</span><span></span></button>`).join('')}
-      ${files.map(f => { const k = R.kindFor(base(f)); return `<div class="zp-row file${k ? '' : ' none'}${f.locked ? ' locked' : ''}" role="listitem" data-zp="${esc(f.name)}" title="${esc(f.name)}${k ? '' : ' · StellarReader todavía no abre este tipo; puedes guardarlo'}">${fic(R.fileIcon(base(f)))}<b>${esc(base(f))}</b><span>${f.locked ? 'Con contraseña' : date(f.when)}</span><span>${R.bytes(f.full)}</span><span class="zp-act">${NATIVE && !f.locked ? `<button class="tb" data-zsave="${esc(f.name)}" title="Guardar este archivo…" aria-label="Guardar este archivo">${ic('down')}</button>` : ''}</span></div>`; }).join('')}
+      ${files.map(f => { const k = R.kindFor(base(f)); return `<div class="zp-row file${k ? '' : ' none'}${f.locked ? ' locked' : ''}" role="listitem" tabindex="0" data-zp="${esc(f.name)}" title="${esc(f.name)}${k ? '' : ' · StellarReader todavía no abre este tipo; puedes guardarlo'}">${fic(R.fileIcon(base(f)))}<b>${esc(base(f))}</b><span>${f.locked ? 'Con contraseña' : date(f.when)}</span><span>${R.bytes(f.full)}</span><span class="zp-act">${NATIVE && !f.locked ? `<button class="tb" data-zsave="${esc(f.name)}" title="Guardar este archivo…" aria-label="Guardar este archivo">${ic('down')}</button>` : ''}</span></div>`; }).join('')}
       ${!dirs.length && !files.length ? '<div class="es es-sm"><b>Carpeta vacía</b></div>' : ''}
     </div></div>`;
   const saved = zv.total ? Math.max(0, Math.round((1 - zv.packed / zv.total) * 100)) : 0;
@@ -1210,7 +1210,7 @@ function renderMail() {
   mdBody.innerHTML = `<div class="pg md-body mail-pg">
     <header class="ml-head"><h1 class="ml-subj">${esc(m.subject)}</h1>
       <dl class="ml-meta">${[['De', m.from], ['Para', m.to], ['Cc', m.cc], ['Fecha', when]].filter(([, v]) => v).map(([k, v]) => `<dt>${k}</dt><dd>${k === 'Fecha' ? esc(v) : who(v)}</dd>`).join('')}</dl>
-      ${m.files.length ? `<div class="ml-files">${m.files.map((f, i) => { const k = R.kindFor(f.name); return `<div class="ml-file${k ? '' : ' none'}" data-mf="${i}" title="${esc(f.name)}${k ? '' : ' · StellarReader todavía no abre este tipo'}">${fic(R.fileIcon(f.name))}<span><b>${esc(f.name)}</b><small>${R.bytes(f.data.length)}</small></span>${NATIVE ? `<button class="tb" data-mfsave="${i}" title="Guardar el adjunto…" aria-label="Guardar el adjunto">${ic('down')}</button>` : ''}</div>`; }).join('')}</div>` : ''}
+      ${m.files.length ? `<div class="ml-files">${m.files.map((f, i) => { const k = R.kindFor(f.name); return `<div class="ml-file${k ? '' : ' none'}" data-mf="${i}" tabindex="0" role="button" title="${esc(f.name)}${k ? '' : ' · StellarReader todavía no abre este tipo'}">${fic(R.fileIcon(f.name))}<span><b>${esc(f.name)}</b><small>${R.bytes(f.data.length)}</small></span>${NATIVE ? `<button class="tb" data-mfsave="${i}" title="Guardar el adjunto…" aria-label="Guardar el adjunto">${ic('down')}</button>` : ''}</div>`; }).join('')}</div>` : ''}
       ${m.blocked ? `<p class="ml-blocked">${ic('shield')}<span>${m.blocked === 1 ? 'Una imagen de internet no se ha cargado' : `${m.blocked} imágenes de internet no se han cargado`}: así el remitente no sabe que lo has abierto.</span></p>` : ''}
     </header>
     <div class="ml-body">${m.html || '<p class="ml-empty">Este correo no tiene texto.</p>'}</div>
@@ -1239,6 +1239,10 @@ mdBody.addEventListener('click', e => {
   if (!md.doc || md.doc.kind !== 'mail') return;
   const s = e.target.closest('[data-mfsave]'); if (s) { e.stopPropagation(); saveAttachment(+s.dataset.mfsave); return; }
   const r = e.target.closest('[data-mf]'); if (r) openAttachment(+r.dataset.mf);
+});
+/* rows that open something (a file in an archive, an attachment) open with Enter or Space too */
+mdBody.addEventListener('keydown', e => {
+  if ((e.key === 'Enter' || e.key === ' ') && e.target.matches('[data-zp], [data-mf]')) { e.preventDefault(); e.target.click(); }
 });
 /* fonts: the font itself on the sheet, with your text at several sizes, its characters, its weights and its names */
 const fontErr = e => /font|decode|load|network|bounds|offset/i.test(errText(e)) || (e && /SyntaxError|NetworkError|RangeError/.test(e.name)) ? 'No es una fuente válida o está dañada.' : errText(e);

@@ -1006,3 +1006,4 @@ body.focus .md-doc[data-kind=pdf] .desk{padding-bottom:16px}
 .lg-l.lv-w span{color:color-mix(in oklab,var(--warn) 60%,var(--ink))}
 .lg-l.lv-d span{color:var(--mute)}
 .lg-l.lv-e{background:color-mix(in oklab,var(--bad) 7%,transparent)}
+.zp-row:focus-visible,.ml-file:focus-visible,.db-t:focus-visible,.lg-f:focus-visible{outline:2px solid color-mix(in oklab,var(--accent) 70%,transparent);outline-offset:-2px}
