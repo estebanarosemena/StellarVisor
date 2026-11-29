@@ -277,14 +277,21 @@ function paintCaps() {
   const mine = R.MODS.filter(m => inst.has(m.id));
   $('#caps').innerHTML = `<span class="caps-l">Abre</span>${mine.map(m => `<span class="chip" style="--tone:${R.TONE[m.tone]}"><i></i>${m.name}</span>`).join('')}<button class="chip more" data-act="store">${ic('plus')}Lo que viene</button>`;
 }
-const ex = { cur: null, back: [], fwd: [], view: R.load('sr.exView', 'grid'), q: '', results: null, searching: false };
+const ex = { cur: null, back: [], fwd: [], view: R.load('sr.exView', 'grid'), q: '', results: null, searching: false, sort: R.load('sr.sort', 'name') };
+const SORTS = [['name', 'Nombre'], ['date', 'Fecha de modificación'], ['size', 'Tamaño'], ['type', 'Tipo']];
+const byName = (a, b) => a.name.localeCompare(b.name, 'es', { numeric: true, sensitivity: 'base' });
+function sortNodes(list) {
+  const k = ex.sort;
+  return list.sort((a, b) => (b.dir - a.dir) || (k === 'date' ? (b.mtime || 0) - (a.mtime || 0) : k === 'size' ? (b.bytes || 0) - (a.bytes || 0)
+    : k === 'type' ? R.ext(a.name).localeCompare(R.ext(b.name)) : 0) || byName(a, b));
+}
 const grid = $('#exGrid'), exQ = $('#exQ');
 function exItems() {
   if (ex.q) {
     if (NATIVE) return ex.results || [];
     const q = norm(ex.q); return R.nodes.filter(n => n !== R.TREE && norm(n.name).includes(q)).slice(0, 80);
   }
-  return [...(ex.cur.children || [])].sort((a, b) => (b.dir - a.dir) || a.name.localeCompare(b.name, 'es', { numeric: true, sensitivity: 'base' }));
+  return sortNodes([...(ex.cur.children || [])]);
 }
 function card(n) {
   const m = n.dir ? null : R.modFor(n.name), need = needs(n), none = !n.dir && !m;
@@ -362,6 +369,28 @@ function runSearch() {
 }
 exQ.addEventListener('input', () => { clearTimeout(qT); qT = setTimeout(() => { ex.q = exQ.value.trim(); runSearch(); }, NATIVE ? 260 : 60); });
 exQ.addEventListener('keydown', e => { if (e.key === 'Escape' && exQ.value) { e.stopPropagation(); exQ.value = ''; ex.q = ''; searchTok++; ex.searching = false; renderEx(true); } });
+$('#exSort').addEventListener('click', e => {
+  const r = e.currentTarget.getBoundingClientRect();
+  showMenu(r.left - 140, r.bottom + 6, SORTS.map(([k, t]) => [k === ex.sort ? 'check' : 'sparkle', t, () => { ex.sort = k; R.save('sr.sort', k); sound('tab_switch'); renderEx(true); }, null, k === ex.sort ? 'acc' : '']));
+});
+/* the keyboard in the grid: arrows move, Enter opens, a letter jumps to the next name that starts with it */
+grid.addEventListener('keydown', e => {
+  const items = $$('.fi', grid), i = items.indexOf(document.activeElement); if (i < 0) return;
+  let j = -1;
+  if (e.key === 'ArrowRight') j = i + 1; else if (e.key === 'ArrowLeft') j = i - 1;
+  else if (e.key === 'Home') j = 0; else if (e.key === 'End') j = items.length - 1;
+  else if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+    const r = items[i].getBoundingClientRect(), down = e.key === 'ArrowDown';
+    const row = items.filter(x => { const q = x.getBoundingClientRect(); return down ? q.top > r.top + 4 : q.top < r.top - 4; });
+    const target = down ? row.filter(x => x.getBoundingClientRect().top === row[0].getBoundingClientRect().top) : row.filter(x => x.getBoundingClientRect().top === row[row.length - 1].getBoundingClientRect().top);
+    if (target.length) j = items.indexOf(target.reduce((best, x) => Math.abs(x.getBoundingClientRect().left - r.left) < Math.abs(best.getBoundingClientRect().left - r.left) ? x : best));
+  } else if (e.key.length === 1 && /\S/.test(e.key) && !e.ctrlKey && !e.altKey && !e.metaKey) {
+    const ch = norm(e.key), order = [...items.slice(i + 1), ...items.slice(0, i + 1)];
+    const hit = order.find(x => norm(x.querySelector('b').textContent).startsWith(ch)); if (hit) j = items.indexOf(hit);
+  } else return;
+  e.preventDefault();
+  if (j >= 0 && j < items.length) { items[j].focus({ preventScroll: true }); items[j].scrollIntoView({ block: 'nearest' }); sound('focus_move'); }
+});
 $('#exView').addEventListener('click', e => {
   const b = e.target.closest('button'); if (!b || b.dataset.v === ex.view) return;
   ex.view = b.dataset.v; R.save('sr.exView', ex.view); sound('tab_switch'); setOn($('#exView'), b); renderEx(true);
@@ -588,6 +617,8 @@ dtools.innerHTML = `<div class="seg" id="modeSeg" data-k="md code json table"><i
   <span class="dt-sep" data-k="md code json table"></span>
   <span class="papers" data-k="md code json table">${[['night', 'Noche'], ['paper', 'Papel'], ['sepia', 'Sepia']].map(([k, t]) => `<button class="pp ${k}" data-paper="${k}" title="Hoja: ${t}" aria-label="Hoja ${t}"></button>`).join('')}</span>
   <button class="tb" data-t="pages" data-k="md" id="tbPages"></button>
+  <span class="fmt-tools" data-k="md">${[['bold', 'Negrita (Ctrl B)', '<b>B</b>'], ['italic', 'Cursiva (Ctrl I)', '<i>I</i>'], ['h', 'Título', 'H'], ['ul', 'Lista', ic('list')], ['task', 'Tarea', ic('check')], ['link', 'Enlace', ic('share')], ['code', 'Código', ic('code')], ['quote', 'Cita', '<b>“</b>']]
+    .map(([k, t, g]) => `<button class="tb ft" data-fmt="${k}" title="${t}" aria-label="${t}">${g}</button>`).join('')}</span>
   <span class="dt-sep" data-k="md code json table"></span>
   <button class="tb" data-t="toc" data-k="md json" id="tbToc" title="Índice" aria-label="Índice">${ic('toc')}</button>
   <button class="tb" data-t="reveal" id="tbReveal" title="Mostrar en la carpeta" aria-label="Mostrar en la carpeta">${ic('folder')}</button>
@@ -604,6 +635,7 @@ function syncTools() {
   $('#tbToc').classList.toggle('on', md.out);
   $('#tbFit').classList.toggle('on', md.fit);
   $('#tbSave').classList.toggle('dirty', md.dirty);
+  dtools.classList.toggle('editing', md.mode === 'edit');
   $('#mdDirty').hidden = !md.dirty;
   requestAnimationFrame(() => placeInd($('#modeSeg'), true));
 }
@@ -926,7 +958,7 @@ function setMode(mode, quiet) {
     anim(mdBody, [{ opacity: 0, transform: 'translate3d(0,8px,0)' }, { opacity: 1, transform: 'none' }], { d: 360, e: EASE.out, clear: true });
   }
   if (!fb.hidden && fq.value) requestAnimationFrame(() => runFind(true));
-  paintRail(); requestAnimationFrame(spy);
+  syncTools(); paintRail(); requestAnimationFrame(spy);
 }
 dtools.addEventListener('click', e => { const b = e.target.closest('#modeSeg button'); if (b) setMode(b.dataset.mode); });
 const markDirty = () => {
@@ -941,8 +973,40 @@ mdSrc.addEventListener('input', () => {
     md.stats = [[(r.words || 0).toLocaleString('es'), 'palabras'], [`${Math.max(1, Math.round(r.words / 200))} min`, 'de lectura'], [r.toc.length, 'secciones']];
     paintToc(); paintStats(); paintInfo(); }, 220);
 });
+/* typing into the source through the browser's own editing, so Ctrl Z undoes it */
+function insertSrc(text, s = mdSrc.selectionStart, e = mdSrc.selectionEnd, selFrom, selTo) {
+  mdSrc.focus(); mdSrc.setSelectionRange(s, e);
+  if (!document.execCommand || !document.execCommand('insertText', false, text)) { mdSrc.setRangeText(text, s, e, 'end'); mdSrc.dispatchEvent(new Event('input')); }
+  if (selFrom != null) mdSrc.setSelectionRange(selFrom, selTo);
+}
+function wrapSel(before, after, placeholder) {
+  const s = mdSrc.selectionStart, e = mdSrc.selectionEnd, sel = mdSrc.value.slice(s, e) || placeholder;
+  insertSrc(before + sel + after, s, e, s + before.length, s + before.length + sel.length);
+}
+function prefixLines(prefix) {
+  const v = mdSrc.value, s = v.lastIndexOf('\n', mdSrc.selectionStart - 1) + 1, end = v.indexOf('\n', mdSrc.selectionEnd), e = end < 0 ? v.length : end;
+  const lines = v.slice(s, e).split('\n'), off = lines.every(l => l.startsWith(prefix));
+  const block = lines.map(l => off ? l.slice(prefix.length) : prefix + l.replace(/^(#{1,6} |[-*] \[[ xX]\] |[-*+] |> )/, '')).join('\n');
+  insertSrc(block, s, e, s, s + block.length);
+}
+function fmt(k) {
+  if (md.mode !== 'edit' || !md.doc || md.doc.kind !== 'md') return;
+  const sel = mdSrc.value.slice(mdSrc.selectionStart, mdSrc.selectionEnd);
+  if (k === 'bold') wrapSel('**', '**', 'texto');
+  else if (k === 'italic') wrapSel('*', '*', 'texto');
+  else if (k === 'link') wrapSel('[', '](https://)', 'texto del enlace');
+  else if (k === 'code') sel.includes('\n') ? wrapSel('```\n', '\n```', '') : wrapSel('`', '`', 'código');
+  else if (k === 'h') prefixLines('## ');
+  else if (k === 'ul') prefixLines('- ');
+  else if (k === 'task') prefixLines('- [ ] ');
+  else if (k === 'quote') prefixLines('> ');
+  sound('click');
+}
+dtools.addEventListener('click', e => { const b = e.target.closest('[data-fmt]'); if (b) fmt(b.dataset.fmt); });
 mdSrc.addEventListener('keydown', e => {
-  if (e.key === 'Tab' && !e.ctrlKey && !e.altKey) { e.preventDefault(); mdSrc.setRangeText(md.doc.kind === 'md' ? '  ' : '    ', mdSrc.selectionStart, mdSrc.selectionEnd, 'end'); mdSrc.dispatchEvent(new Event('input')); }
+  if (e.key === 'Tab' && !e.ctrlKey && !e.altKey) { e.preventDefault(); insertSrc(md.doc.kind === 'md' ? '  ' : '    '); return; }
+  const mod = e.ctrlKey || e.metaKey;
+  if (mod && !e.shiftKey && md.doc.kind === 'md' && (e.key === 'b' || e.key === 'i')) { e.preventDefault(); fmt(e.key === 'b' ? 'bold' : 'italic'); }
 });
 /* tasks tick from the reading view and write back to the source */
 mdBody.addEventListener('click', e => {

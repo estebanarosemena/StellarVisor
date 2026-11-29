@@ -835,3 +835,11 @@ mark.hit.cur{background:var(--accent);color:var(--on-accent);box-shadow:0 0 0 2p
 /* shelves: the cards share the row when there is room */
 .acard{flex:1 0 168px;max-width:236px}
 .s-nav[hidden]{display:none}
+/* the Markdown format bar replaces the sheet colours while editing */
+.fmt-tools{display:none;align-items:center;gap:1px}
+.dtools.editing .fmt-tools:not([hidden]){display:flex}
+.dtools.editing .papers,.dtools.editing [data-t=pages]{display:none!important}
+.tb.ft{width:30px;height:30px;font:600 14px/1 var(--text);color:var(--mute)}
+.tb.ft svg{width:15px;height:15px}
+.tb.ft i{font-family:Georgia,serif;font-size:15px}
+@container (max-width:860px){.dtools.editing .fmt-tools [data-fmt=quote],.dtools.editing .fmt-tools [data-fmt=code]{display:none}}

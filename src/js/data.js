@@ -133,7 +133,8 @@ R.LANG_TONE = ['amber', 'coral', 'sun', 'ice', 'steel', 'mint', 'coral', 'ice', 
 
 /* ---------- the sample disk ---------- */
 let nid = 0;
-const f = (name, size, ago) => ({ id: ++nid, name, size, ago, dir: false });
+const toBytes = s => { const m = /([\d,.]+)\s*(B|KB|MB|GB)/.exec(s || ''); return m ? parseFloat(m[1].replace(',', '.')) * { B: 1, KB: 1024, MB: 1048576, GB: 1073741824 }[m[2]] : 0; };
+const f = (name, size, ago) => ({ id: ++nid, name, size, ago, dir: false, bytes: toBytes(size) });
 const d = (name, children, ic) => ({ id: ++nid, name, children, ic, dir: true });
 R.TREE = d('Este equipo', [
   d('Escritorio', [f('Lista de compras.md', '2 KB', 'hace 20 min'), f('captura-2026-11-28.png', '1,4 MB', 'ayer'),
