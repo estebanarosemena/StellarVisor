@@ -3,7 +3,8 @@
 # 🪐 StellarReader
 
 **A very light reader and editor for your files.**
-Markdown on a real sheet, code with colours, JSON as a tree, CSV as a table and your images, in one calm window.
+Markdown on a real sheet, Word documents you can edit, PDF, books, e-mails, archives, databases, code, logs, fonts,
+3D models and your images: fourteen kinds of file in one calm window.
 
 [![License: GPL v3](https://img.shields.io/badge/license-GPLv3-FF7A66.svg)](LICENSE)
 ![Windows | Linux](https://img.shields.io/badge/Windows%20%7C%20Linux-9ED6FF.svg)
@@ -47,8 +48,8 @@ Markdown on a real sheet, code with colours, JSON as a tree, CSV as a table and 
 ## ✨ What it is
 
 StellarReader is the reading side of the Stellar family: one small app that opens the files you keep around
-(notes, documentation, code, data, pictures) quickly, shows them well and lets you change them without opening a
-heavy editor.
+(notes, documentation, Word documents, PDF, books, e-mails, archives, code, data, pictures) quickly, shows them well
+and lets you change the ones you write without opening a heavy editor.
 
 It has **StellarHub's look**, on purpose: the same deep-space palette, the starfield, the glass panels, the same
 curves, sounds and fonts. It is built with **Rust and Tauri 2**, so the installer is a few megabytes and it starts in a
@@ -117,21 +118,32 @@ npx @tauri-apps/cli@2 build    # installers in src-tauri/target/release/bundle
 | `Ctrl N` | New document |
 | `Ctrl E` | Read / edit |
 | `Ctrl S` | Save |
+| `Ctrl F` | Find in the document |
+| `Ctrl P` | Print or save as PDF |
+| `Ctrl B` `Ctrl I` `Ctrl U` | Bold, italic, underline while editing |
+| `←` `→` | The previous or next image |
+| `Ctrl ,` | Settings |
 | `Ctrl +` `Ctrl −` `Ctrl 0` | Zoom the sheet |
 | `Alt ←` `Alt →` `Backspace` | Back, forward and up in the explorer |
 | `Esc` | Close what is open (search, menu, a module's page) |
 
 ## 🔒 Privacy
 
-StellarReader has **no account, no telemetry and no ads**, and it never goes online by itself. Your files are read
-and written only when you open and save them; the recent files list and your settings stay on your PC. See
+StellarReader has **no account, no telemetry and no ads**, and it never goes online by itself: pictures from the
+internet in a document or an e-mail are not fetched. Your files are read and written only when you open and save
+them, and the engine writes only where you decided (a file you opened, a path you chose to save to, a folder you
+chose to extract into); the recent files list and your settings stay on your PC. See
 [PRIVACY.md](PRIVACY.md).
 
 ## 🛠 How it's built
 
 - **Engine**: Rust with [Tauri 2](https://tauri.app) (`src-tauri/`): folders and drives, reading and saving (through a
-  temporary file and a rename, so a crash never leaves half a file), search, the file it was opened with, one
-  focus-mode window per file opened while it runs.
+  temporary file and a rename, so a crash never leaves half a file; BOM, line ends and attributes kept), the save and
+  folder dialogs and the list of places it may write to, search, the file it was opened with, one focus-mode window
+  per file opened while it runs. A content security policy keeps the window to its own files.
+- **Readers**: each format is read in the app, with no library: Markdown (`js/markdown.js`), Word (`js/docx.js`, and
+  `js/docxw.js` to write it), books (`js/epub.js`), e-mails (`js/mail.js`), SQLite (`js/sqlite.js`), fonts
+  (`js/font.js`), 3D models (`js/model.js`); ZIP is read and written in `js/docx.js`. PDF uses the system's viewer.
 - **Interface**: plain HTML, CSS and JavaScript with no framework (`src/`), drawn by the system's webview (WebView2 on
   Windows, WebKitGTK on Linux). `css/stellar.css` is StellarHub's design system, copied as it is; `css/reader.css` is
   StellarReader's own, with tokens only.
