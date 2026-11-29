@@ -4,15 +4,22 @@
 (() => {
 const { $, $$, esc, ic, anim, assemble, EASE, sound, toast } = R;
 const S = R.settings;
-const DEF = { accent: '#FF7A66', accent2: '#9ED6FF', stars: true, shooting: true, motion: 'full', corners: 'mid', density: 'comfortable', volume: .7, sounds: true };
+const DEF = { mode: 'dark', accent: '#FF7A66', accent2: '#9ED6FF', stars: true, shooting: true, motion: 'full', corners: 'mid', density: 'comfortable', volume: .7, sounds: true };
 for (const k in DEF) if (S[k] === undefined) S[k] = DEF[k];
 /* the colour pairs are StellarHub's */
 const ACCENTS = [['#FF7A66', '#9ED6FF', 'Coral y hielo'], ['#9ED6FF', '#FF9E7A', 'Hielo y coral'], ['#F4C26B', '#8FD3E8', 'Ámbar'], ['#7FE0B4', '#FFB08A', 'Menta'], ['#FF8FB1', '#A6E3FF', 'Rosa'], ['#C9D4E8', '#FF7A66', 'Plata']];
 
 /* ---------- applying ---------- */
+/* in light mode the accents are drawn deeper so text on them and in them keeps its contrast (StellarHub's SH.tone) */
+const TONED = { '#FF7A66': '#BE3F2F', '#9ED6FF': '#0E71A7' };
+const tone = hex => TONED[hex.toUpperCase()] || (() => { const n = parseInt(hex.slice(1), 16), k = .58; const c = [n >> 16, (n >> 8) & 255, n & 255].map(v => Math.round(v * k)); return `#${c.map(v => v.toString(16).padStart(2, '0')).join('')}`; })();
+const sysLight = matchMedia('(prefers-color-scheme: light)');
+const modeNow = () => S.mode === 'system' ? (sysLight.matches ? 'light' : 'dark') : S.mode;
+sysLight.addEventListener('change', () => { if (S.mode === 'system') apply(); });
 function apply() {
-  const r = R.ROOT;
-  r.style.setProperty('--accent', S.accent); r.style.setProperty('--accent2', S.accent2);
+  const r = R.ROOT, light = modeNow() === 'light';
+  if (r.dataset.mode !== (light ? 'light' : 'dark')) { r.dataset.mode = light ? 'light' : 'dark'; if (R.skyLook) R.skyLook(); }
+  r.style.setProperty('--accent', light ? tone(S.accent) : S.accent); r.style.setProperty('--accent2', light ? tone(S.accent2) : S.accent2);
   r.style.setProperty('--brand', S.accent); r.style.setProperty('--brand2', S.accent2);
   r.style.setProperty('--f', S.motion === 'calm' ? '.55' : '1');
   r.dataset.corners = S.corners; r.dataset.density = S.density;
@@ -47,6 +54,7 @@ function page(id) {
     ${block('Volumen', '', `<input class="rng" type="range" min="0" max="1" step=".05" value="${S.volume}" data-rng="volume" style="--p:${S.volume * 100}%">`)}
     ${row('Abrir con StellarReader', 'Un archivo abierto desde el sistema se abre en modo enfoque: solo la hoja.', `<span class="chip ok">${ic('check')}Siempre</span>`)}</div>`;
   if (id === 'look') return `<div class="sec"><h3>Apariencia</h3><p>Los mismos colores y formas que StellarHub.</p>
+    ${block('Modo', 'Como el sistema sigue el modo claro u oscuro de Windows.', seg('mode', [['dark', 'Oscuro'], ['light', 'Claro'], ['system', 'Como el sistema']], S.mode))}
     ${block('Colores', '', `<div class="sw-row">${ACCENTS.map(([a, b, n]) => `<button class="swatch${S.accent === a && S.accent2 === b ? ' on' : ''}" style="--s:${a};--s2:${b}" data-acc="${a}|${b}" aria-label="${n}" title="${n}"></button>`).join('')}</div>`)}
     ${row('Estrellas', 'El cielo detrás de todo.', tog('stars', S.stars))}
     ${row('Estrellas fugaces', 'De vez en cuando, cruzando el cielo.', tog('shooting', S.shooting))}

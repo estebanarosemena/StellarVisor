@@ -1,7 +1,7 @@
 /* StellarReader · app styles on top of the Stellar design system (stellar.css, StellarHub's base.css verbatim).
    Tokens only: the accents through --accent / --accent2, motion through --e-* and --f.
    Layout: one left panel on every screen (#side), the content large on the right (#views), the dock below. */
-:root{--sidew:clamp(262px,21vw,320px);--sidex:30px;--gap:20px}
+:root{--sidew:clamp(262px,21vw,320px);--sidex:30px;--gap:20px;--pa:1.75}
 
 /* sliding indicators of segmented controls (placed by app.js placeInd) */
 .seg .ind{width:0;transition:transform calc(420ms*var(--f)) var(--e-snap),width calc(420ms*var(--f)) var(--e-snap)}
