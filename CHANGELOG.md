@@ -3,6 +3,24 @@
 All notable changes to StellarReader. Versions follow [Semantic Versioning](https://semver.org): small fixes are
 patches (1.0.x), new things and medium changes are minor versions (1.x.0).
 
+## [1.1.0] - 2026-11-29
+
+### New
+- **Settings** in StellarHub's sheet (the gear, `Ctrl ,` or the palette): sounds and their volume; StellarHub's six
+  colour pairs, the stars and shooting stars, *Calm* motion, corners and density; the reader's sheet colour, endless
+  sheet or A4 pages and the outline; empty the recent files or reset everything; About, with the shortcuts.
+- **Find in the document** (`Ctrl F`): every match marked, `Enter` / `Shift Enter` to move, accents ignored; in edit
+  mode the matches are selected in the source.
+- **Export**: *Print or save as PDF* (`Ctrl P`, only the document on white paper) and *Save as HTML* (one page that
+  opens in any browser).
+
+### Fixed
+- HTML in Markdown (READMEs) renders through a short list of harmless tags; images next to a document load from the
+  disk, images on the internet are not fetched and show their description.
+- Long JSON values no longer stretch the sheet; code scrolls sideways inside its sheet.
+- Home re-reads a folder when you come back to it, and keeps your scroll when nothing changed.
+- Focus mode in windows under 1560 px: the sheet moves over when the outline is open.
+
 ## [1.0.0] "Lyra" - 2026-11-29
 
 The first version: a very light reader and editor for your files, with StellarHub's look.
