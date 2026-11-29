@@ -76,18 +76,18 @@ R.MODS = [
 const SHOTS = {
   md: [['Lee con formato', 'md'], ['Edita con un clic', 'mdEdit'], ['Índice automático', 'mdToc']],
   pdf: [['Abre al instante', 'page'], ['Cientos de páginas, sin esperar', 'thumbs']],
-  doc: [['Edita lo básico', 'doc'], ['Márgenes y página', 'docMargins'], ['Tablas e imágenes', 'docTable']],
-  img: [['Todos los formatos', 'photo'], ['Tu galería', 'photoGrid'], ['Recorta y gira', 'crop']],
-  sheet: [['Millones de filas', 'tableBig'], ['Filtra y ordena', 'tableFilter'], ['Edita celdas', 'table']],
-  json: [['Árbol plegable', 'tree'], ['Valida al instante', 'treeOk'], ['Busca por ruta', 'treeFind']],
-  code: [['Colores por lenguaje', 'code'], ['Pestañas y archivos', 'codeLangs'], ['Busca y reemplaza', 'codeFind']],
-  zip: [['Mira dentro', 'files'], ['Vista previa', 'filesPreview'], ['Extrae solo lo que eliges', 'filesSel']],
-  book: [['Lectura cómoda', 'book'], ['Modo nocturno', 'bookNight'], ['Tu progreso', 'book']],
-  mail: [['Abre .msg y .eml', 'mail'], ['Con sus adjuntos', 'mailAtt'], ['Sin cuenta', 'mail']],
+  doc: [['Páginas A4', 'doc'], ['Tablas e imágenes', 'docTable']],
+  img: [['Todos los formatos', 'photo'], ['De una a otra con las flechas', 'photoGrid']],
+  sheet: [['Cabecera fija', 'table'], ['Ordena por columna', 'tableFilter']],
+  json: [['Árbol plegable', 'tree'], ['Valida al instante', 'treeOk']],
+  code: [['Colores por lenguaje', 'code'], ['16 lenguajes', 'codeLangs'], ['Busca con Ctrl F', 'codeFind']],
+  zip: [['Mira dentro', 'files'], ['Abre lo de dentro', 'filesPreview'], ['Guarda solo lo que eliges', 'filesSel']],
+  book: [['Lectura cómoda', 'book'], ['En Noche, Papel o Sepia', 'bookNight']],
+  mail: [['Correos .eml', 'mail'], ['Con sus adjuntos', 'mailAtt']],
   log: [['Archivos gigantes', 'log'], ['Filtra por nivel', 'logFilter'], ['Sigue en vivo', 'logLive']],
   sqlite: [['Tus tablas', 'table'], ['Consultas SQL', 'sql'], ['El esquema', 'tree']],
   '3d': [['Gira y acerca', 'model'], ['Modo alambre', 'modelWire'], ['Mide', 'modelMeasure']],
-  font: [['Todos los glifos', 'font'], ['Tu propio texto', 'fontText'], ['Pesos y estilos', 'fontWeights']],
+  font: [['Sus caracteres', 'font'], ['Tu propio texto', 'fontText'], ['Los pesos de una variable', 'fontWeights']],
 };
 R.MODS.forEach(m => { m.shots = SHOTS[m.id] || []; });
 R.CAT = {
@@ -100,6 +100,9 @@ R.HERO = [
   { mod: 'md', eyebrow: 'Incluido', title: 'Tus notas en una hoja de verdad', sub: 'Markdown en una hoja continua o por páginas A4, en Noche, Papel o Sepia. Edita con un clic.', shot: 'md' },
   { mod: 'code', eyebrow: 'Incluido', title: 'Un editor para cada lenguaje', sub: '16 lenguajes con sus colores y números de línea, además de texto, registros y configuración.', shot: 'codeLangs' },
   { mod: 'pdf', eyebrow: 'Nuevo · incluido', title: 'Tus PDF, sin programas pesados', sub: 'Ábrelos al instante, busca, gira e imprime, con el visor que ya trae tu sistema.', shot: 'page' },
+  { mod: 'doc', eyebrow: 'Nuevo · incluido', title: 'Word sin Word', sub: 'Documentos .docx en páginas A4, con sus títulos, listas, tablas e imágenes, y un índice que sigue tu lectura.', shot: 'doc' },
+  { mod: 'book', eyebrow: 'Nuevo · incluido', title: 'Tus libros, donde los dejaste', sub: 'EPUB con tipografía de libro, en Noche, Papel o Sepia, con su índice y su portada.', shot: 'book' },
+  { mod: 'mail', eyebrow: 'Nuevo · incluido', title: 'Correos sin rastreadores', sub: 'Abre un .eml guardado con sus adjuntos; las imágenes de internet no se cargan.', shot: 'mail' },
   { mod: 'img', eyebrow: 'Incluido', title: 'Tus fotos, al instante', sub: 'PNG, JPG, WebP, AVIF y SVG. Pasa de una a otra con las flechas.', shot: 'photo' },
 ];
 R.SHELVES = [

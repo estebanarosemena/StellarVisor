@@ -964,3 +964,4 @@ body.focus .md-doc[data-kind=pdf] .desk{padding-bottom:16px}
 .ml-body img{max-width:100%;height:auto}
 .ml-body table{border-collapse:collapse;max-width:100%}
 .ml-empty{color:var(--mute)}
+.fmt.later{color:var(--faint);border-style:dashed}

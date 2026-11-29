@@ -518,6 +518,8 @@ function pgSearch() {
   return `<div class="st-head" data-asm><div><h1>“${esc(st.q)}”</h1><p>${list.length === 1 ? '1 módulo' : `${list.length} módulos`}</p></div></div>
     ${list.length ? `<div class="rows2">${list.map(m => appRow(m)).join('')}</div>` : '<div class="es" data-asm><b>Sin resultados</b><p>Prueba con un formato, como pdf o csv.</p></div>'}`;
 }
+/* the formats a module opens today (an included module may list some that come later) */
+const opensExt = m => m.builtin ? m.ext.filter(e => R.kindFor(`x.${e}`)) : m.ext;
 function pgDetail(m) {
   const has = inst.has(m.id), f = st.file, C = R.CAT[m.cat];
   const related = R.MODS.filter(x => x.cat === m.cat && x !== m).slice(0, 6);
@@ -527,7 +529,7 @@ function pgDetail(m) {
       <div class="dt-acts">${gb(m, 'lg')}<small>${has ? 'Viene con la app, sin descargas' : 'Llegará como un módulo que se descarga y se verifica'}</small></div></div></div>
     <div class="dt-strip" data-asm>
       <div><span>Estado</span><b>${has ? 'Incluido' : 'Pronto'}</b><small>${has ? `desde ${m.ver}` : 'en camino'}</small></div>
-      <div><span>Formatos</span><b>${m.ext.length}</b><small>${m.ext.slice(0, 3).map(e => '.' + e).join(' ')}</small></div>
+      <div><span>Formatos</span><b>${opensExt(m).length}</b><small>${opensExt(m).slice(0, 3).map(e => '.' + e).join(' ')}</small></div>
       <div><span>Categoría</span>${ic(C.ic)}<small>${C.t}</small></div>
       <div><span>Tamaño</span><b>${R.mb(m.size).replace(' ', '\u00a0')}</b><small>${has ? 'en la app' : 'aproximado'}</small></div>
       <div><span>Conexión</span>${ic('offline')}<small>No hace falta</small></div>
@@ -537,7 +539,7 @@ function pgDetail(m) {
     <section class="dt-sec dt-cols" data-asm><div><p class="lead">${m.long}</p><div class="feats">${m.feats.map(x => `<div>${ic(has ? 'check' : 'clock')}<span>${x}</span></div>`).join('')}</div></div>
       <div class="dt-new"><h4>${has ? 'Novedades' : 'En camino'}</h4><small>${has ? `Versión ${m.ver}` : 'Próxima versión'}</small><p>${has ? 'Primera versión del módulo, con todo lo de la lista.' : 'Lo verás aquí con un botón Obtener en cuanto esté listo.'}</p></div></section>
     ${m.langs ? langsHTML() : ''}
-    <section class="dt-sec" data-asm><h3>Formatos que abre<em>${m.ext.length}</em></h3><div class="fmts">${m.ext.map(e => `<span class="fmt">${fic(R.fileIcon('x.' + e))}.${e}</span>`).join('')}</div></section>
+    <section class="dt-sec" data-asm><h3>Formatos que abre<em>${opensExt(m).length}</em></h3><div class="fmts">${opensExt(m).map(e => `<span class="fmt">${fic(R.fileIcon('x.' + e))}.${e}</span>`).join('')}${m.later && m.builtin ? `<span class="fmt later">${esc(m.later)}, pronto</span>` : ''}</div></section>
     <section class="dt-sec" data-asm><h3>Información</h3><dl class="info">
       <div><dt>Desarrollador</dt><dd>Stellar</dd></div><div><dt>Estado</dt><dd>${has ? `Incluido desde ${m.ver}` : 'En camino'}</dd></div><div><dt>Categoría</dt><dd>${C.t}</dd></div>
       <div><dt>Compatible con</dt><dd>Windows y Linux</dd></div><div><dt>Conexión</dt><dd>Funciona sin internet</dd></div><div><dt>Precio</dt><dd>Gratis</dd></div></dl></section>
