@@ -155,7 +155,10 @@ R.tickers.add((dt, t) => {
   const moving = !reduced, par = S.parallax && moving ? 1 : 0;
   const fast = Math.abs(warp.v) > .02 || (par && (!mouse.x.idle || !mouse.y.idle)) || shooters.length > 0 || starAlpha.v < .99;
   starAcc += dt; if (t > nextShot && S.shooting && moving) starDirty = true;
-  if (!starDirty && starAcc < (fast ? 0 : R.isIdle() ? .125 : .04)) return;
+  /* nothing touched for a while: the sky holds still (a shooting star still crosses it now and then); every redraw
+     would also make the glass panels above it blur again, which is what costs when nothing happens */
+  if (!starDirty && !fast && R.isIdle()) return;
+  if (!starDirty && starAcc < (fast ? 0 : .04)) return;
   const d = Math.min(starAcc, .25); starAcc = 0; starDirty = false;
   cx.setTransform(DPR, 0, 0, DPR, 0, 0); cx.clearRect(0, 0, SW, SH_);
   const drift = moving ? d * .004 * S.starSpeed : 0, bright = S.starBright;
