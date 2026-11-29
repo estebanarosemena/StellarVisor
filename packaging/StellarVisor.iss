@@ -923,10 +923,9 @@ begin
   if Result = '' then
   begin
     Result := GetPreviousData('OpenFiles', '');
+    { the old switch on kept every kind; off (often flipped by its own hint text, a bug) gets the new default }
     if Result = '1' then
       Result := 'all'
-    else if Result = '0' then
-      Result := 'none'
     else
       Result := DefaultKinds;
   end;
