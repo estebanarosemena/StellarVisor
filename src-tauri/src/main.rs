@@ -6,6 +6,7 @@
 
 mod community;
 mod sound;
+mod update;
 
 use serde::{Deserialize, Serialize};
 use std::collections::{HashSet, VecDeque};
@@ -584,6 +585,14 @@ fn second_start(app: &AppHandle, argv: Vec<String>, cwd: String) {
 }
 
 fn main() {
+    // the updater (update.rs): a copy of this program in the update folder that runs the new installer; no window
+    #[cfg(windows)]
+    {
+        let args: Vec<String> = std::env::args_os().skip(1).map(|a| a.to_string_lossy().into_owned()).collect();
+        if args.first().map(String::as_str) == Some("--sv-update") {
+            std::process::exit(update::run_helper(&args[1..]));
+        }
+    }
     let file = std::env::args_os().skip(1).map(|a| a.to_string_lossy().into_owned()).find(|a| !a.starts_with('-'))
         .map(|f| { let p = PathBuf::from(&f); if p.is_relative() { std::env::current_dir().map(|d| d.join(&p).to_string_lossy().into_owned()).unwrap_or(f) } else { f } });
     tauri::Builder::default()
@@ -593,9 +602,11 @@ fn main() {
         .manage(Startup(Mutex::new(file)))
         .manage(Allowed::default())
         .manage(sound::Sounds::start())
+        .manage(update::Updater::default())
         .register_uri_scheme_protocol("viewer", community::serve)
-        .invoke_handler(tauri::generate_handler![startup_file, places, list_dir, stat, read_text, read_bytes, write_text, write_bytes, pick_save, pick_folder, search, reveal, sound::play_sound, sound::preload_sounds, community::community_list, community::community_install, community::community_remove])
+        .invoke_handler(tauri::generate_handler![startup_file, places, list_dir, stat, read_text, read_bytes, write_text, write_bytes, pick_save, pick_folder, search, reveal, sound::play_sound, sound::preload_sounds, community::community_list, community::community_install, community::community_remove, update::update_check, update::update_download, update::update_state, update::update_cancel, update::update_staged, update::update_install, update::update_after])
         .setup(|app| {
+            update::cleanup(app.handle().clone());
             if let Some(w) = app.get_webview_window("main") {
                 show_later(w);
             }

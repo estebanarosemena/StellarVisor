@@ -322,6 +322,16 @@
     "durationMs": 302
   },
   {
+    "event": "update_available",
+    "id": "update_available.orbital-update-available",
+    "family": "Orbital (original)",
+    "license": "CC0-1.0",
+    "author": "StellarHub project (procedurally generated, _tools/orbital_synth.py)",
+    "sourceUrl": "",
+    "attribution": "",
+    "durationMs": 960
+  },
+  {
     "event": "update_installed",
     "id": "update_installed.orbital-update-installed",
     "family": "Orbital (original)",

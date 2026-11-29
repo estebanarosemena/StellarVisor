@@ -39,6 +39,7 @@ Markdown on a real sheet, Word documents you can edit, PDF, books, e-mails, arch
 - [How it is laid out](#-how-it-is-laid-out)
 - [Languages](#-languages)
 - [Getting started](#-getting-started)
+- [Updates](#-updates)
 - [Keyboard shortcuts](#-keyboard-shortcuts)
 - [Privacy](#-privacy)
 - [How it's built](#-how-its-built)
@@ -127,6 +128,41 @@ npx @tauri-apps/cli@2 dev      # run it
 npx @tauri-apps/cli@2 build    # installers in src-tauri/target/release/bundle
 ```
 
+## 🔄 Updates
+
+StellarVisor updates itself from this repository's [releases](https://github.com/estebanarosemena/StellarVisor/releases),
+with StellarHub's rules. It asks GitHub for the latest release (`api.github.com`, 15 seconds at most; offline or
+rate-limited it says nothing unless you asked) 3.5 seconds after it opens and then every 6 hours, and what it does
+depends on what changed:
+
+| New version | What happens |
+| --- | --- |
+| **Major** (`X.0.0`, like 2.0.0) | A window shows both versions and the release notes, with a sound. *Update now*, *Later* or *Skip this version*. |
+| **Minor** (`x.Y.0`, like 1.17.0) | With *Install new features automatically* on (the default), it downloads quietly in the background 10 minutes after the start and installs the next time StellarVisor opens (the start screen says "Updating to…"). Only where that needs no Windows prompt: installed for you. Turned off, or installed for all users: the window, as for a major version. |
+| **Patch** (`x.y.Z`, like 1.16.1) | Nothing interrupts you: it waits in *Settings > Updates*, where *See and update* installs it. |
+
+- *Settings > Updates* shows the installed version, *Check now* (which always shows the window when there is something
+  newer, even a skipped version), the last check, what is waiting, *Check for updates automatically* (off: no request
+  at all) and *Install new features automatically*, and the release notes. There is no beta channel: drafts and
+  pre-releases are never offered.
+- **Installing**: the installer (`StellarVisor_x.y.z_x64-setup.exe`) is downloaded only from this repository's release
+  files on `github.com` (and the GitHub hosts it redirects to), over HTTPS, into your temporary folder, and checked
+  before anything runs: its SHA-256 against the published `.sha256` and its **Ed25519 signature** (`.sig`), which binds
+  the file name, the version and the exact bytes. An update that is not signed by a key the app trusts is never
+  installed: you get its page instead. StellarVisor then closes, a copy of itself in the temporary folder checks the
+  installer once more while holding it open, runs it silently (the folder, the shortcuts and the kinds of files you
+  chose are kept), and opens StellarVisor again; the next start says it was updated. A document with unsaved changes,
+  or another StellarVisor window, has to be dealt with first. Installed for all users, Windows asks for permission.
+- **The portable program and Linux** are told about the new version and offered its download page (StellarHub replaces
+  its portable copy in place; StellarVisor's portable is one `.exe` you may keep anywhere, so it is left to you).
+
+**Release key (for the maintainer).** Once, on your PC: `node tools/release-sign.mjs keygen` writes the private key to
+`~/.stellarvisor-release/release-key.pem` (never inside the repository) and prints the public key. Put the public key
+(hex) in `TRUSTED_KEYS` in [`src-tauri/src/update.rs`](src-tauri/src/update.rs), and the whole PEM text in the
+repository secret **`STELLARVISOR_RELEASE_KEY`** (*Settings > Secrets and variables > Actions*); keep an offline copy.
+The release workflow then signs every tagged release (`.sig` next to each `.exe`). Anyone can check a download with
+`node tools/release-sign.mjs verify FILE FILE.sig --version X`.
+
 ## ⌨️ Keyboard shortcuts
 
 | Keys | Does |
@@ -149,9 +185,10 @@ npx @tauri-apps/cli@2 build    # installers in src-tauri/target/release/bundle
 
 ## 🔒 Privacy
 
-StellarVisor has **no account, no telemetry and no ads**, and it never goes online by itself: pictures from the
-internet in a document or an e-mail are not fetched. The one exception is a page you open: *Viewers > Community* reads
-the community catalog from GitHub while it is open. Your files are read and written only when you open and save
+StellarVisor has **no account, no telemetry and no ads**: pictures from the internet in a document or an e-mail are
+not fetched. It goes online for two things only: checking GitHub for a new version of itself (see [Updates](#-updates);
+it can be turned off in *Settings > Updates*), and *Viewers > Community*, which reads the community catalog from
+GitHub while it is open. Your files are read and written only when you open and save
 them, and the engine writes only where you decided (a file you opened, a path you chose to save to, a folder you
 chose to extract into); the recent files list and your settings stay on your PC. See
 [PRIVACY.md](PRIVACY.md).

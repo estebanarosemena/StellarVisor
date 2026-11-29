@@ -4,7 +4,7 @@
 // a context with a `window`.
 import { readFileSync } from 'node:fs';
 import { join, dirname } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import vm from 'node:vm';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
@@ -125,6 +125,51 @@ await test('stl text and obj with negative indices', () => {
   const obj = 'v 0 0 0\nv 1 0 0\nv 1 1 0\nv 0 1 0\nf -4 -3 -2 -1\n';
   ok(R.model.open(new TextEncoder().encode(obj).buffer, 'q.obj').tris === 2, 'quad as two triangles');
 });
+
+// ---------- its own updates (js/update.js's rules; tools/release-sign.mjs, what the release workflow signs with) ----------
+vm.runInContext(readFileSync(join(root, 'src/js', 'update.js'), 'utf8'), ctx, { filename: 'update.js' });
+await test('update: what changed between two versions', () => {
+  const k = R.update.kindOf;
+  ok(k('1.16.0', '2.0.0') === 'major' && k('1.16.0', '1.17.0') === 'minor' && k('1.16.0', '1.16.1') === 'patch' && k('v1.9.3', 'v1.10.0') === 'minor', 'kindOf');
+});
+await test('update: which versions ask, install quietly or wait', () => {
+  const d = R.update.decide, on = { autoUpdateFeatures: true, skipVersion: '' };
+  const r = (latest, mode = 'direct') => ({ ok: true, newer: true, current: '1.16.0', latest, mode });
+  ok(d(r('2.0.0'), on, false) === 'ask', 'a big version asks');
+  ok(d(r('1.17.0'), on, false) === 'stage', 'new features install quietly where no prompt is needed');
+  ok(d(r('1.17.0', 'uac'), on, false) === 'ask' && d(r('1.17.0', 'page'), on, false) === 'ask', 'new features ask where they cannot install quietly');
+  ok(d(r('1.17.0'), { autoUpdateFeatures: false }, false) === 'ask', 'new features ask with the switch off');
+  ok(d(r('1.16.1'), on, false) === 'wait', 'a small fix waits in Settings');
+  ok(d(r('2.0.0'), { skipVersion: '2.0.0' }, false) === 'wait' && d(r('1.17.0'), { skipVersion: '1.17.0' }, false) === 'wait', 'a skipped version is not offered');
+  ok(d(r('1.16.1'), on, true) === 'ask' && d(r('2.0.0'), { skipVersion: '2.0.0' }, true) === 'ask', 'Check now always shows it');
+  ok(d({ ok: false }, on, true) === 'none' && d({ ok: true, newer: false }, on, false) === 'none', 'nothing newer');
+});
+await test('update: release notes are text, not markup', () => {
+  const h = R.update.notesHTML('### New\n\n- **Bold** `code` [link](https://x.y)\n- <img src=x onerror=alert(1)>\n\n### How to install\n\n- skipped');
+  ok(h.includes('<h4>New</h4>') && h.includes('<b>Bold</b>') && h.includes('<code>code</code>') && !h.includes('href'), 'formatting');
+  ok(!/<img/i.test(h) && h.includes('&lt;img'), 'markup escaped');
+  ok(!h.includes('skipped'), 'the install section is left out');
+});
+{
+  const rs = await import(pathToFileURL(join(root, 'tools', 'release-sign.mjs')).href);
+  await test('update: a signature binds the file, its name and its version', () => {
+    const { pem, pub } = rs.keygen(), bytes = new TextEncoder().encode('installer'), name = 'StellarVisor_1.17.0_x64-setup.exe';
+    const sig = rs.signFile(pem, name, '1.17.0', bytes);
+    ok(sig.length === 64 && pub.length === 64, 'sizes');
+    ok(rs.verifyFile(name, '1.17.0', bytes, sig, [pub]), 'a good signature verifies');
+    ok(!rs.verifyFile(name, '1.17.1', bytes, sig, [pub]), 'another version');
+    ok(!rs.verifyFile('StellarVisor_1.17.0_x64-portable.exe', '1.17.0', bytes, sig, [pub]), 'another file name');
+    ok(!rs.verifyFile(name, '1.17.0', new TextEncoder().encode('installer!'), sig, [pub]), 'other bytes');
+    ok(!rs.verifyFile(name, '1.17.0', bytes, sig, [rs.keygen().pub]), 'another key');
+    ok(rs.manifest(name, '1.17.0', 'AB').toString() === `StellarVisor release\nfile: ${name}\nversion: 1.17.0\nsha256: ab\n`, 'the manifest (update.rs manifest())');
+  });
+  await test('update: the tool reads the keys the app trusts', () => {
+    const src = readFileSync(join(root, 'src-tauri/src/update.rs'), 'utf8');
+    ok(/pub const TRUSTED_KEYS: &\[&str\] = &\[/.test(src), 'TRUSTED_KEYS not found in update.rs');
+    ok(Array.isArray(rs.trustedKeys()), 'trustedKeys');
+    ok(src.includes('"StellarVisor release\\nfile: {name}\\nversion: {ver}\\nsha256: {}\\n"'), 'update.rs signs another text than the tool');
+  });
+}
 
 if (fails.length) { console.error(`✗ ${fails.length} failed, ${passed} passed\n  ${fails.join('\n  ')}`); process.exit(1); }
 console.log(`✓ ${passed} unit tests passed`);
