@@ -1,6 +1,6 @@
 [package]
 name = "stellarreader"
-version = "1.11.3"
+version = "1.12.0"
 description = "StellarReader: a very light reader and editor for your files"
 authors = ["Esteban Arosemena"]
 license = "GPL-3.0-or-later"

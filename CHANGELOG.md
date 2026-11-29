@@ -3,6 +3,25 @@
 All notable changes to StellarReader. Versions follow [Semantic Versioning](https://semver.org): small fixes are
 patches (1.0.x), new things and medium changes are minor versions (1.x.0).
 
+## [1.12.0] - 2026-11-29
+
+### New
+- **Markdown reads as GitHub shows it**, for the READMEs and notes people really keep:
+  - list items hold code blocks, tables and nested lists; a numbered list goes on across blank lines and starts at its
+    own number;
+  - inline HTML in paragraphs and tables (badges, `<kbd>`, links with attributes) through the same short list of
+    harmless tags; entities such as `&nbsp;` and `&copy;`;
+  - reference links (`[x][ref]`), autolinks (`<https://...>`) and bare addresses; link titles and parentheses in
+    addresses; backslash escapes; nested emphasis; hard line breaks;
+  - `===` / `---` headings, indented code, headings that end in `#` (*C#*), tables with single dashes, `\|` and
+    pipes inside code;
+  - GitHub's alerts (`> [!NOTE]`, `[!TIP]`, `[!IMPORTANT]`, `[!WARNING]`, `[!CAUTION]`) in colour;
+  - repeated headings get GitHub's ids (`#usage-1`).
+
+### Fixed
+- A malformed heading line (a long run of spaces) could freeze the app; every pattern in the renderer now runs in
+  linear time, and unit tests check it on 100 KB inputs.
+
 ## [1.11.3] - 2026-11-29
 
 ### Fixed

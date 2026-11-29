@@ -38,6 +38,31 @@ await test('markdown task inside a quote points to its own line', () => {
   const m = /data-task="(\d+)"/.exec(html); ok(m && +m[1] === 4, `task line ${m && m[1]}`);
 });
 
+await test('markdown renders as GitHub does', () => {
+  const h = s => R.md.render(s).html;
+  ok(/<ol><li>step\s*<pre>[\s\S]*npm i[\s\S]*<\/pre><\/li><li>next<\/li><\/ol>/.test(h('1. step\n   ```sh\n   npm i\n   ```\n2. next')), 'a fence inside a list item');
+  ok(h('3. x\n4. y').startsWith('<ol start="3">'), 'a list keeps its first number');
+  ok((h('1. a\n\n2. b').match(/<ol/g) || []).length === 1, 'a loose list split in two');
+  ok(h('a &nbsp; b &copy;').includes('&nbsp;') && h('a &nbsp; b &copy;').includes('&copy;'), 'entities escaped twice');
+  ok(h('[x][r]\n\n[r]: https://a.com').includes('href="https://a.com"'), 'a reference link');
+  ok(h('<https://a.com> y https://b.com/x.').includes('href="https://b.com/x"'), 'a bare address');
+  ok(h('Title\n=====').startsWith('<h1') && h('text\n---').startsWith('<h2'), 'setext headings');
+  ok(!h('\\*not em\\*').includes('<em>'), 'a backslash escape');
+  ok(h('**bold *italic* bold**').includes('<strong>bold <em>italic</em> bold</strong>'), 'nested emphasis');
+  ok(!h('snake_case_word').includes('<em>'), 'emphasis inside a word with underscores');
+  ok(h('> [!WARNING]\n> cuidado').includes('alert-warning'), 'a GitHub alert');
+  ok(h('## Learn C#').includes('>Learn C#</h2>'), 'a heading that ends in #');
+  ok(h('uno\\\ndos').includes('<br>'), 'a hard line break');
+  ok(h('[w](https://e.org/Foo_(bar))').includes('href="https://e.org/Foo_(bar)"'), 'parentheses in an address');
+  ok(h('<b>Note:</b> **x**').includes('<strong>x</strong>'), 'an inline tag at the start of a line');
+});
+await test('markdown never hangs', () => {
+  for (const [name, s] of [['spaces in a heading', '# a' + ' '.repeat(100000) + 'x'], ['a run of [', '['.repeat(100000)], ['a tag never closed', '<div ' + '<a'.repeat(50000)],
+    ['20 000 headings', '## Same\n'.repeat(20000)], ['5 000 quotes deep', '>'.repeat(5000) + ' x'], ['spaces before a line end', 'a' + ' '.repeat(100000) + '\nb']]) {
+    const t0 = Date.now(); R.md.render(s); const ms = Date.now() - t0; ok(ms < 1500, `${name}: ${ms} ms`);
+  }
+});
+
 // ---------- ZIP: what is written is read back; damage is caught ----------
 await test('zip round trip with UTF-8 names', async () => {
   const buf = await R.zip.make([['Léeme.txt', 'hola'], ['carpeta/datos.csv', 'a,b\n1,2\n']]);

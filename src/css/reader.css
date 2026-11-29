@@ -1030,3 +1030,11 @@ body.focus .md-doc[data-kind=pdf] .desk{padding-bottom:16px}
 @container (max-width:980px){.dtools.editing .wfmt .wcols,.dtools.editing .wfmt [data-w=justifyFull]{display:none}}
 @container (max-width:800px){.dtools.editing .wfmt [data-w=insertOrderedList],.dtools.editing .wfmt [data-wsel=margins],.dtools.editing .wfmt [data-wsel=font]{display:none}}
 @container (max-width:900px){.dtools.editing .wfmt [data-w=justifyRight]{display:none}}
+/* GitHub's alerts in Markdown: > [!NOTE], [!TIP], [!IMPORTANT], [!WARNING], [!CAUTION] */
+.md-body blockquote.alert{--al:var(--accent2);border-left-color:var(--al);background:color-mix(in oklab,var(--al) 9%,transparent)}
+.md-body blockquote.alert-tip{--al:var(--ok)}
+.md-body blockquote.alert-important{--al:color-mix(in oklab,var(--accent2) 50%,var(--accent))}
+.md-body blockquote.alert-warning{--al:var(--warn)}
+.md-body blockquote.alert-caution{--al:var(--bad)}
+.md-body blockquote.alert .alert-t{margin:0 0 4px;font-weight:650;color:var(--al)}
+.md-body li>p{margin:0 0 8px}

@@ -29,99 +29,202 @@ function cleanTag(tag) {
   }
   return `<${name}${attrs}${name === 'a' ? ' target="_blank" rel="noopener"' : ''}>`;
 }
-const htmlBlock = s => s.split(/(<\/?[a-zA-Z][^>]*>)/).map((p, i) => i % 2 ? cleanTag(p) : esc(p).replace(/&amp;(#?\w+;)/g, '&$1')).join('');
-const HTML_START = /^\s*<\/?([a-zA-Z][\w-]*)(?=[\s>/]|$)/;
+/* the split is bounded (a '<' with no '>' after it never makes the line be scanned again and again) */
+const htmlBlock = s => s.split(/(<\/?[a-zA-Z][^<>]{0,2000}>)/).map((p, i) => i % 2 ? cleanTag(p) : keepEntities(esc(p))).join('');
+/* an HTML block starts only with a block-level tag; inline tags (<b>, <kbd>, <img>...) stay in their paragraph */
+const BLOCK_TAGS = new Set(['div', 'p', 'table', 'thead', 'tbody', 'tr', 'td', 'th', 'details', 'summary', 'h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'ul', 'ol', 'li', 'blockquote', 'picture', 'center', 'figure', 'figcaption', 'pre', 'hr']);
+const HTML_START = /^ {0,3}<\/?([a-zA-Z][\w-]*)(?=[\s>/]|$)/;
+/* named and numbered entities stay entities (&nbsp; &copy; &#169;); they can never make a tag */
+const keepEntities = s => s.replace(/&amp;(#\d{1,7}|#x[0-9a-f]{1,6}|[a-z][a-z0-9]{1,31});/gi, '&$1;');
 
-function inline(s) {
-  const codes = [];
-  s = s.replace(/`([^`]+)`/g, (_, c) => { codes.push(c); return `\u0000${codes.length - 1}\u0000`; });
-  s = esc(s)
-    .replace(/&lt;(\/?)(br|kbd|sub|sup|b|i|u|s|mark|small)\s*\/?&gt;/gi, (_, c, t) => `<${c}${t.toLowerCase()}>`)
-    .replace(/!\[([^\]]*)\]\(([^)\s]+)\)/g, (_, a, u) => `<img alt="${a}" data-src="${safeUrl(u)}">`)
-    .replace(/\[([^\]]+)\]\(([^)\s]+)\)/g, (_, t, u) => `<a href="${safeUrl(u)}" target="_blank" rel="noopener">${t}</a>`)
-    .replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>')
-    .replace(/__([^_]+)__/g, '<strong>$1</strong>')
-    .replace(/(^|[^*\w])\*([^*\s][^*]*?)\*/g, '$1<em>$2</em>')
-    .replace(/(^|[\s(])_([^_\s][^_]*?)_(?=[\s.,;:!?)]|$)/g, '$1<em>$2</em>')
-    .replace(/~~([^~]+)~~/g, '<del>$1</del>');
-  return s.replace(/\u0000(\d+)\u0000/g, (_, i) => `<code>${esc(codes[+i])}</code>`);
-}
-
-const LIST = /^(\s*)([-*+]|\d+[.)])\s+(.*)$/;
-const BLOCK = /^(#{1,6}\s|```|~~~|\s*>|\s*([-*+]|\d+[.)])\s+)/;
-const TSEP = /^\s*\|?\s*:?-{2,}:?\s*(\|\s*:?-{2,}:?\s*)*\|?\s*$/;
-
-function list(items) {
-  const base = items[0].ind, ordered = /^\d/.test(items[0].mk);
-  let html = ordered ? '<ol>' : '<ul>';
-  for (let k = 0; k < items.length;) {
-    const it = items[k++]; const kids = [];
-    while (k < items.length && items[k].ind > base) kids.push(items[k++]);
-    const task = /^\[([ xX])\]\s+(.*)$/.exec(it.text);
-    if (task) {
-      const on = task[1] !== ' ';
-      html += `<li class="task"><button class="check${on ? ' on' : ''}" data-task="${it.line}" role="checkbox" aria-checked="${on}" aria-label="Tarea">${R.ic('check')}</button><span>${inline(task[2])}${kids.length ? list(kids) : ''}</span></li>`;
-    } else html += `<li>${inline(it.text)}${kids.length ? list(kids) : ''}</li>`;
+/* inline content: code spans, escapes, the allowed inline HTML, autolinks, links (inline, reference and bare),
+   images, emphasis, strikethrough and hard line breaks. Pieces already made are kept aside as \u0001n\u0001 so later
+   passes (emphasis) never reach inside an address. */
+function inline(s, refs = {}) {
+  const keep = [], put = h => { keep.push(h); return `\u0001${keep.length - 1}\u0001`; };
+  s = s.replace(/[\u0000\u0001]/g, '');
+  /* comments inside a paragraph say nothing */
+  s = s.replace(/<!--[\s\S]*?-->/g, '');
+  /* code spans: any run of backticks closed by the same run */
+  s = s.replace(/(`+)([\s\S]*?[^`])\1(?!`)/g, (_, b, c) => put(`<code>${esc(c.replace(/^ (.*) $/s, '$1'))}</code>`));
+  /* a backslash before punctuation makes it plain text */
+  s = s.replace(/\\([!-/:-@[-`{-~])/g, (_, c) => put(esc(c)));
+  /* hard line breaks: two spaces or a backslash at the end of a line */
+  if (s.includes('\n')) {
+    /* line by line: no pattern ever backtracks over a long run of spaces */
+    const ls = s.split('\n');
+    s = ls.map((x, k) => { if (k === ls.length - 1) return x; const t = x.trimEnd(); return t.endsWith('\\') ? t.slice(0, -1) + put('<br>') : x.length - t.length >= 2 ? t + put('<br>') : x; }).join('\n');
   }
-  return html + (ordered ? '</ol>' : '</ul>');
+  /* autolinks and the allowed inline tags */
+  s = s.replace(/<((?:https?:\/\/|mailto:)[^\s<>]{1,2000})>/gi, (_, u) => put(`<a href="${esc(u)}" target="_blank" rel="noopener">${esc(u)}</a>`));
+  s = s.replace(/<\/?[a-zA-Z][\w-]*(?:\s[^<>]{0,2000})?\/?>/g, t => { const name = /^<\/?([a-zA-Z][\w-]*)/.exec(t)[1].toLowerCase(); return TAGS.has(name) ? put(cleanTag(t.replace(/\s*\/>$/, '>'))) : t; });
+  s = keepEntities(esc(s));
+  /* images and links: inline ( url "title" ) with balanced parentheses, or <url>; then references [text][ref], [ref] */
+  const URL_RE = '(&lt;[^&]*?&gt;|(?:[^()\\s]|\\([^()\\s]*\\)){0,2000})(?:\\s+(?:&quot;[^&]*?&quot;|&#39;[^&]*?&#39;))?';
+  const href = u => safeUrl(u.replace(/^&lt;|&gt;$/g, ''));
+  s = s.replace(new RegExp(`!\\[([^\\[\\]]{0,1000})\\]\\(\\s*${URL_RE}\\s*\\)`, 'g'), (_, a, u) => put(`<img alt="${a}" data-src="${href(u)}">`));
+  s = s.replace(new RegExp(`\\[([^\\[\\]]{0,1000})\\]\\(\\s*${URL_RE}\\s*\\)`, 'g'), (_, t, u) => `${put(`<a href="${href(u)}" target="_blank" rel="noopener">`)}${t}${put('</a>')}`);
+  const ref = k => refs[k.toLowerCase().replace(/\s+/g, ' ').trim()];
+  s = s.replace(/!\[([^\[\]]{0,1000})\]\[([^\[\]]{0,300})\]/g, (all, a, k) => { const u = ref(k || a); return u ? put(`<img alt="${a}" data-src="${safeUrl(esc(u))}">`) : all; });
+  s = s.replace(/\[([^\[\]]{1,1000})\](?:\[([^\[\]]{0,300})\])?(?!\(|\u0001)/g, (all, t, k) => { const u = ref(k || t); return u ? `${put(`<a href="${safeUrl(esc(u))}" target="_blank" rel="noopener">`)}${t}${put('</a>')}` : all; });
+  /* bare addresses become links */
+  s = s.replace(/(^|[\s(])(https?:\/\/[^\s<\u0001]{1,2000}[^\s<\u0001.,;:!?)'"\]])/g, (_, p, u) => `${p}${put(`<a href="${u}" target="_blank" rel="noopener">${u}</a>`)}`);
+  /* emphasis: strong first (it may hold an em), then em; underscores never inside a word (snake_case) */
+  s = s.replace(/\*\*(?=\S)([^\n]*?\S)\*\*/g, '<strong>$1</strong>')
+    .replace(/(^|[^\w])__(?=\S)([^\n]*?\S)__(?!\w)/g, '$1<strong>$2</strong>')
+    .replace(/\*(?=[^\s*])([^*\n]*?[^\s*])\*/g, '<em>$1</em>')
+    .replace(/\*(?=[^\s*])([^\s*])\*/g, '<em>$1</em>')
+    .replace(/(^|[^\w])_(?=[^\s_])([^_\n]*?[^\s_])_(?!\w)/g, '$1<em>$2</em>')
+    .replace(/~~(?=\S)([^~\n]*?\S)~~/g, '<del>$1</del>')
+    .replace(/\n/g, ' ');
+  for (let n = 0; n < 4 && s.includes('\u0001'); n++) s = s.replace(/\u0001(\d+)\u0001/g, (_, i) => keep[+i]);
+  return s;
 }
+
+const LIST = /^( {0,3})([-*+]|\d{1,9}[.)])( +|$)(.*)$/;
+const FENCE = /^( {0,3})(`{3,}|~{3,})\s*([^\s`]*)/;
+const HR = /^ {0,3}([-*_])( *\1){2,} *$/;
+const ATX = /^ {0,3}(#{1,6})(?:[ \t]+(.*))?$/;
+const isSep = l => { const t = l.trim(); if (!t.includes('-') || !/^[|:\-\s]+$/.test(t)) return false; return t.replace(/^\||\|$/g, '').split('|').every(c => /^\s*:?-+:?\s*$/.test(c)); };
+/* table cells: split on | but not on \| or a | inside `code` */
+function cells(row) {
+  const t = row.trim().replace(/^\|/, '').replace(/(^|[^\\])\|$/, '$1'), out = []; let cur = '', tick = 0;
+  for (let i = 0; i < t.length; i++) {
+    const c = t[i];
+    if (c === '\\' && t[i + 1] === '|') { cur += '\\|'; i++; continue; }
+    if (c === '`') tick ^= 1;
+    if (c === '|' && !tick) { out.push(cur.trim()); cur = ''; continue; }
+    cur += c;
+  }
+  out.push(cur.trim());
+  return out;
+}
+const ALERTS = { note: 'Nota', tip: 'Consejo', important: 'Importante', warning: 'Aviso', caution: 'Cuidado' };
+/* the text of a heading as it reads (no link addresses, no marks), for its id and the outline */
+const plainText = s => s.replace(/!\[([^\]]*)\]\([^)]*\)/g, '$1').replace(/\[([^\]]*)\]\([^)]*\)/g, '$1').replace(/<[^>]+>/g, '').replace(/\\([!-/:-@[-`{-~])/g, '$1').replace(/[*_`~]/g, '').trim();
 
 /* returns { html, toc: [{lv, text, id}], words } */
-function render(src, off = 0, ids = {}) {
-  const lines = src.replace(/\r\n?/g, '\n').split('\n');
-  const out = [], toc = [];
-  /* ids start with h- so a heading never takes the id of a piece of the app (#toc, #toasts...) */
-  const uid = t => { const b = `h-${slug(t)}`; let id = b, n = 2; while (ids[id]) id = `${b}-${n++}`; ids[id] = 1; return id; };
+function render(src, off = 0, ids = {}, depth = 0) {
+  const lines = src.replace(/\r\n?/g, '\n').split('\n').map(l => l.replace(/^\t+/, t => '    '.repeat(t.length)));
+  const out = [], toc = [], refs = ids.__refs || (ids.__refs = {});
+  /* reference definitions anywhere in the document are known before the text is drawn */
+  if (depth === 0) for (const l of lines) { const d = /^ {0,3}\[([^\]]{1,300})\]:\s*<?([^\s>]+)>?(?:\s+["'(].*["')])?\s*$/.exec(l); if (d) refs[d[1].toLowerCase().replace(/\s+/g, ' ').trim()] = d[2]; }
+  const DEF = /^ {0,3}\[([^\]]{1,300})\]:\s*\S/;
+  /* ids start with h- so a heading never takes the id of a piece of the app (#toc, #toasts...); repeats get -1, -2 as
+     on GitHub, counted (never searched one by one) */
+  const uid = t => { const b = `h-${slug(t)}`, c = ids.__n || (ids.__n = {}); let n = c[b] || 0, id = n ? `${b}-${n}` : b; while (ids[id]) id = `${b}-${++n}`; c[b] = n + 1; ids[id] = 1; return id; };
+  const heading = (lv, text) => { const plain = plainText(text), id = uid(plain); toc.push({ lv, text: plain, id }); out.push(`<h${lv} id="${id}">${inline(text, refs)}</h${lv}>`); };
+  /* does this line start a block that ends a paragraph? */
+  const starts = (l, next) => FENCE.test(l) || ATX.test(l) || HR.test(l) || /^ {0,3}>/.test(l) || /^ {0,3}([-*+]|1[.)]) +\S/.test(l)
+    || (HTML_START.test(l) && BLOCK_TAGS.has(HTML_START.exec(l)[1].toLowerCase())) || (l.includes('|') && next !== undefined && isSep(next)) || /^ {0,3}<!--/.test(l);
   let i = 0, m;
   while (i < lines.length) {
     const l = lines[i];
     if (!l.trim()) { i++; continue; }
-    /* comments are not shown; an HTML block runs to the next blank line */
-    if (/^\s*<!--/.test(l)) { while (i < lines.length && !lines[i].includes('-->')) i++; i++; continue; }
-    if ((m = HTML_START.exec(l)) && TAGS.has(m[1].toLowerCase())) {
+    if (depth > 40) { out.push(`<p>${esc(lines.slice(i).join(' '))}</p>`); break; }
+    /* comments are not shown (what follows -->, on its line, is) */
+    if (/^ {0,3}<!--/.test(l)) {
+      let j = i; while (j < lines.length && !lines[j].includes('-->')) j++;
+      const rest = j < lines.length ? lines[j].slice(lines[j].indexOf('-->') + 3) : '';
+      i = j + 1; if (rest.trim()) { lines[--i] = rest; } continue;
+    }
+    if ((m = HTML_START.exec(l)) && BLOCK_TAGS.has(m[1].toLowerCase())) {
       const buf = []; while (i < lines.length && lines[i].trim()) buf.push(lines[i++]);
       out.push(htmlBlock(buf.join('\n'))); continue;
     }
-    if ((m = /^(```|~~~)\s*([\w+#-]*)/.exec(l))) {
-      const fence = m[1], lang = m[2].toLowerCase(), buf = []; i++;
-      while (i < lines.length && !lines[i].startsWith(fence)) buf.push(lines[i++]);
+    if ((m = FENCE.exec(l))) {
+      const ind = m[1].length, mark = m[2], lang = m[3].toLowerCase().replace(/^\{?\.?/, '').replace(/[,}].*$/, ''), buf = []; i++;
+      const close = new RegExp(`^ {0,3}${mark[0] === '`' ? '`' : '~'}{${mark.length},}\\s*$`);
+      while (i < lines.length && !close.test(lines[i])) buf.push(lines[i++].replace(new RegExp(`^ {0,${ind}}`), ''));
       i++;
       out.push(`<pre><span class="cb-lang">${esc(langName(lang) || lang || 'Texto')}</span><code>${highlight(buf.join('\n'), lang)}</code></pre>`);
       continue;
     }
-    if ((m = /^(#{1,6})\s+(.*?)\s*#*\s*$/.exec(l))) {
-      const lv = m[1].length, id = uid(m[2]);
-      toc.push({ lv, text: m[2].replace(/[*_`~]/g, ''), id });
-      out.push(`<h${lv} id="${id}">${inline(m[2])}</h${lv}>`); i++; continue;
+    /* indented code: four spaces */
+    if (/^ {4}/.test(l)) {
+      const buf = []; while (i < lines.length && (/^ {4}/.test(lines[i]) || !lines[i].trim())) buf.push(lines[i++].slice(4));
+      while (buf.length && !buf[buf.length - 1].trim()) buf.pop();
+      out.push(`<pre><span class="cb-lang">Texto</span><code>${esc(buf.join('\n'))}</code></pre>`); continue;
     }
-    if (/^\s*([-*_])(\s*\1){2,}\s*$/.test(l)) { out.push('<hr>'); i++; continue; }
-    if (/^\s*>/.test(l)) {
-      const start = i, buf = []; while (i < lines.length && /^\s*>/.test(lines[i])) buf.push(lines[i++].replace(/^\s*>\s?/, ''));
-      out.push(`<blockquote>${render(buf.join('\n'), off + start, ids).html}</blockquote>`); continue;
-    }
-    if (l.includes('|') && i + 1 < lines.length && TSEP.test(lines[i + 1])) {
-      const cells = r => r.trim().replace(/^\|/, '').replace(/\|$/, '').split('|').map(c => c.trim());
-      const head = cells(l), al = cells(lines[i + 1]).map(c => c.endsWith(':') ? (c.startsWith(':') ? 'center' : 'right') : '');
-      i += 2; const rows = [];
-      while (i < lines.length && lines[i].includes('|') && lines[i].trim()) rows.push(cells(lines[i++]));
-      const td = (t, c, k) => `<${t}${al[k] ? ` style="text-align:${al[k]}"` : ''}>${inline(c)}</${t}>`;
-      out.push(`<div class="tbl"><table><thead><tr>${head.map((c, k) => td('th', c, k)).join('')}</tr></thead><tbody>${rows.map(r => `<tr>${r.map((c, k) => td('td', c, k)).join('')}</tr>`).join('')}</tbody></table></div>`);
+    if ((m = ATX.exec(l))) { heading(m[1].length, (m[2] || '').replace(/(^|\s)#+\s*$/, '').trim()); i++; continue; }
+    if (HR.test(l)) { out.push('<hr>'); i++; continue; }
+    if (/^ {0,3}>/.test(l)) {
+      const start = i, buf = [];
+      /* a quote goes on while its lines start with > or simply continue its last paragraph */
+      while (i < lines.length && (/^ {0,3}>/.test(lines[i]) || (lines[i].trim() && buf.length && buf[buf.length - 1].trim() && !starts(lines[i], lines[i + 1])))) buf.push(lines[i++].replace(/^ {0,3}> ?/, ''));
+      const a = /^\s*\[!(note|tip|important|warning|caution)\]\s*$/i.exec(buf[0] || '');
+      if (a) { const k = a[1].toLowerCase(); buf[0] = ''; out.push(`<blockquote class="alert alert-${k}"><p class="alert-t">${ALERTS[k]}</p>${render(buf.join('\n'), off + start, ids, depth + 1).html}</blockquote>`); }
+      else out.push(`<blockquote>${render(buf.join('\n'), off + start, ids, depth + 1).html}</blockquote>`);
       continue;
     }
-    if (LIST.test(l)) {
-      const items = [];
-      while (i < lines.length && (m = LIST.exec(lines[i]))) {
-        items.push({ ind: m[1].length, mk: m[2], text: m[3], line: i + off }); i++;
-        while (i < lines.length && lines[i].trim() && !LIST.test(lines[i]) && /^\s{2,}/.test(lines[i])) items[items.length - 1].text += ' ' + lines[i++].trim();
-      }
-      out.push(list(items)); continue;
+    if (l.includes('|') && i + 1 < lines.length && isSep(lines[i + 1])) {
+      const head = cells(l), al = cells(lines[i + 1]).map(c => c.endsWith(':') ? (c.startsWith(':') ? 'center' : 'right') : '');
+      i += 2; const rows = [];
+      while (i < lines.length && lines[i].trim() && lines[i].includes('|') && !starts(lines[i]) ) rows.push(cells(lines[i++]));
+      const fit = r => head.map((_, k) => r[k] ?? '');
+      const td = (t, c, k) => `<${t}${al[k] ? ` style="text-align:${al[k]}"` : ''}>${inline(c, refs)}</${t}>`;
+      out.push(`<div class="tbl"><table><thead><tr>${head.map((c, k) => td('th', c, k)).join('')}</tr></thead><tbody>${rows.map(r => `<tr>${fit(r).map((c, k) => td('td', c, k)).join('')}</tr>`).join('')}</tbody></table></div>`);
+      continue;
     }
+    if ((m = LIST.exec(l))) { i = list(lines, i, off, ids, depth, out, refs); continue; }
+    if (DEF.test(l) && /^ {0,3}\[[^\]]+\]:\s*\S/.test(l)) { i++; continue; }
+    /* a paragraph; a line of === or --- under it makes it a heading */
     const buf = [];
-    while (i < lines.length && lines[i].trim() && !(buf.length && BLOCK.test(lines[i]))) buf.push(lines[i++]);
-    out.push(`<p>${inline(buf.join(' '))}</p>`);
+    while (i < lines.length && lines[i].trim()) {
+      if (buf.length && /^ {0,3}=+\s*$/.test(lines[i])) { heading(1, buf.join(' ').trim()); buf.length = 0; i++; break; }
+      if (buf.length && /^ {0,3}-+\s*$/.test(lines[i])) { heading(2, buf.join(' ').trim()); buf.length = 0; i++; break; }
+      if (buf.length && starts(lines[i], lines[i + 1])) break;
+      buf.push(lines[i++]);
+    }
+    if (buf.length) out.push(`<p>${inline(buf.join('\n').replace(/^ +/gm, ''), refs)}</p>`);
   }
-  const words = (src.match(/[\p{L}\p{N}]+/gu) || []).length;
+  const words = depth ? 0 : (src.match(/[\p{L}\p{N}]+/gu) || []).length;
   return { html: out.join('\n'), toc, words };
+
+  /* a list: its items hold blocks of their own (paragraphs, code, tables, lists), it goes on across blank lines while
+     what follows is indented or another item, and a numbered list keeps its first number */
+  function list(lines, i, off, ids, depth, out, refs) {
+    const first = LIST.exec(lines[i]), ordered = /\d/.test(first[2]), base = first[1].length;
+    const items = []; let loose = false;
+    while (i < lines.length) {
+      const m = LIST.exec(lines[i]);
+      if (!m || m[1].length > base + 3 || /\d/.test(m[2]) !== ordered) break;
+      if (HR.test(lines[i])) break;
+      const pad = m[3].length > 4 || !m[4] ? 1 : m[3].length, cont = m[1].length + m[2].length + pad;
+      const it = { line: i + off, num: parseInt(m[2], 10), body: [m[4]] }; i++;
+      let blank = false;
+      while (i < lines.length) {
+        const x = lines[i];
+        if (!x.trim()) { blank = true; it.body.push(''); i++; continue; }
+        const ind = x.match(/^ */)[0].length;
+        if (ind >= cont) { if (blank) it.loose = true; it.body.push(x.slice(cont)); blank = false; i++; continue; }
+        if (blank) break;
+        /* a line that is not indented: a new item, another block, or the item's paragraph going on */
+        if (LIST.test(x) || starts(x, lines[i + 1])) break;
+        it.body.push(x.trim()); i++;
+      }
+      while (it.body.length > 1 && !it.body[it.body.length - 1].trim()) it.body.pop();
+      items.push(it);
+      if (blank && i < lines.length && LIST.test(lines[i])) { const n = LIST.exec(lines[i]); if (n[1].length <= base + 3 && /\d/.test(n[2]) === ordered) loose = true; }
+      if (blank && !(i < lines.length && LIST.test(lines[i]))) break;
+    }
+    const tag = ordered ? 'ol' : 'ul', startN = ordered && items[0].num !== 1 ? ` start="${items[0].num}"` : '';
+    let html = `<${tag}${startN}>`;
+    for (const it of items) {
+      const task = /^\[([ xX])\] +(.*)$/.exec(it.body[0]);
+      if (task) it.body[0] = task[2];
+      const r = render(it.body.join('\n'), it.line, ids, depth + 1);
+      toc.push(...r.toc);
+      let inner = r.html;
+      if (!loose && !it.loose) inner = inner.replace(/^<p>([\s\S]*?)<\/p>(?=\n|$)/gm, '$1');
+      if (task) {
+        const on = task[1] !== ' ';
+        html += `<li class="task"><button class="check${on ? ' on' : ''}" data-task="${it.line}" role="checkbox" aria-checked="${on}" aria-label="Tarea">${R.ic('check')}</button><span>${inner}</span></li>`;
+      } else html += `<li>${inner}</li>`;
+    }
+    out.push(html + `</${tag}>`);
+    return i;
+  }
 }
 
 /* ---------- the highlighter: comments, strings, numbers, keywords, calls and types ----------

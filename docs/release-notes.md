@@ -1,17 +1,9 @@
-StellarReader 1.11.3: a quicker search across the PC, and builds that never change by themselves.
+StellarReader 1.12.0: Markdown reads as GitHub shows it.
 
-- A new search stops the one still running.
-- Pinned crates and CLI; unit tests on every build.
+- Lists with code blocks inside, numbered lists that keep their numbers, inline HTML and entities, reference links,
+  bare addresses, `===` headings, escapes, nested emphasis and GitHub's coloured alerts.
+- A malformed heading can no longer freeze the app.
+- From 1.11: edit Word documents, a content security policy, and StellarReader writes only where you decided.
 
-From 1.11.2: saving keeps hidden files hidden.
-
-- Saving keeps a file's hidden or system mark, and works in folders where only existing files can be changed.
-
-From 1.11.1: StellarReader only writes where you decided.
-
-- Saving and extracting go only to a file you opened, a path you chose in a *Save* dialog, or a folder you chose.
-- From 1.11.0: **edit Word documents** (font, size, colour, styles, alignment, lists, margins; saved as a copy), a
-  content security policy, and file associations that never shadow the system's own.
-
-**Install:** `StellarReader_1.11.3_x64-setup.exe` (Windows, no administrator needed) or the `.msi`; `.deb` or
+**Install:** `StellarReader_1.12.0_x64-setup.exe` (Windows, no administrator needed) or the `.msi`; `.deb` or
 `.AppImage` for Linux. Everything is in [CHANGELOG.md](https://github.com/estebanarosemena/StellarReader/blob/main/CHANGELOG.md).
