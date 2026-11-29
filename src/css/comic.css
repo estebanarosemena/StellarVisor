@@ -1,0 +1,84 @@
+/* StellarVisor · comics on the desk (js/comic.js). The pages lie on the desk itself, with the sheets' shadow; one
+   page or two meeting at the spine, a bar under them with where you are (a slider and the page numbers), a strip of
+   thumbnails over its edge when asked. Tokens only, as in reader.css. */
+
+/* the tools in the floating bar sit in it like the zoom's */
+.dtools .cmx-tools{display:contents}
+.dtools .cmx-tools[hidden]{display:none}
+.dtools .tb:disabled{opacity:.35;pointer-events:none}
+
+/* the desk: little padding below (the page bar is the comic's own) */
+.md-doc[data-kind=comic] .desk{padding-bottom:18px}
+body.focus .md-doc[data-kind=comic] .desk{padding-bottom:16px}
+/* the outline (ComicInfo.xml's bookmarks) beside the desk, as a PDF's */
+.md-doc[data-kind=comic].out-on .md-main{grid-template-columns:minmax(0,1fr) 252px}
+body.focus .md-doc[data-kind=comic] .md-main{grid-template-columns:minmax(0,1fr) 0px}
+@media (max-width:1559px){body.focus .md-doc[data-kind=comic].out-on .desk{padding-left:318px}}
+/* in focus mode the facts sit on the right and the outline on the left: the pages keep clear of both */
+@media (min-width:1560px){body.focus .md-doc[data-kind=comic] .desk{padding-left:336px;padding-right:336px}}
+@media (max-width:1399px){.md-doc[data-kind=comic].out-on .md-main{grid-template-columns:minmax(0,1fr) 208px}}
+
+.pages:has(.cmx){align-self:stretch}
+.cmx{position:relative;display:flex;flex-direction:column;align-items:center;gap:14px;min-width:var(--cw,100%)}
+.cmx-stage{position:relative;display:grid;place-items:center;min-width:var(--cw,100%);min-height:var(--ch,60vh)}
+.cmx-row{display:flex;align-items:center;justify-content:center}
+/* a page: the picture on a sheet's shadow; until it is decoded, a quiet sheet with a pulse */
+.cmx-pg{position:relative;margin:0;flex:none;overflow:hidden;border-radius:3px;background:color-mix(in oklab,var(--deep) 80%,var(--ink) 6%);
+  box-shadow:0 0 0 1px color-mix(in srgb,var(--shade) 14%,transparent),0 2px 6px -2px color-mix(in srgb,var(--shade) 50%,transparent),0 50px 100px -40px color-mix(in srgb,var(--shade) 95%,transparent)}
+.cmx-pg img{display:block;width:100%;height:100%;object-fit:contain;opacity:0;transition:opacity calc(200ms*var(--f))}
+.cmx-pg.ok{background:none}
+.cmx-pg.ok img{opacity:1}
+.cmx-pg:not(.ok):not(.bad)::before{content:"";position:absolute;inset:0;background:linear-gradient(100deg,transparent 30%,color-mix(in oklab,var(--ink) 6%,transparent) 50%,transparent 70%) 0 0/250% 100%;animation:cmxWait 1.3s linear infinite}
+.cmx-pg.bad::before{content:"";position:absolute;inset:0;background:repeating-linear-gradient(135deg,transparent 0 14px,color-mix(in oklab,var(--bad) 10%,transparent) 14px 16px)}
+@keyframes cmxWait{from{background-position:120% 0}to{background-position:-120% 0}}
+@media (prefers-reduced-motion:reduce){.cmx-pg::before{animation:none!important}}
+/* two pages meet at the spine: square inner corners and a soft fold */
+.cmx-pg.gl{border-top-right-radius:0;border-bottom-right-radius:0}
+.cmx-pg.gr{border-top-left-radius:0;border-bottom-left-radius:0}
+.cmx-pg.gl::after,.cmx-pg.gr::after{content:"";position:absolute;top:0;bottom:0;width:7%;pointer-events:none}
+.cmx-pg.gl::after{right:0;background:linear-gradient(to left,color-mix(in srgb,var(--shade) 26%,transparent),transparent)}
+.cmx-pg.gr::after{left:0;background:linear-gradient(to right,color-mix(in srgb,var(--shade) 20%,transparent),transparent)}
+/* the halves of the desk turn the page (the left one goes back, or forward in manga order) */
+.cmx-hit{position:absolute;top:0;bottom:0;width:50%;z-index:1;background:none;border:0;padding:0;outline:0}
+.cmx-hit.l{left:0;cursor:w-resize}
+.cmx-hit.r{right:0;cursor:e-resize}
+
+/* where you are: the bar under the pages */
+.cmx-bar{position:sticky;bottom:12px;z-index:3;display:flex;align-items:center;gap:2px;width:min(760px,calc(var(--cw,100%) - 8px));padding:4px 6px;border-radius:var(--r-pill);
+  background:color-mix(in oklab,var(--deep) 86%,transparent);border:1px solid var(--line2);box-shadow:var(--rim),0 16px 36px -18px color-mix(in srgb,var(--shade) 90%,transparent);
+  -webkit-backdrop-filter:blur(14px) saturate(1.2);backdrop-filter:blur(14px) saturate(1.2)}
+html[data-lite="1"] .cmx-bar{-webkit-backdrop-filter:none;backdrop-filter:none;background:var(--deep)}
+.cmx-bar .tb:disabled{opacity:.3;pointer-events:none}
+.cmx-ttl{flex:0 1 auto;max-width:36%;min-width:0;display:flex;flex-direction:column;padding:0 8px;line-height:1.25}
+.cmx-ttl :is(b,small){overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.cmx-ttl b{font-size:var(--fs-sm);font-weight:500;color:var(--ink)}
+.cmx-ttl small{font-size:var(--fs-cap);color:var(--faint)}
+.cmx-n{flex:none;min-width:96px;padding:0 8px;text-align:center;font-size:var(--fs-sm);font-variant-numeric:tabular-nums;color:var(--mute)}
+.cmx-sl{flex:1;min-width:80px;height:24px;margin:0 8px;-webkit-appearance:none;appearance:none;background:none;cursor:pointer}
+.cmx-sl::-webkit-slider-runnable-track{height:4px;border-radius:4px;background:var(--raise3)}
+.cmx-sl::-webkit-slider-thumb{-webkit-appearance:none;width:14px;height:14px;margin-top:-5px;border-radius:50%;background:var(--ink);border:2.5px solid var(--accent);transition:transform calc(160ms*var(--f)) var(--e-snap)}
+.cmx-sl:hover::-webkit-slider-thumb,.cmx-sl:focus-visible::-webkit-slider-thumb{transform:scale(1.18)}
+.cmx-sl:focus-visible{outline:0}
+.cmx-sl:disabled{opacity:.4;cursor:default}
+
+/* the thumbnails: a strip over the bottom of the pages */
+.cmx-strip{position:sticky;bottom:72px;z-index:3;width:fit-content;max-width:min(1100px,calc(var(--cw,100%) - 8px));margin-top:-150px;padding:10px 10px 8px;border-radius:var(--r-l);overflow-x:auto;overflow-y:hidden;
+  background:color-mix(in oklab,var(--deep) 88%,transparent);border:1px solid var(--line2);box-shadow:var(--rim),0 24px 48px -24px color-mix(in srgb,var(--shade) 90%,transparent);
+  -webkit-backdrop-filter:blur(16px) saturate(1.2);backdrop-filter:blur(16px) saturate(1.2)}
+.cmx-strip[hidden]{display:none}
+html[data-lite="1"] .cmx-strip{-webkit-backdrop-filter:none;backdrop-filter:none;background:var(--deep)}
+.cmx-strip-in{display:flex;gap:8px;width:max-content}
+.cmx-th{flex:none;display:flex;flex-direction:column;align-items:center;gap:4px;padding:4px;border-radius:var(--r-s);color:var(--faint);transition:background-color calc(150ms*var(--f))}
+.cmx-th:hover{background:var(--raise2);color:var(--ink)}
+.cmx-th canvas{display:block;height:84px;width:auto;min-width:56px;border-radius:3px;background:var(--raise2);box-shadow:0 0 0 1px var(--line)}
+.cmx-th.ok canvas{min-width:0;background:none}
+.cmx-th small{font-size:var(--fs-cap);font-variant-numeric:tabular-nums}
+.cmx-th.on{background:var(--raise2);color:var(--accent)}
+.cmx-th.on canvas{box-shadow:0 0 0 2px var(--accent)}
+
+/* the store's picture of it: a spread of panels */
+.mk-comic{flex:1;min-height:0;display:grid;grid-template-columns:1fr 1fr;gap:2px;border-radius:5px;overflow:hidden}
+.mk-comic>div{display:grid;grid-template-columns:1fr 1fr;grid-template-rows:1.1fr 1fr;gap:5px;padding:7px;background:var(--paper)}
+.mk-comic i{border-radius:2px;background:var(--g);box-shadow:inset 0 0 0 1.5px color-mix(in srgb,var(--shade) 70%,transparent)}
+.mk-comic i.w{grid-column:span 2}
+.mk-comic i.t{grid-row:span 2}

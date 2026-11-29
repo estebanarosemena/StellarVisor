@@ -116,7 +116,16 @@
       },
       {
         "ext": [
-          "epub"
+          "epub",
+          "mobi",
+          "azw3",
+          "azw",
+          "fb2",
+          "fbz",
+          "cbz",
+          "cbr",
+          "cb7",
+          "cbt"
         ],
         "name": "StellarVisor.Book",
         "description": "Libro electrónico",

@@ -67,7 +67,7 @@ moment.
 | **Tables** | `.csv` `.tsv` | A table with a fixed header, sorted by any column |
 | **PDF** | `.pdf` | Every page drawn on the sheet, sharp at any zoom: select and find the text (`Ctrl F`), its bookmarks in the outline, its links, print. Edit: highlight, text boxes, pen, your signature, undo; saved as a new copy ("name (edited).pdf"), never over the original |
 | **Word** | `.docx` | A4 pages with headings, lists, tables, images and the outline; edit the basics and save a copy |
-| **Books** | `.epub` | A book's type on one sheet, its table of contents, and it opens where you left it |
+| **Books** | `.epub` `.mobi` `.azw3` `.azw` `.fb2` `.fbz`, comics `.cbz` `.cbr` `.cb7` `.cbt` | A book's type on one sheet, its table of contents, and it opens where you left it (Kindle books without DRM). Comics page by page: one page or two side by side (the cover alone), fit to the width or the height, manga order, thumbnails and a page slider, ComicInfo.xml's title, series and bookmarks |
 | **E-mails** | `.eml` | The message without trackers, and its attachments opened or saved |
 | **3D models** | `.stl` `.obj` | Turn it, come closer, see its wire, its size, and save a picture |
 | **Fonts** | `.ttf` `.otf` `.woff` `.woff2` | Your text at several sizes, the characters, the weights and what the font says about itself |
@@ -202,10 +202,13 @@ chose to extract into); the recent files list and your settings stay on your PC.
   folder dialogs and the list of places it may write to, search, the file it was opened with, one focus-mode window
   per file opened while it runs. A content security policy keeps the window to its own files.
 - **Readers**: each format is read in the app, with no library: Markdown (`js/markdown.js`), Word (`js/docx.js`, and
-  `js/docxw.js` to write it), books (`js/epub.js`), e-mails (`js/mail.js`), SQLite (`js/sqlite.js`), fonts
-  (`js/font.js`), 3D models (`js/model.js`); ZIP is read and written in `js/docx.js`. PDF (`js/pdf.js`) is drawn by
-  [pdf.js](https://mozilla.github.io/pdf.js/) and its marks are written by [pdf-lib](https://pdf-lib.js.org), both in
-  `src/vendor/` and loaded only when a PDF is opened or saved.
+  `js/docxw.js` to write it), books (`js/epub.js`, and `js/ebook.js` for FictionBook), e-mails (`js/mail.js`), SQLite
+  (`js/sqlite.js`), fonts (`js/font.js`), 3D models (`js/model.js`); ZIP is read and written in `js/docx.js`. PDF
+  (`js/pdf.js`) is drawn by [pdf.js](https://mozilla.github.io/pdf.js/) and its marks are written by
+  [pdf-lib](https://pdf-lib.js.org); Kindle books are read by [foliate-js](https://github.com/johnfactotum/foliate-js)'s
+  `mobi.js`, and comics in RAR, 7-Zip and TAR (`js/comic.js`) by [libarchive.js](https://github.com/nika-begiashvili/libarchivejs)
+  (libarchive in WebAssembly, in a worker). All of them are in `src/vendor/` and loaded only when such a file is opened
+  or saved.
 - **Interface**: plain HTML, CSS and JavaScript with no framework (`src/`), drawn by the system's webview (WebView2 on
   Windows, WebKitGTK on Linux). `css/stellar.css` is StellarHub's design system, copied as it is; `css/reader.css` is
   StellarVisor's own, with tokens only.
@@ -239,7 +242,8 @@ The design rules are in [DESIGN.md](DESIGN.md) and the product's in [PRODUCT.md]
 - [x] Word documents: edit the basics (saved as a copy), new documents
 - [ ] Word documents: `.doc`, `.odt`, `.rtf`; saving in place
 - [x] Archives: `.zip`
-- [x] Books: `.epub`
+- [x] Books: `.epub`, Kindle `.mobi` `.azw3` (without DRM), FictionBook `.fb2` `.fbz`
+- [x] Comics: `.cbz`, `.cbr`, `.cb7`, `.cbt`
 - [x] Fonts: preview
 - [x] E-mails: `.eml`
 - [x] 3D models: `.stl`, `.obj`
@@ -264,7 +268,10 @@ StellarVisor is free software: you can redistribute it and/or modify it under th
 Built with [Tauri](https://tauri.app) (MIT / Apache-2.0), the
 [Material Icon Theme](https://github.com/material-extensions/vscode-material-icon-theme) icons (MIT, see
 `src/icons/LICENSE`), [pdf.js](https://github.com/mozilla/pdf.js) (Apache-2.0, see `src/vendor/pdfjs/LICENSE`),
-[pdf-lib](https://github.com/Hopding/pdf-lib) (MIT, see `src/vendor/pdf-lib/LICENSE.md`) and the [Unbounded](https://github.com/googlefonts/unbounded) and
+[pdf-lib](https://github.com/Hopding/pdf-lib) (MIT, see `src/vendor/pdf-lib/LICENSE.md`),
+[foliate-js](https://github.com/johnfactotum/foliate-js)'s `mobi.js` (MIT, see `src/vendor/foliate/LICENSE`),
+[libarchive.js](https://github.com/nika-begiashvili/libarchivejs) (MIT) with [libarchive](https://libarchive.org)
+(BSD-2-Clause) and the libraries built into it (see `src/vendor/libarchive/LICENSE`) and the [Unbounded](https://github.com/googlefonts/unbounded) and
 [Onest](https://github.com/simpals/onest) fonts (SIL Open Font License 1.1).
 
 Sounds: StellarHub's **Orbital** set (CC0), except the soft hover of secondary elements, based on

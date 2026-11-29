@@ -82,12 +82,15 @@
 
   "Books": "Libros",
   "E-book": "Libro electrónico",
-  "Comfortable reading that remembers where you left off.": "Lectura cómoda, y recuerda por dónde ibas.",
-  "Read EPUB books on a continuous sheet with book typography, in Night, Paper or Sepia, with the book's table of contents and its cover. When you come back, you pick up where you left off. Bookmarks and highlights are coming in a future version.": "Lee libros EPUB en una hoja continua con tipografía de libro, en Noche, Papel o Sepia, con el índice del libro y su portada. Al volver, sigues donde lo dejaste. Marcadores y subrayados llegarán en una próxima versión.",
+  "Books and comics that remember where you left off.": "Libros y cómics que recuerdan por dónde ibas.",
+  "Read EPUB, Kindle (MOBI, AZW3) and FictionBook (FB2) books on a continuous sheet with book typography, in Night, Paper or Sepia, with the book's table of contents and its cover. Comics (CBZ, CBR, CB7) open page by page, one at a time or two side by side, fitted to the width or the height, in manga order if you like. When you come back, you pick up where you left off. Books with DRM can't be opened. Bookmarks and highlights are coming in a future version.": "Lee libros EPUB, Kindle (MOBI, AZW3) y FictionBook (FB2) en una hoja continua con tipografía de libro, en Noche, Papel o Sepia, con el índice del libro y su portada. Los cómics (CBZ, CBR, CB7) se abren página a página, de una en una o dos a la vez, ajustados al ancho o al alto, y en orden manga si quieres. Al volver, sigues donde lo dejaste. Los libros con DRM no se pueden abrir. Marcadores y subrayados llegarán en una próxima versión.",
   "Book typography, in Night, Paper or Sepia": "Tipografía de libro, en Noche, Papel o Sepia",
   "The book's table of contents": "El índice del libro",
   "Pick up where you left off": "Sigue donde lo dejaste",
-  "Search the book (Ctrl F)": "Buscar en el libro (Ctrl F)",
+  "EPUB, MOBI, AZW3 and FB2": "EPUB, MOBI, AZW3 y FB2",
+  "Comics: CBZ, CBR and CB7": "Cómics: CBZ, CBR y CB7",
+  "Two pages side by side, manga order": "Dos páginas a la vez, orden manga",
+  "Comics, two pages side by side": "Cómics, dos páginas a la vez",
 
   "Emails": "Correos",
   "Email": "Correo",

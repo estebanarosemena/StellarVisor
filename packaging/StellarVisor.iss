@@ -690,7 +690,7 @@ Root: HKA; Subkey: "Software\Classes\StellarVisor.{#Kind}\shell\open\command"; V
 #expr KindLines
 #expr Type("txt", "Text", "text", 0, "txt conf")
 #expr KindLines
-#expr Type("epub", "Book", "book", 0, "epub")
+#expr Type("epub", "Book", "book", 0, "epub mobi azw3 azw fb2 fbz cbz cbr cb7 cbt")
 #expr KindLines
 #expr Type("eml", "Mail", "mail", 0, "eml")
 #expr KindLines
