@@ -11,6 +11,11 @@ patches (1.0.x), new things and medium changes are minor versions (1.x.0).
   and highlights, numbered and bulleted lists, quotes, tables, images, web links and Word's own page breaks. `Ctrl F`
   finds in them. Everything is read inside the app; nothing in a document can run. Editing with Word's tools, and
   `.doc`, `.odt` and `.rtf`, come later.
+- Also in Word documents: numbered lists keep counting across paragraphs and start where Word says; footnotes and
+  endnotes are numbered and listed at the end; text boxes, equations, moved text and content controls are shown;
+  older VML pictures load.
+- **A4 pages** (Word, and Markdown in page mode): a list or a table longer than a page goes on on the next one (a
+  numbered list keeps its numbers), and the pages are laid out again when the window changes size.
 
 ## [1.3.0] - 2026-11-29
 

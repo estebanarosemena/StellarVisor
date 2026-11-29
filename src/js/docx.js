@@ -7,6 +7,10 @@ const R = window.R = window.R || {};
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 
 /* ---------- ZIP ---------- */
+/* part names are found however they were written (case, backslashes); a part that would unpack to more than 200 MB is
+   refused (a "zip bomb" cannot take the window down) */
+const PART_MAX = 200 * 1048576;
+const norm = n => n.replace(/\\/g, '/').replace(/^\//, '').toLowerCase();
 async function unzip(buf) {
   const b = new Uint8Array(buf), dv = new DataView(b.buffer, b.byteOffset, b.byteLength);
   let e = b.length - 22;
@@ -14,15 +18,17 @@ async function unzip(buf) {
   if (e < 0) throw new Error('not_zip');
   const count = dv.getUint16(e + 10, true), files = new Map();
   let p = dv.getUint32(e + 16, true);
+  if (count === 0xFFFF || p === 0xFFFFFFFF) throw new Error('zip64');
   for (let i = 0; i < count && p + 46 <= b.length; i++) {
     if (dv.getUint32(p, true) !== 0x02014b50) break;
-    const method = dv.getUint16(p + 10, true), size = dv.getUint32(p + 20, true), nlen = dv.getUint16(p + 28, true);
+    const method = dv.getUint16(p + 10, true), size = dv.getUint32(p + 20, true), full = dv.getUint32(p + 24, true), nlen = dv.getUint16(p + 28, true);
     const xlen = dv.getUint16(p + 30, true), clen = dv.getUint16(p + 32, true), off = dv.getUint32(p + 42, true);
-    files.set(new TextDecoder().decode(b.subarray(p + 46, p + 46 + nlen)), { method, size, off });
+    files.set(norm(new TextDecoder().decode(b.subarray(p + 46, p + 46 + nlen))), { method, size, full, off });
     p += 46 + nlen + xlen + clen;
   }
   const read = async name => {
-    const f = files.get(name); if (!f) return null;
+    const f = files.get(norm(name)); if (!f) return null;
+    if (f.full > PART_MAX || f.size === 0xFFFFFFFF) throw new Error('too_big_part');
     const start = f.off + 30 + dv.getUint16(f.off + 26, true) + dv.getUint16(f.off + 28, true), data = b.subarray(start, start + f.size);
     if (f.method === 0) return data;
     if (f.method !== 8) throw new Error('zip_method');
@@ -36,6 +42,10 @@ const kids = (el, name) => el ? [...el.children].filter(c => !name || c.tagName 
 const kid = (el, name) => el ? [...el.children].find(c => c.tagName === name) || null : null;
 const val = (el, name, attr = 'w:val') => { const k = kid(el, name); return k ? k.getAttribute(attr) : null; };
 const on = (el, name) => { const k = kid(el, name); if (!k) return false; const v = k.getAttribute('w:val'); return v == null || !/^(0|false|none)$/i.test(v); };
+/* rows and cells, also the ones wrapped in content controls */
+const WRAP = new Set(['w:sdt', 'w:customXml', 'w:ins', 'w:moveTo']);
+const deep = (el, name) => { const out = []; for (const c of el ? el.children : []) { if (c.tagName === name) out.push(c); else if (WRAP.has(c.tagName)) out.push(...deep(kid(c, 'w:sdtContent') || c, name)); } return out; };
+const unent = t => t.replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&amp;/g, '&');
 
 /* ---------- colours: a document's own colours, but never one that disappears on the Night sheet ---------- */
 const HL = { yellow: '#FFF176', green: '#B9F6CA', cyan: '#B2EBF2', magenta: '#F8BBD0', blue: '#BBDEFB', red: '#FFCDD2', darkYellow: '#E6D27A', lightGray: '#E0E0E0', darkGray: '#9E9E9E', darkBlue: '#90A4C8', darkRed: '#E0A0A0', darkGreen: '#A5D6A7', darkCyan: '#80CBC4', darkMagenta: '#CE93D8', black: '#BDBDBD', white: '#FFFFFF' };
@@ -43,18 +53,24 @@ const lum = hex => { const n = parseInt(hex, 16); return (.299 * (n >> 16) + .58
 
 const EMU = 9525; /* EMU per CSS pixel */
 const MIME = { png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', gif: 'image/gif', bmp: 'image/bmp', webp: 'image/webp', svg: 'image/svg+xml', tif: 'image/tiff', tiff: 'image/tiff' };
+const PB = '\u0000PB\u0000';
 
 async function toHtml(buf) {
   const z = await unzip(buf);
-  const main = [...z.files.keys()].find(n => /^word\/document\d*\.xml$/.test(n)) || 'word/document.xml';
+  /* the main part is the one the package says it is */
+  const pkg = xml(await z.text('_rels/.rels'));
+  const mainRel = pkg && [...pkg.getElementsByTagName('Relationship')].find(r => /\/officeDocument$/.test(r.getAttribute('Type') || ''));
+  const main = mainRel ? mainRel.getAttribute('Target').replace(/^\//, '') : [...z.files.keys()].find(n => /^word\/document\d*\.xml$/.test(n)) || 'word/document.xml';
+  const dir = main.includes('/') ? main.slice(0, main.lastIndexOf('/') + 1) : '';
   const doc = xml(await z.text(main));
   if (!doc || doc.getElementsByTagName('parsererror').length) throw new Error('bad_docx');
-  const styles = xml(await z.text('word/styles.xml')), numbering = xml(await z.text('word/numbering.xml'));
-  const rels = xml(await z.text(main.replace('word/', 'word/_rels/') + '.rels'));
-  const urls = [], toc = [], ids = {};
+  const styles = xml(await z.text(`${dir}styles.xml`)), numbering = xml(await z.text(`${dir}numbering.xml`));
+  const rels = xml(await z.text(`${dir}_rels/${main.slice(dir.length)}.rels`)), notesXml = xml(await z.text(`${dir}footnotes.xml`));
+  const urls = [], toc = [], ids = {}, notes = [], noteNo = {};
   let words = 0;
+  const resolve = target => (target.startsWith('/') ? target.slice(1) : dir + target).split('/').reduce((a, s) => (s === '..' ? a.pop() : s && s !== '.' && a.push(s), a), []).join('/');
 
-  /* styles: which paragraph style is a heading (by its name or its outline level), and the bold/italic it carries */
+  /* styles: which paragraph style is a heading (by its name or its outline level), quotes, code, its list */
   const style = {};
   if (styles) for (const s of styles.getElementsByTagName('w:style')) {
     const id = s.getAttribute('w:styleId'), name = (val(s, 'w:name') || '').toLowerCase(), ppr = kid(s, 'w:pPr');
@@ -65,29 +81,43 @@ async function toHtml(buf) {
   }
   const styleOf = id => { let s = style[id], n = 0; while (s && !s.lv && s.based && n++ < 8) { const b = style[s.based]; if (!b) break; if (b.lv) return { ...s, lv: b.lv }; s = { ...s, based: b.based }; } return style[id] || {}; };
 
-  /* lists: numId -> abstract list -> each level's format (bullet or a number) */
+  /* lists: numId -> each level's format and first number (with the list's own overrides) */
   const nums = {};
   if (numbering) {
     const abs = {};
-    for (const a of numbering.getElementsByTagName('w:abstractNum')) abs[a.getAttribute('w:abstractNumId')] = Object.fromEntries(kids(a, 'w:lvl').map(l => [l.getAttribute('w:ilvl'), val(l, 'w:numFmt') || 'bullet']));
-    for (const n of numbering.getElementsByTagName('w:num')) nums[n.getAttribute('w:numId')] = abs[val(n, 'w:abstractNumId')] || {};
+    for (const a of numbering.getElementsByTagName('w:abstractNum')) abs[a.getAttribute('w:abstractNumId')] = Object.fromEntries(kids(a, 'w:lvl').map(l => [l.getAttribute('w:ilvl'), { fmt: val(l, 'w:numFmt') || 'bullet', start: +(val(l, 'w:start') || 1) }]));
+    for (const n of numbering.getElementsByTagName('w:num')) {
+      const lv = Object.fromEntries(Object.entries(abs[val(n, 'w:abstractNumId')] || {}).map(([k, v]) => [k, { ...v }]));
+      for (const o of kids(n, 'w:lvlOverride')) { const k = o.getAttribute('w:ilvl'), so = val(o, 'w:startOverride'); if (so != null) lv[k] = { ...(lv[k] || { fmt: 'decimal' }), start: +so }; }
+      nums[n.getAttribute('w:numId')] = lv;
+    }
   }
+  /* where each numbered list has got to, so a list broken by a paragraph goes on counting, as in Word */
+  const counters = {};
   const relOf = {};
-  if (rels) for (const r of rels.getElementsByTagName('Relationship')) relOf[r.getAttribute('Id')] = { target: r.getAttribute('Target'), external: r.getAttribute('TargetMode') === 'External' };
+  if (rels) for (const r of rels.getElementsByTagName('Relationship')) relOf[r.getAttribute('Id')] = { target: r.getAttribute('Target') || '', external: r.getAttribute('TargetMode') === 'External' };
 
-  const image = async (el) => {
-    const blip = el.getElementsByTagName('a:blip')[0], ext = el.getElementsByTagName('wp:extent')[0];
-    const rid = blip && (blip.getAttribute('r:embed') || blip.getAttribute('r:link')), rel = rid && relOf[rid];
-    const w = ext ? Math.round(+ext.getAttribute('cx') / EMU) : 0, h = ext ? Math.round(+ext.getAttribute('cy') / EMU) : 0;
-    const descr = (el.getElementsByTagName('wp:docPr')[0] || { getAttribute: () => '' }).getAttribute('descr') || '';
-    if (!rel || rel.external) return `<span class="img-off" title="${esc(descr || 'Imagen')}"><span>${esc(descr || 'Imagen enlazada')}</span></span>`;
-    const path = rel.target.startsWith('/') ? rel.target.slice(1) : `word/${rel.target}`.replace(/[^/]+\/\.\.\//g, '');
-    const data = await z.read(path);
+  const picture = async (rid, w, h, descr) => {
+    const rel = rid && relOf[rid];
+    if (!rel) return '';
+    if (rel.external) return `<span class="img-off" title="${esc(descr || 'Imagen enlazada')}"><span>${esc(descr || 'Imagen enlazada')}</span></span>`;
+    const path = resolve(rel.target), data = await z.read(path);
     if (!data) return '';
     const e = (path.split('.').pop() || '').toLowerCase();
     if (!MIME[e]) return `<span class="img-off" title="${esc(path)}"><span>${esc(descr || 'Imagen')}</span></span>`;
     const url = URL.createObjectURL(new Blob([data], { type: MIME[e] })); urls.push(url);
-    return `<img src="${url}" alt="${esc(descr)}"${w && h ? ` width="${w}" height="${h}" style="aspect-ratio:${w}/${h}"` : ''}>`;
+    return `<img src="${url}" alt="${esc(descr)}" draggable="false"${w && h ? ` width="${w}" height="${h}" style="aspect-ratio:${w}/${h}"` : ''}>`;
+  };
+  /* a drawing: its picture (DrawingML or the older VML), the text of a text box, or nothing (shapes, lines, charts) */
+  const drawing = async el => {
+    const blip = el.getElementsByTagName('a:blip')[0], ext = el.getElementsByTagName('wp:extent')[0];
+    const docPr = el.getElementsByTagName('wp:docPr')[0], descr = (docPr && docPr.getAttribute('descr')) || '';
+    if (blip) return picture(blip.getAttribute('r:embed') || blip.getAttribute('r:link'), ext ? Math.round(+ext.getAttribute('cx') / EMU) : 0, ext ? Math.round(+ext.getAttribute('cy') / EMU) : 0, descr);
+    const vml = el.getElementsByTagName('v:imagedata')[0];
+    if (vml) return picture(vml.getAttribute('r:id'), 0, 0, vml.getAttribute('o:title') || '');
+    const box = el.getElementsByTagName('w:txbxContent')[0];
+    if (box) { const ps = []; for (const p of box.getElementsByTagName('w:p')) { const t = await inline(p); if (t) ps.push(t); } return ps.length ? `<span class="dx-box">${ps.join('<br>')}</span>` : ''; }
+    return '';
   };
 
   /* a run of text with its look */
@@ -98,10 +128,16 @@ async function toHtml(buf) {
       const t = c.tagName;
       if (t === 'w:t') { out += esc(c.textContent); words += (c.textContent.match(/[\p{L}\p{N}]+/gu) || []).length; }
       else if (t === 'w:tab') out += '<span class="dx-tab"></span>';
-      else if (t === 'w:br' || t === 'w:cr') out += c.getAttribute('w:type') === 'page' ? '\u0000PB\u0000' : '<br>';
-      else if (t === 'w:drawing' || t === 'w:pict' || t === 'mc:AlternateContent') { const im = await image(c); out += im; }
+      else if (t === 'w:br' || t === 'w:cr') out += c.getAttribute('w:type') === 'page' ? PB : '<br>';
+      else if (t === 'w:drawing' || t === 'w:pict' || t === 'w:object') out += await drawing(c);
+      else if (t === 'mc:AlternateContent') out += await drawing(kid(c, 'mc:Choice') || c) || await drawing(kid(c, 'mc:Fallback') || c);
       else if (t === 'w:sym') { const ch = parseInt(c.getAttribute('w:char') || '', 16); out += ch >= 0xF000 ? '•' : ch ? esc(String.fromCharCode(ch)) : ''; }
       else if (t === 'w:noBreakHyphen') out += '‑';
+      else if (t === 'w:footnoteReference' || t === 'w:endnoteReference') {
+        const id = c.getAttribute('w:id'), key = `${t}:${id}`;
+        if (!noteNo[key]) { noteNo[key] = notes.length + 1; notes.push({ kind: t, id }); }
+        out += `<sup class="dx-fn">${noteNo[key]}</sup>`;
+      }
     }
     if (!out || !pr) return out;
     const css = [], cls = [];
@@ -109,7 +145,7 @@ async function toHtml(buf) {
     const color = val(pr, 'w:color');
     if (!link && color && /^[0-9a-f]{6}$/i.test(color)) { const l = lum(color); if (l > .08 && l < .92) { css.push(`--c:#${color}`); cls.push('dx-c'); if (l < .42) cls.push('dx-dk'); } }
     const hl = val(pr, 'w:highlight'), shd = kid(pr, 'w:shd'), fill = shd && shd.getAttribute('w:fill');
-    const bg = hl && hl !== 'none' ? HL[hl] : fill && /^[0-9a-f]{6}$/i.test(fill) && fill.toUpperCase() !== 'FFFFFF' ? `#${fill}` : null;
+    const bg = hl && Object.hasOwn(HL, hl) ? HL[hl] : fill && /^[0-9a-f]{6}$/i.test(fill) && fill.toUpperCase() !== 'FFFFFF' ? `#${fill}` : null;
     if (on(pr, 'w:b')) out = `<b>${out}</b>`;
     if (on(pr, 'w:i')) out = `<i>${out}</i>`;
     const u = val(pr, 'w:u'); if (u && u !== 'none' && !link) out = `<u>${out}</u>`;
@@ -120,7 +156,7 @@ async function toHtml(buf) {
     if (bg) out = `<mark style="--hl:${bg}">${out}</mark>`;
     return css.length || cls.length ? `<span${cls.length ? ` class="${cls.join(' ')}"` : ''}${css.length ? ` style="${css.join(';')}"` : ''}>${out}</span>` : out;
   };
-  /* what is inside a paragraph: runs, links, tracked insertions, fields */
+  /* what is inside a paragraph: runs, links, tracked insertions and moves, fields, equations */
   const inline = async (el, link) => {
     let out = '';
     for (const c of el.children) {
@@ -132,73 +168,92 @@ async function toHtml(buf) {
         const inner = await inline(c, true);
         out += ok ? `<a href="${esc(href)}" target="_blank" rel="noopener">${inner}</a>` : `<span class="dx-link">${inner}</span>`;
       }
-      else if (t === 'w:ins' || t === 'w:smartTag' || t === 'w:fldSimple' || t === 'w:customXml' || t === 'w:bdo' || t === 'w:dir') out += await inline(c, link);
+      else if (t === 'w:ins' || t === 'w:moveTo' || t === 'w:smartTag' || t === 'w:fldSimple' || t === 'w:customXml' || t === 'w:bdo' || t === 'w:dir') out += await inline(c, link);
       else if (t === 'w:sdt') out += await inline(kid(c, 'w:sdtContent') || c, link);
       else if (t === 'mc:AlternateContent') out += await inline(kid(c, 'mc:Fallback') || kid(c, 'mc:Choice') || c, link);
+      else if (t === 'm:oMath' || t === 'm:oMathPara') { const s = [...c.getElementsByTagName('m:t')].map(x => x.textContent).join(''); if (s) out += `<span class="dx-math">${esc(s)}</span>`; }
     }
     return out;
   };
   const uid = t => { const b = `h-${R.md ? R.md.slug(t) : 'seccion'}`; let id = b, n = 2; while (ids[id]) id = `${b}-${n++}`; ids[id] = 1; return id; };
+  const TYPE = { lowerLetter: 'a', upperLetter: 'A', lowerRoman: 'i', upperRoman: 'I' };
 
-  /* the body: paragraphs (headings, list items) and tables, in order */
+  /* the body: paragraphs (headings, list items) and tables, in order; a page break inside a paragraph splits it where
+     it is, so a break typed before a heading moves the heading to the next page */
   const blocks = async (parent, inCell) => {
     let out = '', list = [];
     const closeLists = (to = 0) => { while (list.length > to) out += list.pop() === 'ol' ? '</li></ol>' : '</li></ul>'; };
+    const pageBreak = () => { if (!inCell) { closeLists(); out += '<hr class="pbreak">'; } };
     for (const c of parent.children) {
       const t = c.tagName;
-      if (t === 'w:sdt') { closeLists(); out += await blocks(kid(c, 'w:sdtContent') || c, inCell); continue; }
+      if (WRAP.has(t)) { closeLists(); out += await blocks(kid(c, 'w:sdtContent') || c, inCell); continue; }
       if (t === 'w:tbl') { closeLists(); out += await table(c); continue; }
       if (t !== 'w:p') continue;
-      const pr = kid(c, 'w:pPr'), st = styleOf(val(pr, 'w:pStyle')), body = await inline(c);
-      const brk = body.includes('\u0000PB\u0000') || on(pr, 'w:pageBreakBefore');
-      const html = body.split('\u0000PB\u0000').join('');
+      const pr = kid(c, 'w:pPr'), st = styleOf(val(pr, 'w:pStyle')), segs = (await inline(c)).split(PB);
+      if (on(pr, 'w:pageBreakBefore')) pageBreak();
       const jc = val(pr, 'w:jc'), align = jc === 'center' ? 'center' : jc === 'right' || jc === 'end' ? 'right' : jc === 'both' || jc === 'distribute' ? 'justify' : '';
       const at = align ? ` style="text-align:${align}"` : '';
       const numPr = kid(pr, 'w:numPr'), sn = st.num || (style[val(pr, 'w:pStyle')] || {}).num, numId = val(numPr, 'w:numId') || (sn && sn.id);
-      if (brk && on(pr, 'w:pageBreakBefore') && !inCell) { closeLists(); out += '<hr class="pbreak">'; }
-      if (numId && numId !== '0' && !st.lv) {
-        const lvl = +(val(numPr, 'w:ilvl') || (sn && sn.lvl) || 0), fmt = (nums[numId] || {})[String(lvl)] || 'bullet', tag = fmt === 'bullet' || fmt === 'none' ? 'ul' : 'ol';
-        if (list.length > lvl + 1) closeLists(lvl + 1);
-        if (list.length === lvl + 1 && list[lvl] !== tag) closeLists(lvl);
-        if (list.length === lvl + 1) out += '</li>';
-        while (list.length < lvl + 1) { out += `<${tag}${fmt === 'lowerLetter' ? ' type="a"' : fmt === 'upperLetter' ? ' type="A"' : fmt === 'lowerRoman' ? ' type="i"' : fmt === 'upperRoman' ? ' type="I"' : ''}>`; list.push(tag); if (list.length < lvl + 1) out += '<li class="dx-nest">'; }
-        out += `<li${at}>${html || '<br>'}`;
-      } else {
+      const first = Math.max(0, segs.findIndex(x => x));
+      for (let si = 0; si < segs.length; si++) {
+        if (si > 0) pageBreak();
+        const html = segs[si];
+        /* the empty piece before or after a break is the break itself, not an empty paragraph */
+        if (!html && segs.length > 1 && (si === 0 || si === segs.length - 1)) continue;
+        if (numId && numId !== '0' && !st.lv && si === first) {
+          const lvl = +(val(numPr, 'w:ilvl') || (sn && sn.lvl) || 0), def = (nums[numId] || {})[String(lvl)] || { fmt: 'bullet', start: 1 };
+          const tag = def.fmt === 'bullet' || def.fmt === 'none' ? 'ul' : 'ol';
+          const cnt = counters[numId] || (counters[numId] = {});
+          cnt[lvl] = cnt[lvl] == null ? def.start : cnt[lvl] + 1;
+          for (const k of Object.keys(cnt)) if (+k > lvl) delete cnt[k];
+          if (list.length > lvl + 1) closeLists(lvl + 1);
+          if (list.length === lvl + 1 && list[lvl] !== tag) closeLists(lvl);
+          if (list.length === lvl + 1) out += '</li>';
+          while (list.length < lvl + 1) { const top = list.length === lvl; out += `<${top ? tag : 'ul'}${top && TYPE[def.fmt] ? ` type="${TYPE[def.fmt]}"` : ''}>`; list.push(top ? tag : 'ul'); if (!top) out += '<li class="dx-nest">'; }
+          out += `<li${tag === 'ol' ? ` value="${cnt[lvl]}"` : ''}${at}>${html || '<br>'}`;
+          continue;
+        }
         closeLists();
         const text = html.replace(/<[^>]+>/g, '').trim();
         if (st.lv && text && !inCell) {
-          const lv = st.title ? 1 : Math.min(6, st.lv + 1), id = uid(text.replace(/&[a-z#0-9]+;/gi, ' '));
-          toc.push({ id, lv, text: text.replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#39;/g, "'") });
+          const lv = st.title ? 1 : Math.min(6, st.lv + 1), clean = unent(text), id = uid(clean);
+          toc.push({ id, lv, text: clean });
           out += `<h${lv} id="${id}"${at}${st.title ? ' class="dx-title"' : ''}>${html}</h${lv}>`;
         } else if (st.subtitle) out += `<p class="dx-sub"${at}>${html}</p>`;
         else if (st.quote) out += `<blockquote><p${at}>${html || '<br>'}</p></blockquote>`;
         else if (st.code) out += `<pre><code>${html.replace(/<(?!\/?(b|i|u|s|span)\b)[^>]+>/g, '')}</code></pre>`;
         else out += html ? `<p${at}>${html}</p>` : '<p class="dx-empty"><br></p>';
       }
-      if (brk && !on(pr, 'w:pageBreakBefore') && !inCell) { closeLists(); out += '<hr class="pbreak">'; }
     }
     closeLists();
     return out;
   };
   const table = async tbl => {
     let rows = '';
-    for (const tr of kids(tbl, 'w:tr')) {
+    for (const tr of deep(tbl, 'w:tr')) {
       let cells = '';
       const head = on(kid(tr, 'w:trPr'), 'w:tblHeader');
-      for (const tc of kids(tr, 'w:tc')) {
-        const pr = kid(tc, 'w:tcPr'), span = +(val(pr, 'w:gridSpan') || 1), vm = kid(pr, 'w:vMerge');
+      for (const tc of deep(tr, 'w:tc')) {
+        const pr = kid(tc, 'w:tcPr'), span = Math.max(1, Math.min(63, +(val(pr, 'w:gridSpan') || 1) || 1)), vm = kid(pr, 'w:vMerge');
         if (vm && vm.getAttribute('w:val') !== 'restart') { cells += `<td${span > 1 ? ` colspan="${span}"` : ''} class="dx-merged"></td>`; continue; }
         const shd = kid(pr, 'w:shd'), fill = shd && shd.getAttribute('w:fill');
         const bg = fill && /^[0-9a-f]{6}$/i.test(fill) && fill.toUpperCase() !== 'FFFFFF' ? ` style="--hl:#${fill}"` : '';
         const tag = head ? 'th' : 'td';
         cells += `<${tag}${span > 1 ? ` colspan="${span}"` : ''}${bg ? ` class="dx-fill"${bg}` : ''}>${await blocks(tc, true)}</${tag}>`;
       }
-      rows += `<tr>${cells}</tr>`;
+      rows += head ? `<thead><tr>${cells}</tr></thead>` : `<tr>${cells}</tr>`;
     }
     return `<div class="tbl"><table class="dx-tbl">${rows}</table></div>`;
   };
   const body = doc.getElementsByTagName('w:body')[0];
-  const html = body ? await blocks(body) : '';
+  let html = body ? await blocks(body) : '';
+  /* footnotes and endnotes: numbered where they are referred to, and listed at the end */
+  if (notes.length) {
+    const endXml = xml(await z.text(`${dir}endnotes.xml`)), find = (x, tag, id) => x && [...x.getElementsByTagName(tag)].find(n => n.getAttribute('w:id') === id);
+    let list = '';
+    for (const n of notes) { const el = n.kind === 'w:footnoteReference' ? find(notesXml, 'w:footnote', n.id) : find(endXml, 'w:endnote', n.id); list += `<li>${el ? (await blocks(el, true)) : ''}</li>`; }
+    html += `<h6 class="dx-notes-h">Notas</h6><ol class="dx-notes">${list}</ol>`;
+  }
   return { html, toc, words, urls };
 }
 

@@ -660,7 +660,15 @@ function fitZoom() {
   desk.style.setProperty('--avail', `${Math.floor(avail)}px`); desk.classList.toggle('narrow', avail < 860);
   if (!mdSrc.hidden) growSrc();
 }
-addEventListener('resize', () => { if (view === 'md') { fitZoom(); spy(); } });
+let relayT = 0, relayW = 0;
+addEventListener('resize', () => {
+  if (view !== 'md') return;
+  fitZoom(); spy();
+  /* A4 pages depend on the text's width: laid out again once the window stops changing */
+  const paged = md.doc && md.mode === 'read' && (md.doc.kind === 'docx' || (md.doc.kind === 'md' && md.paged));
+  if (!paged) return;
+  clearTimeout(relayT); relayT = setTimeout(() => { const w = desk.style.getPropertyValue('--avail'); if (w === relayW) return; relayW = w; const r = mdScroll.scrollTop / Math.max(1, mdScroll.scrollHeight - mdScroll.clientHeight); renderDoc(false); mdScroll.scrollTop = r * (mdScroll.scrollHeight - mdScroll.clientHeight); }, 220);
+});
 function setZoom(z) {
   z = Math.max(ZOOMS[0], Math.min(ZOOMS[ZOOMS.length - 1], z)); if (Math.abs(z - md.zoom) < 1e-3) return;
   const r = mdScroll.scrollTop / Math.max(1, mdScroll.scrollHeight - mdScroll.clientHeight);
@@ -698,11 +706,12 @@ async function openDoc(n, kind, o = {}) {
   if (enc && enc.lossy) toast('Este archivo no está en UTF-8', { sub: 'Se muestra lo mejor posible; al guardarlo, StellarReader te preguntará antes de cambiar sus caracteres.', sound: 'warning' });
 }
 async function openBrowserFile(file, o = {}) {
-  const kind = R.kindFor(file.name);
+  const kind = R.kindFor(file.name), tok = ++openTok;
   if (!kind) { const m = R.modFor(file.name); if (m) return openDetail(m, { file: { name: file.name } }); toast(`StellarReader todavía no abre archivos .${R.ext(file.name) || '?'}`, { sub: file.name, sound: 'unavailable' }); return; }
   const doc = { name: file.name, node: null, kind, real: true, key: `file:${file.name}` };
   if (kind === 'docx') { try { doc.docx = await R.docx.toHtml(await file.arrayBuffer()); } catch (e) { toast('No se pudo leer el documento', { sub: `${file.name}: ${docxErr(e)}`, sound: 'error' }); return; } }
   else if (BIN(kind)) { doc.url = URL.createObjectURL(file); if (kind === 'pdf') doc.pages = pdfPages(await file.arrayBuffer()); } else doc.src = await file.text();
+  if (tok !== openTok) { if (doc.url) URL.revokeObjectURL(doc.url); if (doc.docx) doc.docx.urls.forEach(u => URL.revokeObjectURL(u)); return; }
   openMd(doc, o);
 }
 function openMd(doc, o = {}) {
@@ -758,6 +767,28 @@ function renderDoc(animate) {
   requestAnimationFrame(spy);
 }
 /* pages: lay the blocks out in one page, then deal them into A4 pages (a heading never stays alone at a page's foot) */
+/* a list or a table that runs past the foot of the page (limit: the page's foot on screen) is cut after its last item
+   that fits; the rest goes into a copy of it right after (a numbered list keeps counting, a table repeats its header)
+   and is returned, to be laid out on the next page */
+function splitBlock(k, _, limit) {
+  const isList = /^(UL|OL)$/.test(k.tagName), tbl = k.classList.contains('tbl') ? $('table', k) : null;
+  if (!isList && !tbl) return null;
+  const items = isList ? [...k.children].filter(c => c.tagName === 'LI') : [...tbl.querySelectorAll(':scope > tbody > tr, :scope > tr')];
+  let cut = 0; while (cut < items.length && items[cut].getBoundingClientRect().bottom <= limit) cut++;
+  if (cut === 0 || cut >= items.length) return null;
+  let rest;
+  if (isList) {
+    rest = k.cloneNode(false); rest.classList.add('cont');
+    if (k.tagName === 'OL') { const v = items[cut].value || (+(k.getAttribute('start') || 1) + cut); rest.setAttribute('start', v); }
+    items.slice(cut).forEach(li => rest.appendChild(li));
+  } else {
+    rest = k.cloneNode(false); rest.classList.add('cont');
+    const t2 = tbl.cloneNode(false); $$(':scope > thead', tbl).forEach(h => t2.appendChild(h.cloneNode(true)));
+    const tb = document.createElement('tbody'); items.slice(cut).forEach(tr => tb.appendChild(tr)); t2.appendChild(tb); rest.appendChild(t2);
+  }
+  k.after(rest);
+  return rest;
+}
 function layoutPages(html, paged = md.paged) {
   mdBody.className = `pages${paged ? ' paged' : ''}`;
   if (!paged) { mdBody.innerHTML = `<div class="pg md-body cont">${html}</div>`; return; }
@@ -765,10 +796,17 @@ function layoutPages(html, paged = md.paged) {
   const inner = $('.pg-in', mdBody), box = inner.getBoundingClientRect(), avail = box.height;
   if (!avail) return;
   const pages = [[]]; let start = 0, brk = false;
-  for (const k of [...inner.children]) {
+  for (let k = inner.firstElementChild, next; k; k = next) {
+    next = k.nextElementSibling;
     if (k.classList.contains('pbreak')) { brk = true; continue; }
     const r = k.getBoundingClientRect(), top = r.top - box.top, bot = r.bottom - box.top, cur = pages[pages.length - 1];
-    if (cur.length && (brk || bot - start > avail || (/^H[1-6]$/.test(k.tagName) && top - start > avail * .86))) { pages.push([]); start = top; }
+    /* what is split stays on this page (its first part fits by construction); the rest comes next */
+    let split = false;
+    if (!brk && bot - start > avail && avail - (top - start) > 80) { const rest = splitBlock(k, 0, box.top + start + avail - 6); if (rest) { next = rest; split = true; } }
+    if (cur.length && !split && (brk || bot - start > avail || (/^H[1-6]$/.test(k.tagName) && top - start > avail * .86))) { pages.push([]); start = top;
+      /* on its new page a long list or table may still be taller than the page: cut it again */
+      if (bot - start > avail) { const rest = splitBlock(k, 0, box.top + start + avail - 6); if (rest) next = rest; }
+    }
     brk = false;
     pages[pages.length - 1].push(k);
   }
@@ -918,7 +956,7 @@ function renderDocx() {
   const pages = $$('.pg', mdBody).length;
   md.stats = [[x.words.toLocaleString('es'), 'palabras'], [pages, pages === 1 ? 'página' : 'páginas'], [x.toc.length, 'secciones']];
 }
-const docxErr = e => ({ not_zip: 'No es un documento .docx válido (quizá es un .doc antiguo con otro nombre).', bad_docx: 'El documento está dañado.', zip_method: 'El documento usa una compresión que StellarReader no lee.' })[e && e.message] || errText(e);
+const docxErr = e => ({ not_zip: 'No es un documento .docx válido (quizá es un .doc antiguo con otro nombre).', bad_docx: 'El documento está dañado.', zip64: 'El documento es demasiado grande (ZIP64).', too_big_part: 'Una parte del documento es demasiado grande para abrirla.', zip_method: 'El documento usa una compresión que StellarReader no lee.' })[e && e.message] || errText(e);
 /* PDF: the system's own viewer (WebView2's on Windows) inside the desk; it brings pages, zoom, find, rotate and print */
 function renderPdf() {
   const d = md.doc;
@@ -930,12 +968,12 @@ function renderPdf() {
 /* how many pages: the page objects in the file (a good guess without parsing it; 0 when it cannot tell) */
 function pdfPages(buf) {
   const b = new Uint8Array(buf), t = new TextDecoder('latin1').decode(b.length > 48e6 ? b.subarray(0, 48e6) : b);
-  const counts = [...t.matchAll(/\/Type\s*\/Pages\b[^>]*?\/Count\s+(\d+)/g)].map(m => +m[1]);
+  const counts = [...t.matchAll(/\/Type\s*\/Pages\b/g)].map(m => { const w = t.slice(Math.max(0, m.index - 400), m.index + 400), c = /\/Count\s+(\d+)/.exec(w); return c ? +c[1] : 0; });
   return counts.length ? Math.max(...counts) : (t.match(/\/Type\s*\/Page\b(?!s)/g) || []).length;
 }
 /* the preview's sample PDFs: one page with the file's name, made on the spot */
 function samplePdf(name) {
-  const title = name.replace(/\.pdf$/i, '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[()\\]/g, '');
+  const title = name.replace(/\.pdf$/i, '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[()\\]/g, '').replace(/[^\x20-\x7e]/g, '?');
   const text = `BT /F1 30 Tf 72 740 Td (${title}) Tj ET BT /F1 13 Tf 72 708 Td (Un PDF de ejemplo de la vista previa de StellarReader.) Tj ET`;
   const objs = ['<< /Type /Catalog /Pages 2 0 R >>', '<< /Type /Pages /Kids [3 0 R] /Count 1 >>',
     '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Contents 4 0 R /Resources << /Font << /F1 5 0 R >> >> >>',
@@ -1573,7 +1611,7 @@ async function boot() {
   else if (!NATIVE) { const s = new URLSearchParams(location.search).get('abrir'), sn = s && R.nodeByName(s); if (sn) openFocusNode(sn); }
   const t0 = performance.now();
   await Promise.race([document.fonts.ready, new Promise(r => setTimeout(r, 1500))]);
-  if (md.doc && md.paged && md.mode === 'read' && md.doc.kind === 'md') renderDoc(false);  /* pages are measured with the real fonts */
+  if (md.doc && md.mode === 'read' && (md.doc.kind === 'docx' || (md.paged && md.doc.kind === 'md'))) renderDoc(false);  /* pages are measured with the real fonts */
   setTimeout(() => {
     const bootEl = $('#boot'); bootEl.classList.add('out'); setTimeout(() => bootEl.remove(), 500);
     R.warp.t = .7; setTimeout(() => { R.warp.t = 0; }, 320);
