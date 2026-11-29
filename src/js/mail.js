@@ -113,7 +113,7 @@ function open(buf) {
 function sample() {
   const boundary = 'sr-sample-1', img = btoa('<svg xmlns="http://www.w3.org/2000/svg" width="480" height="120"><rect width="480" height="120" rx="14" fill="#1B2A4A"/><text x="32" y="74" font-family="sans-serif" font-size="34" fill="#FF7A66">Factura 0042</text></svg>');
   const html = '<html><body><p>Hola,</p><p>Te enviamos la <b>factura 0042</b> del mes de noviembre. El importe es de <b>128,40 €</b> y se cargará el día 5.</p><p><img src="cid:logo@sr"></p><ul><li>Plan: Estándar</li><li>Periodo: 1 al 30 de noviembre</li></ul><p>Puedes ver tu cuenta en <a href="https://example.com/cuenta">example.com/cuenta</a>.</p><p>Un saludo,<br>El equipo de facturación</p><img src="https://example.com/pixel.gif" width="1" height="1"></body></html>';
-  const csv = 'Concepto,Importe\nPlan Estándar,106,12\nIVA (21 %),22,28\nTotal,128,40\n';
+  const csv = 'Concepto;Importe\nPlan Estándar;106,12\nIVA (21 %);22,28\nTotal;128,40\n';
   const raw = [
     'From: =?utf-8?Q?Facturaci=C3=B3n?= <facturas@example.com>', 'To: Tú <tu@example.com>', 'Subject: =?utf-8?B?' + btoa(unescape(encodeURIComponent('Tu factura de noviembre'))) + '?=',
     'Date: Fri, 27 Nov 2026 09:30:00 +0100', 'MIME-Version: 1.0', `Content-Type: multipart/mixed; boundary="${boundary}"`, '',

@@ -56,11 +56,11 @@ function page(id) {
     ${block('Volumen', '', `<input class="rng" type="range" min="0" max="1" step=".05" value="${S.volume}" data-rng="volume" style="--p:${S.volume * 100}%">`)}
     ${row('Abrir con StellarReader', 'Un archivo abierto desde el sistema se abre en modo enfoque: solo la hoja.', `<span class="chip ok">${ic('check')}Siempre</span>`)}</div>`;
   if (id === 'look') return `<div class="sec"><h3>Apariencia</h3><p>Los mismos colores y formas que StellarHub.</p>
-    ${block('Modo', 'Como el sistema sigue el modo claro u oscuro de Windows.', seg('mode', [['dark', 'Oscuro'], ['light', 'Claro'], ['system', 'Como el sistema']], S.mode))}
+    ${block('Modo', '«Como el sistema» sigue el modo claro u oscuro del sistema.', seg('mode', [['dark', 'Oscuro'], ['light', 'Claro'], ['system', 'Como el sistema']], S.mode))}
     ${block('Colores', '', `<div class="sw-row">${ACCENTS.map(([a, b, n]) => `<button class="swatch${S.accent === a && S.accent2 === b ? ' on' : ''}" style="--s:${a};--s2:${b}" data-acc="${a}|${b}" aria-label="${n}" title="${n}"></button>`).join('')}</div>`)}
     ${row('Estrellas', 'El cielo detrás de todo.', tog('stars', S.stars))}
     ${row('Estrellas fugaces', 'De vez en cuando, cruzando el cielo.', tog('shooting', S.shooting))}
-    ${block('Movimiento', 'Tranquilo acorta las animaciones y detiene lo que se mueve solo para adornar.', seg('motion', [['full', 'Completo'], ['calm', 'Tranquilo']], S.motion))}
+    ${block('Movimiento', '«Tranquilo» acorta las animaciones y detiene lo que se mueve solo para adornar.', seg('motion', [['full', 'Completo'], ['calm', 'Tranquilo']], S.motion))}
     ${block('Esquinas', '', seg('corners', [['soft', 'Muy redondas'], ['mid', 'Redondas'], ['sharp', 'Rectas']], S.corners))}
     ${block('Densidad', '', seg('density', [['comfortable', 'Cómoda'], ['compact', 'Compacta']], S.density))}</div>`;
   if (id === 'reader') return `<div class="sec"><h3>Lector</h3><p>Cómo se abre un documento.</p>
@@ -69,7 +69,7 @@ function page(id) {
     ${row('Índice al lado de la hoja', 'Las secciones del documento, siguiendo tu lectura.', tog('out', rd.out))}</div>`;
   if (id === 'data') return `<div class="sec"><h3>Datos</h3><p>StellarReader no tiene cuenta ni envía nada. Esto es todo lo que guarda en tu equipo.</p>
     ${row('Archivos recientes', 'La lista del panel izquierdo (rutas y nombres).', '<button class="btn sm sec" data-set="recent">Vaciar</button>')}
-    ${row('Ajustes', 'Volver a como venía StellarReader.', '<button class="btn sm sec" data-set="reset">Restablecer</button>')}
+    ${row('Ajustes', 'Vuelve a los ajustes de fábrica.', '<button class="btn sm sec" data-set="reset">Restablecer</button>')}
     <p class="set-note">Las imágenes de internet en un documento no se cargan: así ningún archivo hace que StellarReader se conecte.</p></div>`;
   return `<div class="sec"><div class="about-h"><svg viewBox="0 0 24 24" fill="none"><path d="M1.8 12.6A10.2 3 0 0 1 22.2 12.6" transform="rotate(-20 12 12.6)" style="stroke:var(--brand2)" stroke-opacity=".55" stroke-width="1.6"/><circle cx="12" cy="12.6" r="5.2" style="fill:var(--brand)"/><path d="M22.2 12.6A10.2 3 0 0 1 1.8 12.6" transform="rotate(-20 12 12.6)" style="stroke:var(--brand2)" stroke-width="1.6"/><circle cx="19.6" cy="4.4" r="1.5" style="fill:var(--brand2)"/></svg>
     <div><h3>StellarReader</h3><p>Versión ${R.VERSION} · ${R.native ? 'app de escritorio' : 'vista previa'}</p></div></div>

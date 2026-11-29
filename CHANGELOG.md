@@ -3,6 +3,14 @@
 All notable changes to StellarReader. Versions follow [Semantic Versioning](https://semver.org): small fixes are
 patches (1.0.x), new things and medium changes are minor versions (1.x.0).
 
+## [1.12.3] - 2026-11-29
+
+### Fixed
+- The interface's Spanish, read through: nothing promises what is not there (the home chip is *Ver módulos*, the
+  search box says it looks in your personal folder, the sample documents' roadmaps are up to date, no word about
+  downloads), one wording per thing (*Pronto: ...*, *Vista inicial*, *Lista con viñetas*, «...» for quotes,
+  *No se pudo...* for errors), clearer settings texts, and the sample e-mail's table opens with its decimals.
+
 ## [1.12.2] - 2026-11-29
 
 ### Security

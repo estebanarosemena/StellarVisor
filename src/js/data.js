@@ -18,7 +18,7 @@ R.MODS = [
     feats: ['Hoja continua o páginas A4', 'Noche, Papel o Sepia', 'Edición con un clic (Ctrl E)', 'Tareas que se marcan desde la vista', 'Índice que sigue tu lectura', 'Guarda sin romper el archivo'] },
   { id: 'pdf', name: 'PDF', ic: 'pdf', tone: 'coral', cat: 'docs', size: .1, ver: '1.3.0', builtin: true, ext: ['pdf'], kind: 'Documento PDF', hot: 'Nuevo',
     blurb: 'Lee cualquier PDF al instante.',
-    long: 'Abre PDF al instante con el visor que ya trae el sistema, sin descargar nada: páginas, zoom, buscar, girar e imprimir, incluso con cientos de páginas. Subrayar, firmar y unir PDFs llegarán en una próxima versión.',
+    long: 'Abre PDF al instante con el visor que ya trae el sistema, sin descargar nada: páginas, zoom, buscar, girar e imprimir, incluso con cientos de páginas. Subrayar, firmar y unir PDF llegarán en una próxima versión.',
     feats: ['Abre al instante, sin programas extra', 'Zoom, buscar y girar páginas', 'Imprimir o guardar una copia', 'Subrayar y firmar, más adelante'] },
   { id: 'doc', short: 'Word', name: 'Documentos', ic: 'doc', tone: 'steel', cat: 'docs', size: .1, ver: '1.4.0', builtin: true, ext: ['docx', 'doc', 'odt', 'rtf'], later: 'Word antiguo, .odt y .rtf', kind: 'Documento de Word', hot: 'Nuevo',
     blurb: 'Word sin Word: léelo y edita lo básico.',
@@ -26,11 +26,11 @@ R.MODS = [
     feats: ['Páginas A4, en Noche, Papel o Sepia', 'Edita: fuente, tamaño, color, estilos, márgenes', 'Guarda una copia .docx, el original intacto', 'Documentos nuevos desde cero'] },
   { id: 'img', name: 'Imágenes', ic: 'img', tone: 'mint', cat: 'media', size: .2, ver: '1.0.0', builtin: true, ext: ['png', 'jpg', 'jpeg', 'webp', 'gif', 'svg', 'avif', 'bmp', 'ico'], kind: 'Imagen',
     blurb: 'Visor instantáneo, con las flechas.',
-    long: 'Abre fotos al instante y pasa de una a otra de la misma carpeta con las flechas. Ajústala a la ventana o mírala a tamaño real, con sus medidas y su peso.',
+    long: 'Abre fotos al instante y pasa de una a otra de la misma carpeta con las flechas. Ajusta cada una a la ventana o mírala a tamaño real, con sus medidas y su peso.',
     feats: ['PNG, JPG, WebP, AVIF, GIF y SVG', 'Ajustar a la ventana o tamaño real', 'La anterior y la siguiente con las flechas', 'Medidas y peso de cada imagen'] },
   { id: 'sheet', name: 'Tablas', ic: 'sheet', tone: 'sun', cat: 'data', size: .2, ver: '1.0.0', builtin: true, ext: ['csv', 'tsv', 'xlsx', 'xls', 'ods'], later: 'Excel y LibreOffice', kind: 'Tabla',
     blurb: 'CSV y TSV como una tabla de verdad.',
-    long: 'Abre CSV y TSV como una tabla con la cabecera fija; ordena por cualquier columna y edita el texto si hace falta. Excel y LibreOffice (.xlsx, .xls, .ods) llegan en una próxima versión.',
+    long: 'Abre CSV y TSV como una tabla con la cabecera fija; ordena por cualquier columna y edita el texto si hace falta. Excel y LibreOffice (.xlsx, .xls, .ods) llegarán en una próxima versión.',
     feats: ['Cabecera fija al desplazarte', 'Ordena por cualquier columna', 'Coma, punto y coma o tabulador', 'Edita el texto y guarda'] },
   { id: 'json', short: 'JSON', name: 'JSON y datos', ic: 'json', tone: 'amber', cat: 'data', size: .2, ver: '1.0.0', builtin: true, ext: ['json', 'jsonc', 'yaml', 'yml', 'toml', 'xml'], kind: 'Datos',
     blurb: 'JSON como un árbol que se pliega.',
@@ -56,7 +56,7 @@ R.MODS = [
     feats: ['Correos .eml de cualquier programa', 'Adjuntos que se abren o se guardan', 'Sin rastreadores ni imágenes de internet', 'Sin cuenta ni conexión'] },
   { id: 'log', name: 'Registros', short: 'Registros', ic: 'log', tone: 'steel', cat: 'code', size: .1, ver: '1.10.0', builtin: true, hot: 'Nuevo', ext: ['log'], kind: 'Registro',
     blurb: 'Cada nivel en su color, y filtros al vuelo.',
-    long: 'Abre registros de hasta 64 MB con cada línea en el color de su nivel (errores, avisos, información, depuración); las líneas de un error que siguen, como una traza, van con él. Filtra por nivel o por texto al instante y salta al final. Los archivos de varios GB y seguir en vivo llegarán en una próxima versión.',
+    long: 'Abre registros de hasta 64 MB con cada línea en el color de su nivel (errores, avisos, información, depuración); las líneas de un error que siguen, como una traza, van con él. Filtra por nivel o por texto al instante y salta al final. Los archivos de varios GB y el seguimiento en vivo llegarán en una próxima versión.',
     feats: ['Colores por nivel', 'Filtros por nivel y por texto', 'Las trazas van con su error', 'Salta al final'] },
   { id: 'sqlite', name: 'Bases de datos', short: 'SQLite', ic: 'db', tone: 'steel', cat: 'data', size: .1, ver: '1.10.0', builtin: true, hot: 'Nuevo', ext: ['sqlite', 'sqlite3', 'db', 'db3'], kind: 'Base de datos',
     blurb: 'Mira lo que hay en una base SQLite.',
@@ -64,7 +64,7 @@ R.MODS = [
     feats: ['Todas sus tablas', 'Filas ordenables por columna', 'Cómo está hecha cada tabla', 'Solo lectura, sin instalar nada'] },
   { id: '3d', name: 'Modelos 3D', short: '3D', ic: 'cube', tone: 'ice', cat: 'media', size: .1, ver: '1.9.0', builtin: true, hot: 'Nuevo', ext: ['stl', 'obj', 'glb', 'gltf'], later: 'glTF', kind: 'Modelo 3D',
     blurb: 'Gira y mide modelos para imprimir.',
-    long: 'Mira modelos STL y OBJ, gíralos con el ratón, acércate, míralos en alambre, conoce sus medidas y cuántos triángulos tienen, y guarda una imagen. glTF llegará en una próxima versión.',
+    long: 'Mira modelos STL y OBJ, gíralos con el mouse, acércate, míralos en alambre, conoce sus medidas y cuántos triángulos tienen, y guarda una imagen. glTF llegará en una próxima versión.',
     feats: ['STL y OBJ', 'Girar y acercar', 'Modo alambre', 'Medidas y una imagen en PNG'] },
   { id: 'font', name: 'Fuentes', ic: 'font', tone: 'rose', cat: 'media', size: .1, ver: '1.7.0', builtin: true, hot: 'Nuevo', ext: ['ttf', 'otf', 'woff', 'woff2', 'ttc'], kind: 'Fuente',
     blurb: 'Mírala con tu texto, sin instalarla.',
@@ -91,9 +91,9 @@ const SHOTS = {
 };
 R.MODS.forEach(m => { m.shots = SHOTS[m.id] || []; });
 R.CAT = {
-  docs: { t: 'Documentos', ic: 'doc', p: 'Leer, anotar y editar documentos, libros y correos.' },
+  docs: { t: 'Documentos', ic: 'doc', p: 'Leer y editar documentos, libros y correos.' },
   media: { t: 'Imágenes y medios', ic: 'img', p: 'Fotos, modelos 3D y fuentes, al instante.' },
-  data: { t: 'Datos', ic: 'sheet', p: 'Hojas de cálculo, JSON, bases de datos y comprimidos.' },
+  data: { t: 'Datos', ic: 'sheet', p: 'Tablas CSV, JSON, bases de datos y comprimidos.' },
   code: { t: 'Código', ic: 'code', p: 'Un editor ligero y herramientas para quien programa.' },
 };
 R.HERO = [
@@ -203,11 +203,11 @@ Un lector y editor **muy ligero** para tus archivos. Todo empieza en modo lectur
 | Módulo | Formatos | Estado |
 | --- | --- | --- |
 | Markdown | .md, .markdown | Incluido |
-| Código y texto | 16 lenguajes, .txt, .log | Incluido |
+| Código y texto | 16 lenguajes, .txt | Incluido |
 | JSON y datos | .json, .yaml, .toml, .xml | Incluido |
 | Tablas | .csv, .tsv | Incluido |
 | Imágenes | .png, .jpg, .webp, .svg | Incluido |
-| PDF | .pdf | Incluido, para leer |
+| PDF | .pdf | Incluido: para leer |
 | Word | .docx | Incluido: leer y editar lo básico |
 | Comprimidos | .zip | Incluido: mira dentro y extrae |
 | Libros | .epub | Incluido: recuerda por dónde ibas |
@@ -237,7 +237,7 @@ Las casillas se marcan desde la propia vista:
 - [x] Explorador de archivos propio
 - [x] Hoja continua y páginas A4
 - [x] Lector de PDF
-- [ ] Editor de documentos de Word
+- [x] Editor de documentos de Word
 
 ## Atajos
 
@@ -258,7 +258,7 @@ Visor y editor de archivos **extremadamente ligero**, con la identidad visual de
 
 - **Interfaz:** HTML, CSS y JS sin frameworks, dibujados por el webview del sistema (WebView2, WKWebView, WebKitGTK).
 - **Motor:** Rust con Tauri 2. Lee el disco, abre los formatos y firma los módulos.
-- **Módulos:** paquetes firmados (interfaz + Rust compilado a WASM) que se descargan de GitHub Releases.
+- **Módulos:** catorce, incluidos en la app; cada uno lee su formato sin conexión.
 
 ## Objetivos de rendimiento
 
@@ -291,20 +291,20 @@ ${T}
 - [x] Diseño portado desde StellarHub
 - [x] Pantalla de inicio con explorador propio
 - [x] Biblioteca de módulos
-- [ ] Motor en Rust con Tauri 2
-- [ ] Asociación de archivos ("Abrir con")
+- [x] Motor en Rust con Tauri 2
+- [x] Asociación de archivos ("Abrir con")
 
 ## Etapa 2 · Primeros módulos
 
 - [x] Markdown (vista previa)
-- [ ] Imágenes
-- [ ] JSON y CSV
-- [ ] PDF
+- [x] Imágenes
+- [x] JSON y CSV
+- [x] PDF
 
 ## Etapa 3 · Lo difícil
 
-- [ ] Comprimidos, que conectan todo
-- [ ] Documentos de Word
+- [x] Comprimidos, que conectan todo
+- [x] Documentos de Word
 `,
 'notas-de-diseño.md': `# Notas de diseño
 
@@ -377,11 +377,11 @@ Object.assign(R.DOCS, {
     "zoom": 1,
     "indice": true
   },
-  "modulos": ["markdown", "codigo", "json", "tablas", "imagenes"],
+  "modulos": ["markdown", "codigo", "json", "tablas", "imagenes", "pdf", "docx", "zip"],
   "proximos": [
-    { "id": "pdf", "estado": "en camino" },
-    { "id": "docx", "estado": "en camino" },
-    { "id": "zip", "estado": "en camino" }
+    { "id": "7z", "estado": "en camino" },
+    { "id": "msg", "estado": "en camino" },
+    { "id": "gltf", "estado": "en camino" }
   ],
   "sonidos": true,
   "ultimaApertura": null

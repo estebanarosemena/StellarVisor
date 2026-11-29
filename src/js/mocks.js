@@ -67,7 +67,7 @@ R.MOCK = {
   modelWire: () => gear(true),
   modelMeasure: () => gear(false, true),
   font: () => `<div class="mk-font"><b>Aa</b><div>${'ABCDEFGabcdefg0123'.split('').map(c => `<span>${c}</span>`).join('')}</div></div>`,
-  fontText: () => `<div class="mk-font t"><p style="font-size:22px">El zorro veloz</p><p style="font-size:15px">salta sobre el perro perezoso</p><p style="font-size:11px">0123456789 ¿¡ñáéíóú!?</p></div>`,
+  fontText: () => `<div class="mk-font t"><p style="font-size:22px">El veloz murciélago hindú</p><p style="font-size:15px">comía feliz cardillo y kiwi</p><p style="font-size:11px">0123456789 ¿¡ñáéíóú!?</p></div>`,
   fontWeights: () => `<div class="mk-font t">${[300, 400, 500, 600, 800].map(w => `<p style="font-weight:${w}">Peso ${w}</p>`).join('')}</div>`,
 };
 R.mock = kind => (R.MOCK[kind] || R.MOCK.page)();

@@ -249,7 +249,7 @@ function paintRecents() {
   const list = recents().filter(r => r.n).slice(0, 6);
   $('#recents').innerHTML = list.length ? list.map(({ n, when }) => {
     const m = needs(n), on = md.doc && md.doc.node === n && view === 'md';
-    return `<button class="si${on ? ' on' : ''}" data-id="${esc(n.id)}" title="${esc(n.real ? n.path : n.name)}">${iconOf(n)}<span class="si-t"><b>${esc(n.name)}</b><small>${esc(n.real ? baseName(where(n)) : n.parent.name)} · ${esc(when)}</small></span>${m ? `<span class="need-i" title="${esc(m.later || m.name)}, pronto">${ic('clock')}</span>` : ''}</button>`;
+    return `<button class="si${on ? ' on' : ''}" data-id="${esc(n.id)}" title="${esc(n.real ? n.path : n.name)}">${iconOf(n)}<span class="si-t"><b>${esc(n.name)}</b><small>${esc(n.real ? baseName(where(n)) : n.parent.name)} · ${esc(when)}</small></span>${m ? `<span class="need-i" title="Pronto: ${esc(m.later || m.name)}">${ic('clock')}</span>` : ''}</button>`;
   }).join('') : '<p class="sp-empty">Lo que abras aparecerá aquí.</p>';
 }
 function paintPlaces() {
@@ -282,7 +282,7 @@ const hr = new Date().getHours();
 $('#hello').textContent = hr < 6 ? 'Buenas noches' : hr < 12 ? 'Buenos días' : hr < 20 ? 'Buenas tardes' : 'Buenas noches';
 function paintCaps() {
   const mine = R.MODS.filter(m => inst.has(m.id));
-  $('#caps').innerHTML = `<span class="caps-l">Abre</span>${mine.map(m => `<span class="chip" style="--tone:${R.TONE[m.tone]}"><i></i>${m.short || m.name}</span>`).join('')}<button class="chip more" data-act="store">${ic('plus')}Lo que viene</button>`;
+  $('#caps').innerHTML = `<span class="caps-l">Abre</span>${mine.map(m => `<span class="chip" style="--tone:${R.TONE[m.tone]}"><i></i>${m.short || m.name}</span>`).join('')}<button class="chip more" data-act="store">${ic('apps')}Ver módulos</button>`;
 }
 const ex = { cur: null, back: [], fwd: [], view: R.load('sr.exView', 'grid'), q: '', results: null, searching: false, sort: R.load('sr.sort', 'name') };
 const SORTS = [['name', 'Nombre'], ['date', 'Fecha de modificación'], ['size', 'Tamaño'], ['type', 'Tipo']];
@@ -304,7 +304,7 @@ function card(n) {
   const m = n.dir ? null : R.modFor(n.name), need = needs(n), none = !n.dir && !m;
   const meta = ex.q ? baseName(where(n) || '') : n.dir ? (n.children ? `${n.children.length} elementos` : 'Carpeta') : `${n.size || ''}${n.ago ? ` · ${n.ago}` : ''}`;
   const kind = n.dir ? (isRoot(n) || n.ic === 'drive' ? 'Disco' : 'Carpeta') : m ? m.kind : 'Archivo';
-  return `<button class="fi${need ? ' need' : ''}${none ? ' none' : ''}" data-id="${esc(n.id)}" title="${esc(n.real ? n.path : n.name)}${need ? ` · ${esc(need.later || need.name)}, pronto` : ''}">
+  return `<button class="fi${need ? ' need' : ''}${none ? ' none' : ''}" data-id="${esc(n.id)}" title="${esc(n.real ? n.path : n.name)}${need ? ` · Pronto: ${esc(need.later || need.name)}` : ''}">
     <span class="tw">${iconOf(n, 'xl')}${need ? `<em class="nb-dl">${ic('clock')}</em>` : ''}</span><b>${esc(dispName(n))}</b><em class="ty">${esc(kind)}</em><span class="mt">${esc(meta)}</span></button>`;
 }
 const GRID_MAX = 600;
@@ -338,7 +338,7 @@ async function exGo(n, push = true, done) {
   const tok = ++exTok;
   if (NATIVE) {
     try { await loadDir(n); }
-    catch (e) { toast('No se puede abrir esta carpeta', { sub: errText(e), sound: 'error' }); return; }
+    catch (e) { toast('No se pudo abrir esta carpeta', { sub: errText(e), sound: 'error' }); return; }
   }
   if (tok !== exTok) return;
   if (done) done();
@@ -360,7 +360,7 @@ const exFwd = () => { if (!ex.fwd.length) return; const from = ex.cur, p = ex.fw
 const exUp = () => { if (ex.cur && ex.cur.parent && !ex.q) exGo(ex.cur.parent); };
 async function exRefresh() {
   if (ex.q) return runSearch();
-  if (NATIVE) { try { await loadDir(ex.cur, true); } catch (e) { toast('No se puede leer esta carpeta', { sub: errText(e), sound: 'error' }); return; } }
+  if (NATIVE) { try { await loadDir(ex.cur, true); } catch (e) { toast('No se pudo leer esta carpeta', { sub: errText(e), sound: 'error' }); return; } }
   sound('refresh'); renderEx(true);
 }
 $('#exBack').addEventListener('click', exBack); $('#exFwd').addEventListener('click', exFwd); $('#exUp').addEventListener('click', exUp); $('#exRe').addEventListener('click', exRefresh);
@@ -530,7 +530,7 @@ function pgDetail(m) {
   return `<button class="st-back" data-back>${ic('back')}${PAGE_NAME[st.back] || 'Descubrir'}</button>
     ${f ? (opens => `<div class="dt-need${opens ? ' ok' : ''}" data-asm>${iconOf(f)}<span><b>${esc(f.name)}</b><small>${opens ? 'Este módulo lo abre.' : has ? `${esc(m.name)} abrirá los .${esc(R.ext(f.name))} en una próxima versión.` : `Los archivos .${esc(R.ext(f.name))} se abrirán con ${m.name}, que llega en una próxima versión.`}</small></span>${f.real && NATIVE ? `<button class="btn sec sm" data-reveal>${ic('open')}Mostrar en la carpeta</button>` : ''}</div>`)(has && !!R.kindFor(f.name)) : ''}
     <div class="dt-head" data-asm>${appIcon(m, 'xl')}<div class="dt-t"><h1>${m.name}</h1><p>${m.blurb}</p><div class="by">${ic('shield')}Stellar · ${has ? `incluido en StellarReader ${R.VERSION}` : 'en camino'}</div>
-      <div class="dt-acts">${gb(m, 'lg')}<small>${has ? 'Viene con la app, sin descargas' : 'Llegará como un módulo que se descarga y se verifica'}</small></div></div></div>
+      <div class="dt-acts">${gb(m, 'lg')}<small>${has ? 'Viene con la app, sin descargas' : 'Llegará en una próxima versión'}</small></div></div></div>
     <div class="dt-strip" data-asm>
       <div><span>Estado</span><b>${has ? 'Incluido' : 'Pronto'}</b><small>${has ? `desde ${m.ver}` : 'en camino'}</small></div>
       <div><span>Formatos</span><b>${opensExt(m).length}</b><small>${opensExt(m).slice(0, 3).map(e => '.' + e).join(' ')}</small></div>
@@ -541,9 +541,9 @@ function pgDetail(m) {
     </div>
     <section class="dt-sec" data-asm><h3>Vista previa</h3><div class="shots">${m.shots.map(([cap, kind]) => `<figure class="shot" style="--tone:${R.TONE[m.tone]}"><figcaption>${cap}</figcaption>${winMock(kind)}</figure>`).join('')}</div></section>
     <section class="dt-sec dt-cols" data-asm><div><p class="lead">${m.long}</p><div class="feats">${m.feats.map(x => `<div>${ic(has ? 'check' : 'clock')}<span>${x}</span></div>`).join('')}</div></div>
-      <div class="dt-new"><h4>${has ? 'Novedades' : 'En camino'}</h4><small>${has ? `Versión ${m.ver}` : 'Próxima versión'}</small><p>${has ? 'Primera versión del módulo, con todo lo de la lista.' : 'Lo verás aquí con un botón Obtener en cuanto esté listo.'}</p></div></section>
+      <div class="dt-new"><h4>${has ? 'Novedades' : 'En camino'}</h4><small>${has ? `Desde la versión ${m.ver}` : 'Próxima versión'}</small><p>${has ? 'Lo que hace en esta versión está en la lista.' : 'Lo verás aquí con un botón Obtener en cuanto esté listo.'}</p></div></section>
     ${m.langs ? langsHTML() : ''}
-    <section class="dt-sec" data-asm><h3>Formatos que abre<em>${opensExt(m).length}</em></h3><div class="fmts">${opensExt(m).map(e => `<span class="fmt">${fic(R.fileIcon('x.' + e))}.${e}</span>`).join('')}${m.later && m.builtin ? `<span class="fmt later">${esc(m.later)}, pronto</span>` : ''}</div></section>
+    <section class="dt-sec" data-asm><h3>Formatos que abre<em>${opensExt(m).length}</em></h3><div class="fmts">${opensExt(m).map(e => `<span class="fmt">${fic(R.fileIcon('x.' + e))}.${e}</span>`).join('')}${m.later && m.builtin ? `<span class="fmt later">Pronto: ${esc(m.later)}</span>` : ''}</div></section>
     <section class="dt-sec" data-asm><h3>Información</h3><dl class="info">
       <div><dt>Desarrollador</dt><dd>Stellar</dd></div><div><dt>Estado</dt><dd>${has ? `Incluido desde ${m.ver}` : 'En camino'}</dd></div><div><dt>Categoría</dt><dd>${C.t}</dd></div>
       <div><dt>Compatible con</dt><dd>Windows y Linux</dd></div><div><dt>Conexión</dt><dd>Funciona sin internet</dd></div><div><dt>Precio</dt><dd>Gratis</dd></div></dl></section>
@@ -598,7 +598,7 @@ stPage.addEventListener('pointerleave', () => { heroHover = false; });
 stPage.addEventListener('click', e => {
   const t = e.target.closest('[data-soon],[data-openmod],[data-reveal],[data-shelf],[data-slide],[data-back],[data-detail]'); if (!t) return;
   const d = t.dataset;
-  if (d.soon) { const m = R.modById(d.soon); return toast(`${m.name} llega en una próxima versión`, { sub: 'Aparecerá aquí con un botón Obtener en cuanto esté listo.', sound: 'unavailable' }); }
+  if (d.soon) { const m = R.modById(d.soon); return toast(`${m.name} llega en una próxima versión`, { sub: 'Aparecerá aquí, incluido en StellarReader, en cuanto esté listo.', sound: 'unavailable' }); }
   if (d.openmod) return openSomething(d.openmod);
   if ('reveal' in d) return st.file && st.file.real && N.reveal(st.file.path);
   if (d.shelf) { const s = t.closest('section').querySelector('.shelf'); s.scrollBy({ left: +d.shelf * s.clientWidth * .8, behavior: 'smooth' }); return; }
@@ -626,20 +626,20 @@ dtools.innerHTML = `<div class="seg" id="modeSeg" data-k="md code json table doc
   <span class="dt-sep" data-k="image"></span>
   <span class="zoom" data-k="md code json table image docx epub font mail db log"><button class="tb" data-t="zout" title="Alejar (Ctrl −)" aria-label="Alejar">${ic('minus')}</button><button class="tb zv" data-t="zreset" title="Tamaño normal (Ctrl 0)" id="zv">100 %</button><button class="tb" data-t="zin" title="Acercar (Ctrl +)" aria-label="Acercar">${ic('plus')}</button></span>
   <button class="tb" data-t="zipall" data-k="zip" title="Extraer todo en una carpeta" aria-label="Extraer todo">${ic('down')}<span class="tb-l">Extraer todo</span></button>
-  <button class="tb" data-t="wire" data-k="model" id="tbWire" title="Alambre" aria-label="Ver en alambre">${ic('grid')}</button><button class="tb" data-t="view0" data-k="model" title="Empezar de nuevo (doble clic)" aria-label="Empezar de nuevo">${ic('refresh')}</button><button class="tb" data-t="png" data-k="model" title="Guardar una imagen" aria-label="Guardar una imagen">${ic('img')}</button>
+  <button class="tb" data-t="wire" data-k="model" id="tbWire" title="Alambre" aria-label="Ver en alambre">${ic('grid')}</button><button class="tb" data-t="view0" data-k="model" title="Vista inicial (doble clic)" aria-label="Vista inicial">${ic('refresh')}</button><button class="tb" data-t="png" data-k="model" title="Guardar una imagen" aria-label="Guardar una imagen">${ic('img')}</button>
   <span class="pdf-note" data-k="pdf">${ic('pdf')}<span>Zoom, buscar e imprimir en la barra del PDF</span></span>
   <span class="dt-sep" data-k="pdf"></span>
   <button class="tb" data-t="fit" data-k="image" id="tbFit" title="Ajustar a la ventana" aria-label="Ajustar a la ventana">${ic('expand')}</button>
   <span class="dt-sep" data-k="md code json table docx epub font mail db log"></span>
-  <span class="papers" data-k="md code json table docx epub font mail db log">${[['night', 'Noche (clara en el modo claro)'], ['paper', 'Papel'], ['sepia', 'Sepia']].map(([k, t]) => `<button class="pp ${k}" data-paper="${k}" title="Hoja: ${t}" aria-label="Hoja ${t}"></button>`).join('')}</span>
+  <span class="papers" data-k="md code json table docx epub font mail db log">${[['night', 'Noche (Clara en modo claro)'], ['paper', 'Papel'], ['sepia', 'Sepia']].map(([k, t]) => `<button class="pp ${k}" data-paper="${k}" title="Hoja: ${t}" aria-label="Hoja ${t}"></button>`).join('')}</span>
   <button class="tb" data-t="pages" data-k="md" id="tbPages"></button>
-  <span class="fmt-tools" data-k="md">${[['bold', 'Negrita (Ctrl B)', '<b>B</b>'], ['italic', 'Cursiva (Ctrl I)', '<i>I</i>'], ['h', 'Título', 'H'], ['ul', 'Lista', ic('list')], ['task', 'Tarea', ic('check')], ['link', 'Enlace', ic('share')], ['code', 'Código', ic('code')], ['quote', 'Cita', '<b>“</b>']]
+  <span class="fmt-tools" data-k="md">${[['bold', 'Negrita (Ctrl B)', '<b>B</b>'], ['italic', 'Cursiva (Ctrl I)', '<i>I</i>'], ['h', 'Título', 'H'], ['ul', 'Lista con viñetas', ic('list')], ['task', 'Tarea', ic('check')], ['link', 'Enlace', ic('share')], ['code', 'Código', ic('code')], ['quote', 'Cita', '<b>“</b>']]
     .map(([k, t, g]) => `<button class="tb ft" data-fmt="${k}" title="${t}" aria-label="${t}">${g}</button>`).join('')}</span>
   <span class="fmt-tools wfmt" data-k="docx">${[['bold', 'Negrita (Ctrl B)', '<b>B</b>'], ['italic', 'Cursiva (Ctrl I)', '<i>I</i>'], ['underline', 'Subrayado (Ctrl U)', '<u>U</u>']]
     .map(([k, t, g]) => `<button class="tb ft" data-w="${k}" title="${t}" aria-label="${t}">${g}</button>`).join('')}<select class="wsel" data-wsel="font" title="Fuente" aria-label="Fuente"><option value="">Fuente</option>${['Calibri', 'Arial', 'Times New Roman', 'Georgia', 'Verdana', 'Courier New'].map(f => `<option value="${f}" style="font-family:'${f}'">${f}</option>`).join('')}</select><select class="wsel" data-wsel="size" title="Tamaño de letra" aria-label="Tamaño de letra"><option value="">Tam.</option>${[9, 10, 11, 12, 14, 16, 18, 20, 24, 28, 36].map(p => `<option value="${p}">${p}</option>`).join('')}</select>
     <span class="wcols">${['#C0392B', '#E67E22', '#1E6FD9', '#1E8E5A', '#7D3C98', '#7F8C8D'].map(c => `<button class="wcol" data-w="color:${c}" style="--s:${c}" title="Color del texto" aria-label="Color ${c}"></button>`).join('')}</span>
     <select class="wsel" data-wsel="block" title="Estilo del párrafo" aria-label="Estilo del párrafo"><option value="">Estilo</option><option value="p">Normal</option><option value="h2">Título 1</option><option value="h3">Título 2</option><option value="h4">Título 3</option><option value="blockquote">Cita</option></select>
-    ${[['justifyLeft', 'Alinear a la izquierda', 'al'], ['justifyCenter', 'Centrar', 'ac'], ['justifyRight', 'Alinear a la derecha', 'ar'], ['justifyFull', 'Justificar', 'aj'], ['insertUnorderedList', 'Lista', 'ul'], ['insertOrderedList', 'Lista numerada', 'ol']]
+    ${[['justifyLeft', 'Alinear a la izquierda', 'al'], ['justifyCenter', 'Centrar', 'ac'], ['justifyRight', 'Alinear a la derecha', 'ar'], ['justifyFull', 'Justificar', 'aj'], ['insertUnorderedList', 'Lista con viñetas', 'ul'], ['insertOrderedList', 'Lista numerada', 'ol']]
     .map(([k, t, g]) => `<button class="tb ft" data-w="${k}" title="${t}" aria-label="${t}"><i class="wi wi-${g}"></i></button>`).join('')}
     <select class="wsel" data-wsel="margins" title="Márgenes de la página" aria-label="Márgenes de la página"><option value="normal">Normales</option><option value="narrow">Estrechos</option><option value="wide">Anchos</option></select></span>
   <span class="dt-sep" data-k="md code json table docx epub"></span>
@@ -757,7 +757,7 @@ function openMd(doc, o = {}) {
   if (md.doc && md.dirty && docKey(md.doc) !== docKey(doc)) {
     if (md.mode === 'edit') { if (md.doc.kind === 'docx') syncDocx(); else md.doc.src = mdSrc.value; }
     const left = md.doc; drafts.set(docKey(left), { doc: left, src: left.src });
-    if (!left.node || !left.node.real) toast(`“${left.name}” tiene cambios sin guardar`, { sub: 'Lo encuentras en la búsqueda (Ctrl K), en Sin guardar.', sound: false, action: 'Volver', onAction: () => reopenDraft(docKey(left)) });
+    if (!left.node || !left.node.real) toast(`«${left.name}» tiene cambios sin guardar`, { sub: 'Lo encuentras en la búsqueda (Ctrl K), en Sin guardar.', sound: false, action: 'Volver', onAction: () => reopenDraft(docKey(left)) });
   }
   if (md.doc && md.doc.url && md.doc !== doc) URL.revokeObjectURL(md.doc.url);
   if (md.doc && md.doc !== doc && !md.dirty && !inUse(md.doc) && !(doc.inMail && doc.inMail.doc === md.doc) && !(doc.inZip && doc.inZip.doc === md.doc)) freeDoc(md.doc);
@@ -1070,7 +1070,7 @@ async function openInZip(name, zd = md.doc) {
   const zv = zd.zip, f = zv.files.find(x => x.name === name); if (!f) return;
   const base = name.split('/').pop(), kind = R.kindFor(base);
   if (f.locked) { toast('Este archivo tiene contraseña', { sub: 'StellarReader todavía no abre archivos comprimidos protegidos.', sound: 'unavailable' }); return; }
-  if (!kind) { const m = R.modFor(base); toast(m ? `${m.later || m.name}, pronto` : `StellarReader todavía no abre archivos .${R.ext(base) || '?'}`, { sub: NATIVE ? 'Puedes guardarlo con el botón de su fila.' : base, sound: 'unavailable' }); return; }
+  if (!kind) { const m = R.modFor(base); toast(m ? `Pronto: ${m.later || m.name}` : `StellarReader todavía no abre archivos .${R.ext(base) || '?'}`, { sub: NATIVE ? 'Puedes guardarlo con el botón de su fila.' : base, sound: 'unavailable' }); return; }
   let data;
   try { data = await zv.z.read(f.raw); } catch (e) { if (tok === openTok) toast('No se pudo leer', { sub: `${base}: ${docxErr(e)}`, sound: 'error' }); return; }
   if (tok !== openTok) return;
@@ -1229,7 +1229,7 @@ function renderMail() {
 async function openAttachment(i) {
   const md0 = md.doc, f = md0.mail.files[i]; if (!f) return;
   const kind = R.kindFor(f.name);
-  if (!kind) { const m = R.modFor(f.name); toast(m ? `${m.later || m.name}, pronto` : `StellarReader todavía no abre archivos .${R.ext(f.name) || '?'}`, { sub: NATIVE ? 'Puedes guardarlo con su botón.' : f.name, sound: 'unavailable' }); return; }
+  if (!kind) { const m = R.modFor(f.name); toast(m ? `Pronto: ${m.later || m.name}` : `StellarReader todavía no abre archivos .${R.ext(f.name) || '?'}`, { sub: NATIVE ? 'Puedes guardarlo con su botón.' : f.name, sound: 'unavailable' }); return; }
   const key = `mail:${docKey(md0)}:${i}`;
   if (drafts.has(key)) { reopenDraft(key); return; }
   const tok = ++openTok;
@@ -1263,7 +1263,7 @@ function renderFont() {
   const wght = f.axes.find(a => a.tag === 'wght');
   const weights = wght ? [100, 200, 300, 400, 500, 600, 700, 800, 900].filter(w => w >= wght.min && w <= wght.max) : [];
   const meta = [['Estilo', f.style], ['Nombre completo', f.full], ['Versión', f.version], ['Formato', f.kind], ['Glifos', f.glyphs ? f.glyphs.toLocaleString('es') : ''], ['Peso', f.weight ? String(f.weight) : ''],
-    ['Ejes variables', f.axes.map(a => `${a.tag} ${a.min}–${a.max}`).join(' · ')], ['Diseño', f.designer], ['Fabricante', f.maker], ['Licencia', f.license], ['Copyright', f.copyright]].filter(([, v]) => v);
+    ['Ejes variables', f.axes.map(a => `${a.tag} ${a.min}–${a.max}`).join(' · ')], ['Diseño', f.designer], ['Fabricante', f.maker], ['Licencia', f.license], ['Derechos de autor', f.copyright]].filter(([, v]) => v);
   mdBody.className = 'pages';
   mdBody.innerHTML = `<div class="pg md-body wide font-pg" style="--ff:${esc(ff)}">
     <header class="ft-head"><h1 class="ft-name">${esc(f.name)}</h1><p class="ft-sub">${esc([f.style, f.axes.length ? 'variable' : '', f.glyphs ? `${f.glyphs.toLocaleString('es')} glifos` : ''].filter(Boolean).join(' · '))}</p></header>
@@ -1465,7 +1465,7 @@ function paintInfo() {
     <div class="fi-stats">${md.stats.map(([v, l]) => `<div><b>${esc(v)}</b><span>${esc(l)}</span></div>`).join('')}<div><b id="fPct">0 %</b><span>${BIN(d.kind) ? 'recorrido' : 'leído'}</span></div></div>
     <i class="bar fi-bar"><span id="fBar"></span></i>
     ${editable ? `<div class="fi-state${md.dirty ? ' dirty' : ''}">${md.dirty ? `${ic('edit')}<span>Cambios sin guardar</span><button class="btn sm pri" data-t="save">Guardar</button>` : `${ic('check')}<span>${d.node ? 'Todo guardado' : 'Sin cambios'}</span>`}</div>` : ''}
-    <div class="fi-keys">${d.kind === 'image' ? '<span><kbd>← →</kbd>Otra imagen</span>' : d.kind === 'pdf' ? '<span><kbd>Ctrl F</kbd>Buscar en el PDF</span>' : d.kind === 'model' ? '<span><kbd>Doble clic</kbd>Vista inicial</span>' : editable ? '<span><kbd>Ctrl E</kbd>Editar</span>' : '<span><kbd>Ctrl F</kbd>Buscar</span>'}<span><kbd>Ctrl K</kbd>Buscar</span><span><kbd>Ctrl +</kbd>Acercar</span></div>`;
+    <div class="fi-keys">${d.kind === 'image' ? '<span><kbd>← →</kbd>Otra imagen</span>' : d.kind === 'pdf' ? '<span><kbd>Ctrl F</kbd>Buscar en el PDF</span>' : d.kind === 'model' ? '<span><kbd>Doble clic</kbd>Vista inicial</span>' : editable ? '<span><kbd>Ctrl E</kbd>Editar</span>' : '<span><kbd>Ctrl F</kbd>Buscar en el documento</span>'}<span><kbd>Ctrl K</kbd>Buscar archivos</span><span><kbd>Ctrl +</kbd>Acercar</span></div>`;
   spy();
 }
 /* the outline follows the reading position; the bar at the top shows how far you are */
@@ -1818,7 +1818,7 @@ function paintFmenu() {
   fmenu.innerHTML = `<div class="fm-head">${PLANET}<b>StellarReader</b><button class="iconbtn" data-f="close" aria-label="Cerrar el menú">${ic('x')}</button></div>
     <div class="fm-file">${fic(R.fileIcon(d.name))}<span><b>${esc(d.name)}</b><small>${esc(docWhere(d))}</small></span>${md.dirty ? '<span class="chip warn">Sin guardar</span>' : ''}</div>
     <h5>Recientes</h5><div class="fm-rec">${recents().filter(r => r.n).slice(0, 7).map(({ n, when }) => { const m = needs(n);
-      return `<button class="si${d.node === n ? ' on' : ''}" data-id="${esc(n.id)}">${iconOf(n)}<span class="si-t"><b>${esc(n.name)}</b><small>${esc(when)}</small></span>${m ? `<span class="need-i" title="${esc(m.later || m.name)}, pronto">${ic('clock')}</span>` : ''}</button>`; }).join('') || '<p class="sp-empty">Lo que abras aparecerá aquí.</p>'}</div>
+      return `<button class="si${d.node === n ? ' on' : ''}" data-id="${esc(n.id)}">${iconOf(n)}<span class="si-t"><b>${esc(n.name)}</b><small>${esc(when)}</small></span>${m ? `<span class="need-i" title="Pronto: ${esc(m.later || m.name)}">${ic('clock')}</span>` : ''}</button>`; }).join('') || '<p class="sp-empty">Lo que abras aparecerá aquí.</p>'}</div>
     <div class="fm-acts">
       <button class="fm-a" data-f="open">${ic('open')}<span>Abrir otro archivo</span><kbd>Ctrl O</kbd></button>
       <button class="fm-a" data-f="search">${ic('search')}<span>Buscar</span><kbd>Ctrl K</kbd></button>
@@ -1926,7 +1926,7 @@ function palItems(q) {
     NATIVE && { g: 'Acciones', t: 'Vaciar la lista de recientes', ic: 'trash', run: () => { R.save('sr.recent', []); paintRecents(); toast('Recientes vaciados', { sound: 'delete' }); } },
     !NATIVE && { g: 'Acciones', t: 'Restablecer la vista previa', ic: 'refresh', run: () => { ['sr.exView', 'sr.out', 'sr.zoom', 'sr.paper', 'sr.paged'].forEach(k => localStorage.removeItem(k)); location.href = location.pathname; } },
   ].filter(Boolean);
-  const file = (n, g = 'Archivos', when) => { const need = needs(n); return { g, t: n.name, path: where(n), fi: R.fileIcon(n.name), small: need ? `${need.later || need.name}, pronto` : when || n.ago, run: () => openNode(n, { focus }) }; };
+  const file = (n, g = 'Archivos', when) => { const need = needs(n); return { g, t: n.name, path: where(n), fi: R.fileIcon(n.name), small: need ? `Pronto: ${need.later || need.name}` : when || n.ago, run: () => openNode(n, { focus }) }; };
   const mods = R.MODS.map(m => ({ g: 'Módulos', t: m.name, path: m.blurb, ic: m.ic, small: inst.has(m.id) ? 'Incluido' : 'Pronto', run: () => { setFocus(false, { instant: true }); openDetail(m); } }));
   const rec = recents().filter(r => r.n).map(r => file(r.n, 'Recientes', r.when));
   const unsavedDocs = [...drafts.entries()].map(([k, d]) => ({ g: 'Sin guardar', t: d.doc.name, path: docWhere(d.doc), fi: R.fileIcon(d.doc.name), small: 'Cambios sin guardar', run: () => reopenDraft(k) }));

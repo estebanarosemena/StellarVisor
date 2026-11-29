@@ -1,4 +1,8 @@
-StellarReader 1.12.2: safer Markdown links, and fixes after the renderer rewrite.
+StellarReader 1.12.3: the interface's texts, read through.
+
+- Nothing promises what is not there, and each thing has one name.
+
+From 1.12.2: safer Markdown links, and fixes after the renderer rewrite.
 
 - A link that hides `javascript:` behind HTML entities is plain text, also in exported HTML.
 - Headings in quotes reach the outline; exported pages keep alerts and footnotes.
@@ -14,5 +18,5 @@ From 1.12.0: Markdown reads as GitHub shows it.
 - A malformed heading can no longer freeze the app.
 - From 1.11: edit Word documents, a content security policy, and StellarReader writes only where you decided.
 
-**Install:** `StellarReader_1.12.2_x64-setup.exe` (Windows, no administrator needed) or the `.msi`; `.deb` or
+**Install:** `StellarReader_1.12.3_x64-setup.exe` (Windows, no administrator needed) or the `.msi`; `.deb` or
 `.AppImage` for Linux. Everything is in [CHANGELOG.md](https://github.com/estebanarosemena/StellarReader/blob/main/CHANGELOG.md).
