@@ -75,7 +75,7 @@ R.MODS = [
 /* ---------- the store: screenshots per module, categories, the hero carousel and the shelves ---------- */
 const SHOTS = {
   md: [['Lee con formato', 'md'], ['Edita con un clic', 'mdEdit'], ['Índice automático', 'mdToc']],
-  pdf: [['Abre al instante', 'page'], ['Subraya y anota', 'pageHl'], ['Ordena las páginas', 'thumbs']],
+  pdf: [['Abre al instante', 'page'], ['Cientos de páginas, sin esperar', 'thumbs']],
   doc: [['Edita lo básico', 'doc'], ['Márgenes y página', 'docMargins'], ['Tablas e imágenes', 'docTable']],
   img: [['Todos los formatos', 'photo'], ['Tu galería', 'photoGrid'], ['Recorta y gira', 'crop']],
   sheet: [['Millones de filas', 'tableBig'], ['Filtra y ordena', 'tableFilter'], ['Edita celdas', 'table']],
