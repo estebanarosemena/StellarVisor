@@ -58,7 +58,7 @@ moment.
 
 | Module | Opens | What you can do |
 | --- | --- | --- |
-| **Markdown** | `.md` `.markdown` `.txt` | Read it formatted on a sheet (one endless sheet or A4 pages, Night, Paper or Sepia), edit it with one click (`Ctrl E`) and a format bar, tick tasks from the reading view, outline that follows you |
+| **Markdown** | `.md` `.markdown` `.txt` | Read it as GitHub shows it (lists with code inside, tables, inline HTML, footnotes, alerts) on a sheet (one endless sheet or A4 pages, Night, Paper or Sepia), edit it with one click (`Ctrl E`) and a format bar, tick tasks from the reading view, outline that follows you |
 | **Code** | 16 languages and plain text | Colours for each language, line numbers, edit and save |
 | **JSON and data** | `.json` `.jsonc` `.yaml` `.toml` `.xml` | JSON as a tree you can fold, the rest with colours |
 | **Tables** | `.csv` `.tsv` | A table with a fixed header, sorted by any column |
