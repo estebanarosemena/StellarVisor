@@ -1,0 +1,266 @@
+/* StellarReader · core: helpers, springs, animation, the frame loop, interface sounds and toasts.
+   The motion, curves and sound rules are StellarHub's (ui/js/core.js), trimmed to what this app uses. */
+'use strict';
+(() => {
+const R = window.R = window.R || {};
+R.VERSION = '1.0.0';
+R.$ = (s, r = document) => r.querySelector(s);
+R.$$ = (s, r = document) => Array.from(r.querySelectorAll(s));
+R.esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+R.ROOT = document.documentElement;
+
+/* ---------- settings (localStorage in the preview; a settings file through Rust in the app) ---------- */
+const load = (k, d) => { try { const v = JSON.parse(localStorage.getItem(k)); return v ?? d; } catch { return d; } };
+R.load = load;
+R.save = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} };
+R.settings = Object.assign({ sounds: true, volume: .7 }, load('sr.settings', {}));
+R.saveSettings = () => R.save('sr.settings', R.settings);
+
+/* reduced motion: the same transitions, near instant */
+const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
+R.motion = () => reduced ? .05 : 1;
+
+/* ---------- icons: 24-unit drawings, one 1.4 px line (svg.i in stellar.css) ---------- */
+const DOC = '<path d="M14 3.5H7.5a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2h9a2 2 0 0 0 2-2V8z"/><path d="M14 3.5V8h4.5"/>';
+R.ICONS = {
+  home: '<path d="M4 10.5 12 4l8 6.5V19a1.5 1.5 0 0 1-1.5 1.5H15v-6h-6v6H5.5A1.5 1.5 0 0 1 4 19z"/>',
+  store: '<rect x="4" y="4" width="7" height="7" rx="2"/><rect x="13" y="4" width="7" height="7" rx="2"/><rect x="4" y="13" width="7" height="7" rx="2"/><path d="M16.5 13.5v6M13.5 16.5h6"/>',
+  md: '<rect x="3" y="6" width="18" height="12" rx="2.5"/><path d="M6.5 15V9l2.5 3 2.5-3v6M16 9v5.5M13.8 12.6l2.2 2.2 2.2-2.2"/>',
+  pdf: DOC + '<path d="M8.5 17.5c1.6-.8 3.6-3.6 3-5.2-.5-1.3-1.9.4-.6 2.3 1.2 1.7 3.4 2.4 4 1.6.5-.8-1.6-1.2-4.6.1"/>',
+  doc: DOC + '<path d="M8.5 12h7M8.5 15h7M8.5 18h4"/>',
+  img: '<rect x="3.5" y="4.5" width="17" height="15" rx="2.5"/><circle cx="9" cy="10" r="1.8"/><path d="m4 17.5 4.5-4.5 3.5 3.5 2.5-2.5 5.5 5"/>',
+  sheet: '<rect x="3.5" y="4.5" width="17" height="15" rx="2.5"/><path d="M3.5 9.5h17M3.5 14.5h17M9.5 9.5v10"/>',
+  json: '<path d="M9 4.5H8a2 2 0 0 0-2 2v3a2 2 0 0 1-2 2.5 2 2 0 0 1 2 2.5v3a2 2 0 0 0 2 2h1M15 4.5h1a2 2 0 0 1 2 2v3a2 2 0 0 0 2 2.5 2 2 0 0 0-2 2.5v3a2 2 0 0 1-2 2h-1"/>',
+  code: '<path d="m8.5 8-4 4 4 4M15.5 8l4 4-4 4M13.5 5.5l-3 13"/>',
+  zip: '<rect x="3.5" y="4" width="17" height="5" rx="1.5"/><path d="M5 9v9.5A1.5 1.5 0 0 0 6.5 20h11a1.5 1.5 0 0 0 1.5-1.5V9M10 13h4"/>',
+  book: '<path d="M4.5 18.5v-13a2 2 0 0 1 2-2h13v15h-13a2 2 0 0 0 0 4h13"/><path d="M9 7.5h6"/>',
+  mail: '<rect x="3.5" y="5.5" width="17" height="13" rx="2.5"/><path d="m4.5 7.5 7.5 6 7.5-6"/>',
+  log: '<rect x="3.5" y="4.5" width="17" height="15" rx="2.5"/><path d="m7.5 10 2.5 2-2.5 2M12.5 15h4"/>',
+  db: '<ellipse cx="12" cy="6.5" rx="7" ry="2.8"/><path d="M5 6.5v11c0 1.5 3.1 2.8 7 2.8s7-1.3 7-2.8v-11M5 12c0 1.5 3.1 2.8 7 2.8s7-1.3 7-2.8"/>',
+  cube: '<path d="m12 3.5 7.5 4.2v8.6L12 20.5l-7.5-4.2V7.7z"/><path d="m4.5 7.7 7.5 4.3 7.5-4.3M12 12v8.5"/>',
+  font: '<path d="M4.5 19 10 5h1l5.5 14M6.6 14h7.8"/><path d="M18.5 11v8M16.5 13h4"/>',
+  file: DOC,
+  app: '<rect x="3.5" y="4.5" width="17" height="15" rx="2.5"/><path d="M3.5 8.5h17M6.5 6.5h.01M8.5 6.5h.01"/>',
+  folder: '<path d="M3.5 7.5a2 2 0 0 1 2-2h4l2 2.2h7a2 2 0 0 1 2 2v8.8a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2z"/>',
+  desk: '<rect x="3.5" y="4.5" width="17" height="11.5" rx="2"/><path d="M9 20h6M12 16v4"/>',
+  down: '<path d="M12 4v11M7.5 10.5 12 15l4.5-4.5M5 19.5h14"/>',
+  pics: '<rect x="3.5" y="4.5" width="17" height="15" rx="2.5"/><circle cx="9" cy="10" r="1.8"/><path d="m4 17.5 4.5-4.5 3.5 3.5 2.5-2.5 5.5 5"/>',
+  docs: DOC,
+  drive: '<rect x="3.5" y="13" width="17" height="6.5" rx="2"/><path d="M5 13 7.5 5.5h9L19 13M16.5 16.3h.01"/>',
+  search: '<circle cx="11" cy="11" r="6.5"/><path d="m20 20-4.2-4.2"/>',
+  back: '<path d="m14.5 6-6 6 6 6"/>', fwd: '<path d="m9.5 6 6 6-6 6"/>', up: '<path d="M12 19V5M6.5 10.5 12 5l5.5 5.5"/>',
+  chev: '<path d="m9.5 6 6 6-6 6"/>',
+  grid: '<rect x="4.5" y="4.5" width="6" height="6" rx="1.5"/><rect x="13.5" y="4.5" width="6" height="6" rx="1.5"/><rect x="4.5" y="13.5" width="6" height="6" rx="1.5"/><rect x="13.5" y="13.5" width="6" height="6" rx="1.5"/>',
+  list: '<path d="M9 7h10.5M9 12h10.5M9 17h10.5M4.5 7h.01M4.5 12h.01M4.5 17h.01"/>',
+  check: '<path d="m5 12.5 4.5 4.5L19 7.5"/>',
+  plus: '<path d="M12 5v14M5 12h14"/>',
+  x: '<path d="M7 7l10 10M17 7 7 17"/>',
+  open: '<path d="M3.5 8a2 2 0 0 1 2-2h3.5l2 2h7a2 2 0 0 1 2 2v1"/><path d="M3.5 8v10a1.5 1.5 0 0 0 1.5 1.5h12.2a1.5 1.5 0 0 0 1.4-1l2-6A1.5 1.5 0 0 0 19.2 11H8.3a1.5 1.5 0 0 0-1.4 1L4.8 18.5"/>',
+  soundOn: '<path d="M4.5 9.5h3l4.5-4v13l-4.5-4h-3z"/><path d="M15.5 9a4 4 0 0 1 0 6M18 6.5a7.5 7.5 0 0 1 0 11"/>',
+  soundOff: '<path d="M4.5 9.5h3l4.5-4v13l-4.5-4h-3z"/><path d="m16 9.5 5 5M21 9.5l-5 5"/>',
+  edit: '<path d="M14.5 5.5l4 4L9 19H5v-4z"/><path d="m12.5 7.5 4 4"/>',
+  eye: '<path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z"/><circle cx="12" cy="12" r="2.8"/>',
+  share: '<path d="M12 15V4M7.5 8.5 12 4l4.5 4.5M5 14v4.5A1.5 1.5 0 0 0 6.5 20h11a1.5 1.5 0 0 0 1.5-1.5V14"/>',
+  clock: '<circle cx="12" cy="12" r="8"/><path d="M12 7.5V12l3 2"/>',
+  refresh: '<path d="M19.5 12a7.5 7.5 0 1 1-2.2-5.3M19.5 4.5v4h-4"/>',
+  shield: '<path d="M12 3.5 19 6v5.5c0 4.3-3 7.6-7 9-4-1.4-7-4.7-7-9V6z"/><path d="m9 12 2 2 4-4"/>',
+  toc: '<path d="M5 6.5h14M8 12h11M11 17.5h8"/>',
+  trash: '<path d="M5 7h14M10 7V5h4v2M7 7l1 12.5h8L17 7"/>',
+  bolt: '<path d="M13 3.5 6 13.5h5.5L11 20.5l7-10h-5.5z"/>',
+  offline: '<path d="M12 20a8 8 0 1 0 0-16 8 8 0 0 0 0 16z"/><path d="M4.5 9.5h15M4.5 14.5h15M12 4c2 2.2 3 4.9 3 8s-1 5.8-3 8c-2-2.2-3-4.9-3-8s1-5.8 3-8z"/>',
+  sparkle: '<path d="M12 4.5v15M4.5 12h15"/>',
+  compass: '<circle cx="12" cy="12" r="8.5"/><path d="m15.5 8.5-2 5-5 2 2-5z"/>',
+  expand: '<path d="M4.5 9V4.5H9M15 4.5h4.5V9M19.5 15v4.5H15M9 19.5H4.5V15"/>',
+  collapse: '<path d="M9 4.5V9H4.5M19.5 9H15V4.5M15 19.5V15h4.5M4.5 15H9v4.5"/>',
+  menu: '<path d="M4.5 7h15M4.5 12h15M4.5 17h9"/>',
+  side: '<rect x="3.5" y="4.5" width="17" height="15" rx="2.5"/><path d="M15 4.5v15"/>',
+  apps: '<path d="M12 3.5 20 8v8l-8 4.5L4 16V8z"/><path d="m4 8 8 4.5L20 8M12 12.5v8"/>',
+  minus: '<path d="M5.5 12h13"/>',
+  save: '<path d="M5.5 4.5h10l3.5 3.5v10.5a1.5 1.5 0 0 1-1.5 1.5h-12A1.5 1.5 0 0 1 4 18.5V6a1.5 1.5 0 0 1 1.5-1.5z"/><path d="M8 4.5v4h7v-4M8 20v-5.5h8V20"/>',
+  pages: '<rect x="6" y="3.5" width="12" height="7.5" rx="1.3"/><rect x="6" y="13" width="12" height="7.5" rx="1.3"/>',
+  scroll: '<rect x="6" y="3.5" width="12" height="17" rx="1.5"/><path d="M9 7.5h6M9 10.5h6M9 13.5h6M9 16.5h3.5"/>',
+  copy: '<rect x="8.5" y="8.5" width="11" height="11" rx="2"/><path d="M15.5 8.5V6a1.5 1.5 0 0 0-1.5-1.5H6A1.5 1.5 0 0 0 4.5 6v8A1.5 1.5 0 0 0 6 15.5h2.5"/>',
+};
+/* file icons: Material Icon Theme (icons/map.js), looked up like VS Code does: the whole file name, then the longest
+   extension ("x.tar.gz": "tar.gz", then "gz"); folders by name (also Spanish names), then the plain folder */
+R.fileIcon = (name, dir) => {
+  const FI = R.FILE_ICONS || { ext: {}, names: {}, folders: {} }, n = String(name).toLowerCase();
+  if (dir) return FI.folders[n] || FI.folders[n.replace(/\s+\d+$/, '')] || 'folder';
+  if (FI.names[n]) return FI.names[n];
+  const parts = n.split('.');
+  for (let i = 1; i < parts.length; i++) { const e = parts.slice(i).join('.'); if (FI.ext[e]) return FI.ext[e]; }
+  return 'file';
+};
+R.fic = (id, cls = '') => `<img class="fic ${cls}" src="icons/svg/${id}.svg" alt="" draggable="false" decoding="async">`;
+R.ic = (name, cls = '') => `<svg class="i ${cls}" viewBox="0 0 24 24" aria-hidden="true">${R.ICONS[name] || R.ICONS.file}</svg>`;
+
+/* ---------- springs and curves (StellarHub's, damped so they settle without wobbling) ---------- */
+class Spring {
+  constructor(v = 0, k = 170, c = 24) { this.v = v; this.t = v; this.vel = 0; this.k = k; this.c = c; }
+  set(v) { this.v = this.t = v; this.vel = 0; return this; }
+  step(dt) {
+    if (reduced) { this.v = this.t; this.vel = 0; return this.v; }
+    const n = Math.ceil(dt / 0.008), h = dt / n;
+    for (let i = 0; i < n; i++) { const a = -this.k * (this.v - this.t) - this.c * this.vel; this.vel += a * h; this.v += this.vel * h; }
+    return this.v;
+  }
+  get idle() { return Math.abs(this.v - this.t) < 1e-3 && Math.abs(this.vel) < 1e-3; }
+}
+R.Spring = Spring;
+function springEase(k = 180, c = 19) {
+  let x = 0, v = 0; const pts = []; const h = 1 / 60;
+  for (let i = 0; i <= 60; i++) { pts.push(+x.toFixed(4)); for (let j = 0; j < 4; j++) { const a = -k * (x - 1) - c * v; v += a * h / 4; x += v * h / 4; } }
+  pts[pts.length - 1] = 1; return `linear(${pts.join(',')})`;
+}
+R.EASE = { out: 'cubic-bezier(.16,1,.3,1)', io: 'cubic-bezier(.62,0,.18,1)', spring: springEase(180, 22.5), soft: springEase(120, 19),
+  snappy: springEase(300, 30), glide: springEase(150, 22) };
+
+/* WAAPI with the motion factor; interrupts what anim() started on the element before (interruptible motion).
+   o.clear: the end state is the element's own style, so the animation is dropped when it ends (no layer kept). */
+const live = new WeakMap();
+R.anim = (el, kf, o = {}) => {
+  if (!el) return null;
+  let mine = live.get(el); if (!mine) live.set(el, mine = []);
+  if (!o.keep) { for (const a of mine) { if (a.playState !== 'idle') { try { a.commitStyles(); } catch {} a.cancel(); } } mine.length = 0; }
+  const a = el.animate(kf, { duration: Math.max(1, (o.d ?? 400) * R.motion()), delay: (o.delay || 0) * R.motion(), easing: o.e || R.EASE.out, fill: 'both' });
+  mine.push(a);
+  if (o.clear) a.finished.then(() => a.cancel(), () => {});
+  return a;
+};
+/* the entrance of a view or a list: each [data-asm] rises into place, one after the other */
+R.assemble = (root, base = 0, step = 40, sel = '[data-asm]') => {
+  R.$$(sel, root).forEach((el, i) => R.anim(el, [
+    { opacity: 0, transform: 'translate3d(0,14px,0) scale(.97)' },
+    { opacity: 1, transform: 'translate3d(0,0,0) scale(1)' }
+  ], { d: 520, delay: base + Math.min(i, 14) * step, e: R.EASE.spring, clear: true }));
+};
+
+/* ---------- one frame loop for everything that moves every frame ---------- */
+R.tickers = new Set();
+let last = performance.now();
+const frame = t => {
+  const dt = Math.min(.05, Math.max(0, (t - last) / 1000)); last = t;
+  for (const f of R.tickers) { try { f(dt, t); } catch (e) { console.error(e); } }
+  requestAnimationFrame(frame);
+};
+requestAnimationFrame(frame);
+/* nothing touched for a while: decoration drops to a few frames a second */
+let lastInput = performance.now();
+['pointermove', 'pointerdown', 'keydown', 'wheel', 'touchstart'].forEach(ev => addEventListener(ev, () => { lastInput = performance.now(); }, { passive: true, capture: true }));
+R.isIdle = () => performance.now() - lastInput > 8000;
+
+/* ---------- interface sounds (StellarHub's files and trims; one AudioContext, one sound per gesture) ---------- */
+const SOUND_EV = {
+  click: { g: .5, gap: 40, tier: 1 }, hover: { g: .165, gap: 70, tier: 0 }, hover_soft: { g: .21, gap: 90, tier: 0 },
+  tab_switch: { g: .45, gap: 80, tier: 1 }, navigate: { g: .5, gap: 120, tier: 1, f: 'navigate_click' },
+  dropdown: { g: .45, gap: 80, tier: 1 }, palette_open: { g: .45, gap: 150, tier: 1 }, focus_move: { g: .2, gap: 45, tier: 0 },
+  panel_open: { g: .45, gap: 150, tier: 1 }, panel_close: { g: .4, gap: 150, tier: 1 },
+  toggle_on: { g: .45, gap: 60, tier: 1 }, toggle_off: { g: .34, gap: 60, tier: 1 }, key_type: { g: .21, gap: 30, tier: 0 },
+  toast: { g: .47, gap: 400, tier: 1 }, success: { g: .5, gap: 300, tier: 2 }, warning: { g: .5, gap: 300, tier: 2 },
+  error: { g: .45, gap: 300, tier: 2 }, unavailable: { g: .45, gap: 400, tier: 2 },
+  scan_start: { g: .5, gap: 500, tier: 1 }, progress_tick: { g: .25, gap: 220, tier: 0 },
+  delete: { g: .5, gap: 200, tier: 1 }, undo: { g: .5, gap: 200, tier: 1 }, copy: { g: .45, gap: 200, tier: 1 },
+  app_start: { g: .5, gap: 3000, tier: 3 }, update_installed: { g: .55, gap: 2000, tier: 3 },
+};
+/* a view change is the trackpad click and, 20 ms later, one of seven swooshes in turn */
+const SWOOSH = { n: -1, files: [['navigate_swoosh_1', .53], ['navigate_swoosh_2', .55], ['navigate_swoosh_3', .58],
+  ['navigate_swoosh_4', .57], ['navigate_swoosh_5', .59], ['navigate_swoosh_6', .46], ['navigate_swoosh_7', .54]] };
+const snd = { ctx: null, master: null, buf: new Map(), last: {}, hist: [], ownAt: -1e9 };
+function sndCtx() {
+  if (snd.ctx) return snd.ctx;
+  const C = window.AudioContext || window.webkitAudioContext; if (!C) return null;
+  try { snd.ctx = new C({ latencyHint: 'interactive' }); } catch { return null; }
+  snd.master = snd.ctx.createGain(); snd.master.connect(snd.ctx.destination); sndVolume();
+  return snd.ctx;
+}
+function sndVolume() { if (snd.master) { const v = Math.max(0, Math.min(1, +R.settings.volume || 0)); snd.master.gain.value = v * v * 1.6; } }
+function sndLoad(file) {
+  const have = snd.buf.get(file); if (have) return have;
+  const ctx = sndCtx(); if (!ctx) return null;
+  const p = fetch(`sounds/${file}.ogg`).then(r => { if (!r.ok) throw new Error(r.status); return r.arrayBuffer(); })
+    .then(a => ctx.decodeAudioData(a)).then(b => { snd.buf.set(file, b); return b; }, () => { snd.buf.delete(file); return null; });
+  snd.buf.set(file, p); return p;
+}
+function sndPlay(file, gain, delay = 0) {
+  const at = performance.now();
+  const start = b => {
+    const ctx = snd.ctx; if (!b || !ctx || ctx.state !== 'running') return;
+    const src = ctx.createBufferSource(), g = ctx.createGain(); src.buffer = b; g.gain.value = gain;
+    src.connect(g); g.connect(snd.master); src.onended = () => { try { g.disconnect(); } catch {} };
+    src.start(delay ? ctx.currentTime + delay : 0);
+  };
+  const b = snd.buf.get(file);
+  if (b instanceof AudioBuffer) return start(b);
+  const p = sndLoad(file); p && p.then(ab => { if (performance.now() - at < 300) start(ab); }); /* late is worse than never */
+}
+R.sound = (ev, o = {}) => {
+  const d = SOUND_EV[ev]; if (!d || !R.settings.sounds || !(+R.settings.volume > 0)) return false;
+  const now = performance.now();
+  if (now - (snd.last[ev] ?? -1e9) < d.gap) return false;
+  snd.hist = snd.hist.filter(h => now - h.at < 100);
+  if (snd.hist.some(h => h.tier > d.tier)) return false;
+  if (d.tier === 1 && snd.hist.some(h => h.tier === 1)) return false;
+  const ctx = sndCtx(); if (!ctx) return false;
+  if (ctx.state === 'suspended') ctx.resume().catch(() => {});
+  snd.last[ev] = now; snd.hist.push({ tier: d.tier, at: now });
+  if (ev !== 'click' && d.tier >= 1) snd.ownAt = now;  /* this gesture has its own sound: no generic click on top */
+  sndPlay(d.f || ev, d.g * (o.gain ?? 1));
+  if (ev === 'navigate') { SWOOSH.n = (SWOOSH.n + 1) % SWOOSH.files.length; const [f, g] = SWOOSH.files[SWOOSH.n]; sndPlay(f, g, .02); }
+  return true;
+};
+R.sound.preload = list => list.forEach(e => sndLoad((SOUND_EV[e] && SOUND_EV[e].f) || e));
+R.sound.volume = sndVolume;
+
+/* the wiring: a click on anything that acts sounds unless its handler played something more specific;
+   hover sounds only for a real mouse movement (never when the page scrolls under a still pointer) */
+const ACTS = 'button,a[href],[role=button],.fi,.mcard,.row,.toc a';
+addEventListener('click', e => {
+  const el = e.target.closest(ACTS); if (!el) return;
+  if (el.disabled || el.getAttribute('aria-disabled') === 'true') { R.sound('unavailable'); return; }
+  if (performance.now() - snd.ownAt < 40) return;
+  R.sound('click');
+});
+let moved = 0, hovered = null;
+addEventListener('pointermove', e => { if (e.pointerType === 'mouse' && (e.movementX || e.movementY)) moved = performance.now(); }, { passive: true });
+const LOUD = '.btn,.dk,.acard,.get', SOFT = '.tb,.pp,.fi,.si,.crow,.arow,.crumb,.toc a,.seg button,.snav button,.iconbtn,.nb,.chip.more,.rl,.fm-a,.cx-i,.hc-dots button';
+addEventListener('pointerover', e => {
+  const el = e.target.closest(`${LOUD},${SOFT}`);
+  if (el === hovered) return; hovered = el;
+  if (!el || el.disabled || performance.now() - moved > 60) return;
+  R.sound(el.matches(LOUD) ? 'hover' : 'hover_soft');
+}, { passive: true });
+
+/* ---------- toasts: dark glass, a small planet as the signifier; they sit beside the dock or above it ---------- */
+R.toast = (msg, o = {}) => {
+  const box = R.$('#toasts'); const el = document.createElement('div'); el.className = 'toast';
+  el.innerHTML = `<span><span class="tm">${R.esc(msg)}</span>${o.sub ? `<span class="tt">${R.esc(o.sub)}</span>` : ''}</span>`;
+  el.title = o.sub ? `${msg}\n${o.sub}` : msg;
+  let closed = false;
+  const close = () => {
+    if (closed) return; closed = true;
+    R.anim(el, [{ opacity: 1, transform: 'none' }, { opacity: 0, transform: 'translate3d(0,8px,0) scale(.96)' }], { d: 240, e: R.EASE.io })
+      .finished.then(() => el.remove(), () => el.remove());
+  };
+  if (o.action) {
+    const b = document.createElement('button'); b.className = 'btn sm'; b.textContent = o.action;
+    b.addEventListener('click', () => { close(); o.onAction && o.onAction(); }); el.appendChild(b);
+  }
+  box.appendChild(el);
+  while (box.children.length > 3) box.firstElementChild.remove();
+  R.anim(el, [{ opacity: 0, transform: 'translate3d(0,18px,0) scale(.94)' }, { opacity: 1, transform: 'none' }], { d: 560, e: R.EASE.spring, clear: true });
+  if (o.sound !== false) R.sound(o.sound || 'toast');
+  setTimeout(close, o.ms || (o.action ? 6500 : 4200));
+  return close;
+};
+R.placeToasts = () => {
+  const box = R.$('#toasts'), dock = R.$('#dock'); if (!box || !dock) return;
+  const lane = (innerWidth - dock.offsetWidth) / 2 - 36;
+  if (lane >= 300) { box.removeAttribute('data-at'); box.style.setProperty('--tw', `${Math.min(400, lane)}px`); box.style.setProperty('--tb', '22px'); }
+  else { box.dataset.at = 'above'; box.style.setProperty('--tw', 'min(440px,calc(100vw - 32px))'); box.style.setProperty('--tb', '104px'); }
+};
+addEventListener('resize', R.placeToasts);
+
+/* ---------- small formatting helpers ---------- */
+R.mb = v => v < 1 ? `${Math.round(v * 1000)} KB` : `${v.toFixed(1).replace('.', ',')} MB`;
+R.ext = name => { const m = /\.([^.]+)$/.exec(name || ''); return m ? m[1].toLowerCase() : ''; };
+})();
