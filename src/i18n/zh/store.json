@@ -110,5 +110,8 @@
  "Opened with {name}, from the Community": "使用来自社区的 {name} 打开",
  "Community viewers open files in the app": "社区查看器需在应用中打开文件",
  "Open with {name}": "用 {name} 打开",
- "Community viewer": "社区查看器"
+ "Community viewer": "社区查看器",
+  "Sort": "排序",
+  "Most popular": "最受欢迎",
+  "Name (A–Z)": "名称（A–Z）"
 }

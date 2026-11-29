@@ -110,5 +110,8 @@
  "Opened with {name}, from the Community": "Открыто в {name} из сообщества",
  "Community viewers open files in the app": "Просмотрщики сообщества открывают файлы в приложении",
  "Open with {name}": "Открыть в {name}",
- "Community viewer": "Просмотрщик сообщества"
+ "Community viewer": "Просмотрщик сообщества",
+  "Sort": "Сортировка",
+  "Most popular": "Самые популярные",
+  "Name (A–Z)": "Название (А–Я)"
 }

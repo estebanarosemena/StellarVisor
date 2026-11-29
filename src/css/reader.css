@@ -1254,6 +1254,10 @@ body:not(.focus) .findbar{top:14px}
 
 /* ================= the Community: viewers other people make ================= */
 .cm-acts{display:flex;gap:8px;flex:none}
+/* the store's sort: a small menu beside a list's title */
+.st-sort{display:inline-flex;align-items:center;gap:8px;flex:none;color:var(--ink3);font:500 12.5px var(--text)}
+.st-sort .wsel{max-width:none;padding:0 8px}
+.s-head .st-sort{align-self:flex-end}
 .cv-ic b{font:600 calc(var(--s)*.42)/1 var(--display);color:var(--paper);text-shadow:0 1px 2px color-mix(in srgb,var(--shade) 40%,transparent)}
 .cv-meta{font-size:var(--fs-cap);color:var(--faint);margin-top:3px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .cv-rate{display:inline-flex;align-items:center;gap:6px;height:26px;padding:0 9px;border-radius:999px;font-size:var(--fs-cap);color:var(--mute);background:var(--raise);

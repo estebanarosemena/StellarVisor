@@ -734,7 +734,18 @@ function pickFile() {
 }
 
 /* ================= the store ================= */
-const st = { page: 'mine', nav: 'mine', origin: 'official', mod: null, file: null, back: null, q: '', slide: 0 };
+const st = { page: 'mine', nav: 'mine', origin: 'official', mod: null, file: null, back: null, q: '', slide: 0, sort: R.load('sr.storeSort', 'pop') === 'az' ? 'az' : 'pop' };
+/* the store's lists: the most popular first (the official chart, R.TOP; a community viewer's stars), or by name */
+const byText = (a, b) => String(a).localeCompare(String(b), R.i18n.locale, { sensitivity: 'base' });
+const popOf = id => { const i = R.TOP.indexOf(id); return i < 0 ? 999 : i; };
+const sortMods = list => [...list].sort(st.sort === 'az' ? (a, b) => byText(a.name, b.name) : (a, b) => popOf(a.id) - popOf(b.id) || byText(a.name, b.name));
+const sortCtl = () => `<label class="st-sort"><span>${t('Sort')}</span><select class="wsel" data-ssort aria-label="${t('Sort')}">
+  <option value="pop"${st.sort === 'pop' ? ' selected' : ''}>${t('Most popular')}</option><option value="az"${st.sort === 'az' ? ' selected' : ''}>${t('Name (A–Z)')}</option></select></label>`;
+document.addEventListener('change', e => {
+  const s = e.target.closest('[data-ssort]'); if (!s) return;
+  st.sort = s.value === 'az' ? 'az' : 'pop'; R.save('sr.storeSort', st.sort); R.sound('tab_switch');
+  storeShow(st.page, { instant: true, keepScroll: true, mod: st.mod });
+});
 const stPage = $('#stPage'), stScroll = $('#stScroll'), snav = $('#snav');
 const SNAV = [['mine', t('Installed'), 'apps'], ['discover', t('Discover'), 'compass'], t('Categories'), ['cat:docs', t('Documents'), 'doc'], ['cat:media', t('Images and media'), 'img'], ['cat:data', t('Data'), 'sheet'], ['cat:code', t('Code'), 'code']];
 const PAGE_NAME = { discover: t('Discover'), 'cat:docs': t('Documents'), 'cat:media': t('Images and media'), 'cat:data': t('Data'), 'cat:code': t('Code'), mine: t('Installed'), updates: t("What's new"), community: t('Community'), search: t('Results'), home: t('Home'), md: t('Document') };
@@ -787,8 +798,8 @@ function pgDiscover() {
       <div class="hs-app">${appIcon(m, 'sm')}<span><b>${m.name}</b><small>${R.CAT[m.cat].t}</small></span>${gb(m)}<button class="lnk" data-detail="${m.id}">${t('See more')}</button></div></div>
       <div class="hs-art">${winMock(h.shot)}</div></div>`; }).join('')}
     <div class="hc-dots">${R.HERO.map((_, i) => `<button data-slide="${i}" class="${i === st.slide ? 'on' : ''}" aria-label="${t('Featured {n}', { n: i + 1 })}"><i></i></button>`).join('')}</div></div>`;
-  const chart = `<section data-asm><div class="s-head"><div><h2>${t('All viewers')}</h2><p>${t('All fourteen at a glance')}</p></div></div>
-    <div class="mgrid">${R.TOP.map(id => modCard(R.modById(id))).join('')}</div></section>`;
+  const chart = `<section data-asm><div class="s-head"><div><h2>${t('All viewers')}</h2><p>${t('All fourteen at a glance')}</p></div>${sortCtl()}</div>
+    <div class="mgrid">${sortMods(R.TOP.map(R.modById).filter(Boolean)).map(modCard).join('')}</div></section>`;
   const editorial = `<section class="edit-card" data-asm data-detail="code"><div><span class="chip acc">${ic('code')}${t('For programmers')}</span><h2>${t('16 languages, one reader')}</h2>
     <p>${t('Python, Rust, TypeScript, Go, C#, SQL and more, each with its own colors and line numbers. Switch to editing with one click and save with Ctrl S.')}</p><button class="btn pri" data-detail="code">${t('See {name}', { name: R.modById('code').name })}</button></div>
     <div class="ec-art">${R.LANGS.slice(0, 12).map((l, i) => `<span class="lgi" style="--i:${i}" title="${esc(l[1])}">${fic(R.fileIcon('x.' + l[4][0]))}</span>`).join('')}</div></section>`;
@@ -796,15 +807,15 @@ function pgDiscover() {
     ${hero}${shelf(R.SHELVES[0])}${chart}${editorial}${R.SHELVES.slice(1).map(shelf).join('')}`;
 }
 function pgCat(c) {
-  const C = R.CAT[c], list = R.MODS.filter(m => m.cat === c).sort((a, b) => inst.has(b.id) - inst.has(a.id));
+  const C = R.CAT[c], list = sortMods(R.MODS.filter(m => m.cat === c));
   const n = list.filter(m => inst.has(m.id)).length;
   const eyebrow = [n ? (n === 1 ? t('1 included') : t('{n} included', { n })) : '', list.length - n ? t('{n} on the way', { n: list.length - n }) : ''].filter(Boolean).join(', ');
-  return `<div class="st-head" data-asm><div><div class="eyebrow"><i></i>${eyebrow}</div><h1>${C.t}</h1><p>${C.p}</p></div></div><div class="rows2">${list.map(m => appRow(m)).join('')}</div>`;
+  return `<div class="st-head" data-asm><div><div class="eyebrow"><i></i>${eyebrow}</div><h1>${C.t}</h1><p>${C.p}</p></div>${sortCtl()}</div><div class="rows2">${list.map(m => appRow(m)).join('')}</div>`;
 }
 function pgMine() {
-  const list = R.MODS.filter(m => inst.has(m.id));
-  return `<div class="st-head" data-asm><div><h1>${t('Installed')}</h1><p>${t('The {n} official viewers come with StellarVisor {version} ({size}), ready and offline. They update along with the app.', { n: list.length, version: R.VERSION, size: R.mb(includedMB()) })}</p></div></div>
-    <div class="mgrid">${list.map(modCard).join('')}</div>${comm.installed.size ? `<section data-asm><div class="s-head"><div><h2>${t('From the Community')}</h2><p>${t('Viewers other people made, installed by you.')}</p></div></div><div class="mgrid">${[...comm.installed].map(([id, man]) => cvCard(Object.assign({}, man, { id }), true)).join('')}</div></section>` : ''}`;
+  const list = sortMods(R.MODS.filter(m => inst.has(m.id)));
+  return `<div class="st-head" data-asm><div><h1>${t('Installed')}</h1><p>${t('The {n} official viewers come with StellarVisor {version} ({size}), ready and offline. They update along with the app.', { n: list.length, version: R.VERSION, size: R.mb(includedMB()) })}</p></div>${sortCtl()}</div>
+    <div class="mgrid">${list.map(modCard).join('')}</div>${comm.installed.size ? `<section data-asm><div class="s-head"><div><h2>${t('From the Community')}</h2><p>${t('Viewers other people made, installed by you.')}</p></div></div><div class="mgrid">${[...comm.installed].map(([id, man]) => Object.assign({}, man, { id })).sort((a, b) => byText(cvText(a, 'name'), cvText(b, 'name'))).map(v => cvCard(v, true)).join('')}</div></section>` : ''}`;
 }
 /* ================= Community: viewers other people make (src-tauri/src/community.rs) =================
    The catalog is a public GitHub repository: catalog.json lists each viewer (its files and their SHA-256) and each
@@ -883,12 +894,13 @@ function cvCard(v, installedOnly) {
 function pgCommunity() {
   if (!comm.catalog && !comm.error && !comm.loading) commLoad();
   const head = `<div class="st-head" data-asm><div><h1>${t('Community')}</h1><p>${t('Viewers made by other people. Each one runs apart from StellarVisor: it gets the file you open with it, never your disk or the internet.')}</p></div>
-    <div class="cm-acts"><button class="btn sec" data-cweb="make">${ic('code')}${t('Make your own viewer')}</button></div></div>`;
+    <div class="cm-acts">${sortCtl()}<button class="btn sec" data-cweb="make">${ic('code')}${t('Make your own viewer')}</button></div></div>`;
   if (!comm.catalog) {
     return head + (comm.error ? `<div class="es" data-asm><b>${t("Couldn't load the Community")}</b><p>${t('Check your connection and try again.')}</p><button class="btn sec" data-cretry>${ic('refresh')}${t('Try again')}</button></div>`
       : `<div class="es" data-asm><b>${t('Loading the Community…')}</b><p>${t('From GitHub, only while this page is open.')}</p></div>`);
   }
-  const list = [...comm.catalog].sort((a, b) => ((comm.issues[b.issue] || {}).stars || 0) - ((comm.issues[a.issue] || {}).stars || 0) || cvText(a, 'name').localeCompare(cvText(b, 'name'), R.i18n.locale));
+  const stars = v => (comm.issues[v.issue] || {}).stars || 0;
+  const list = [...comm.catalog].sort(st.sort === 'az' ? (a, b) => byText(cvText(a, 'name'), cvText(b, 'name')) : (a, b) => stars(b) - stars(a) || byText(cvText(a, 'name'), cvText(b, 'name')));
   return head + (list.length ? `<div class="mgrid">${list.map(v => cvCard(v)).join('')}</div>`
     : `<div class="es" data-asm><b>${t('No community viewers yet')}</b><p>${t('Be the first: make one and publish it.')}</p></div>`)
     + `<p class="cv-note" data-asm>${t('Stars are the 👍 on each viewer\'s page on GitHub; rating and commenting happen there.')}</p>`;
@@ -926,8 +938,8 @@ function pgUpdates() {
     <div class="s-head" data-asm><div><h2>${t('In this version')}</h2></div></div><div class="rows2 one">${list.map(m => `<div class="arow" data-asm data-detail="${m.id}" role="button" tabindex="0">${appIcon(m, 'sm')}<span class="ar-t"><b>${m.name} ${m.ver}</b><small>${m.feats.slice(0, 3).join(' · ')}</small></span></div>`).join('')}</div>`;
 }
 function pgSearch() {
-  const q = norm(st.q), list = R.MODS.filter(m => norm(`${m.name} ${m.blurb} ${m.kind} ${m.ext.join(' ')} ${R.CAT[m.cat].t}`).includes(q));
-  return `<div class="st-head" data-asm><div><h1>“${esc(st.q)}”</h1><p>${list.length === 1 ? t('{n} viewer', { n: 1 }) : t('{n} viewers', { n: list.length })}</p></div></div>
+  const q = norm(st.q), list = sortMods(R.MODS).filter(m => norm(`${m.name} ${m.blurb} ${m.kind} ${m.ext.join(' ')} ${R.CAT[m.cat].t}`).includes(q));
+  return `<div class="st-head" data-asm><div><h1>“${esc(st.q)}”</h1><p>${list.length === 1 ? t('{n} viewer', { n: 1 }) : t('{n} viewers', { n: list.length })}</p></div>${list.length > 1 ? sortCtl() : ''}</div>
     ${list.length ? `<div class="rows2">${list.map(m => appRow(m)).join('')}</div>` : `<div class="es" data-asm><b>${t('No results')}</b><p>${t('Try a format, like pdf or csv.')}</p></div>`}`;
 }
 /* the formats a module opens today (an included module may list some that come later) */

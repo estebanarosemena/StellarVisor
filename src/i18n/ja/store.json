@@ -110,5 +110,8 @@
  "Opened with {name}, from the Community": "コミュニティの {name} で開いています",
  "Community viewers open files in the app": "コミュニティのビューアーはアプリでファイルを開きます",
  "Open with {name}": "{name} で開く",
- "Community viewer": "コミュニティのビューアー"
+ "Community viewer": "コミュニティのビューアー",
+  "Sort": "並べ替え",
+  "Most popular": "人気順",
+  "Name (A–Z)": "名前（A–Z）"
 }

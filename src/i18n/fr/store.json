@@ -110,5 +110,8 @@
  "Opened with {name}, from the Community": "Ouvert avec {name}, de la Communauté",
  "Community viewers open files in the app": "Les visionneuses de la Communauté ouvrent les fichiers dans l'app",
  "Open with {name}": "Ouvrir avec {name}",
- "Community viewer": "Visionneuse de la Communauté"
+ "Community viewer": "Visionneuse de la Communauté",
+  "Sort": "Trier",
+  "Most popular": "Les plus populaires",
+  "Name (A–Z)": "Nom (A–Z)"
 }
