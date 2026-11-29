@@ -750,11 +750,11 @@ body.focus .imgv.fit img{max-height:calc(100vh - 150px)}
 #fdrag{display:none;position:fixed;z-index:44;top:0;left:0;right:0;height:14px}
 body.focus #fdrag{display:block}
 /* the outline is for documents with sections (Markdown, JSON); the rest show their facts in the bar */
-.md-doc:is([data-kind=code],[data-kind=table],[data-kind=image],[data-kind=pdf]) .md-main{grid-template-columns:minmax(0,1fr) 0px}
-.md-doc:is([data-kind=code],[data-kind=table],[data-kind=image],[data-kind=pdf]) .md-out{border-left-color:transparent}
+.md-doc:is([data-kind=code],[data-kind=table],[data-kind=image],[data-kind=pdf],[data-kind=zip]) .md-main{grid-template-columns:minmax(0,1fr) 0px}
+.md-doc:is([data-kind=code],[data-kind=table],[data-kind=image],[data-kind=pdf],[data-kind=zip]) .md-out{border-left-color:transparent}
 .md-meta{font-size:var(--fs-cap);color:var(--faint);white-space:nowrap;margin-right:6px}
 .md-doc:is([data-kind=md],[data-kind=json],[data-kind=docx]).out-on .md-meta{display:none}
-body.focus .md-doc:is([data-kind=code],[data-kind=table],[data-kind=image],[data-kind=pdf]) .md-out{display:none}
+body.focus .md-doc:is([data-kind=code],[data-kind=table],[data-kind=image],[data-kind=pdf],[data-kind=zip]) .md-out{display:none}
 /* narrow windows: the sheet follows the width (A4's at most) instead of shrinking; wide sheets scroll sideways */
 .pg{max-width:var(--avail,none)}
 .pg.wide{max-width:none}
@@ -879,3 +879,30 @@ body.focus .md-doc[data-kind=pdf] .desk{padding-bottom:16px}
 .docx .dx-notes li>p{margin:.2em 0}
 /* a list or table that goes on from the page before */
 .pages.paged :is(ul,ol).cont,.pages.paged .tbl.cont{margin-top:0}
+
+/* archives: a folder inside the sheet */
+.pg.zip-pg{width:min(var(--avail,960px),960px);padding:26px 28px 30px}
+.zp-head{display:flex;align-items:center;gap:16px;margin-bottom:14px;flex-wrap:wrap}
+.zp-crumbs{display:flex;align-items:center;gap:2px;flex-wrap:wrap;min-width:0;flex:1}
+.zp-crumbs .sep svg{width:13px;height:13px;color:var(--faint)}
+.zp-cr{display:flex;align-items:center;gap:8px;padding:6px 10px;border-radius:var(--r-s);font:600 14px var(--text);color:var(--mute);transition:background-color calc(150ms*var(--f)),color calc(150ms*var(--f))}
+.zp-cr:hover{background:var(--raise2);color:var(--ink)}
+.zp-cr.on{color:var(--ink)}
+.zp-cr .fic{width:18px;height:18px}
+.zp-sum{font-size:var(--fs-cap);color:var(--faint);white-space:nowrap}
+.zp-list{display:flex;flex-direction:column;border:1px solid var(--line);border-radius:var(--r-m);overflow:hidden}
+.zp-row{display:grid;grid-template-columns:22px minmax(0,1fr) 150px 90px 40px;align-items:center;gap:12px;padding:9px 14px;text-align:left;font:400 14px var(--text);color:var(--ink);border-top:1px solid var(--line);cursor:pointer;transition:background-color calc(140ms*var(--f))}
+.zp-row:first-child{border-top:0}
+.zp-row:hover{background:var(--raise2)}
+.zp-row .fic,.zp-row>svg{width:20px;height:20px}
+.zp-row>svg{color:var(--mute)}
+.zp-row b{font-weight:500;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.zp-row>span{font-size:13px;color:var(--mute);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.zp-row>span:nth-of-type(2){text-align:right;font-variant-numeric:tabular-nums}
+.zp-row.none b,.zp-row.locked b{color:var(--mute)}
+.zp-row.up b{color:var(--mute)}
+.zp-act{display:flex;justify-content:flex-end}
+.zp-act .tb{width:30px;height:30px;opacity:0;transition:opacity calc(140ms*var(--f))}
+.zp-row:hover .zp-act .tb,.zp-act .tb:focus-visible{opacity:1}
+.dtools .tb-l{font-size:13px;white-space:nowrap}
+.dtools .tb[data-t=zipall]{display:inline-flex;flex-direction:row;align-items:center;gap:7px;width:auto;padding:0 13px}

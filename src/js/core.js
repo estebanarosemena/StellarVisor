@@ -3,7 +3,7 @@
 'use strict';
 (() => {
 const R = window.R = window.R || {};
-R.VERSION = '1.4.0';
+R.VERSION = '1.5.0';
 R.$ = (s, r = document) => r.querySelector(s);
 R.$$ = (s, r = document) => Array.from(r.querySelectorAll(s));
 R.esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -249,8 +249,9 @@ R.toast = (msg, o = {}) => {
   while (box.children.length > 3) box.firstElementChild.remove();
   R.anim(el, [{ opacity: 0, transform: 'translate3d(0,18px,0) scale(.94)' }, { opacity: 1, transform: 'none' }], { d: 560, e: R.EASE.spring, clear: true });
   if (o.sound !== false) R.sound(o.sound || 'toast');
-  setTimeout(close, o.ms || (o.action ? 6500 : 4200));
-  return close;
+  /* a sticky toast (a long task) stays until it is closed, and its second line can change */
+  if (!o.sticky) setTimeout(close, o.ms || (o.action ? 6500 : 4200));
+  return { close, sub: t => { const tt = el.querySelector('.tt'); if (tt) tt.textContent = t; } };
 };
 R.placeToasts = () => {
   const box = R.$('#toasts'), dock = R.$('#dock'); if (!box || !dock) return;

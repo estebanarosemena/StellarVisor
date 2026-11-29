@@ -42,10 +42,10 @@ R.MODS = [
     blurb: 'Código y texto, con colores y líneas.',
     long: 'Abre código y texto con los colores de su lenguaje y los números de línea: 16 lenguajes, además de texto plano, registros y configuración. Pasa a editar con un clic y guarda con Ctrl S.',
     feats: ['16 lenguajes con sus colores', 'Números de línea', 'Texto plano, registros y configuración', 'Edita y guarda'] },
-  { id: 'zip', name: 'Comprimidos', ic: 'zip', tone: 'sun', cat: 'data', size: .8, ver: '1.1.0', soon: true, ext: ['zip', '7z', 'rar', 'tar', 'gz'], kind: 'Archivo comprimido',
+  { id: 'zip', name: 'Comprimidos', short: 'ZIP', ic: 'zip', tone: 'sun', cat: 'data', size: .1, ver: '1.5.0', builtin: true, hot: 'Nuevo', ext: ['zip', '7z', 'rar', 'tar', 'gz'], later: '7z, RAR y TAR', kind: 'Archivo comprimido',
     blurb: 'Mira dentro sin descomprimir.',
-    long: 'Navega por ZIP, 7z, RAR y TAR como si fueran carpetas y abre lo que hay dentro con los demás módulos, sin extraer nada.',
-    feats: ['Navegar sin extraer', 'Vista previa con los otros módulos', 'Extraer solo lo que eliges', 'Crear ZIP arrastrando'] },
+    long: 'Navega por un ZIP como si fuera una carpeta y abre lo que hay dentro con los demás módulos, sin extraer nada. Guarda solo el archivo que quieres o extrae todo en una carpeta nueva. 7z, RAR y TAR llegarán en una próxima versión.',
+    feats: ['Navegar sin extraer', 'Abrir lo de dentro con los otros módulos', 'Guardar solo lo que eliges', 'Extraer todo en una carpeta nueva'] },
   { id: 'book', name: 'Libros', ic: 'book', tone: 'rose', cat: 'docs', size: .7, ver: '1.1.0', soon: true, ext: ['epub'], kind: 'Libro electrónico',
     blurb: 'Lectura cómoda, con tu tipografía.',
     long: 'Lee libros EPUB con tipografía cuidada, modo nocturno, marcadores y el progreso guardado.',
@@ -103,8 +103,8 @@ R.HERO = [
   { mod: 'img', eyebrow: 'Incluido', title: 'Tus fotos, al instante', sub: 'PNG, JPG, WebP, AVIF y SVG. Pasa de una a otra con las flechas.', shot: 'photo' },
 ];
 R.SHELVES = [
-  { t: 'Incluidos', p: 'Vienen con StellarReader, listos para abrir', ids: ['md', 'pdf', 'doc', 'code', 'json', 'sheet', 'img'] },
-  { t: 'Muy pronto', p: 'Los siguientes módulos en llegar', ids: ['zip', 'book', 'mail', 'sqlite', 'log', '3d'] },
+  { t: 'Incluidos', p: 'Vienen con StellarReader, listos para abrir', ids: ['md', 'pdf', 'doc', 'code', 'json', 'sheet', 'img', 'zip'] },
+  { t: 'Muy pronto', p: 'Los siguientes módulos en llegar', ids: ['book', 'mail', 'sqlite', 'log', '3d', 'font'] },
   { t: 'Imágenes y medios', p: 'Mira antes de abrir otro programa', ids: ['img', '3d', 'font', 'book', 'mail'] },
 ];
 R.TOP = ['md', 'code', 'json', 'sheet', 'img', 'pdf', 'doc', 'zip', 'mail'];
@@ -118,6 +118,7 @@ R.kindFor = name => {
   if (m.id === 'img') return 'image';
   if (m.id === 'pdf') return 'pdf';
   if (m.id === 'doc') return e === 'docx' ? 'docx' : null;
+  if (m.id === 'zip') return e === 'zip' ? 'zip' : null;
   if (m.id === 'sheet') return ['csv', 'tsv'].includes(e) ? 'table' : null;
   if (m.id === 'json') return e === 'json' || e === 'jsonc' ? 'json' : 'code';
   return 'code';
@@ -179,7 +180,7 @@ R.DOCS = {
 
 Un lector y editor **muy ligero** para tus archivos. Todo empieza en modo lectura; cuando quieras cambiar algo, pulsa **Editar** o \`Ctrl E\`, y guarda con \`Ctrl S\`.
 
-> Cada formato es un módulo. Siete vienen incluidos y el resto está en camino. Todo funciona sin conexión.
+> Cada formato es un módulo. Ocho vienen incluidos y el resto está en camino. Todo funciona sin conexión.
 
 ## Cómo funciona
 
@@ -198,7 +199,8 @@ Un lector y editor **muy ligero** para tus archivos. Todo empieza en modo lectur
 | Imágenes | .png, .jpg, .webp, .svg | Incluido |
 | PDF | .pdf | Incluido, para leer |
 | Word | .docx | Incluido, para leer |
-| Comprimidos, libros, correos | .zip, .epub, .msg | Pronto |
+| Comprimidos | .zip | Incluido: mira dentro y extrae |
+| Libros, correos, bases de datos | .epub, .msg, .sqlite | Pronto |
 
 ## Código con colores
 

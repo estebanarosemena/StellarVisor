@@ -8,7 +8,7 @@ const invoke = T.core.invoke;
 const W = T.window && T.window.getCurrentWindow ? T.window.getCurrentWindow() : null;
 const WV = T.webviewWindow && T.webviewWindow.getCurrentWebviewWindow ? T.webviewWindow.getCurrentWebviewWindow() : null;
 const FILTERS = [
-  { name: 'Todo lo que abre StellarReader', extensions: ['md', 'markdown', 'txt', 'json', 'yaml', 'yml', 'toml', 'xml', 'csv', 'tsv', 'png', 'jpg', 'jpeg', 'webp', 'gif', 'svg', 'avif', 'bmp',
+  { name: 'Todo lo que abre StellarReader', extensions: ['md', 'markdown', 'txt', 'json', 'yaml', 'yml', 'toml', 'xml', 'csv', 'tsv', 'png', 'jpg', 'jpeg', 'webp', 'gif', 'svg', 'avif', 'bmp', 'pdf', 'docx', 'zip', 'jsonc',
     'rs', 'py', 'js', 'ts', 'c', 'cpp', 'h', 'cs', 'java', 'go', 'html', 'css', 'sql', 'sh', 'ps1', 'lua', 'php', 'kt', 'swift', 'rb', 'log', 'ini', 'cfg', 'conf'] },
   { name: 'Todos los archivos', extensions: ['*'] },
 ];
@@ -19,6 +19,9 @@ R.native = {
   read: path => invoke('read_text', { path }),
   bytes: path => invoke('read_bytes', { path }),
   write: (path, text, bom = false, crlf = false) => invoke('write_text', { path, text, bom, crlf }),
+  /* bytes go as the raw body (no JSON array of numbers); the path as an ASCII header */
+  writeBytes: (path, bytes, replace = false) => invoke('write_bytes', bytes, { headers: { 'x-path': encodeURIComponent(path), 'x-replace': replace ? '1' : '0' } }),
+  pickFolder: title => invoke('plugin:dialog|open', { options: { directory: true, multiple: false, title } }),
   search: (root, query, limit = 200) => invoke('search', { root, query, limit }),
   reveal: path => invoke('reveal', { path }),
   startup: () => invoke('startup_file'),

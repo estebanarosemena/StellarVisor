@@ -221,6 +221,49 @@ fn write_text(path: String, text: String, bom: Option<bool>, crlf: Option<bool>)
     Ok(entry(&asked, &md))
 }
 
+/// "%C3%A1" back to "á": the path of a file written from bytes travels in a header, which only carries ASCII.
+fn pct_decode(s: &str) -> Option<String> {
+    let b = s.as_bytes();
+    let mut out = Vec::with_capacity(b.len());
+    let mut i = 0;
+    while i < b.len() {
+        if b[i] == b'%' {
+            let h = std::str::from_utf8(b.get(i + 1..i + 3)?).ok()?;
+            out.push(u8::from_str_radix(h, 16).ok()?);
+            i += 3;
+        } else {
+            out.push(b[i]);
+            i += 1;
+        }
+    }
+    String::from_utf8(out).ok()
+}
+
+/// Writes a file from the bytes sent as the request's body (a file taken out of an archive), with its folders; over a
+/// file that is already there only when asked (the save dialog has asked the person first).
+#[tauri::command]
+async fn write_bytes(request: tauri::ipc::Request<'_>) -> Result<Entry, String> {
+    let raw = request.headers().get("x-path").and_then(|v| v.to_str().ok()).ok_or("bad_path")?;
+    let path = pct_decode(raw).ok_or("bad_path")?;
+    let tauri::ipc::InvokeBody::Raw(data) = request.body() else {
+        return Err("bad_body".into());
+    };
+    let replace = request.headers().get("x-replace").and_then(|v| v.to_str().ok()) == Some("1");
+    let p = PathBuf::from(&path);
+    if !p.is_absolute() {
+        return Err("bad_path".into());
+    }
+    if p.exists() && !replace {
+        return Err("exists".into());
+    }
+    if let Some(dir) = p.parent() {
+        fs::create_dir_all(dir).map_err(err)?;
+    }
+    fs::write(&p, data).map_err(err)?;
+    let md = fs::metadata(&p).map_err(err)?;
+    Ok(entry(&p, &md))
+}
+
 /// Lower case without accents, so "imagenes" finds "Imágenes".
 fn fold(s: &str) -> String {
     s.chars()
@@ -392,7 +435,7 @@ fn main() {
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_opener::init())
         .manage(Startup(Mutex::new(file)))
-        .invoke_handler(tauri::generate_handler![startup_file, places, list_dir, stat, read_text, read_bytes, write_text, search, reveal])
+        .invoke_handler(tauri::generate_handler![startup_file, places, list_dir, stat, read_text, read_bytes, write_text, write_bytes, search, reveal])
         .setup(|app| {
             if let Some(w) = app.get_webview_window("main") {
                 show_later(w);

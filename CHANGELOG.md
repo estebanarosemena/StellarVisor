@@ -3,6 +3,19 @@
 All notable changes to StellarReader. Versions follow [Semantic Versioning](https://semver.org): small fixes are
 patches (1.0.x), new things and medium changes are minor versions (1.x.0).
 
+## [1.5.0] - 2026-11-29
+
+### New
+- **Archives** (`.zip`) are a built-in module: walk through one like a folder without extracting it, open what is
+  inside with the other modules (Markdown, code, JSON, tables, images, PDF, Word, even a ZIP inside a ZIP), go back
+  to the archive with one click, save a single file, or extract everything into a new folder named after the
+  archive (nothing already on the disk is touched; names that try to climb out of the folder are cleaned). The
+  arrows walk the images of a folder in the archive. 7z, RAR and TAR come later.
+
+### Fixed
+- The *Open* dialog lists PDF, Word, ZIP and JSONC files with the rest.
+- Home: the format chips use short names so the line under the title is never cut.
+
 ## [1.4.0] - 2026-11-29
 
 ### New

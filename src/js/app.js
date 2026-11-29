@@ -238,7 +238,7 @@ function pumpThumbs() {
 }
 function watchThumbs(box) { if (!NATIVE || !thumbIO) return; $$('.thumb.lazy', box).forEach(t => thumbIO.observe(t)); }
 /* the kinds read as bytes and shown, never edited as text */
-const BIN = k => k === 'image' || k === 'pdf' || k === 'docx';
+const BIN = k => k === 'image' || k === 'pdf' || k === 'docx' || k === 'zip';
 const mimeOf = name => ({ pdf: 'application/pdf', png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', webp: 'image/webp', gif: 'image/gif', avif: 'image/avif', bmp: 'image/bmp', svg: 'image/svg+xml', ico: 'image/x-icon' })[R.ext(name)] || 'application/octet-stream';
 
 /* ================= the left panel: files ================= */
@@ -619,6 +619,7 @@ dtools.innerHTML = `<div class="seg" id="modeSeg" data-k="md code json table"><i
   <button class="tb" data-t="prev" data-k="image" title="Anterior (←)" aria-label="Imagen anterior">${ic('back')}</button><button class="tb" data-t="next" data-k="image" title="Siguiente (→)" aria-label="Imagen siguiente">${ic('fwd')}</button>
   <span class="dt-sep" data-k="image"></span>
   <span class="zoom" data-k="md code json table image docx"><button class="tb" data-t="zout" title="Alejar (Ctrl −)" aria-label="Alejar">${ic('minus')}</button><button class="tb zv" data-t="zreset" title="Tamaño normal (Ctrl 0)" id="zv">100 %</button><button class="tb" data-t="zin" title="Acercar (Ctrl +)" aria-label="Acercar">${ic('plus')}</button></span>
+  <button class="tb" data-t="zipall" data-k="zip" title="Extraer todo en una carpeta" aria-label="Extraer todo">${ic('down')}<span class="tb-l">Extraer todo</span></button>
   <span class="pdf-note" data-k="pdf">${ic('pdf')}<span>Zoom, buscar e imprimir en la barra del PDF</span></span>
   <span class="dt-sep" data-k="pdf"></span>
   <button class="tb" data-t="fit" data-k="image" id="tbFit" title="Ajustar a la ventana" aria-label="Ajustar a la ventana">${ic('expand')}</button>
@@ -629,6 +630,7 @@ dtools.innerHTML = `<div class="seg" id="modeSeg" data-k="md code json table"><i
     .map(([k, t, g]) => `<button class="tb ft" data-fmt="${k}" title="${t}" aria-label="${t}">${g}</button>`).join('')}</span>
   <span class="dt-sep" data-k="md code json table docx"></span>
   <button class="tb" data-t="toc" data-k="md json docx" id="tbToc" title="Índice" aria-label="Índice">${ic('toc')}</button>
+  <button class="tb" data-t="zipback" id="tbZip" title="Volver al archivo comprimido" aria-label="Volver al archivo comprimido">${ic('zip')}</button>
   <button class="tb" data-t="reveal" id="tbReveal" title="Mostrar en la carpeta" aria-label="Mostrar en la carpeta">${ic('folder')}</button>
   <button class="tb save" data-t="save" data-k="md code json table" id="tbSave" title="Guardar (Ctrl S)" aria-label="Guardar">${ic('save')}<i></i></button>
   <button class="tb" data-t="export" data-k="md" title="Exportar" aria-label="Exportar">${ic('share')}</button>`;
@@ -637,6 +639,7 @@ function syncTools() {
   dtools.dataset.kind = k; mdDoc.dataset.kind = k;
   $$('[data-k]', dtools).forEach(el => { el.hidden = !el.dataset.k.split(' ').includes(k); });
   $('#tbReveal').hidden = !(NATIVE && md.doc && md.doc.node && md.doc.node.real);
+  const zb = $('#tbZip'); zb.hidden = !(md.doc && md.doc.inZip); if (!zb.hidden) zb.title = `Volver a ${md.doc.inZip.doc.name}`;
   $('#zv').textContent = `${Math.round(md.zoom * 100)} %`;
   $$('.pp', dtools).forEach(b => b.classList.toggle('on', b.dataset.paper === md.paper));
   const tp = $('#tbPages'); tp.innerHTML = ic(md.paged ? 'pages' : 'scroll'); tp.title = md.paged ? 'Páginas A4 (cambiar a hoja continua)' : 'Hoja continua (cambiar a páginas A4)'; tp.setAttribute('aria-label', tp.title);
@@ -683,11 +686,12 @@ async function openDoc(n, kind, o = {}) {
   /* the document already open, with changes: shown as it is, never read again over them */
   if (md.doc && md.doc.node === n && md.dirty) { if (o.focus && !focus) setFocus(true, o); else if (view !== 'md') go('md'); return; }
   const tok = ++openTok;
-  let src = null, url = null, enc = null, pages = 0, docx = null;
+  let src = null, url = null, enc = null, pages = 0, docx = null, zip = null;
   const draft = drafts.get(n.id);
   if (n.real) {
     try {
       if (kind === 'docx') docx = await R.docx.toHtml(await N.bytes(n.path));
+      else if (kind === 'zip') zip = await openZip(await N.bytes(n.path));
       else if (BIN(kind)) { const buf = await N.bytes(n.path); url = URL.createObjectURL(new Blob([buf], { type: mimeOf(n.name) })); if (kind === 'pdf') pages = pdfPages(buf); }
       else if (draft) { src = draft.src; enc = draft.doc.enc; }
       else { const r = await N.read(n.path); src = r.text; enc = { lossy: r.lossy, bom: r.bom, crlf: r.crlf }; }
@@ -699,17 +703,19 @@ async function openDoc(n, kind, o = {}) {
     }
     if (tok !== openTok) { if (url) URL.revokeObjectURL(url); if (docx) docx.urls.forEach(u => URL.revokeObjectURL(u)); return; }
     addRecent(n);
-  } else if (kind === 'docx') { try { docx = await R.docx.toHtml(await R.docx.sample(n.name)); } catch (e) { toast('No se pudo leer el documento', { sub: errText(e), sound: 'error' }); return; } if (tok !== openTok) return; }
+  } else if (kind === 'zip') { try { zip = await openZip(await sampleZip()); } catch (e) { toast('No se pudo leer el archivo', { sub: errText(e), sound: 'error' }); return; } if (tok !== openTok) return; }
+  else if (kind === 'docx') { try { docx = await R.docx.toHtml(await R.docx.sample(n.name)); } catch (e) { toast('No se pudo leer el documento', { sub: errText(e), sound: 'error' }); return; } if (tok !== openTok) return; }
   else if (kind === 'pdf') { const buf = samplePdf(n.name); url = URL.createObjectURL(new Blob([buf], { type: 'application/pdf' })); pages = 1; }
   else if (kind !== 'image') src = draft ? draft.src : n.src ?? R.docFor(n.name);
-  openMd({ name: n.name, node: n, kind, src, url, enc, pages, docx, dirty: !!draft }, o);
+  openMd({ name: n.name, node: n, kind, src, url, enc, pages, docx, zip, dirty: !!draft }, o);
   if (enc && enc.lossy) toast('Este archivo no está en UTF-8', { sub: 'Se muestra lo mejor posible; al guardarlo, StellarReader te preguntará antes de cambiar sus caracteres.', sound: 'warning' });
 }
 async function openBrowserFile(file, o = {}) {
   const kind = R.kindFor(file.name), tok = ++openTok;
   if (!kind) { const m = R.modFor(file.name); if (m) return openDetail(m, { file: { name: file.name } }); toast(`StellarReader todavía no abre archivos .${R.ext(file.name) || '?'}`, { sub: file.name, sound: 'unavailable' }); return; }
   const doc = { name: file.name, node: null, kind, real: true, key: `file:${file.name}` };
-  if (kind === 'docx') { try { doc.docx = await R.docx.toHtml(await file.arrayBuffer()); } catch (e) { toast('No se pudo leer el documento', { sub: `${file.name}: ${docxErr(e)}`, sound: 'error' }); return; } }
+  if (kind === 'zip') { try { doc.zip = await openZip(await file.arrayBuffer()); } catch (e) { toast('No se pudo leer el archivo', { sub: `${file.name}: ${docxErr(e)}`, sound: 'error' }); return; } }
+  else if (kind === 'docx') { try { doc.docx = await R.docx.toHtml(await file.arrayBuffer()); } catch (e) { toast('No se pudo leer el documento', { sub: `${file.name}: ${docxErr(e)}`, sound: 'error' }); return; } }
   else if (BIN(kind)) { doc.url = URL.createObjectURL(file); if (kind === 'pdf') doc.pages = pdfPages(await file.arrayBuffer()); } else doc.src = await file.text();
   if (tok !== openTok) { if (doc.url) URL.revokeObjectURL(doc.url); if (doc.docx) doc.docx.urls.forEach(u => URL.revokeObjectURL(u)); return; }
   openMd(doc, o);
@@ -737,7 +743,7 @@ enter.md = () => { placeInd($('#modeSeg'), true); fitZoom(); spy(); paintRecents
 /* #what-it-is, GitHub's #-what-it-is or the heading's own id: the id of the heading it means */
 function tocTarget(h) { const want = safeDecode(h).replace(/^-+/, ''); if (!want) return null; const t = md.toc.find(x => x.id === h || x.id.replace(/^h-/, '').replace(/^-+/, '') === want || x.id === `h-${R.md.slug(want)}`); return t ? t.id : null; }
 function reopenDraft(key) { const d = drafts.get(key); if (d) openMd(Object.assign({}, d.doc, { src: d.src, dirty: true }), { focus }); }
-const docWhere = d => d.node ? where(d.node) : d.real ? 'Abierto desde tu equipo' : 'Nuevo documento, sin guardar';
+const docWhere = d => d.inZip ? `Dentro de ${d.inZip.doc.name}${d.inZip.path.includes('/') ? ` › ${d.inZip.path.split('/').slice(0, -1).join(' › ')}` : ''}` : d.node ? where(d.node) : d.real ? 'Abierto desde tu equipo' : 'Nuevo documento, sin guardar';
 function paintDocBar() {
   const d = md.doc;
   $('#mdIc').innerHTML = fic(R.fileIcon(d.name));
@@ -761,6 +767,7 @@ function renderDoc(animate) {
   else if (k === 'image') renderImage();
   else if (k === 'pdf') renderPdf();
   else if (k === 'docx') renderDocx();
+  else if (k === 'zip') renderZip();
   paintToc(); paintStats(); paintInfo();
   if (!fb.hidden && fq.value) requestAnimationFrame(() => runFind(true));
   if (animate) assemble(mdBody, 160, 26, '.pg:first-child .pg-in > *, .pg.cont > *, .pg.wide, .imgv, .pdfv');
@@ -948,6 +955,101 @@ function renderImage() {
   if (img) img.addEventListener('load', () => { md.stats[0] = [`${img.naturalWidth} × ${img.naturalHeight}`, 'píxeles']; paintStats(); paintInfo(); }, { once: true });
   else md.stats[0] = ['1920 × 1280', 'píxeles'];
 }
+/* ---------- archives (.zip): a folder you walk through without extracting; what is inside opens with the other
+   modules, one file can be saved, or everything extracted into a new folder ---------- */
+async function openZip(buf) {
+  const z = await R.zip.open(buf);
+  const files = [...z.files.values()].filter(f => !f.name.endsWith('/') && !/(^|\/)__MACOSX\//.test(f.name));
+  return { z, files, cwd: '', total: files.reduce((s, f) => s + f.full, 0), packed: files.reduce((s, f) => s + f.size, 0) };
+}
+/* the preview's sample archive, made on the spot */
+const sampleSvg = (a, b, t) => `<svg xmlns="http://www.w3.org/2000/svg" width="960" height="640" viewBox="0 0 960 640"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="${a}"/><stop offset="1" stop-color="${b}"/></linearGradient></defs><rect width="960" height="640" fill="url(#g)"/><circle cx="720" cy="180" r="70" fill="#fff" opacity=".8"/><text x="60" y="580" font-family="sans-serif" font-size="44" fill="#fff">${t}</text></svg>`;
+const sampleZip = () => R.zip.make([
+  ['Léeme.txt', 'Fotos y notas del viaje.\nEste archivo comprimido es una muestra de la vista previa de StellarReader.\n'],
+  ['fotos/playa.svg', sampleSvg('#3BA7E0', '#F4C27A', 'Playa')], ['fotos/montaña.svg', sampleSvg('#2E5E4E', '#9ED6FF', 'Montaña')], ['fotos/ciudad.svg', sampleSvg('#3B2E5A', '#FF7A66', 'Ciudad')],
+  ['notas/itinerario.md', '# Itinerario\n\n1. **Lunes**: llegada y paseo por el puerto.\n2. **Martes**: ruta a la montaña.\n3. **Miércoles**: museo y vuelta.\n\n- [x] Reservar el hotel\n- [ ] Comprar los billetes de tren\n'],
+  ['notas/gastos.csv', 'Día,Concepto,Importe\nLunes,Hotel,180\nLunes,Cena,42\nMartes,Tren,36\nMiércoles,Museo,24\n'],
+]);
+const zipDirs = (zv, cwd) => {
+  const dirs = new Map(), files = [];
+  for (const f of zv.files) {
+    if (!f.name.startsWith(cwd)) continue;
+    const rest = f.name.slice(cwd.length), i = rest.indexOf('/');
+    if (i < 0) files.push(f);
+    else { const d = rest.slice(0, i), cur = dirs.get(d) || { name: d, count: 0, full: 0 }; cur.count++; cur.full += f.full; dirs.set(d, cur); }
+  }
+  return { dirs: [...dirs.values()].sort((a, b) => a.name.localeCompare(b.name, 'es', { numeric: true })), files: files.sort((a, b) => a.name.localeCompare(b.name, 'es', { numeric: true })) };
+};
+function renderZip() {
+  const d = md.doc, zv = d.zip, { dirs, files } = zipDirs(zv, zv.cwd);
+  const base = f => f.name.slice(zv.cwd.length);
+  const crumbs = [['', d.name], ...zv.cwd.split('/').filter(Boolean).map((p, i, a) => [a.slice(0, i + 1).join('/') + '/', p])];
+  const date = t => t ? new Date(t).toLocaleDateString('es', { day: 'numeric', month: 'short', year: 'numeric' }) : '';
+  mdBody.className = 'pages';
+  mdBody.innerHTML = `<div class="pg md-body wide zip-pg">
+    <div class="zp-head"><nav class="zp-crumbs">${crumbs.map(([p, t], i) => `${i ? `<span class="sep">${ic('chev')}</span>` : ''}<button class="zp-cr${i === crumbs.length - 1 ? ' on' : ''}" data-zd="${esc(p)}">${i ? fic(R.fileIcon(t, true)) : fic(R.fileIcon(d.name))}<span>${esc(t)}</span></button>`).join('')}</nav>
+      <span class="zp-sum">${zv.files.length.toLocaleString('es')} archivos · ${R.bytes(zv.total)}</span></div>
+    <div class="zp-list" role="list">
+      ${zv.cwd ? `<button class="zp-row up" data-zd="${esc(zv.cwd.split('/').slice(0, -2).join('/') + (zv.cwd.split('/').length > 2 ? '/' : ''))}">${ic('up')}<b>Subir</b><span></span><span></span><span></span></button>` : ''}
+      ${dirs.map(x => `<button class="zp-row" data-zd="${esc(zv.cwd + x.name + '/')}" role="listitem">${fic(R.fileIcon(x.name, true))}<b>${esc(x.name)}</b><span>${x.count} ${x.count === 1 ? 'archivo' : 'archivos'}</span><span>${R.bytes(x.full)}</span><span></span></button>`).join('')}
+      ${files.map(f => { const k = R.kindFor(base(f)); return `<div class="zp-row file${k ? '' : ' none'}${f.locked ? ' locked' : ''}" role="listitem" data-zp="${esc(f.name)}" title="${esc(f.name)}${k ? '' : ' · StellarReader todavía no abre este tipo; puedes guardarlo'}">${fic(R.fileIcon(base(f)))}<b>${esc(base(f))}</b><span>${f.locked ? 'Con contraseña' : date(f.when)}</span><span>${R.bytes(f.full)}</span><span class="zp-act">${NATIVE && !f.locked ? `<button class="tb" data-zsave="${esc(f.name)}" title="Guardar este archivo…" aria-label="Guardar este archivo">${ic('down')}</button>` : ''}</span></div>`; }).join('')}
+      ${!dirs.length && !files.length ? '<div class="es es-sm"><b>Carpeta vacía</b></div>' : ''}
+    </div></div>`;
+  const saved = zv.total ? Math.max(0, Math.round((1 - zv.packed / zv.total) * 100)) : 0;
+  md.stats = [[zv.files.length.toLocaleString('es'), zv.files.length === 1 ? 'archivo' : 'archivos'], [R.bytes(zv.total), 'sin comprimir'], [`${saved} %`, 'ahorrado']];
+}
+const zipPath = (zv, name) => name.split('/').filter(p => p && p !== '.' && p !== '..').map(p => p.replace(/[<>:"|?*\u0000-\u001f]/g, '_')).join('/');
+async function openInZip(name, zd = md.doc) {
+  const zv = zd.zip, f = zv.files.find(x => x.name === name); if (!f) return;
+  const base = name.split('/').pop(), kind = R.kindFor(base);
+  if (f.locked) { toast('Este archivo tiene contraseña', { sub: 'StellarReader todavía no abre archivos comprimidos protegidos.', sound: 'unavailable' }); return; }
+  if (!kind) { const m = R.modFor(base); toast(m ? `${m.later || m.name}, pronto` : `StellarReader todavía no abre archivos .${R.ext(base) || '?'}`, { sub: NATIVE ? 'Puedes guardarlo con el botón de su fila.' : base, sound: 'unavailable' }); return; }
+  let data;
+  try { data = await zv.z.read(f.name); } catch (e) { toast('No se pudo leer', { sub: `${base}: ${docxErr(e)}`, sound: 'error' }); return; }
+  const doc = { name: base, node: null, kind, key: `zip:${docKey(zd)}:${name}`, inZip: { doc: zd, path: name }, size: R.bytes(f.full) };
+  if (kind === 'docx') { try { doc.docx = await R.docx.toHtml(data.slice().buffer); } catch (e) { toast('No se pudo leer el documento', { sub: docxErr(e), sound: 'error' }); return; } }
+  else if (kind === 'zip') { try { doc.zip = await openZip(data.slice().buffer); } catch (e) { toast('No se pudo leer', { sub: docxErr(e), sound: 'error' }); return; } }
+  else if (BIN(kind)) { doc.url = URL.createObjectURL(new Blob([data], { type: mimeOf(base) })); if (kind === 'pdf') doc.pages = pdfPages(data.buffer); }
+  else doc.src = new TextDecoder().decode(data).replace(/^﻿/, '').replace(/\r\n?/g, '\n');
+  openMd(doc, { focus });
+}
+async function saveFromZip(name) {
+  const zv = md.doc.zip, f = zv.files.find(x => x.name === name); if (!f || !NATIVE) return;
+  let path; try { path = await N.saveDialog(name.split('/').pop(), [{ name: 'Archivo', extensions: [R.ext(name) || '*'] }]); } catch (e) { toast('No se pudo abrir el diálogo', { sub: errText(e), sound: 'error' }); return; }
+  if (!path) return;
+  try {
+    const data = await zv.z.read(f.name);
+    /* the save dialog has already asked before replacing a file */
+    await N.writeBytes(path, data, true);
+    toast('Guardado', { sub: path, sound: 'success' });
+  } catch (e) { toast('No se pudo guardar', { sub: errText(e), sound: 'error' }); }
+}
+async function extractAll() {
+  const d = md.doc, zv = d && d.zip; if (!zv) return;
+  if (!NATIVE) { toast('En la app se extrae en una carpeta nueva', { sub: 'La vista previa no escribe en tu disco.', sound: false }); return; }
+  let dest; try { dest = await N.pickFolder(`Extraer ${d.name} en…`); } catch (e) { toast('No se pudo abrir el diálogo', { sub: errText(e), sound: 'error' }); return; }
+  if (!dest) return;
+  const sep = dest.includes('\\') ? '\\' : '/', stem = d.name.replace(/\.zip$/i, '');
+  /* always a new folder named after the archive: nothing already on the disk is touched */
+  let root = `${dest.replace(/[\\/]$/, '')}${sep}${stem}`, n = 2;
+  while (await N.stat(root).then(() => true, () => false)) root = `${dest.replace(/[\\/]$/, '')}${sep}${stem} (${n++})`;
+  const list = zv.files.filter(f => !f.locked);
+  let done = 0, fail = 0;
+  const t = toast(`Extrayendo ${d.name}…`, { sub: `0 de ${list.length}`, sound: false, sticky: true });
+  for (const f of list) {
+    const rel = zipPath(zv, f.name); if (!rel) { fail++; continue; }
+    try { await N.writeBytes(root + sep + rel.split('/').join(sep), await zv.z.read(f.name)); done++; } catch { fail++; }
+    if (t && t.sub && (done + fail) % 10 === 0) t.sub(`${done + fail} de ${list.length}`);
+  }
+  if (t && t.close) t.close();
+  toast(fail ? `Extraídos ${done} de ${list.length}` : 'Extraído', { sub: fail ? `${fail} no se pudieron extraer · ${root}` : root, sound: fail ? 'warning' : 'success', action: 'Abrir la carpeta', onAction: () => { setFocus(false, { instant: true }); go('home'); openPath(root); } });
+}
+mdBody.addEventListener('click', e => {
+  if (!md.doc || md.doc.kind !== 'zip') return;
+  const s = e.target.closest('[data-zsave]'); if (s) { e.stopPropagation(); saveFromZip(s.dataset.zsave); return; }
+  const dbtn = e.target.closest('[data-zd]'); if (dbtn) { md.doc.zip.cwd = dbtn.dataset.zd; sound('tab_switch'); renderZip(); mdScroll.scrollTop = 0; assemble(mdBody, 0, 18, '.zp-row'); return; }
+  const r = e.target.closest('[data-zp]'); if (r) openInZip(r.dataset.zp);
+});
 /* Word: the document turned into HTML when it opened, laid out on A4 pages (Word documents are always paged) */
 function renderDocx() {
   const x = md.doc.docx;
@@ -956,7 +1058,7 @@ function renderDocx() {
   const pages = $$('.pg', mdBody).length;
   md.stats = [[x.words.toLocaleString('es'), 'palabras'], [pages, pages === 1 ? 'página' : 'páginas'], [x.toc.length, 'secciones']];
 }
-const docxErr = e => ({ not_zip: 'No es un documento .docx válido (quizá es un .doc antiguo con otro nombre).', bad_docx: 'El documento está dañado.', zip64: 'El documento es demasiado grande (ZIP64).', too_big_part: 'Una parte del documento es demasiado grande para abrirla.', zip_method: 'El documento usa una compresión que StellarReader no lee.' })[e && e.message] || errText(e);
+const docxErr = e => ({ locked: 'Está protegido con contraseña.', not_zip: 'No es un documento .docx válido (quizá es un .doc antiguo con otro nombre).', bad_docx: 'El documento está dañado.', zip64: 'El documento es demasiado grande (ZIP64).', too_big_part: 'Una parte del documento es demasiado grande para abrirla.', zip_method: 'El documento usa una compresión que StellarReader no lee.' })[e && e.message] || errText(e);
 /* PDF: the system's own viewer (WebView2's on Windows) inside the desk; it brings pages, zoom, find, rotate and print */
 function renderPdf() {
   const d = md.doc;
@@ -984,7 +1086,15 @@ function samplePdf(name) {
   out += `xref\n0 ${objs.length + 1}\n0000000000 65535 f \n${offs.map(o => `${String(o).padStart(10, '0')} 00000 n \n`).join('')}trailer\n<< /Size ${objs.length + 1} /Root 1 0 R >>\nstartxref\n${x}\n%%EOF\n`;
   return new TextEncoder().encode(out);
 }
+/* an image from an archive: the arrows walk the images in the same folder of the archive */
+function stepZipImage(dir) {
+  const { doc: zd, path } = md.doc.inZip, folder = path.slice(0, path.lastIndexOf('/') + 1);
+  const list = zd.zip.files.filter(f => f.name.startsWith(folder) && !f.name.slice(folder.length).includes('/') && R.kindFor(f.name) === 'image').map(f => f.name).sort((a, b) => a.localeCompare(b, 'es', { numeric: true }));
+  const i = list.indexOf(path); if (list.length < 2 || i < 0) { toast('No hay más imágenes en esta carpeta', { sound: 'unavailable' }); return; }
+  openInZip(list[(i + dir + list.length) % list.length], zd);
+}
 async function stepImage(dir) {
+  if (md.doc && md.doc.inZip) return stepZipImage(dir);
   const n = md.doc && md.doc.node; if (!n || !n.parent) return;
   if (NATIVE) { try { await loadDir(n.parent); } catch { return; } }
   const list = (n.parent.children || []).filter(c => !c.dir && R.kindFor(c.name) === 'image').sort((a, b) => a.name.localeCompare(b.name, 'es', { numeric: true }));
@@ -1196,6 +1306,8 @@ document.addEventListener('click', e => {
   const t = b.dataset.t;
   if (t === 'zin') zoomStep(1); else if (t === 'zout') zoomStep(-1); else if (t === 'zreset') setZoom(1);
   else if (t === 'pages') togglePages(); else if (t === 'toc') toggleOut(); else if (t === 'save') saveDoc(); else if (t === 'export') exportMenu(b);
+  else if (t === 'zipback' && md.doc && md.doc.inZip) openMd(md.doc.inZip.doc, { focus });
+  else if (t === 'zipall') extractAll();
   else if (t === 'fit') toggleFit(); else if (t === 'prev') stepImage(-1); else if (t === 'next') stepImage(1);
   else if (t === 'reveal' && md.doc && md.doc.node && md.doc.node.real) N.reveal(md.doc.node.path).catch(err => toast('No se pudo mostrar', { sub: errText(err), sound: 'error' }));
 });

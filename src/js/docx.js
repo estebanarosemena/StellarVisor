@@ -21,14 +21,21 @@ async function unzip(buf) {
   if (count === 0xFFFF || p === 0xFFFFFFFF) throw new Error('zip64');
   for (let i = 0; i < count && p + 46 <= b.length; i++) {
     if (dv.getUint32(p, true) !== 0x02014b50) break;
-    const method = dv.getUint16(p + 10, true), size = dv.getUint32(p + 20, true), full = dv.getUint32(p + 24, true), nlen = dv.getUint16(p + 28, true);
+    const flags = dv.getUint16(p + 8, true), method = dv.getUint16(p + 10, true), time = dv.getUint16(p + 12, true), date = dv.getUint16(p + 14, true);
+    const size = dv.getUint32(p + 20, true), full = dv.getUint32(p + 24, true), nlen = dv.getUint16(p + 28, true);
     const xlen = dv.getUint16(p + 30, true), clen = dv.getUint16(p + 32, true), off = dv.getUint32(p + 42, true);
-    files.set(norm(new TextDecoder().decode(b.subarray(p + 46, p + 46 + nlen))), { method, size, full, off });
+    /* names are UTF-8 when the flag says so (bit 11), and most often even when it does not; what is not valid UTF-8
+       comes from an old archive in the DOS code page, read here as Latin-1 */
+    const nb = b.subarray(p + 46, p + 46 + nlen);
+    let name; try { name = new TextDecoder('utf-8', { fatal: !(flags & 0x800) }).decode(nb); } catch { name = new TextDecoder('latin1').decode(nb); }
+    const when = !date ? 0 : new Date(1980 + (date >> 9), ((date >> 5) & 15) - 1, date & 31, time >> 11, (time >> 5) & 63, (time & 31) * 2).getTime();
+    files.set(norm(name), { name: name.replace(/\\/g, '/'), method, size, full, off, when, locked: !!(flags & 1) });
     p += 46 + nlen + xlen + clen;
   }
   const read = async name => {
     const f = files.get(norm(name)); if (!f) return null;
     if (f.full > PART_MAX || f.size === 0xFFFFFFFF) throw new Error('too_big_part');
+    if (f.locked) throw new Error('locked');
     const start = f.off + 30 + dv.getUint16(f.off + 26, true) + dv.getUint16(f.off + 28, true), data = b.subarray(start, start + f.size);
     if (f.method === 0) return data;
     if (f.method !== 8) throw new Error('zip_method');
@@ -257,10 +264,25 @@ async function toHtml(buf) {
   return { html, toc, words, urls };
 }
 
-/* the preview's sample: a small .docx written on the spot (stored, not compressed), read back by the reader above */
-function sampleDocx(name) {
+/* a ZIP with its files stored as they are (the preview's samples): [[name, text or bytes], ...] -> ArrayBuffer */
+function makeZip(list) {
   const crcT = new Uint32Array(256).map((_, n) => { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320 ^ (c >>> 1) : c >>> 1; return c >>> 0; });
   const crc = b => { let c = 0xFFFFFFFF; for (const x of b) c = crcT[(c ^ x) & 255] ^ (c >>> 8); return (c ^ 0xFFFFFFFF) >>> 0; };
+  const files = list.map(([n, d]) => [new TextEncoder().encode(n), typeof d === 'string' ? new TextEncoder().encode(d) : d]);
+  const parts = [], central = []; let off = 0;
+  const u16 = v => [v & 255, (v >> 8) & 255], u32 = v => [v & 255, (v >> 8) & 255, (v >> 16) & 255, (v >>> 24) & 255];
+  for (const [n, d] of files) {
+    const c = crc(d), head = [...u32(0x04034b50), ...u16(20), ...u16(0x800), ...u16(0), ...u16(0), ...u16(0), ...u32(c), ...u32(d.length), ...u32(d.length), ...u16(n.length), ...u16(0)];
+    parts.push(new Uint8Array(head), n, d);
+    central.push(new Uint8Array([...u32(0x02014b50), ...u16(20), ...u16(20), ...u16(0x800), ...u16(0), ...u16(0), ...u16(0), ...u32(c), ...u32(d.length), ...u32(d.length), ...u16(n.length), ...u16(0), ...u16(0), ...u16(0), ...u16(0), ...u32(0), ...u32(off)]), n);
+    off += head.length + n.length + d.length;
+  }
+  const cdSize = central.reduce((s, a) => s + a.length, 0);
+  const end = new Uint8Array([...u32(0x06054b50), ...u16(0), ...u16(0), ...u16(files.length), ...u16(files.length), ...u32(cdSize), ...u32(off), ...u16(0)]);
+  return new Blob([...parts, ...central, end]).arrayBuffer();
+}
+/* the preview's sample: a small .docx written on the spot (stored, not compressed), read back by the reader above */
+function sampleDocx(name) {
   const W = 'xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"';
   const p = (t, o = {}) => `<w:p><w:pPr>${o.style ? `<w:pStyle w:val="${o.style}"/>` : ''}${o.num ? `<w:numPr><w:ilvl w:val="0"/><w:numId w:val="${o.num}"/></w:numPr>` : ''}${o.jc ? `<w:jc w:val="${o.jc}"/>` : ''}</w:pPr>${(Array.isArray(t) ? t : [[t]]).map(([s, pr = '']) => `<w:r>${pr ? `<w:rPr>${pr}</w:rPr>` : ''}<w:t xml:space="preserve">${esc(s)}</w:t></w:r>`).join('')}</w:p>`;
   const title = name.replace(/\.docx$/i, '');
@@ -283,19 +305,9 @@ ${p([['Y en prueba de conformidad, ambas partes firman este documento '], ['en e
 </w:body></w:document>`;
   const stylesXml = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:styles ${W}>${[['Title', 'Title'], ['Subtitle', 'Subtitle'], ['Heading1', 'heading 1'], ['Heading2', 'heading 2']].map(([id, n]) => `<w:style w:type="paragraph" w:styleId="${id}"><w:name w:val="${n}"/></w:style>`).join('')}</w:styles>`;
   const numXml = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:numbering ${W}><w:abstractNum w:abstractNumId="0"><w:lvl w:ilvl="0"><w:numFmt w:val="bullet"/></w:lvl></w:abstractNum><w:num w:numId="1"><w:abstractNumId w:val="0"/></w:num></w:numbering>`;
-  const files = [['word/document.xml', docXml], ['word/styles.xml', stylesXml], ['word/numbering.xml', numXml]].map(([n, s]) => [new TextEncoder().encode(n), new TextEncoder().encode(s)]);
-  const parts = [], central = []; let off = 0;
-  const u16 = v => [v & 255, (v >> 8) & 255], u32 = v => [v & 255, (v >> 8) & 255, (v >> 16) & 255, (v >>> 24) & 255];
-  for (const [n, d] of files) {
-    const c = crc(d), head = [...u32(0x04034b50), ...u16(20), ...u16(0), ...u16(0), ...u16(0), ...u16(0), ...u32(c), ...u32(d.length), ...u32(d.length), ...u16(n.length), ...u16(0)];
-    parts.push(new Uint8Array(head), n, d);
-    central.push(new Uint8Array([...u32(0x02014b50), ...u16(20), ...u16(20), ...u16(0), ...u16(0), ...u16(0), ...u16(0), ...u32(c), ...u32(d.length), ...u32(d.length), ...u16(n.length), ...u16(0), ...u16(0), ...u16(0), ...u16(0), ...u32(0), ...u32(off)]), n);
-    off += head.length + n.length + d.length;
-  }
-  const cdSize = central.reduce((s, a) => s + a.length, 0);
-  const end = new Uint8Array([...u32(0x06054b50), ...u16(0), ...u16(0), ...u16(files.length), ...u16(files.length), ...u32(cdSize), ...u32(off), ...u16(0)]);
-  return new Blob([...parts, ...central, end]).arrayBuffer();
+  return makeZip([['word/document.xml', docXml], ['word/styles.xml', stylesXml], ['word/numbering.xml', numXml]]);
 }
 
 R.docx = { toHtml, sample: sampleDocx };
+R.zip = { open: unzip, make: makeZip };
 })();

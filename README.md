@@ -64,6 +64,7 @@ moment.
 | **Tables** | `.csv` `.tsv` | A table with a fixed header, sorted by any column |
 | **PDF** | `.pdf` | Opens at once with the system's own viewer: pages, zoom, find, rotate, print |
 | **Word** | `.docx` | A4 pages with headings, lists, tables, images and the outline |
+| **Archives** | `.zip` | Walk through it like a folder, open what is inside, save one file or extract everything |
 | **Images** | `.png` `.jpg` `.webp` `.gif` `.svg` `.avif` `.bmp` | Fit, zoom, the next and previous picture in the folder |
 
 The **Modules** screen shows them all, and the ones that are coming next (editing Word documents, archives, books,
@@ -149,7 +150,8 @@ The design rules are in [DESIGN.md](DESIGN.md) and the product's in [PRODUCT.md]
 - [ ] PDF: highlight, sign, merge
 - [x] Word documents: read `.docx`
 - [ ] Word documents: edit, `.doc`, `.odt`, `.rtf`
-- [ ] Archives, books, e-mail, SQLite, 3D models, fonts
+- [x] Archives: `.zip`
+- [ ] Archives: 7z, RAR, TAR; books, e-mail, SQLite, 3D models, fonts
 - [ ] Conversion between formats (Markdown to PDF and HTML)
 - [ ] macOS build, the eight languages of StellarHub
 
