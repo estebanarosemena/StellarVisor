@@ -335,5 +335,9 @@
   "Sales by quarter, in thousands of euros.": "Ventas por trimestre, en miles de euros.",
   "Try Edit: highlight, write, draw or sign on this page.": "Prueba Editar: resalta, escribe, dibuja o firma en esta página.",
   "Saving makes a new copy next to the original.": "Al guardar se crea una copia nueva junto al original.",
-  "Open your own PDFs with Ctrl O.": "Abre tus propios PDF con Ctrl O."
+  "Open your own PDFs with Ctrl O.": "Abre tus propios PDF con Ctrl O.",
+  "Edit text": "Editar texto",
+  "Change the PDF's text": "Cambia el texto del PDF",
+  "Click a line to change it. The saved copy covers the original text (it stays in the file underneath) and writes yours over it in a standard font.": "Haz clic en una línea para cambiarla. La copia que guardes tapa el texto original (sigue en el archivo, debajo) y escribe el tuyo encima con una fuente estándar.",
+  "Change the text, highlight, write, draw or sign on the pages. Saving makes a new copy: the original isn't touched.": "Cambia el texto, resalta, escribe, dibuja o firma sobre las páginas. Al guardar se crea una copia nueva: el original no se toca."
 }

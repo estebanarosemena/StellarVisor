@@ -335,5 +335,9 @@
   "Sales by quarter, in thousands of euros.": "四半期ごとの売上 (単位: 千ユーロ)。",
   "Try Edit: highlight, write, draw or sign on this page.": "編集を試してください: このページに強調表示、テキスト、描画、署名を追加できます。",
   "Saving makes a new copy next to the original.": "保存すると元のファイルの隣に新しいコピーが作成されます。",
-  "Open your own PDFs with Ctrl O.": "Ctrl O で自分の PDF を開けます。"
+  "Open your own PDFs with Ctrl O.": "Ctrl O で自分の PDF を開けます。",
+  "Edit text": "テキストの編集",
+  "Change the PDF's text": "PDF のテキストを変更",
+  "Click a line to change it. The saved copy covers the original text (it stays in the file underneath) and writes yours over it in a standard font.": "行をクリックすると変更できます。保存したコピーでは元のテキストが隠され (ファイル内の下には残ります)、その上に標準フォントで新しいテキストが書き込まれます。",
+  "Change the text, highlight, write, draw or sign on the pages. Saving makes a new copy: the original isn't touched.": "ページのテキストの変更、強調表示、テキスト、描画、署名ができます。保存すると新しいコピーが作成され、元のファイルは変更されません。"
 }

@@ -19,6 +19,13 @@ body.focus .md-doc[data-kind=pdf] .md-main{grid-template-columns:minmax(0,1fr) 0
 .pdf-cv{position:absolute;inset:0;width:100%;height:100%;border-radius:inherit;pointer-events:none}
 .pdf-hl,.pdf-ink{position:absolute;inset:0;width:100%;height:100%;overflow:visible;pointer-events:none}
 .pdf-hl{z-index:1;mix-blend-mode:multiply}
+/* the PDF's own text you changed: a cover in the page's colour over the original, the new words over it (under the
+   text layer, the highlights and the ink, as if printed on the page); raised while it is being typed */
+.pdf-rl{position:absolute;inset:0;z-index:1;pointer-events:none}
+.pdf-rl.live{z-index:6}
+.pdf-rt{position:absolute}
+.pdf-rtx{position:absolute;white-space:pre;line-height:1.2;min-width:.3em;outline:none;caret-color:currentColor}
+.pdf-rtx.editing{pointer-events:auto;cursor:text;user-select:text;-webkit-user-select:text;outline:1.5px dashed color-mix(in oklab,var(--accent2) 75%,transparent);outline-offset:3px}
 .pdf-ink{z-index:3}
 .pdf-ink path{fill:none;stroke-linecap:round;stroke-linejoin:round}
 .pdf-ml{position:absolute;inset:0;z-index:4;pointer-events:none}
@@ -35,6 +42,19 @@ body.focus .md-doc[data-kind=pdf] .md-main{grid-template-columns:minmax(0,1fr) 0
 .pdf-spin{width:26px;height:26px;border-radius:50%;border:2.5px solid color-mix(in oklab,var(--faint) 30%,transparent);border-top-color:var(--accent);animation:pdfSpin 1s linear infinite}
 @keyframes pdfSpin{to{transform:rotate(360deg)}}
 @media (prefers-reduced-motion:reduce){.pdf-spin{animation-duration:3s}}
+
+/* the sheet colours (the reader's Night · Paper · Sepia): only the view changes, through one filter on the page and on
+   every mark drawn on it, so the marks keep their place in the page's colours (printing and saving draw the PDF's
+   own). Night is the dark sheet in dark mode (in light mode Night is the light sheet: the page as it is): the page
+   turned to light on dark, its pictures keeping their hues; the highlights then lighten (screen), as the inverse of
+   multiply. Sepia: white to the sepia sheet, black to a dark brown (js/pdf.js's colour matrix). The selection, the
+   text layer's marks and the bar's buttons stay as they are. Hex: the sheet colour each filter turns white into. */
+.pdf-pg{--pf:none}
+.desk[data-paper=sepia] .pdf-pg:not(.pdf-wait){--pf:url(#pdfSepia);background:#F5EDDA}
+html:not([data-mode=light]) .desk[data-paper=night] .pdf-pg:not(.pdf-wait){--pf:invert(.88) hue-rotate(180deg);background:#1F1F1F}
+.pdf-cv,.pdf-rl,.pdf-hl,.pdf-ink,.pdf-ml>:is(.pdf-tx,.pdf-sg,.pdf-box){filter:var(--pf)}
+.desk[data-paper=sepia] .pdf-hl{filter:none}  /* a tint is a multiply: the highlight multiplied over the tinted page is the same */
+html:not([data-mode=light]) .desk[data-paper=night] :is(.pdf-hl,.pdf-box){mix-blend-mode:screen}
 
 /* the text layer (pdf.js's TextLayer; the rules it needs, from its own viewer) */
 .pdf-pg .textLayer{position:absolute;inset:0;z-index:2;overflow:clip;user-select:text;-webkit-user-select:text;opacity:1;line-height:1;text-align:initial;-webkit-text-size-adjust:none;text-size-adjust:none;forced-color-adjust:none;transform-origin:0 0;caret-color:CanvasText;
@@ -61,6 +81,7 @@ body.focus .md-doc[data-kind=pdf] .md-main{grid-template-columns:minmax(0,1fr) 0
 .pdf-tx.editing{pointer-events:auto;cursor:text;user-select:text;-webkit-user-select:text;outline:1.5px dashed color-mix(in oklab,var(--accent2) 75%,transparent);outline-offset:3px;background:color-mix(in srgb,var(--paper) 60%,transparent)}
 .pdf-sg{position:absolute;user-select:none;pointer-events:none}
 .pdf-sel{position:absolute;border:1.5px solid var(--accent2);border-radius:4px;box-shadow:0 0 0 3px color-mix(in oklab,var(--accent2) 18%,transparent);pointer-events:none}
+.pdf-sel.rt{border-style:dashed;border-width:1px;box-shadow:none;background:color-mix(in oklab,var(--accent2) 9%,transparent)}
 .pdf-sel.erase{border-color:var(--bad);border-style:dashed;box-shadow:0 0 0 3px color-mix(in oklab,var(--bad) 16%,transparent);background:color-mix(in oklab,var(--bad) 8%,transparent)}
 .pdf-del{position:absolute;top:-13px;right:-13px;width:24px;height:24px;border-radius:50%;display:grid;place-items:center;pointer-events:auto;cursor:pointer;color:var(--paper);background:var(--accent2);
   box-shadow:0 0 0 2px var(--paper),0 6px 14px -6px color-mix(in srgb,var(--shade) 80%,transparent);transition:transform calc(160ms*var(--f)) var(--e-snap),background-color calc(150ms*var(--f))}
@@ -72,10 +93,10 @@ body.focus .md-doc[data-kind=pdf] .md-main{grid-template-columns:minmax(0,1fr) 0
 
 /* what the pointer does in each tool (Edit mode) */
 .pdf-pages[data-tool=pen] .pdf-pg,.pdf-pages[data-tool=sign] .pdf-pg{cursor:crosshair}
-.pdf-pages[data-tool=text] .pdf-pg{cursor:text}
+.pdf-pages:is([data-tool=text],[data-tool=retext]) .pdf-pg{cursor:text}
 .pdf-pages[data-tool=hl] .pdf-pg{cursor:crosshair}
 .pdf-pages[data-tool=erase] .pdf-pg{cursor:cell}
-.pdf-pages:is([data-tool=pen],[data-tool=text],[data-tool=sign],[data-tool=erase]) .textLayer{pointer-events:none}
+.pdf-pages:is([data-tool=pen],[data-tool=text],[data-tool=retext],[data-tool=sign],[data-tool=erase]) .textLayer{pointer-events:none}
 .pdf-pages:not([data-tool=""]) .pdf-ln{display:none}
 .pdf-pages[data-tool=pen] .pdf-pg{touch-action:none}
 

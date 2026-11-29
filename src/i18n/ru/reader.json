@@ -335,5 +335,9 @@
   "Sales by quarter, in thousands of euros.": "Продажи по кварталам, тыс. евро.",
   "Try Edit: highlight, write, draw or sign on this page.": "Попробуйте правку: выделите, напишите, нарисуйте или подпишите что-нибудь на этой странице.",
   "Saving makes a new copy next to the original.": "При сохранении рядом с оригиналом создаётся новая копия.",
-  "Open your own PDFs with Ctrl O.": "Открывайте свои PDF через Ctrl O."
+  "Open your own PDFs with Ctrl O.": "Открывайте свои PDF через Ctrl O.",
+  "Edit text": "Изменить текст",
+  "Change the PDF's text": "Изменение текста PDF",
+  "Click a line to change it. The saved copy covers the original text (it stays in the file underneath) and writes yours over it in a standard font.": "Нажмите на строку, чтобы изменить её. В сохранённой копии исходный текст закрывается (он остаётся в файле, под ним), а ваш пишется поверх стандартным шрифтом.",
+  "Change the text, highlight, write, draw or sign on the pages. Saving makes a new copy: the original isn't touched.": "Меняйте текст, выделяйте, пишите, рисуйте и подписывайте на страницах. При сохранении создаётся новая копия: оригинал не меняется."
 }

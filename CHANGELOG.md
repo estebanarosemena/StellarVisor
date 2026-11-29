@@ -10,8 +10,10 @@ patches (1.0.x), new things and medium changes are minor versions (1.x.0).
   instead of the system's viewer framed inside the sheet: sharp at any zoom, pages drawn as you reach them, text you can
   select and find with Ctrl F, the document's bookmarks in the outline, its links, and printing. The page count is
   right (it said 8 for a 14-page PDF).
-- **PDF editing.** *Edit* gives highlight (over text or a box), text boxes, a pen, a signature you draw once and place
-  on any page, eraser and undo. Saving writes an edited copy next to the original, "name (edited).pdf" (pdf-lib), and
+- **PDF editing.** *Edit* gives *Edit text* (click a line of the PDF and change it: the original is covered and the new
+  text written in its place, in the closest standard font), highlight (over text or a box), text boxes, a pen, a
+  signature you draw once and place on any page, eraser and undo. Night, Paper and Sepia work on PDFs too (on screen
+  only; printing and saving keep the PDF's colours). Saving writes an edited copy next to the original, "name (edited).pdf" (pdf-lib), and
   never touches the original.
 - **The installer lets you choose, kind by kind, which files open with StellarVisor**, in three columns with their
   icons. A new install ticks only PDF, Word documents and Markdown; an upgrade keeps your choice. A ticked kind becomes

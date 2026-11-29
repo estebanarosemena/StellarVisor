@@ -1,7 +1,7 @@
 StellarVisor 1.16.0: our own PDF reader, PDF editing, and an installer that asks file by file.
 
 - PDFs on real sheets, sharp at any zoom, with search, bookmarks and the right page count.
-- Edit a PDF: highlight, text boxes, pen and signature; saving makes an edited copy.
+- Edit a PDF: change its text, highlight, add text boxes, draw and sign; saving makes an edited copy. Night, Paper and Sepia for PDFs too.
 - The installer lets you pick which kinds of file open with StellarVisor (PDF, Word and Markdown by default), and StellarVisor now shows in Open with.
 - Files opened from Windows open in focus mode; sounds everywhere, like StellarHub; a faster start.
 

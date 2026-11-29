@@ -335,5 +335,9 @@
   "Sales by quarter, in thousands of euros.": "各季度销售额（单位：千欧元）。",
   "Try Edit: highlight, write, draw or sign on this page.": "试试编辑：在此页上高亮、书写、绘制或签名。",
   "Saving makes a new copy next to the original.": "保存时会在原文件旁创建一个新副本。",
-  "Open your own PDFs with Ctrl O.": "用 Ctrl O 打开你自己的 PDF。"
+  "Open your own PDFs with Ctrl O.": "用 Ctrl O 打开你自己的 PDF。",
+  "Edit text": "编辑文本",
+  "Change the PDF's text": "更改 PDF 的文字",
+  "Click a line to change it. The saved copy covers the original text (it stays in the file underneath) and writes yours over it in a standard font.": "单击一行即可更改。保存的副本会遮住原文（原文仍保留在文件底层），并用标准字体在上面写入你的文字。",
+  "Change the text, highlight, write, draw or sign on the pages. Saving makes a new copy: the original isn't touched.": "更改文字，或在页面上突出显示、书写、绘图或签名。保存会创建一个新副本，原文件不会改动。"
 }

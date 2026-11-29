@@ -1040,8 +1040,8 @@ dtools.innerHTML = `<div class="seg" id="modeSeg" data-k="md code json table doc
   <button class="tb" data-t="wire" data-k="model" id="tbWire" title="${t('Wireframe')}" aria-label="${t('Show as wireframe')}">${ic('grid')}</button><button class="tb" data-t="view0" data-k="model" title="${t('Reset view (double-click)')}" aria-label="${t('Reset view')}">${ic('refresh')}</button><button class="tb" data-t="png" data-k="model" title="${t('Save an image')}" aria-label="${t('Save an image')}">${ic('img')}</button>
   <span class="dt-sep" data-k="pdf"></span>${R.pdf.bar()}
   <button class="tb" data-t="fit" data-k="image" id="tbFit" title="${t('Fit to window')}" aria-label="${t('Fit to window')}">${ic('expand')}</button>
-  <span class="dt-sep" data-k="md code json table docx epub font mail db log"></span>
-  <span class="papers" data-k="md code json table docx epub font mail db log">${[['night', t('Night (Light in light mode)')], ['paper', t('Paper')], ['sepia', t('Sepia')]].map(([k, name]) => `<button class="pp ${k}" data-paper="${k}" title="${t('Sheet: {name}', { name })}" aria-label="${t('Sheet {name}', { name })}"></button>`).join('')}</span>
+  <span class="dt-sep" data-k="md code json table docx epub font mail db log pdf"></span>
+  <span class="papers" data-k="md code json table docx epub font mail db log pdf">${[['night', t('Night (Light in light mode)')], ['paper', t('Paper')], ['sepia', t('Sepia')]].map(([k, name]) => `<button class="pp ${k}" data-paper="${k}" title="${t('Sheet: {name}', { name })}" aria-label="${t('Sheet {name}', { name })}"></button>`).join('')}</span>
   <button class="tb" data-t="pages" data-k="md" id="tbPages"></button>
   <span class="fmt-tools" data-k="md">${[['bold', t('Bold (Ctrl B)'), '<b>B</b>'], ['italic', t('Italic (Ctrl I)'), '<i>I</i>'], ['h', t('Heading'), 'H'], ['ul', t('Bulleted list'), ic('list')], ['task', t('Task'), ic('check')], ['link', t('Link'), ic('share')], ['code', t('Code'), ic('code')], ['quote', t('Quote'), '<b>“</b>']]
     .map(([k, label, g]) => `<button class="tb ft" data-fmt="${k}" title="${label}" aria-label="${label}">${g}</button>`).join('')}</span>
