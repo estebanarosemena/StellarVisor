@@ -593,6 +593,7 @@ body.focus .fmenu-o.on{display:block}
 .rail{position:fixed;z-index:50;left:12px;top:50%;transform:translateY(-50%);flex-direction:column;align-items:center;gap:4px;padding:6px;border-radius:var(--r-pill);
   background:color-mix(in oklab,var(--deep) 82%,transparent);border:1px solid var(--line);box-shadow:var(--rim),var(--lift);opacity:.32;transition:opacity calc(320ms*var(--f))}
 .rail:hover,.rail:focus-within{opacity:1}
+html[data-mode=light] .rail{opacity:.62}
 .rl{width:34px;height:34px;border-radius:50%;display:grid;place-items:center;color:var(--mute);transition:background-color calc(150ms*var(--f)),color calc(150ms*var(--f)),transform calc(160ms*var(--f)) var(--e-snap)}
 .rl:hover{background:var(--raise2);color:var(--ink)}
 .rl:active{transform:scale(.9)}

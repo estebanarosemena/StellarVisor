@@ -28,7 +28,7 @@ R.MODS = [
     blurb: 'Visor instantáneo, con las flechas.',
     long: 'Abre fotos al instante y pasa de una a otra de la misma carpeta con las flechas. Ajústala a la ventana o mírala a tamaño real, con sus medidas y su peso.',
     feats: ['PNG, JPG, WebP, AVIF, GIF y SVG', 'Ajustar a la ventana o tamaño real', 'La anterior y la siguiente con las flechas', 'Medidas y peso de cada imagen'] },
-  { id: 'sheet', name: 'Tablas', ic: 'sheet', tone: 'sun', cat: 'data', size: .2, ver: '1.0.0', builtin: true, ext: ['csv', 'tsv', 'xlsx', 'xls', 'ods'], kind: 'Tabla',
+  { id: 'sheet', name: 'Tablas', ic: 'sheet', tone: 'sun', cat: 'data', size: .2, ver: '1.0.0', builtin: true, ext: ['csv', 'tsv', 'xlsx', 'xls', 'ods'], later: 'Excel y LibreOffice', kind: 'Tabla',
     blurb: 'CSV y TSV como una tabla de verdad.',
     long: 'Abre CSV y TSV como una tabla con la cabecera fija; ordena por cualquier columna y edita el texto si hace falta. Excel y LibreOffice (.xlsx, .xls, .ods) llegan en una próxima versión.',
     feats: ['Cabecera fija al desplazarte', 'Ordena por cualquier columna', 'Coma, punto y coma o tabulador', 'Edita el texto y guarda'] },

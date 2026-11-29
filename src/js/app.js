@@ -243,7 +243,7 @@ function paintRecents() {
   const list = recents().filter(r => r.n).slice(0, 6);
   $('#recents').innerHTML = list.length ? list.map(({ n, when }) => {
     const m = needs(n), on = md.doc && md.doc.node === n && view === 'md';
-    return `<button class="si${on ? ' on' : ''}" data-id="${esc(n.id)}" title="${esc(n.real ? n.path : n.name)}">${iconOf(n)}<span class="si-t"><b>${esc(n.name)}</b><small>${esc(n.real ? baseName(where(n)) : n.parent.name)} · ${esc(when)}</small></span>${m ? `<span class="need-i" title="${esc(m.name)} llega pronto">${ic('clock')}</span>` : ''}</button>`;
+    return `<button class="si${on ? ' on' : ''}" data-id="${esc(n.id)}" title="${esc(n.real ? n.path : n.name)}">${iconOf(n)}<span class="si-t"><b>${esc(n.name)}</b><small>${esc(n.real ? baseName(where(n)) : n.parent.name)} · ${esc(when)}</small></span>${m ? `<span class="need-i" title="${esc(m.later || m.name)}, pronto">${ic('clock')}</span>` : ''}</button>`;
   }).join('') : '<p class="sp-empty">Lo que abras aparecerá aquí.</p>';
 }
 function paintPlaces() {
@@ -298,7 +298,7 @@ function card(n) {
   const m = n.dir ? null : R.modFor(n.name), need = needs(n), none = !n.dir && !m;
   const meta = ex.q ? baseName(where(n) || '') : n.dir ? (n.children ? `${n.children.length} elementos` : 'Carpeta') : `${n.size || ''}${n.ago ? ` · ${n.ago}` : ''}`;
   const kind = n.dir ? (isRoot(n) || n.ic === 'drive' ? 'Disco' : 'Carpeta') : m ? m.kind : 'Archivo';
-  return `<button class="fi${need ? ' need' : ''}${none ? ' none' : ''}" data-id="${esc(n.id)}" title="${esc(n.real ? n.path : n.name)}${need ? ` · ${esc(need.name)} llega pronto` : ''}">
+  return `<button class="fi${need ? ' need' : ''}${none ? ' none' : ''}" data-id="${esc(n.id)}" title="${esc(n.real ? n.path : n.name)}${need ? ` · ${esc(need.later || need.name)}, pronto` : ''}">
     <span class="tw">${iconOf(n, 'xl')}${need ? `<em class="nb-dl">${ic('clock')}</em>` : ''}</span><b>${esc(dispName(n))}</b><em class="ty">${esc(kind)}</em><span class="mt">${esc(meta)}</span></button>`;
 }
 const GRID_MAX = 600;
@@ -518,7 +518,7 @@ function pgDetail(m) {
   const has = inst.has(m.id), f = st.file, C = R.CAT[m.cat];
   const related = R.MODS.filter(x => x.cat === m.cat && x !== m).slice(0, 6);
   return `<button class="st-back" data-back>${ic('back')}${PAGE_NAME[st.back] || 'Descubrir'}</button>
-    ${f ? `<div class="dt-need${has ? ' ok' : ''}" data-asm>${iconOf(f)}<span><b>${esc(f.name)}</b><small>${has ? 'Este módulo lo abre.' : `Los archivos .${esc(R.ext(f.name))} se abrirán con ${m.name}, que llega en una próxima versión.`}</small></span>${f.real && NATIVE ? `<button class="btn sec sm" data-reveal>${ic('open')}Mostrar en la carpeta</button>` : ''}</div>` : ''}
+    ${f ? (opens => `<div class="dt-need${opens ? ' ok' : ''}" data-asm>${iconOf(f)}<span><b>${esc(f.name)}</b><small>${opens ? 'Este módulo lo abre.' : has ? `${esc(m.name)} abrirá los .${esc(R.ext(f.name))} en una próxima versión.` : `Los archivos .${esc(R.ext(f.name))} se abrirán con ${m.name}, que llega en una próxima versión.`}</small></span>${f.real && NATIVE ? `<button class="btn sec sm" data-reveal>${ic('open')}Mostrar en la carpeta</button>` : ''}</div>`)(has && !!R.kindFor(f.name)) : ''}
     <div class="dt-head" data-asm>${appIcon(m, 'xl')}<div class="dt-t"><h1>${m.name}</h1><p>${m.blurb}</p><div class="by">${ic('shield')}Stellar · ${has ? `incluido en StellarReader ${R.VERSION}` : 'en camino'}</div>
       <div class="dt-acts">${gb(m, 'lg')}<small>${has ? 'Viene con la app, sin descargas' : 'Llegará como un módulo que se descarga y se verifica'}</small></div></div></div>
     <div class="dt-strip" data-asm>
@@ -1245,7 +1245,7 @@ function paintFmenu() {
   fmenu.innerHTML = `<div class="fm-head">${PLANET}<b>StellarReader</b><button class="iconbtn" data-f="close" aria-label="Cerrar el menú">${ic('x')}</button></div>
     <div class="fm-file">${fic(R.fileIcon(d.name))}<span><b>${esc(d.name)}</b><small>${esc(docWhere(d))}</small></span>${md.dirty ? '<span class="chip warn">Sin guardar</span>' : ''}</div>
     <h5>Recientes</h5><div class="fm-rec">${recents().filter(r => r.n).slice(0, 7).map(({ n, when }) => { const m = needs(n);
-      return `<button class="si${d.node === n ? ' on' : ''}" data-id="${esc(n.id)}">${iconOf(n)}<span class="si-t"><b>${esc(n.name)}</b><small>${esc(when)}</small></span>${m ? `<span class="need-i" title="${esc(m.name)} llega pronto">${ic('clock')}</span>` : ''}</button>`; }).join('') || '<p class="sp-empty">Lo que abras aparecerá aquí.</p>'}</div>
+      return `<button class="si${d.node === n ? ' on' : ''}" data-id="${esc(n.id)}">${iconOf(n)}<span class="si-t"><b>${esc(n.name)}</b><small>${esc(when)}</small></span>${m ? `<span class="need-i" title="${esc(m.later || m.name)}, pronto">${ic('clock')}</span>` : ''}</button>`; }).join('') || '<p class="sp-empty">Lo que abras aparecerá aquí.</p>'}</div>
     <div class="fm-acts">
       <button class="fm-a" data-f="open">${ic('open')}<span>Abrir otro archivo</span><kbd>Ctrl O</kbd></button>
       <button class="fm-a" data-f="search">${ic('search')}<span>Buscar</span><kbd>Ctrl K</kbd></button>
@@ -1352,7 +1352,7 @@ function palItems(q) {
     NATIVE && { g: 'Acciones', t: 'Vaciar la lista de recientes', ic: 'trash', run: () => { R.save('sr.recent', []); paintRecents(); toast('Recientes vaciados', { sound: 'delete' }); } },
     !NATIVE && { g: 'Acciones', t: 'Restablecer la vista previa', ic: 'refresh', run: () => { ['sr.exView', 'sr.out', 'sr.zoom', 'sr.paper', 'sr.paged'].forEach(k => localStorage.removeItem(k)); location.href = location.pathname; } },
   ].filter(Boolean);
-  const file = (n, g = 'Archivos', when) => { const need = needs(n); return { g, t: n.name, path: where(n), fi: R.fileIcon(n.name), small: need ? `${need.name}, pronto` : when || n.ago, run: () => openNode(n, { focus }) }; };
+  const file = (n, g = 'Archivos', when) => { const need = needs(n); return { g, t: n.name, path: where(n), fi: R.fileIcon(n.name), small: need ? `${need.later || need.name}, pronto` : when || n.ago, run: () => openNode(n, { focus }) }; };
   const mods = R.MODS.map(m => ({ g: 'Módulos', t: m.name, path: m.blurb, ic: m.ic, small: inst.has(m.id) ? 'Incluido' : 'Pronto', run: () => { setFocus(false, { instant: true }); openDetail(m); } }));
   const rec = recents().filter(r => r.n).map(r => file(r.n, 'Recientes', r.when));
   const unsavedDocs = [...drafts.entries()].map(([k, d]) => ({ g: 'Sin guardar', t: d.doc.name, path: docWhere(d.doc), fi: R.fileIcon(d.doc.name), small: 'Cambios sin guardar', run: () => reopenDraft(k) }));
