@@ -1,4 +1,6 @@
-StellarVisor 1.18.0: comics, Kindle books, subtitles, calendars, contacts, photo privacy and Mermaid diagrams.
+StellarVisor 1.18.1: a new logo, the sheet as the planet inside its ring.
+
+From 1.18.0: comics, Kindle books, subtitles, calendars, contacts, photo privacy and Mermaid diagrams.
 
 - Comics (.cbz, .cbr, .cb7) with two-page spreads and manga mode; Kindle (.mobi, .azw3) and FictionBook books.
 - Subtitles you can re-time and convert; calendars (.ics) by month and agenda; contacts (.vcf) as cards, to CSV or a QR code.
@@ -82,5 +84,5 @@ From 1.12.0: Markdown reads as GitHub shows it.
 - A malformed heading can no longer freeze the app.
 - From 1.11: edit Word documents, a content security policy, and StellarVisor writes only where you decided.
 
-**Install:** `StellarVisor_1.18.0_x64-setup.exe` (Windows, no administrator needed) or the portable `.exe`; `.deb` or
+**Install:** `StellarVisor_1.18.1_x64-setup.exe` (Windows, no administrator needed) or the portable `.exe`; `.deb` or
 `.AppImage` for Linux. Everything is in [CHANGELOG.md](https://github.com/estebanarosemena/StellarVisor/blob/main/CHANGELOG.md).

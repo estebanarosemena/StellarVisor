@@ -64,15 +64,16 @@ def _font(name, size, weight):
 
 # ---------------------------------------------------------------- the logo
 
-def logo(size=64, tile=True, moon=True):
-    """The StellarVisor icon, drawn: StellarHub's tile, coral planet and ice ring (stellarhub/tray.py there), with the
-    moon turned into a small sheet of paper, as in src/img/logo.svg. Small sizes use a simplified, pixel-aligned
-    drawing; from 48 px up it gets the shading, the ring's shadow and a few stars.
-    tile=False draws only the planet, ring and sheet (the installer artwork puts them on its own sky);
-    moon=False leaves the sheet out (the badge on the file icons)."""
+def logo(size=64, tile=True):
+    """The StellarVisor icon, drawn as src/img/logo.svg: StellarHub's tile and ice ring (stellarhub/tray.py there)
+    around a coral sheet of paper with its corner folded, where StellarHub has its planet. Small sizes use a
+    simplified, pixel-aligned drawing (the sheet a little larger, its edges on whole pixels, from 32 px its lines of
+    text); from 48 px up it gets the shading, the ring's shadow on the sheet, the glow and a few stars.
+    tile=False draws only the sheet and its ring (the installer artwork puts them on its own sky)."""
     tier = 0 if size <= 20 else 1 if size <= 40 else 2
     k = 16 if size <= 40 else 8 if size <= 128 else max(2, min(4, 2400 // size))  # drawn large, then scaled down
     s = size * k
+    u = s / 256                                       # one unit of src/img/logo.svg on the canvas
     img = Image.new("RGBA", (s, s), (0, 0, 0, 0))
 
     # --- the tile
@@ -85,15 +86,15 @@ def logo(size=64, tile=True, moon=True):
         top, bottom = (27, 42, 78), (7, 11, 22)
         warm = (58, 30, 44)
 
-        def bg(u, v):
+        def bg(u_, v):
             c = _mix(top, bottom, v ** .85)
-            d = math.hypot(u - .48, v - .6) / .5
+            d = math.hypot(u_ - .48, v - .6) / .5
             c = _mix(c, warm, (1 - d) * .55 if d < 1 else 0)
-            d2 = math.hypot(u - .82, v - .12) / .45
+            d2 = math.hypot(u_ - .82, v - .12) / .45
             c = _mix(c, (30, 52, 84), (1 - d2) * .5 if d2 < 1 else 0)
             return c + (255,)
         space = _field(s, s, bg, res=48)
-        if tier == 2:  # a few faint stars
+        if tier == 2:  # a few faint stars, away from the sheet and its ring
             rnd = random.Random(11)
             sd = ImageDraw.Draw(space)
             for _ in range(18):
@@ -103,6 +104,10 @@ def logo(size=64, tile=True, moon=True):
                 r = s * rnd.choice((.0045, .0045, .006, .008))
                 sd.ellipse((x - r, y - r, x + r, y + r),
                            fill=_mix((40, 60, 100), (230, 242, 255), rnd.uniform(.4, 1)) + (255,))
+            # the faint coral glow behind the sheet (logo.svg: r 70 at 128, 136, 14 %, blurred)
+            glow = Image.new("L", (s, s), 0)
+            ImageDraw.Draw(glow).ellipse((58 * u, 66 * u, 198 * u, 206 * u), fill=36)
+            space.alpha_composite(_layer(s, CORAL, glow.filter(ImageFilter.GaussianBlur(13 * u))))
         img.paste(space, (0, 0), clip)
         rim = Image.new("L", (s, s), 0)
         ImageDraw.Draw(rim).rounded_rectangle(box, radius=radius, outline=255,
@@ -111,16 +116,26 @@ def logo(size=64, tile=True, moon=True):
             lambda v: int((70, 90, 120)[tier] * max(0, 1 - v / 160) ** 1.5))
         img.alpha_composite(_layer(s, (200, 228, 255), ImageChops.multiply(rim, fade)))
 
-    # --- geometry (fractions of the canvas)
-    cx, cy = .5 * s, (.53, .53, .53)[tier] * s
-    pr = (.25, .225, .2)[tier] * s
+    # --- geometry (fractions of the canvas; tier 2 is logo.svg's, the small tiers a little bolder)
+    cx, cy = .5 * s, .53 * s
     rx, ry = (.42, .41, .385)[tier] * s, (.15, .145, .135)[tier] * s
     rw = (.1, .08, .064)[tier] * s
     tilt = 16 if tier == 0 else 20
-    if tier == 0:  # pixel-align the planet: integer diameter, centered on the grid
-        px = size / 16
-        cx, cy = 8 * px * k, 8 * px * k
-        pr = 4 * px * k
+    px = s / size                                     # one icon pixel on the canvas
+    snap = (lambda v: round(v / px) * px) if tier < 2 else (lambda v: v)
+    if tier == 0:  # pixel-align the sheet: whole pixels, centred on the grid
+        w, h = 2 * round(size * .25), round(size * .62)
+        x0, y0 = (size - w) / 2 * px, round(size / 2 - h / 2 + .3) * px
+        x1, y1 = x0 + w * px, y0 + h * px
+        fold, rad = round(size * .19) * px, .6 * px
+        cx, cy = size / 2 * px, size / 2 * px
+    else:
+        g = 1.0 if tier == 2 else 1.12               # the sheet's scale around its centre (128, 136)
+        x0, y0 = snap(128 * u - 46 * g * u), snap(136 * u - 58 * g * u)
+        x1, y1 = snap(128 * u + 46 * g * u), snap(136 * u + 58 * g * u)
+        fold, rad = snap(24 * g * u), 10 * u
+        if tier == 1:
+            cy = (y0 + y1) / 2
 
     ring = Image.new("L", (s, s), 0)
     ImageDraw.Draw(ring).ellipse((cx - rx, cy - ry, cx + rx, cy + ry), outline=255, width=round(rw))
@@ -143,83 +158,88 @@ def logo(size=64, tile=True, moon=True):
     back = ImageChops.multiply(ring, upper)
     front = ImageChops.subtract(ring, back)
     if tier:
-        g = s * .011
+        gp = s * .011
         wide = Image.new("L", (s, s), 0)
-        ImageDraw.Draw(wide).ellipse((cx - rx - g, cy - ry - g, cx + rx + g, cy + ry + g), outline=255,
-                                     width=round(rw + 2 * g))
+        ImageDraw.Draw(wide).ellipse((cx - rx - gp, cy - ry - gp, cx + rx + gp, cy + ry + gp), outline=255,
+                                     width=round(rw + 2 * gp))
         wide = wide.rotate(tilt, resample=Image.BICUBIC, center=(cx, cy))
         wide = ImageChops.subtract(hint(wide), upper)
 
     def ring_color(dim):
-        def f(u, v):
-            c = _mix((226, 244, 255), ICE, u * 1.3) if not dim else _mix((150, 200, 240), (104, 158, 214), u)
+        def f(u_, v):
+            c = _mix((226, 244, 255), ICE, u_ * 1.3) if not dim else _mix((150, 200, 240), (104, 158, 214), u_)
             return c + (255,)
         return _field(s, s, f, res=24)
     b = ring_color(True) if tier else _layer(s, (120, 176, 230), back)
     b.putalpha(back)
     img.alpha_composite(b)
 
-    disc = Image.new("L", (s, s), 0)
-    ImageDraw.Draw(disc).ellipse((cx - pr, cy - pr, cx + pr, cy + pr), fill=255)
-    disc = hint(disc)
-    lx, ly = (cx - pr * .45) / s, (cy - pr * .5) / s
-    pn = pr / s
+    # --- the sheet: coral, lit from the top left (logo.svg: #FFB29E, #FF7F6B at 55 %, #C94450)
+    sheet = Image.new("L", (s, s), 0)
+    ImageDraw.Draw(sheet).polygon(_sheet_poly(x0, y0, x1, y1, rad, fold), fill=255)
+    sheet = hint(sheet)
+    sx, sy, sw, sh_ = x0 / s, y0 / s, (x1 - x0) / s, (y1 - y0) / s
 
-    def sphere(u, v):
-        d = math.hypot(u - lx, v - ly) / (pn * 1.9)
+    def coral(u_, v):
+        t = ((u_ - sx) * sw + (v - sy) * sh_) / (sw * sw + sh_ * sh_)  # along the gradient's diagonal
         if tier == 0:
-            return _mix((255, 150, 128), (232, 98, 82), d) + (255,)
-        c = _mix((255, 186, 166), CORAL, d * 1.5)
-        c = _mix(c, (178, 56, 62), (d - .55) * 2.1)
+            return _mix((255, 162, 140), (234, 100, 86), t) + (255,)
+        c = _mix((255, 178, 158), (255, 127, 107), t / .55) if t < .55 else _mix((255, 127, 107), (201, 68, 80),
+                                                                                (t - .55) / .45)
         return c + (255,)
-    pl = _field(s, s, sphere, res=64)
-    pl.putalpha(disc)
-    img.alpha_composite(pl)
-    if tier == 2:
+    paper = _field(s, s, coral, res=64)
+    paper.putalpha(sheet)
+    img.alpha_composite(paper)
+
+    d = ImageDraw.Draw(img)
+    if size >= 32:  # four lines of text (logo.svg: y 116, 134, 152 and 170, 7 wide, round ends)
+        lines = Image.new("L", (s, s), 0)
+        ld = ImageDraw.Draw(lines)
+        if tier == 2:
+            lw, ys, x_ = 7 * u, (116, 134, 152, 170), 98 * u
+            ends = (140, 158, 158, 132)
+            for yy, xe in zip(ys, ends):
+                ld.line((x_, yy * u, xe * u, yy * u), fill=255, width=round(lw))
+                for xx in (x_, xe * u):
+                    ld.ellipse((xx - lw / 2, yy * u - lw / 2, xx + lw / 2, yy * u + lw / 2), fill=255)
+        else:  # whole pixels, one apart
+            lx = x0 + 2 * px
+            top_ = y0 + fold + px
+            n = 3 if size >= 40 else 2
+            for i in range(n):
+                yy = top_ + i * 2 * px
+                xe = (x1 - 2 * px) if i in (1, 2) else (x1 - fold - px)
+                ld.rectangle((lx, yy, xe - 1, yy + px - 1), fill=255)
+        img.alpha_composite(_layer(s, (255, 217, 204), ImageChops.multiply(lines, sheet)))
+    # the folded corner
+    fx = x1 - fold
+    rr = 6 * u if tier == 2 else 0
+    if rr:  # its inner corner rounded (logo.svg: A6 6)
+        ccx, ccy = fx + rr, y0 + fold - rr
+        pts = [(fx, y0)] + [(ccx + rr * math.cos(math.radians(180 - 90 * i / 8)),
+                             ccy + rr * math.sin(math.radians(180 - 90 * i / 8))) for i in range(9)] + [(x1, y0 + fold)]
+    else:
+        pts = [(fx, y0), (fx, y0 + fold), (x1, y0 + fold)]
+    flap = Image.new("L", (s, s), 0)
+    ImageDraw.Draw(flap).polygon(pts, fill=255)
+    if tier < 2:
+        flap = hint(flap)
+    img.alpha_composite(_layer(s, (255, 211, 196), flap))
+    body = ImageChops.lighter(sheet, flap)
+
+    if tier == 2:  # the ring's shadow on the sheet
         sh = front.transform((s, s), Image.AFFINE, (1, 0, 0, 0, 1, s * .028)).filter(
             ImageFilter.GaussianBlur(s * (.022 if big else .008)))
-        sh = ImageChops.multiply(sh, disc).point(lambda v: int(v * (.36 if big else .5)))
+        sh = ImageChops.multiply(sh, body).point(lambda v: int(v * (.36 if big else .5)))
         img.alpha_composite(_layer(s, (90, 16, 34), sh))
-        edge = Image.new("L", (s, s), 0)
-        ImageDraw.Draw(edge).ellipse((cx - pr, cy - pr, cx + pr, cy + pr), outline=255, width=round(s * .008))
-        lit = _field(s, s, lambda u, v: (0, 0, 0, max(0, min(255, int(255 * (1 - (u + v - .55) * 2.2))))),
-                     res=32).getchannel("A")
-        img.alpha_composite(_layer(s, (255, 214, 200), ImageChops.multiply(edge, lit).point(lambda v: int(v * .7))))
-
-    if tier:
-        gap = ImageChops.multiply(ImageChops.subtract(wide, front), disc).point(lambda v: int(v * (.45 if big else .85)))
+    if tier:  # a sliver of space between the ring and the sheet
+        gap = ImageChops.multiply(ImageChops.subtract(wide, front), body).point(lambda v: int(v * (.45 if big else .85 if tier == 2 else .6)))
         if big:
             gap = gap.filter(ImageFilter.GaussianBlur(s * .004))
         img.alpha_composite(_layer(s, (24, 20, 40), gap))
     f = ring_color(False) if tier else _layer(s, (196, 234, 255), front)
     f.putalpha(front)
     img.alpha_composite(f)
-
-    # the sheet of paper where StellarHub has its moon (src/img/logo.svg: centre 198.4, 52 of 256, turned 14°)
-    if tier and moon:
-        u = s / 256
-        mx, my = 198.4 * u, 53 * u
-        if tier == 2 and tile:
-            glow = Image.new("L", (s, s), 0)
-            ImageDraw.Draw(glow).ellipse((mx - 34 * u, my - 34 * u, mx + 34 * u, my + 34 * u), fill=62)
-            img.alpha_composite(_layer(s, ICE, glow.filter(ImageFilter.GaussianBlur(13 * u))))
-        sheet = Image.new("RGBA", (s, s), (0, 0, 0, 0))
-        sd = ImageDraw.Draw(sheet)
-        if tier == 2:
-            x0, y0, x1, y1, fo = 181.6 * u, 32.5 * u, 213.2 * u, 73.5 * u, 8.4 * u
-            sd.polygon([(x0, y0), (x1 - fo, y0), (x1, y0 + fo), (x1, y1), (x0, y1)], fill=(226, 242, 255, 255))
-            sd.polygon([(x1 - fo, y0), (x1 - fo, y0 + fo), (x1, y0 + fo)], fill=ICE + (255,))
-            for yy, xe in ((48.6, 206.4), (55, 206.4), (61.4, 199.6)):
-                sd.line((187.8 * u, yy * u, xe * u, yy * u), fill=(108, 159, 210, 255), width=round(3 * u))
-        else:  # 24 to 40 px: a plain little sheet, a notch for the fold
-            x0, y0, x1, y1 = 184 * u, 30 * u, 214 * u, 72 * u
-            fo = 10 * u
-            sd.polygon([(x0, y0), (x1 - fo, y0), (x1, y0 + fo), (x1, y1), (x0, y1)], fill=(226, 242, 255, 255))
-        sheet = sheet.rotate(-14, resample=Image.BICUBIC, center=(198.4 * u, 52 * u))
-        if tier == 1:
-            a = hint(sheet.getchannel("A"))
-            sheet.putalpha(a)
-        img.alpha_composite(sheet)
 
     if tile:
         img.putalpha(ImageChops.multiply(img.getchannel("A"), clip))
@@ -272,7 +292,7 @@ def _space(w, h, seed):
 
 
 def wizard_large(w, h):
-    """Welcome and finish pages: the planet large, faint orbits around it, the name below."""
+    """Welcome and finish pages: the logo large, faint orbits around it, the name below."""
     k = 2
     W, H = w * k, h * k
     img = _space(W, H, seed=7)
@@ -508,41 +528,41 @@ PIXELS = {
                         "#########"]),
 }
 
-# the badge below 12 px, pixel by pixel: N navy, L / C / c the lit, middle and shaded planet, I the ring in front of
-# it, j the ring's far ends
+# the badge below 12 px, pixel by pixel: N navy, L / C / c the lit, middle and shaded coral sheet, F its folded corner,
+# t a line of text, I the ring in front of it, j the ring's far ends
 BADGE_PIXELS = {
     6: [".NNNN.",
+        "NNLFNN",
         "NNLCNN",
-        "NLCCCN",
         "IIIIII",
         "NNccNN",
         ".NNNN."],
     8: [".NNNNNN.",
-        "NNNLCNNN",
+        "NNLLLFNN",
         "NNLCCCNN",
         "NNCCCCNN",
         "jIIIIIIj",
-        "NNNccNNN",
+        "NNcccCNN",
         "NNNNNNNN",
         ".NNNNNN."],
     10: [".NNNNNNNN.",
          "NNNNNNNNNN",
-         "NNNNLCNNNN",
-         "NNNLCCCNNN",
-         "NNNCCCCCNN",
+         "NNNLLLFNNN",
+         "NNNCttCNNN",
+         "NNNCCCCNNN",
          "jjIIIIIIjj",
-         "NNNcccccNN",
-         "NNNNccNNNN",
+         "NNNccccNNN",
+         "NNNccccNNN",
          "NNNNNNNNNN",
          ".NNNNNNNN."],
 }
-BADGE_COLORS = {"N": (17, 27, 52), "L": (255, 178, 156), "C": (250, 122, 100), "c": (196, 74, 72),
-                "I": (200, 236, 255), "j": (112, 164, 216)}
+BADGE_COLORS = {"N": (17, 27, 52), "L": (255, 172, 152), "C": (250, 122, 100), "c": (204, 76, 78), "F": (255, 211, 196),
+                "t": (255, 217, 204), "I": (200, 236, 255), "j": (112, 164, 216)}
 
 
 def badge(n):
     if n not in BADGE_PIXELS:
-        return logo(n, moon=False)
+        return logo(n)
     img = Image.new("RGBA", (n, n), (0, 0, 0, 0))
     for y, row in enumerate(BADGE_PIXELS[n]):
         for x, ch in enumerate(row):

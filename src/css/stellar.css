@@ -16,7 +16,7 @@
   /* shadow colour, the dim behind dialogs, white paper (3.0.0): use them through color-mix, e.g.
      color-mix(in srgb,var(--shade) 70%,transparent) instead of rgba(0,0,0,.7), so light mode can soften them */
   --shade:#000; --scrim:#03050B; --paper:#FFFFFF;
-  /* the raw accents, never toned (SH.applyMode sets them): the logo planet, the 3D lights, the sky */
+  /* the raw accents, never toned (SH.applyMode sets them): the logo mark, the 3D lights, the sky */
   --brand:#FF7A66; --brand2:#9ED6FF;
   --f:1;
   --display:'UnbZero','Unbounded','Microsoft YaHei UI','Microsoft YaHei',system-ui,sans-serif; --text:'Onest','Microsoft YaHei UI','Microsoft YaHei',system-ui,sans-serif;
@@ -60,7 +60,7 @@ html[data-theme=eclipse]{
    sky dome). Text tiers keep their promises (ink, mute ~7:1, faint >= 4.5:1 on a raise), states >= 4.5:1 on the glass,
    every ground (and Dawn's sky stops) stays lighter than the ground SH.tone() reads on; tests/test_contrast_tokens.py
    checks all six sets. The accents are toned deeper by SH.tone() (core.js) and white text sits on them; --brand/--brand2
-   keep the raw pair for the logo planet, the 3D lights and the sky. Shadows and dims are tinted, never black, and soft.
+   keep the raw pair for the logo mark, the 3D lights and the sky. Shadows and dims are tinted, never black, and soft.
    --sky-ink / --sky-grid / --sky-grid2 are the inks of the sky drawing (shell.js drawDaylight, drawn on change only). */
 html[data-mode=light]{  /* Star chart (the Deep space slot) */
   color-scheme:light; --scheme:light;
@@ -167,7 +167,7 @@ body.frameless .top{padding-right:10px}
 @font-face{font-family:'UnbZero';src:url(../fonts/unbounded-zero.woff2) format('woff2');font-weight:200 900;font-display:block;unicode-range:U+0030}
 .brand{display:flex;align-items:center;gap:10px;font:500 15px var(--display);letter-spacing:-.01em;justify-self:start;cursor:pointer}
 .brand svg{width:26px;height:26px;transition:transform calc(700ms*var(--f)) cubic-bezier(.2,.9,.25,1)}
-.brand:hover svg{transform:rotate(-30deg)}
+.brand:hover svg{transform:rotate(-12deg)}
 .search{width:min(480px,36vw);height:38px;border-radius:999px;background:var(--raise);border:1px solid var(--line);
   display:flex;align-items:center;gap:10px;padding:0 8px 0 14px;color:var(--mute);
   transition:transform calc(160ms*var(--f)) var(--e-snap),background-color calc(160ms*var(--f)),border-color calc(160ms*var(--f))}

@@ -10,7 +10,6 @@ const norm = s => String(s).toLowerCase().normalize('NFD').replace(/[\u0300-\u03
 const safeDecode = s => { try { return decodeURIComponent(s); } catch { return s; } };
 const ERRS = { not_allowed: t('StellarVisor only saves where you choose or in what you opened.'), read_only: t('The file is read-only.'), too_big: t('The file is too large.'), bad_path: t('The path is not valid.') };
 const errText = e => { const m = (typeof e === 'string' ? e : e && e.message) || t('Unknown error'); return ERRS[m] || m; };
-const PLANET = '<svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M1.8 12.6A10.2 3 0 0 1 22.2 12.6" transform="rotate(-20 12 12.6)" style="stroke:var(--brand2)" stroke-opacity=".55" stroke-width="1.6"/><circle cx="12" cy="12.6" r="5.2" style="fill:var(--brand)"/><path d="M22.2 12.6A10.2 3 0 0 1 1.8 12.6" transform="rotate(-20 12 12.6)" style="stroke:var(--brand2)" stroke-width="1.6"/><circle cx="19.6" cy="4.4" r="1.5" style="fill:var(--brand2)"/></svg>';
 
 /* the modules that come with this version (the rest of the store is coming) */
 const inst = R.BUILTIN;
@@ -2363,14 +2362,14 @@ let focus = false;
 const rail = $('#rail'), fmenu = $('#fmenu'), fmenuO = $('#fmenuO');
 function paintRail() {
   const ed = md.mode === 'edit', img = md.doc && !CAN_EDIT(md.doc.kind);
-  rail.innerHTML = `<button class="rl logo" data-f="menu" aria-label="${t('Menu')}" title="${t('Menu')}">${PLANET}</button><span class="rl-sep"></span>
+  rail.innerHTML = `<button class="rl logo" data-f="menu" aria-label="${t('Menu')}" title="${t('Menu')}">${R.mark('railMark')}</button><span class="rl-sep"></span>
     ${img ? '' : `<button class="rl${ed ? ' on' : ''}" data-f="edit" title="${ed ? t('Back to reading (Ctrl E)') : t('Edit (Ctrl E)')}" aria-label="${ed ? t('Read') : t('Edit')}">${ic(ed ? 'eye' : 'edit')}</button>`}
     <button class="rl" data-f="full" title="${t('Open the full StellarVisor')}" aria-label="${t('Open the full StellarVisor')}">${ic('collapse')}</button>`;
 }
-/* the menu behind the planet: the file, the recent ones, and the way to the full app */
+/* the menu behind the mark: the file, the recent ones, and the way to the full app */
 function paintFmenu() {
   const d = md.doc; if (!d) return;
-  fmenu.innerHTML = `<div class="fm-head">${PLANET}<b>StellarVisor</b><button class="iconbtn" data-f="close" aria-label="${t('Close the menu')}">${ic('x')}</button></div>
+  fmenu.innerHTML = `<div class="fm-head">${R.mark('menuMark')}<b>StellarVisor</b><button class="iconbtn" data-f="close" aria-label="${t('Close the menu')}">${ic('x')}</button></div>
     <div class="fm-file">${fic(R.fileIcon(d.name))}<span><b>${esc(d.name)}</b><small>${esc(docWhere(d))}</small></span>${md.dirty ? `<span class="chip warn">${t('Unsaved')}</span>` : ''}</div>
     <h5>${t('Recent')}</h5><div class="fm-rec">${recents().filter(r => r.n).slice(0, 7).map(({ n, when }) => { const m = needs(n);
       return `<button class="si${d.node === n ? ' on' : ''}" data-id="${esc(n.id)}">${iconOf(n)}<span class="si-t"><b>${esc(n.name)}</b><small>${esc(when)}</small></span>${m ? `<span class="need-i" title="${t('Coming soon: {name}', { name: esc(m.later || m.name) })}">${ic('clock')}</span>` : ''}</button>`; }).join('') || `<p class="sp-empty">${t('What you open will show up here.')}</p>`}</div>

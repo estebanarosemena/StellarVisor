@@ -600,7 +600,7 @@ html[data-mode=light] .rail:not(:hover,:focus-within){opacity:.62}
 .rl.on{color:var(--accent)}
 .rl svg{width:17px;height:17px}
 .rl.logo svg{width:24px;height:24px;transition:transform calc(700ms*var(--f)) cubic-bezier(.2,.9,.25,1)}
-.rl.logo:hover svg{transform:rotate(-30deg)}
+.rl.logo:hover svg{transform:rotate(-12deg)}
 .rl-sep{width:16px;height:1px;background:var(--line);margin:2px 0}
 /* the window's buttons: in the top right corner, shown when the pointer gets there */
 .fhot{position:fixed;z-index:45;top:0;right:0;width:170px;height:48px;justify-content:flex-end;align-items:flex-start}

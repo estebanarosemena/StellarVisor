@@ -3,7 +3,7 @@
 'use strict';
 (() => {
 const R = window.R = window.R || {};
-R.VERSION = '1.18.0';
+R.VERSION = '1.18.1';
 R.$ = (s, r = document) => r.querySelector(s);
 R.$$ = (s, r = document) => Array.from(r.querySelectorAll(s));
 R.esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -111,6 +111,21 @@ R.fileIcon = (name, dir) => {
 const FILE_MORE = { mobi: 'epub', azw: 'epub', azw3: 'epub', fb2: 'epub', fbz: 'epub', cbz: 'comic', cbr: 'comic', cb7: 'comic', cbt: 'comic' };
 R.fic = (id, cls = '') => `<img class="fic ${cls}" src="icons/svg/${id}.svg" alt="" draggable="false" decoding="async">`;
 R.ic = (name, cls = '') => `<svg class="i ${cls}" viewBox="0 0 24 24" aria-hidden="true">${R.ICONS[name] || R.ICONS.file}</svg>`;
+/* StellarVisor's mark (src/img/logo.svg at 24 units): the ice ring around a coral sheet with its corner folded, in the
+   raw accents --brand / --brand2. `id` keeps its gradient and mask apart from the other marks on the page (the header's
+   is in index.html); glint adds a light that runs along the front of the ring (.mk-glint, animated where it is used). */
+const SHEET24 = 'M8 6H14.2L17.2 9V18A1.2 1.2 0 0 1 16 19.2H8A1.2 1.2 0 0 1 6.8 18V7.2A1.2 1.2 0 0 1 8 6Z';
+const RING_B = 'M1.8 12.6A10.2 3 0 0 1 22.2 12.6', RING_F = 'M22.2 12.6A10.2 3 0 0 1 1.8 12.6';
+R.mark = (id, cls = '', glint = false) => `<svg viewBox="0 0 24 24" fill="none" aria-hidden="true"${cls ? ` class="${cls}"` : ''}><defs>`
+  + `<linearGradient id="${id}S" x1="6.8" y1="6" x2="17.2" y2="19.2" gradientUnits="userSpaceOnUse"><stop stop-color="#fff" stop-opacity=".3"/><stop offset=".55" stop-color="#fff" stop-opacity="0"/><stop offset="1" stop-color="#3A0614" stop-opacity=".34"/></linearGradient>`
+  + `<mask id="${id}G"><rect width="24" height="24" fill="#fff"/><path d="${RING_F}" transform="rotate(-20 12 12.6)" stroke="#000" stroke-width="2.6"/></mask></defs>`
+  + `<path d="${RING_B}" transform="rotate(-20 12 12.6)" style="stroke:var(--brand2)" stroke-opacity=".55" stroke-width="1.6"/>`
+  + `<g mask="url(#${id}G)"><path d="${SHEET24}" style="fill:var(--brand)"/><path d="${SHEET24}" fill="url(#${id}S)"/>`
+  + `<path d="M8.9 10.1H12.6M8.9 12.5H14.8" style="stroke:color-mix(in oklab,var(--brand) 35%,#fff)" stroke-width="1.2" stroke-linecap="round"/>`
+  + `<path d="M14.2 6V8.3A.7 .7 0 0 0 14.9 9H17.2Z" style="fill:color-mix(in oklab,var(--brand) 40%,#fff)"/></g>`
+  + `<path d="${RING_F}" transform="rotate(-20 12 12.6)" style="stroke:var(--brand2)" stroke-width="1.6"/>`
+  + (glint ? `<path class="mk-glint" d="${RING_F}" transform="rotate(-20 12 12.6)" pathLength="100" stroke="#fff" stroke-opacity=".8" stroke-width="1.6" stroke-linecap="round" stroke-dasharray="9 120" stroke-dashoffset="9"/>` : '')
+  + '</svg>';
 
 /* ---------- springs and curves (StellarHub's, damped so they settle without wobbling) ---------- */
 class Spring {

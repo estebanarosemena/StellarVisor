@@ -3,6 +3,13 @@
 All notable changes to StellarVisor. Versions follow [Semantic Versioning](https://semver.org): small fixes are
 patches (1.0.x), new things and medium changes are minor versions (1.x.0).
 
+## [1.18.1] - 2026-11-29
+
+### Changed
+- **A new logo.** The sheet is now the planet: a coral page with its corner folded, inside the ice ring, instead of a
+  planet with a small sheet floating beside it. It is the app's icon, the installer's artwork, the badge on the file
+  icons and the mark inside the app (the start screen, the top bar, focus mode's rail).
+
 ## [1.18.0] - 2026-11-29
 
 ### Added

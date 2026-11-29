@@ -7,9 +7,10 @@
 .su-hd{display:flex;align-items:center;gap:var(--sp-md);padding:22px 22px 16px;position:relative}
 .su-orb{width:64px;height:64px;flex:none;border-radius:var(--r-l);display:grid;place-items:center;background:var(--raise);position:relative}
 .su-logo{width:40px;height:40px;overflow:visible}
-.su-moon{transform-origin:12px 12.6px;animation:suOrbit calc(5s*var(--f) + 2s) linear infinite}
-html[data-int=min] .su-moon{animation:none}
-@keyframes suOrbit{to{transform:rotate(360deg)}}
+/* a light runs along the front of the ring (R.mark's glint) */
+.su-logo .mk-glint{animation:suGlint calc(5s*var(--f) + 2s) linear infinite}
+html[data-int=min] .su-logo .mk-glint{animation:none;display:none}
+@keyframes suGlint{from{stroke-dashoffset:9}to{stroke-dashoffset:-100}}
 .su-ht{min-width:0;flex:1}
 .su-kick{font-size:var(--fs-cap);color:var(--accent2);letter-spacing:.02em}
 .su-ht h3{margin:2px 0 8px;font:500 var(--fs-h2)/1.2 var(--display);letter-spacing:-.02em;overflow-wrap:anywhere}

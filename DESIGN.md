@@ -59,8 +59,8 @@ header line and, in focus mode, in the info panel. Each keeps the sheet's langua
 ## Focus mode
 - Nothing but the document: the sheet in the middle, the outline outside it on the left, the document's facts on the
   right (words, reading time, how far you are, saved or not, a few keys), the tools above.
-- The rail: a vertical pill on the left edge at a third of its opacity until the pointer comes near; the planet opens
-  the menu (the file, recent files, open, search, export, the full app).
+- The rail: a vertical pill on the left edge at a third of its opacity until the pointer comes near; the mark (the coral
+  sheet in its ice ring) opens the menu (the file, recent files, open, search, export, the full app).
 - The window's buttons appear when the pointer reaches the top right corner. Below 1560 px the side columns step away
   and the outline floats as a panel.
 

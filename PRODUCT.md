@@ -23,12 +23,13 @@ look is StellarHub's.
 - **Focus mode**: the window a file opens in from Windows (a double click, Open with), and the sheet's full-screen
   button. Only the sheet, the outline outside it, the document's facts, the
   floating tools and a minimal rail; nothing else competes with the document.
-- Start screen (the boot overlay): the planet, seconds long.
+- Start screen (the boot overlay): the mark, the sheet breathing and a light running along its ring, seconds long.
 
 ## Brand commitments (StellarHub's, pinned by the owner)
 - Space, galaxy, stellar: the animated starfield, the deep-space palette and the nebula wash stay.
 - Coral `#FF7A66` and ice `#9ED6FF` are the accents.
-- The planet-with-orbit mark is the identity; StellarVisor's moon is a small sheet of paper.
+- StellarHub's planet-with-orbit mark is the identity; in StellarVisor the planet is a coral sheet of paper with its
+  corner folded, the ice ring around it (src/img/logo.svg). No moon.
 - Unbounded (display) + Onest (text), both bundled. StellarHub's Orbital sounds.
 
 ## Constraints

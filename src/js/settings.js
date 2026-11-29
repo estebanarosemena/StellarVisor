@@ -224,7 +224,7 @@ function page(id) {
     ${row(t('Release notes'), t('What changed in each version, on GitHub.'), `<button class="btn sec" data-set="relnotes">${ic('external')}${t('Open in GitHub')}</button>`)}</div>`; }
   if (id === 'keys') return `<div class="sec"><h3>${t('Shortcuts')}</h3><p>${t('To get around without the mouse.')}</p>
     <div class="keys">${KEYS().map(([k, n]) => `<div><kbd>${k}</kbd><span>${n}</span></div>`).join('')}</div></div>`;
-  return `<div class="sec"><div class="about-h"><svg viewBox="0 0 24 24" fill="none"><path d="M1.8 12.6A10.2 3 0 0 1 22.2 12.6" transform="rotate(-20 12 12.6)" style="stroke:var(--brand2)" stroke-opacity=".55" stroke-width="1.6"/><circle cx="12" cy="12.6" r="5.2" style="fill:var(--brand)"/><path d="M22.2 12.6A10.2 3 0 0 1 1.8 12.6" transform="rotate(-20 12 12.6)" style="stroke:var(--brand2)" stroke-width="1.6"/><circle cx="19.6" cy="4.4" r="1.5" style="fill:var(--brand2)"/></svg>
+  return `<div class="sec"><div class="about-h">${R.mark('aboutMark')}
     <div><h3>StellarVisor</h3><p>${t('Version {v}', { v: R.VERSION })} · ${R.native ? t('desktop app') : t('preview')}</p></div></div>
     <p>${t('A very light reader and editor for your files, from the Stellar family: notes, code, data, PDF, Word, books, e-mails, archives, databases, logs, fonts, images and 3D models, offline. Made by Esteban Arosemena and Claude, with Rust and Tauri.')}</p>
     <p class="set-note">${t('Free software (GPL-3.0). File icons: Material Icon Theme (MIT). Unbounded and Onest fonts (OFL). Orbital sounds from StellarHub.')}</p></div>`;
