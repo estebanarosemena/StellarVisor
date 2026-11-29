@@ -25,6 +25,8 @@ R.native = {
   pickFolder: title => invoke('pick_folder', { title }),
   search: (root, query, limit = 200) => invoke('search', { root, query, limit }),
   reveal: path => invoke('reveal', { path }),
+  /* Community viewers (src-tauri/src/community.rs): the installed ones, writing one's checked files, removing one */
+  community: { list: () => invoke('community_list'), install: (id, files) => invoke('community_install', { id, files }), remove: id => invoke('community_remove', { id }) },
   startup: () => invoke('startup_file'),
   openDialog: () => invoke('plugin:dialog|open', { options: { multiple: false, directory: false, filters: FILTERS, title: R.t('Open with StellarVisor') } }),
   saveDialog: (name, filters) => invoke('pick_save', { name, title: R.t('Save as'), filters: filters || [{ name: 'Markdown', extensions: ['md'] }, { name: R.t('Text'), extensions: ['txt'] }] }),

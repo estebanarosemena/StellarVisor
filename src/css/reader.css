@@ -1263,3 +1263,18 @@ body:not(.focus) .md-doc:is([data-paper=paper],[data-paper=sepia]) .pp.night{bac
 .seg[data-seg=zoom] button{padding:0 6px;font-size:var(--fs-cap)}
 /* Home: nothing opened yet, the line spans the row */
 .hm-grid>.sp-empty{grid-column:1/-1;padding:6px 2px}
+
+/* ================= the Community: viewers other people make ================= */
+.cm-acts{display:flex;gap:8px;flex:none}
+.cv-ic b{font:600 calc(var(--s)*.42)/1 var(--display);color:var(--paper);text-shadow:0 1px 2px color-mix(in srgb,var(--shade) 40%,transparent)}
+.cv-meta{font-size:var(--fs-cap);color:var(--faint);margin-top:3px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.cv-rate{display:inline-flex;align-items:center;gap:6px;height:26px;padding:0 9px;border-radius:999px;font-size:var(--fs-cap);color:var(--mute);background:var(--raise);
+  transition:background-color calc(150ms*var(--f)),color calc(150ms*var(--f))}
+.cv-rate:hover{color:var(--ink);background:var(--raise2)}
+.cv-rate svg{width:13px;height:13px;color:var(--warn)}
+.cv-rate i{width:3px;height:3px;border-radius:50%;background:var(--faint)}
+.cv-note{margin-top:18px;font-size:var(--fs-sm);color:var(--faint)}
+.get[disabled]{opacity:.6;pointer-events:none}
+/* a community viewer on the sheet: its own sandboxed page, the height of the window */
+.pg.cv-pg{width:min(var(--avail,1100px),1100px);height:calc(var(--fh,800px) - 70px);min-height:420px;padding:0;overflow:hidden}
+.cv-frame{display:block;width:100%;height:100%;border:0;border-radius:inherit;background:var(--paper)}

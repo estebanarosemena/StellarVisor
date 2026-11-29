@@ -260,7 +260,7 @@ function watchThumbs(box) { if (!NATIVE || !thumbIO) return; $$('.thumb.lazy', b
 /* the kinds whose text can be edited and saved */
 const EDITABLE = k => k === 'md' || k === 'code' || k === 'json' || k === 'table';
 const CAN_EDIT = k => EDITABLE(k) || k === 'docx';
-const BIN = k => k === 'image' || k === 'pdf' || k === 'docx' || k === 'zip' || k === 'epub' || k === 'font' || k === 'mail' || k === 'model' || k === 'db';
+const BIN = k => k === 'community' || k === 'image' || k === 'pdf' || k === 'docx' || k === 'zip' || k === 'epub' || k === 'font' || k === 'mail' || k === 'model' || k === 'db';
 const mimeOf = name => ({ pdf: 'application/pdf', png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', webp: 'image/webp', gif: 'image/gif', avif: 'image/avif', bmp: 'image/bmp', svg: 'image/svg+xml', ico: 'image/x-icon' })[R.ext(name)] || 'application/octet-stream';
 
 /* ================= Home: the start page (and the explorer, for a folder you pick) ================= */
@@ -691,6 +691,7 @@ function openNode(n, o = {}) {
   if (n.dir) return openFolder(n);
   if (n.file) return openBrowserFile(n.file, o);
   const m = R.modFor(n.name), kind = R.kindFor(n.name);
+  if (o.cv || (!m && cvFor(n.name))) return openDoc(n, 'community', Object.assign({}, o, { cv: o.cv || cvFor(n.name) }));
   if (!m) {
     toast(t("StellarVisor doesn't open .{ext} files yet", { ext: R.ext(n.name) || n.name }), { sub: NATIVE ? t("You can open it with the system's app.") : t('Programs open with the system.'), sound: 'unavailable',
       action: NATIVE && n.real ? t('Show in folder') : null, onAction: () => N.reveal(n.path) });
@@ -784,15 +785,121 @@ function pgCat(c) {
 function pgMine() {
   const list = R.MODS.filter(m => inst.has(m.id));
   return `<div class="st-head" data-asm><div><h1>${t('Installed')}</h1><p>${t('The {n} official viewers come with StellarVisor {version} ({size}), ready and offline. They update along with the app.', { n: list.length, version: R.VERSION, size: R.mb(includedMB()) })}</p></div></div>
-    <div class="mgrid">${list.map(modCard).join('')}</div>`;
+    <div class="mgrid">${list.map(modCard).join('')}</div>${comm.installed.size ? `<section data-asm><div class="s-head"><div><h2>${t('From the Community')}</h2><p>${t('Viewers other people made, installed by you.')}</p></div></div><div class="mgrid">${[...comm.installed].map(([id, man]) => cvCard(Object.assign({}, man, { id }), true)).join('')}</div></section>` : ''}`;
+}
+/* ================= Community: viewers other people make (src-tauri/src/community.rs) =================
+   The catalog is a public GitHub repository: catalog.json lists each viewer (its files and their SHA-256) and each
+   viewer has an issue there, whose 👍 are its stars and whose comments are its comments (read without an account;
+   rating and commenting happen on GitHub, in the browser). StellarVisor goes online for this only while Community is
+   open. A community viewer runs in a sandboxed frame of its own: it gets the one file you open with it, nothing else. */
+const COMMUNITY_REPO = 'estebanarosemena/StellarVisor-Community';
+const C_RAW = R.load('sr.communityBase', null) || `https://raw.githubusercontent.com/${COMMUNITY_REPO}/main/`;
+const C_WEB = `https://github.com/${COMMUNITY_REPO}`;
+const comm = { catalog: null, issues: {}, at: 0, loading: false, error: null, installed: new Map(), busy: new Set() };
+const CV_FILES = /^(viewer\.html|manifest\.json|icon\.svg|icon\.png)$/;
+const cvUrl = id => `${/Windows/.test(navigator.userAgent) ? 'http://viewer.localhost' : 'viewer://localhost'}/${encodeURIComponent(id)}/viewer.html`;
+const cvText = (v, k) => String((v && v.i18n && v.i18n[R.i18n.lang] && v.i18n[R.i18n.lang][k]) || (v && v[k]) || '');
+const cvExts = v => (Array.isArray(v && v.extensions) ? v.extensions : []).map(e => String(e).toLowerCase().replace(/^\./, '')).filter(e => /^([a-z0-9]{1,12}|\*)$/.test(e)).slice(0, 24);
+const cvTone = id => { let h = 0; for (const c of String(id)) h = (h * 31 + c.charCodeAt(0)) >>> 0; return Object.values(R.TONE)[h % Object.values(R.TONE).length]; };
+const openUrl = u => { if (NATIVE) N.openUrl(u).catch(() => {}); else window.open(u, '_blank', 'noopener'); };
+const hex = buf => [...new Uint8Array(buf)].map(b => b.toString(16).padStart(2, '0')).join('');
+async function commLoad(force) {
+  if (comm.loading || (!force && comm.catalog && Date.now() - comm.at < 10 * 60e3)) return;
+  comm.loading = true; comm.error = null;
+  try {
+    const r = await fetch(`${C_RAW}catalog.json`, { cache: 'no-store' }); if (!r.ok) throw new Error(`HTTP ${r.status}`);
+    const cat = await r.json(); if (!cat || !Array.isArray(cat.viewers)) throw new Error('catalog');
+    comm.catalog = cat.viewers.filter(v => v && /^[a-z0-9][a-z0-9-]{0,47}$/.test(v.id) && v.files && typeof v.files['viewer.html'] === 'string' && typeof v.files['manifest.json'] === 'string');
+    comm.at = Date.now();
+    try {
+      const ri = await fetch(`https://api.github.com/repos/${COMMUNITY_REPO}/issues?labels=viewer&state=all&per_page=100`, { headers: { Accept: 'application/vnd.github+json' } });
+      if (ri.ok) for (const i of await ri.json()) if (i && i.number) comm.issues[i.number] = { stars: (i.reactions && +i.reactions['+1']) || 0, comments: +i.comments || 0, url: String(i.html_url || '') };
+    } catch { /* stars and comments come next time */ }
+  } catch (e) { comm.error = String((e && e.message) || e); }
+  comm.loading = false;
+  repaintComm();
+}
+async function commInstalled() {
+  if (!NATIVE) return;
+  try { const list = await N.community.list(); comm.installed = new Map(list.map(x => [x.id, x.manifest || {}])); } catch { comm.installed = new Map(); }
+}
+const repaintComm = () => { if (view === 'store' && (st.page === 'community' || st.page === 'mine')) storeShow(st.page, { quick: true, keepScroll: true }); };
+async function commInstall(v) {
+  if (!NATIVE) { toast(t('Community viewers install in the app'), { sub: t('The preview in a browser only shows the catalog.'), sound: 'unavailable' }); return; }
+  if (comm.busy.has(v.id)) return;
+  comm.busy.add(v.id); repaintComm();
+  try {
+    const files = [];
+    for (const [name, sha] of Object.entries(v.files)) {
+      if (!CV_FILES.test(name)) continue;
+      const base = /^[a-z0-9/-]{1,80}$/.test(v.path || '') ? v.path : `viewers/${v.id}`;
+      const r = await fetch(`${C_RAW}${base}/${name}`, { cache: 'no-store' }); if (!r.ok) throw new Error(`${name}: HTTP ${r.status}`);
+      const buf = await r.arrayBuffer();
+      if (hex(await crypto.subtle.digest('SHA-256', buf)) !== String(sha).toLowerCase()) throw new Error(t("{name} doesn't match the catalog", { name }));
+      files.push([name, Array.from(new Uint8Array(buf))]);
+    }
+    await N.community.install(v.id, files); await commInstalled();
+    toast(t('{name} installed', { name: cvText(v, 'name') }), { sub: t('Files it reads open with it, and any file can be opened with it from the right-click menu.'), sound: 'success' });
+  } catch (e) { toast(t("Couldn't install {name}", { name: cvText(v, 'name') }), { sub: errText(e), sound: 'error' }); }
+  comm.busy.delete(v.id); repaintComm();
+}
+async function commRemove(id) {
+  try { await N.community.remove(id); await commInstalled(); toast(t('Viewer removed'), { sound: 'delete' }); }
+  catch (e) { toast(t("Couldn't remove it"), { sub: errText(e), sound: 'error' }); }
+  repaintComm();
+}
+/* the installed community viewer for a file: one that names its extension (a viewer for every file, "*", only from
+   the right-click menu) */
+const cvFor = name => { const e = R.ext(name).toLowerCase(); for (const [id, m] of comm.installed) if (cvExts(m).includes(e)) return id; return null; };
+const cvAll = name => { const e = R.ext(name).toLowerCase(); return [...comm.installed].filter(([, m]) => { const x = cvExts(m); return x.includes(e) || x.includes('*'); }); };
+const cvTile = v => `<span class="appic a-md cv-ic" style="--tone:${cvTone(v.id)}" aria-hidden="true"><b>${esc(cvText(v, 'name').slice(0, 1).toUpperCase() || '?')}</b></span>`;
+function cvCard(v, installedOnly) {
+  const is = comm.installed.has(v.id), busy = comm.busy.has(v.id), iss = comm.issues[v.issue] || {}, exts = cvExts(v);
+  const by = v.author ? t('by {author}', { author: esc(String(v.author).slice(0, 40)) }) : '';
+  return `<div class="mcard cmv" data-asm>${cvTile(v)}<span class="mc-t"><b>${esc(cvText(v, 'name').slice(0, 48))}</b><small>${esc(cvText(v, 'description').slice(0, 160))}</small>
+    <span class="cv-meta">${[by, exts.map(e => (e === '*' ? t('any file') : `.${esc(e)}`)).slice(0, 5).join(' ')].filter(Boolean).join(' · ')}</span>
+    <span class="mc-f">${installedOnly ? '<span class="mbadge">' + t('Community') + '</span>' : `<button class="cv-rate" data-crate="${esc(v.id)}" title="${esc(t('Rate and comment on GitHub'))}">${ic('sparkle')}<span>${R.num(iss.stars || 0)}</span><i></i><span>${iss.comments === 1 ? t('1 comment') : t('{n} comments', { n: R.num(iss.comments || 0) })}</span></button>`}
+    <span class="gb">${is ? `<button class="get open" data-cremove="${esc(v.id)}">${t('Remove')}</button>` : `<button class="get" data-cinstall="${esc(v.id)}"${busy ? ' disabled' : ''}>${busy ? t('Installing…') : t('Get')}</button>`}</span></span></span></div>`;
 }
 function pgCommunity() {
-  return `<div class="st-head" data-asm><div><h1>${t('Community')}</h1><p>${t('Viewers made by other people.')}</p></div></div>
-    <div class="comm" data-asm><span class="cm-ic">${ic('sparkle')}</span><h2>${t('Coming soon')}</h2>
-      <p>${t('Anyone will be able to make their own viewer, publish it here and get stars, ratings and comments. The official ones stay as always: included, reviewed and offline.')}</p>
-      <div class="cm-pts"><div>${ic('code')}<span><b>${R.tc('community', 'Create')}</b><small>${t('A viewer is a reader for one kind of file.')}</small></span></div><div>${ic('share')}<span><b>${R.tc('community', 'Share')}</b><small>${t('Publish it and it shows up in Community.')}</small></span></div><div>${ic('sparkle')}<span><b>${R.tc('community', 'Rate')}</b><small>${t('Stars, reviews and comments.')}</small></span></div></div>
-      <button class="btn sec" data-origin="official">${t('Back to Official')}</button></div>`;
+  if (!comm.catalog && !comm.error && !comm.loading) commLoad();
+  const head = `<div class="st-head" data-asm><div><h1>${t('Community')}</h1><p>${t('Viewers made by other people. Each one runs apart from StellarVisor: it gets the file you open with it, never your disk or the internet.')}</p></div>
+    <div class="cm-acts"><button class="btn sec" data-cweb="make">${ic('code')}${t('Make your own viewer')}</button></div></div>`;
+  if (!comm.catalog) {
+    return head + (comm.error ? `<div class="es" data-asm><b>${t("Couldn't load the Community")}</b><p>${t('Check your connection and try again.')}</p><button class="btn sec" data-cretry>${ic('refresh')}${t('Try again')}</button></div>`
+      : `<div class="es" data-asm><b>${t('Loading the Community…')}</b><p>${t('From GitHub, only while this page is open.')}</p></div>`);
+  }
+  const list = [...comm.catalog].sort((a, b) => ((comm.issues[b.issue] || {}).stars || 0) - ((comm.issues[a.issue] || {}).stars || 0) || cvText(a, 'name').localeCompare(cvText(b, 'name'), R.i18n.locale));
+  return head + (list.length ? `<div class="mgrid">${list.map(v => cvCard(v)).join('')}</div>`
+    : `<div class="es" data-asm><b>${t('No community viewers yet')}</b><p>${t('Be the first: make one and publish it.')}</p></div>`)
+    + `<p class="cv-note" data-asm>${t('Stars are the 👍 on each viewer\'s page on GitHub; rating and commenting happen there.')}</p>`;
 }
+const cvByIdCat = id => (comm.catalog || []).find(v => v.id === id) || (comm.installed.has(id) ? Object.assign({ id }, comm.installed.get(id)) : null);
+function cvClick(d) {
+  if (d.cinstall) { const v = cvByIdCat(d.cinstall); if (v) commInstall(v); return true; }
+  if (d.cremove) { commRemove(d.cremove); return true; }
+  if (d.crate) { const v = cvByIdCat(d.crate); const u = v && ((comm.issues[v.issue] || {}).url || (v.issue ? `${C_WEB}/issues/${+v.issue}` : C_WEB)); if (u) openUrl(u); return true; }
+  if (d.cweb) { openUrl(`${C_WEB}#make-your-own-viewer`); return true; }
+  if ('cretry' in d) { comm.error = null; commLoad(true); repaintComm(); return true; }
+  return false;
+}
+/* the reader: a community viewer in its sandboxed frame, handed the file once it says it is ready */
+let cvFrame = null;
+function renderCommunity() {
+  const d = md.doc, man = comm.installed.get(d.cv) || {};
+  mdBody.innerHTML = `<div class="pg wide cv-pg"><iframe class="cv-frame" sandbox="allow-scripts" referrerpolicy="no-referrer" title="${esc(cvText(man, 'name') || d.cv)}" src="${cvUrl(d.cv)}"></iframe></div>`;
+  const fr = $('.cv-frame', mdBody); let sent = false;
+  const send = () => {
+    if (sent || !fr.contentWindow) return; sent = true;
+    const bytes = new Uint8Array(d.cvBuf || new ArrayBuffer(0)).slice().buffer;
+    fr.contentWindow.postMessage({ type: 'open', name: d.name, bytes, lang: R.i18n.lang, paper: md.paper, mode: R.ROOT.dataset.mode }, '*', [bytes]);
+  };
+  cvFrame = { win: fr.contentWindow, send };
+  fr.addEventListener('load', () => setTimeout(send, 400));
+  md.stats = [[cvText(man, 'name') || d.cv, t('community viewer'), t('Opened with {name}, from the Community', { name: cvText(man, 'name') || d.cv })]];
+}
+addEventListener('message', e => { if (cvFrame && e.source === cvFrame.win && e.data && e.data.type === 'ready') cvFrame.send(); });
+
 function pgUpdates() {
   const list = R.MODS.filter(m => inst.has(m.id));
   return `<div class="st-head" data-asm><div><h1>${t("What's new")}</h1><p>${t('Viewers arrive and grow with each version of StellarVisor.')}</p></div></div>
@@ -843,7 +950,10 @@ function storeShow(page, o = {}) {
   st.page = page;
   const html = page === 'discover' ? pgDiscover() : page.startsWith('cat:') ? pgCat(page.slice(4)) : page === 'mine' ? pgMine()
     : page === 'updates' ? pgUpdates() : page === 'community' ? pgCommunity() : page === 'search' ? pgSearch() : pgDetail(st.mod);
-  const fill = () => { stPage.innerHTML = html; if (!o.keepScroll) stScroll.scrollTop = 0; heroTimer(); requestAnimationFrame(shelfArrows); };
+  /* the last page asked for wins: a page that arrives while the previous one fades out (the Community's catalog) is not
+     covered by it afterwards */
+  const tok = st.tok = (st.tok || 0) + 1;
+  const fill = () => { if (tok !== st.tok) return; stPage.innerHTML = html; if (!o.keepScroll) stScroll.scrollTop = 0; heroTimer(); requestAnimationFrame(shelfArrows); };
   markSnav();
   if (o.instant) { fill(); return; }
   if (view !== 'store') { fill(); go('store'); return; }
@@ -878,6 +988,7 @@ function heroTimer() {
 stPage.addEventListener('pointerover', e => { heroHover = !!e.target.closest('.hero-c'); });
 stPage.addEventListener('pointerleave', () => { heroHover = false; });
 stPage.addEventListener('click', e => {
+  { const c = e.target.closest('[data-cinstall],[data-cremove],[data-crate],[data-cweb],[data-cretry]'); if (c && cvClick(c.dataset)) return; }
   const el = e.target.closest('[data-soon],[data-openmod],[data-reveal],[data-shelf],[data-slide],[data-back],[data-detail]'); if (!el) return;
   const d = el.dataset;
   if (d.soon) { const m = R.modById(d.soon); return toast(t('{name} arrives in an upcoming version', { name: m.name }), { sub: t("It will show up here, included in StellarVisor, as soon as it's ready."), sound: 'unavailable' }); }
@@ -985,11 +1096,12 @@ async function openDoc(n, kind, o = {}) {
   if (md.doc && md.doc.node === n && md.dirty) { if (o.focus && !focus) setFocus(true, o); else if (view !== 'md') go('md'); return; }
   { const dr = drafts.get(n.id); if (dr && dr.doc.docx) { reopenDraft(n.id); return; } }
   const tok = ++openTok;
-  let src = null, url = null, enc = null, pages = 0, docx = null, zip = null, book = null, font = null, mail = null, model = null, db = null;
+  let src = null, url = null, enc = null, pages = 0, docx = null, zip = null, book = null, font = null, mail = null, model = null, db = null, cvBuf = null;
   const draft = drafts.get(n.id);
   if (n.real) {
     try {
-      if (kind === 'docx') docx = await R.docx.toHtml(await N.bytes(n.path));
+      if (kind === 'community') cvBuf = await N.bytes(n.path);
+      else if (kind === 'docx') docx = await R.docx.toHtml(await N.bytes(n.path));
       else if (kind === 'zip') zip = await openZip(await N.bytes(n.path));
       else if (kind === 'epub') book = await R.epub.open(await N.bytes(n.path));
       else if (kind === 'font') font = await R.font.open(await N.bytes(n.path), n.name);
@@ -1016,7 +1128,8 @@ async function openDoc(n, kind, o = {}) {
   else if (kind === 'docx') { try { docx = await R.docx.toHtml(await R.docx.sample(n.name)); } catch (e) { toast(t("Couldn't read the document"), { sub: errText(e), sound: 'error' }); return; } if (tok !== openTok) return; }
   else if (kind === 'pdf') { const buf = samplePdf(n.name); url = URL.createObjectURL(new Blob([buf], { type: 'application/pdf' })); pages = 1; }
   else if (kind !== 'image') src = draft ? draft.src : n.src ?? R.docFor(n.name);
-  openMd({ name: n.name, node: n, kind, src, url, enc, pages, docx, zip, book, font, mail, model, db, dirty: !!draft }, o);
+  if (kind === 'community' && !cvBuf) { toast(t('Community viewers open files in the app'), { sound: 'unavailable' }); return; }
+  openMd({ name: n.name, node: n, kind, src, url, enc, pages, docx, zip, book, font, mail, model, db, cv: o.cv, cvBuf, dirty: !!draft }, o);
   if (enc && enc.lossy) toast(t("This file isn't in UTF-8"), { sub: t("It's shown as well as possible; when you save it, StellarVisor will ask before changing its characters."), sound: 'warning' });
 }
 async function openBrowserFile(file, o = {}) {
@@ -1095,6 +1208,7 @@ function renderDoc(animate) {
   else if (k === 'model') renderModel();
   else if (k === 'db') renderDb();
   else if (k === 'log') renderLog();
+  else if (k === 'community') renderCommunity();
   paintToc(); paintStats(); paintInfo();
   if (!fb.hidden && fq.value) requestAnimationFrame(() => runFind(true));
   if (animate) assemble(mdBody, 160, 26, '.pg:first-child .pg-in > *, .pg.cont > *, .pg.wide, .imgv, .pdfv');
@@ -2189,6 +2303,7 @@ function openCtx(x, y, n) {
   ctxActs = [
     ['open', R.tc('action', 'Open'), () => openNode(n)],
     canOpen && ['expand', t('Open in focus mode'), () => openFocusNode(n), t('Just the document, nothing else'), 'acc'],
+    ...(!n.dir ? cvAll(n.name).map(([id, man]) => ['store', t('Open with {name}', { name: cvText(man, 'name') || id }), () => openNode(n, { cv: id }), t('Community viewer')]) : []),
     n.dir && ['side', t("Show in the reader's panel"), () => { setTreeRoot(n); if (md.doc) go('md'); }],
     ['pin', isPinned(n) ? t('Unpin') : t('Pin to Home'), () => setPin(n, !isPinned(n))],
     'sep',
@@ -2394,6 +2509,7 @@ addEventListener('mouseup', e => { if (view === 'home' && e.button === 3) exBack
 /* ================= boot ================= */
 async function boot() {
   if (NATIVE) { await N.win.restore(); N.win.show(); N.win.keep(); }  /* the window appears where you left it, with the start screen already painted */
+  await commInstalled();
   try { await initPlaces(); } catch (e) { toast(t("Couldn't read your folders"), { sub: errText(e), sound: 'error' }); }
   const startDir = NATIVE ? (PLACES.find(p => p.key === 'documents') || PLACES.find(p => p.key === 'home') || { n: DRIVES[0] && DRIVES[0].n }).n : R.nodeByName('Documents');
   if (startDir) { try { await loadDir(startDir); } catch { /* listed when visited */ } ex.cur = startDir; }
