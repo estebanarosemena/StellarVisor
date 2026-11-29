@@ -7,6 +7,7 @@
 const { $, $$, esc, ic, fic, anim, assemble, EASE, sound, toast } = R;
 const N = R.native, NATIVE = !!N;
 const norm = s => String(s).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+const safeDecode = s => { try { return decodeURIComponent(s); } catch { return s; } };
 const errText = e => (typeof e === 'string' ? e : e && e.message) || 'Error desconocido';
 const PLANET = '<svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M1.8 12.6A10.2 3 0 0 1 22.2 12.6" transform="rotate(-20 12 12.6)" style="stroke:var(--brand2)" stroke-opacity=".55" stroke-width="1.6"/><circle cx="12" cy="12.6" r="5.2" style="fill:var(--brand)"/><path d="M22.2 12.6A10.2 3 0 0 1 1.8 12.6" transform="rotate(-20 12 12.6)" style="stroke:var(--brand2)" stroke-width="1.6"/><circle cx="19.6" cy="4.4" r="1.5" style="fill:var(--brand2)"/></svg>';
 
@@ -326,7 +327,7 @@ function renderEx(animate, keepScroll) {
   placeInd($('#exView'), !animate);
 }
 let exTok = 0;
-async function exGo(n, push = true) {
+async function exGo(n, push = true, done) {
   if (!n || !n.dir) return;
   const tok = ++exTok;
   if (NATIVE) {
@@ -334,7 +335,8 @@ async function exGo(n, push = true) {
     catch (e) { toast('No se puede abrir esta carpeta', { sub: errText(e), sound: 'error' }); return; }
   }
   if (tok !== exTok) return;
-  if (push && ex.cur && n !== ex.cur) { ex.back.push(ex.cur); ex.fwd.length = 0; }
+  if (done) done();
+  else if (push && ex.cur && n !== ex.cur) { ex.back.push(ex.cur); ex.fwd.length = 0; }
   ex.cur = n; ex.q = ''; ex.results = null; ex.searching = false; exQ.value = ''; renderEx(true);
 }
 grid.addEventListener('click', e => {
@@ -347,8 +349,8 @@ grid.addEventListener('contextmenu', e => {
   const n = nodeOf(b.dataset.id); if (n) openCtx(e.clientX, e.clientY, n);
 });
 $('#crumbs').addEventListener('click', e => { const b = e.target.closest('.crumb[data-id]'); if (b) exGo(nodeOf(b.dataset.id)); });
-const exBack = () => { if (!ex.back.length) return; const p = ex.back.pop(); ex.fwd.push(ex.cur); exGo(p, false); };
-const exFwd = () => { if (!ex.fwd.length) return; const p = ex.fwd.pop(); ex.back.push(ex.cur); exGo(p, false); };
+const exBack = () => { if (!ex.back.length) return; const from = ex.cur, p = ex.back[ex.back.length - 1]; exGo(p, false, () => { ex.back.pop(); ex.fwd.push(from); }); };
+const exFwd = () => { if (!ex.fwd.length) return; const from = ex.cur, p = ex.fwd[ex.fwd.length - 1]; exGo(p, false, () => { ex.fwd.pop(); ex.back.push(from); }); };
 const exUp = () => { if (ex.cur && ex.cur.parent && !ex.q) exGo(ex.cur.parent); };
 async function exRefresh() {
   if (ex.q) return runSearch();
@@ -659,22 +661,29 @@ function setZoom(z) {
 const zoomStep = d => { const i = ZOOMS.findIndex(z => z >= md.zoom - 1e-3); setZoom(ZOOMS[Math.max(0, Math.min(ZOOMS.length - 1, (i < 0 ? ZOOMS.length - 1 : i) + d))]); };
 
 /* ---------- opening a document ---------- */
+let openTok = 0;
 async function openDoc(n, kind, o = {}) {
-  let src = null, url = null;
+  /* the document already open, with changes: shown as it is, never read again over them */
+  if (md.doc && md.doc.node === n && md.dirty) { if (o.focus && !focus) setFocus(true, o); else if (view !== 'md') go('md'); return; }
+  const tok = ++openTok;
+  let src = null, url = null, enc = null;
   const draft = drafts.get(n.id);
   if (n.real) {
     try {
       if (kind === 'image') { const buf = await N.bytes(n.path); url = URL.createObjectURL(new Blob([buf], { type: mimeOf(n.name) })); }
-      else src = draft != null ? draft : await N.read(n.path);
+      else if (draft) { src = draft.src; enc = draft.doc.enc; }
+      else { const r = await N.read(n.path); src = r.text; enc = { lossy: r.lossy, bom: r.bom, crlf: r.crlf }; }
     } catch (e) {
       const big = errText(e) === 'too_big';
       if (/os error [23]/.test(errText(e))) dropRecent(n.path);
-      toast(big ? 'El archivo es demasiado grande' : 'No se pudo abrir el archivo', { sub: big ? 'StellarReader abre textos de hasta 64 MB e imágenes de hasta 256 MB.' : `${n.name}: ${errText(e)}`, sound: 'error' });
+      if (tok === openTok) toast(big ? 'El archivo es demasiado grande' : 'No se pudo abrir el archivo', { sub: big ? 'StellarReader abre textos de hasta 64 MB e imágenes de hasta 256 MB.' : `${n.name}: ${errText(e)}`, sound: 'error' });
       return;
     }
+    if (tok !== openTok) { if (url) URL.revokeObjectURL(url); return; }
     addRecent(n);
-  } else if (kind !== 'image') src = draft != null ? draft : n.src ?? R.docFor(n.name);
-  openMd({ name: n.name, node: n, kind, src, url, dirty: draft != null }, o);
+  } else if (kind !== 'image') src = draft ? draft.src : n.src ?? R.docFor(n.name);
+  openMd({ name: n.name, node: n, kind, src, url, enc, dirty: !!draft }, o);
+  if (enc && enc.lossy) toast('Este archivo no está en UTF-8', { sub: 'Se muestra lo mejor posible; al guardarlo, StellarReader te preguntará antes de cambiar sus caracteres.', sound: 'warning' });
 }
 async function openBrowserFile(file, o = {}) {
   const kind = R.kindFor(file.name);
@@ -686,9 +695,14 @@ async function openBrowserFile(file, o = {}) {
 function openMd(doc, o = {}) {
   if (doc.src != null) doc.src = String(doc.src).replace(/\r\n?/g, '\n');
   /* what you leave with changes is kept as a draft (and the window asks before closing) */
-  if (md.doc && md.dirty && docKey(md.doc) !== docKey(doc)) { if (md.mode === 'edit') md.doc.src = mdSrc.value; drafts.set(docKey(md.doc), md.doc.src); }
+  if (md.doc && md.dirty && docKey(md.doc) !== docKey(doc)) {
+    if (md.mode === 'edit') md.doc.src = mdSrc.value;
+    const left = md.doc; drafts.set(docKey(left), { doc: left, src: left.src });
+    if (!left.node || !left.node.real) toast(`“${left.name}” tiene cambios sin guardar`, { sub: 'Lo encuentras en la búsqueda (Ctrl K), en Sin guardar.', sound: false, action: 'Volver', onAction: () => reopenDraft(docKey(left)) });
+  }
   if (md.doc && md.doc.url && md.doc !== doc) URL.revokeObjectURL(md.doc.url);
   md.doc = doc; md.dirty = !!doc.dirty; md.mode = 'read'; md.table = null;
+  drafts.delete(docKey(doc));
   if (view !== 'md') go('md', o.focus || focus ? { instant: true, silent: true } : {});
   else if (!o.focus) sound('navigate');
   srcPg.hidden = true; mdBody.hidden = false; setOn($('#modeSeg'), $('[data-mode="read"]', $('#modeSeg')));
@@ -697,6 +711,7 @@ function openMd(doc, o = {}) {
   if (focus) { paintRail(); if (fmOpen) paintFmenu(); }
 }
 enter.md = () => { placeInd($('#modeSeg'), true); fitZoom(); spy(); paintRecents(); sideOn(); };
+function reopenDraft(key) { const d = drafts.get(key); if (d) openMd(Object.assign({}, d.doc, { src: d.src, dirty: true }), { focus }); }
 const docWhere = d => d.node ? where(d.node) : d.real ? 'Abierto desde tu equipo' : 'Nuevo documento, sin guardar';
 function paintDocBar() {
   const d = md.doc;
@@ -757,7 +772,7 @@ function fixImages() {
     if (/^https?:/i.test(src)) return off(img.alt || 'Imagen de internet', `No se carga: ${src}`);
     if (!NATIVE || !n || !n.real || !n.parent) return off(img.alt || src, src);
     const sep = n.path.includes('\\') ? '\\' : '/', out = [];
-    const parts = (n.parent.path.replace(/[\\/]$/, '') + sep + decodeURIComponent(src.split(/[?#]/)[0]).replace(/[\\/]/g, sep)).split(sep);
+    const parts = (n.parent.path.replace(/[\\/]$/, '') + sep + safeDecode(src.split(/[?#]/)[0]).replace(/[\\/]/g, sep)).split(sep);
     for (const p of parts) { if (p === '..') out.pop(); else if (p !== '.') out.push(p); }
     const path = out.join(sep);
     N.bytes(path).then(buf => { const url = URL.createObjectURL(new Blob([buf], { type: mimeOf(path) })); imgUrls.push(url); img.src = url; }, () => off(img.alt || src, path));
@@ -776,9 +791,22 @@ function renderCode(src, lang, note = '') {
 }
 /* JSON: a tree that folds (two levels open), each type in its colour; not valid, the text with where it fails */
 const JSON_MAX = 400;
+/* comments and trailing commas (JSONC, VS Code's settings) are taken out, strings left alone */
+function stripJsonComments(s) {
+  let out = '', i = 0, inStr = false;
+  while (i < s.length) {
+    const c = s[i], n = s[i + 1];
+    if (inStr) { out += c; if (c === '\\') { out += n || ''; i += 2; continue; } if (c === '"') inStr = false; i++; continue; }
+    if (c === '"') { inStr = true; out += c; i++; continue; }
+    if (c === '/' && n === '/') { while (i < s.length && s[i] !== '\n') i++; continue; }
+    if (c === '/' && n === '*') { i += 2; while (i < s.length && !(s[i] === '*' && s[i + 1] === '/')) i++; i += 2; continue; }
+    out += c; i++;
+  }
+  return out.replace(/,(\s*[}\]])/g, '$1');
+}
 function renderJson(src) {
   let v;
-  try { v = JSON.parse(src.replace(/^\uFEFF/, '')); }
+  try { v = JSON.parse(stripJsonComments(src.replace(/^\uFEFF/, ''))); }
   catch (e) {
     const m = /position (\d+)/.exec(e.message), pos = m ? +m[1] : -1, line = pos >= 0 ? src.slice(0, pos).split('\n').length : 0;
     renderCode(src, 'json', `<div class="jv-err">${ic('x')}<span><b>Este JSON no es válido</b><small>${esc(e.message)}${line ? ` · línea ${line}` : ''}</small></span></div>`);
@@ -805,9 +833,9 @@ function renderJson(src) {
 }
 /* tables: CSV or TSV (comma, semicolon or tab, found from the first line), the header fixed, sorted by any column */
 const TABLE_MAX = 5000;
-function parseCsv(src) {
+function parseCsv(src, name = '') {
   const nl = src.indexOf('\n'), first = nl < 0 ? src : src.slice(0, nl), cnt = ch => first.split(ch).length;
-  const sep = [[',', cnt(',')], [';', cnt(';')], ['\t', cnt('\t')]].sort((a, b) => b[1] - a[1])[0][0];
+  const sep = R.ext(name) === 'tsv' ? '\t' : [['\t', cnt('\t')], [';', cnt(';')], [',', cnt(',')]].sort((a, b) => b[1] - a[1])[0][0];
   const rows = []; let row = [], cell = '', q = false;
   for (let i = 0; i < src.length; i++) {
     const c = src[i];
@@ -821,7 +849,7 @@ function parseCsv(src) {
   return { sep, head: rows.shift() || [], rows };
 }
 function renderTable(src) {
-  const t = md.table = md.table && md.table.src === src ? md.table : Object.assign(parseCsv(src), { src, col: -1, dir: 1 });
+  const t = md.table = md.table && md.table.src === src ? md.table : Object.assign(parseCsv(src, md.doc.name), { src, col: -1, dir: 1 });
   mdBody.className = 'pages';
   mdBody.innerHTML = `<div class="pg md-body wide table-pg"><table class="tv"><thead><tr><th class="rn">#</th>${t.head.map((h, i) => `<th data-col="${i}" class="${t.col === i ? (t.dir > 0 ? 'asc' : 'desc') : ''}"><span>${esc(h)}</span>${ic('up', 'so')}</th>`).join('')}</tr></thead><tbody></tbody></table></div>`;
   paintRows();
@@ -927,11 +955,11 @@ mdBody.addEventListener('click', e => {
   const a = e.target.closest('a[href]'); if (!a) return;
   e.preventDefault();
   const href = a.getAttribute('href');
-  if (href.startsWith('#')) { const t = md.toc.find(x => x.id === href.slice(1)); if (t) jumpTo(t.id); return; }
+  if (href.startsWith('#')) { const want = safeDecode(href.slice(1)).replace(/^-+/, ''), t = md.toc.find(x => x.id === href.slice(1) || x.id.replace(/^h-/, '').replace(/^-+/, '') === want || x.id === `h-${R.md.slug(want)}`); if (t) jumpTo(t.id); return; }
   if (/^(https?:|mailto:)/i.test(href)) { if (NATIVE) N.openUrl(href).catch(() => {}); else window.open(href, '_blank', 'noopener'); return; }
   const n = md.doc.node;
   if (NATIVE && n && n.real && n.parent) {
-    const sep = n.path.includes('\\') ? '\\' : '/', rel = decodeURIComponent(href.split('#')[0]).replace(/[\\/]/g, sep);
+    const sep = n.path.includes('\\') ? '\\' : '/', rel = safeDecode(href.split('#')[0]).replace(/[\\/]/g, sep);
     const parts = (n.parent.path.replace(/[\\/]$/, '') + sep + rel).split(sep), out = [];
     for (const p of parts) { if (p === '..') out.pop(); else if (p !== '.') out.push(p); }
     openPath(out.join(sep), { focus });
@@ -1035,9 +1063,13 @@ function togglePages() {
   anim(mdBody, [{ opacity: 0, transform: 'scale(.985)' }, { opacity: 1, transform: 'none' }], { d: 420, e: EASE.out, clear: true });
 }
 function toggleFit() { md.fit = !md.fit; syncTools(); sound('tab_switch'); const v = $('.imgv', mdBody); if (v) v.classList.toggle('fit', md.fit); }
-async function saveDoc() {
+async function saveDoc(o = {}) {
   const d = md.doc; if (!d || d.kind === 'image') return;
   if (md.mode === 'edit') d.src = mdSrc.value;
+  if (NATIVE && d.enc && d.enc.lossy && !o.force) {
+    toast('Este archivo no está en UTF-8', { sub: 'Guardarlo cambiaría los caracteres que no se pudieron leer. Puedes guardarlo como UTF-8 igualmente.', sound: 'warning', action: 'Guardar como UTF-8', onAction: () => saveDoc({ force: true }) });
+    return;
+  }
   if (!NATIVE) {
     md.dirty = false; drafts.delete(docKey(d)); syncTools(); paintInfo(); if (fmOpen) paintFmenu();
     toast('Guardado', { sub: d.real ? 'En la vista previa queda en memoria; la app escribe en tu disco.' : `${d.name} · en la app se escribe en el disco.`, sound: 'success' });
@@ -1049,10 +1081,12 @@ async function saveDoc() {
     if (!path) return;
   }
   try {
-    const oldKey = docKey(d), e = await N.write(path, d.src);
+    const oldKey = docKey(d), snap = d.src, e = await N.write(path, snap, !!(d.enc && d.enc.bom), !!(d.enc && d.enc.crlf));
+    if (d.enc && d.enc.lossy) d.enc = { lossy: false, bom: false, crlf: d.enc.crlf };
     const n = fsNode(e); d.node = n; d.name = n.name; d.real = true;
     if (n.parent && n.parent.children && !n.parent.children.includes(n)) n.parent.children.push(n);
-    md.dirty = false; drafts.delete(oldKey); drafts.delete(n.id);
+    if (md.doc === d && d.src === snap) md.dirty = false;
+    drafts.delete(oldKey); drafts.delete(n.id);
     addRecent(n); paintDocBar(); syncTools(); paintInfo(); paintDock(); if (fmOpen) paintFmenu();
     toast('Guardado', { sub: n.path, sound: 'success' });
   } catch (e) { toast('No se pudo guardar', { sub: errText(e), sound: 'error' }); }
@@ -1078,6 +1112,8 @@ function newDoc() {
    matches are selected in the source ---------- */
 const fb = $('#findbar'), fq = $('#findQ');
 let hits = [], hitI = -1, srcHits = [];
+const FOLD = { á: 'a', à: 'a', ä: 'a', â: 'a', ã: 'a', é: 'e', è: 'e', ë: 'e', ê: 'e', í: 'i', ì: 'i', ï: 'i', î: 'i', ó: 'o', ò: 'o', ö: 'o', ô: 'o', õ: 'o', ú: 'u', ù: 'u', ü: 'u', û: 'u', ç: 'c', ñ: 'n' };
+const fold1 = s => { let o = ''; for (const ch of s) { const l = ch.toLowerCase(); o += l.length === ch.length ? (FOLD[l] || l) : ch; } return o; };
 function clearHits() {
   if (!hits.length) return;
   const parents = new Set();
@@ -1087,16 +1123,17 @@ function clearHits() {
 }
 function runFind(keep) {
   clearHits(); srcHits = [];
-  const q = fq.value, nq = norm(q);
+  const q = fq.value.normalize('NFC'), nq = fold1(q);
   if (q && md.doc) {
     if (md.mode === 'edit') {
-      const low = norm(mdSrc.value); let i = low.indexOf(nq);
+      const low = fold1(mdSrc.value); let i = low.indexOf(nq);
       while (i >= 0 && srcHits.length < 5000) { srcHits.push(i); i = low.indexOf(nq, i + nq.length); }
     } else {
       const walker = document.createTreeWalker(mdBody, NodeFilter.SHOW_TEXT, { acceptNode: t => t.parentElement.closest('.cb-lang, .pn, .ln, button') ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT });
       const texts = []; while (walker.nextNode()) texts.push(walker.currentNode);
       for (const t of texts) {
-        const txt = t.nodeValue, low = norm(txt); let i = low.indexOf(nq);
+        if (t.nodeValue !== t.nodeValue.normalize('NFC')) t.nodeValue = t.nodeValue.normalize('NFC');
+        const txt = t.nodeValue, low = fold1(txt); let i = low.indexOf(nq);
         if (i < 0) continue;
         const frag = document.createDocumentFragment(); let from = 0;
         while (i >= 0 && hits.length < 3000) {
@@ -1164,7 +1201,7 @@ function exportHtml() {
   const d = md.doc, title = d.name.replace(/\.[^.]+$/, '');
   const body = R.md.render(d.src).html
     .replace(/<button class="check( on)?"[^>]*>[\s\S]*?<\/button>/g, (_, on) => `<input type="checkbox" disabled${on ? ' checked' : ''}>`)
-    .replace(/data-src=/g, 'src=');
+    .replace(/(<img\b[^>]*?) data-src=/g, '$1 src=');
   return `<!doctype html>\n<html lang="es">\n<head>\n<meta charset="utf-8">\n<meta name="viewport" content="width=device-width,initial-scale=1">\n<title>${esc(title)}</title>\n<meta name="generator" content="StellarReader ${R.VERSION}">\n<style>\n${EXPORT_CSS}\n</style>\n</head>\n<body>\n<main>\n${body}\n</main>\n</body>\n</html>\n`;
 }
 async function saveHtml() {
@@ -1286,7 +1323,7 @@ function showMenu(x, y, acts) {
   ctx.innerHTML = ctxActs.map((a, i) => a === 'sep' ? '<div class="cx-sep"></div>' : `<button class="cx-i ${a[4] || ''}" data-i="${i}" role="menuitem">${ic(a[0])}<span>${esc(a[1])}${a[3] ? `<small>${esc(a[3])}</small>` : ''}</span></button>`).join('');
   ctx.hidden = false;
   const w = ctx.offsetWidth, h = ctx.offsetHeight;
-  ctx.style.left = `${Math.min(x, innerWidth - w - 8)}px`; ctx.style.top = `${Math.min(y, innerHeight - h - 8)}px`;
+  ctx.style.left = `${Math.max(8, Math.min(x, innerWidth - w - 8))}px`; ctx.style.top = `${Math.max(8, Math.min(y, innerHeight - h - 8))}px`;
   sound('dropdown');
   anim(ctx, [{ opacity: 0, transform: 'scale(.94)' }, { opacity: 1, transform: 'none' }], { d: 260, e: EASE.spring, clear: true });
 }
@@ -1308,7 +1345,7 @@ function palItems(q) {
     { g: 'Acciones', t: 'Abrir un archivo', ic: 'open', small: 'Ctrl O', run: pickFile },
     { g: 'Acciones', t: 'Nuevo documento', ic: 'plus', small: 'Ctrl N', run: newDoc },
     { g: 'Acciones', t: 'Explorar los módulos', ic: 'store', run: () => { setFocus(false, { instant: true }); go('store'); } },
-    { g: 'Acciones', t: 'Abrir la guía de bienvenida', ic: 'book', run: () => openMd({ name: 'Bienvenida.md', node: NATIVE ? null : R.nodeByName('Bienvenida.md'), kind: 'md', key: 'guide', src: R.DOCS['Bienvenida.md'] }, { focus }) },
+    { g: 'Acciones', t: 'Abrir la guía de bienvenida', ic: 'book', run: () => drafts.has('guide') ? reopenDraft('guide') : openMd({ name: 'Bienvenida.md', node: NATIVE ? null : R.nodeByName('Bienvenida.md'), kind: 'md', key: 'guide', src: R.DOCS['Bienvenida.md'] }, { focus }) },
     !NATIVE && { g: 'Acciones', t: 'Simular clic derecho › Abrir con StellarReader', path: 'Bienvenida.md en modo enfoque', ic: 'expand', run: () => openFocusNode(R.nodeByName('Bienvenida.md')) },
     { g: 'Acciones', t: 'Ajustes', ic: 'gear', small: 'Ctrl ,', run: () => R.openSettings() },
     { g: 'Acciones', t: R.settings.sounds ? 'Silenciar los sonidos' : 'Activar los sonidos', ic: R.settings.sounds ? 'soundOff' : 'soundOn', run: toggleSound },
@@ -1318,9 +1355,10 @@ function palItems(q) {
   const file = (n, g = 'Archivos', when) => { const need = needs(n); return { g, t: n.name, path: where(n), fi: R.fileIcon(n.name), small: need ? `${need.name}, pronto` : when || n.ago, run: () => openNode(n, { focus }) }; };
   const mods = R.MODS.map(m => ({ g: 'Módulos', t: m.name, path: m.blurb, ic: m.ic, small: inst.has(m.id) ? 'Incluido' : 'Pronto', run: () => { setFocus(false, { instant: true }); openDetail(m); } }));
   const rec = recents().filter(r => r.n).map(r => file(r.n, 'Recientes', r.when));
-  if (!nq) return [...rec.slice(0, 5), ...acts.slice(0, 5)];
+  const unsavedDocs = [...drafts.entries()].map(([k, d]) => ({ g: 'Sin guardar', t: d.doc.name, path: docWhere(d.doc), fi: R.fileIcon(d.doc.name), small: 'Cambios sin guardar', run: () => reopenDraft(k) }));
+  if (!nq) return [...unsavedDocs, ...rec.slice(0, 5), ...acts.slice(0, 5)];
   const here = NATIVE ? ((ex.cur && ex.cur.children) || []).filter(n => !n.dir).map(n => file(n, 'En esta carpeta')) : R.nodes.filter(n => !n.dir).map(n => file(n));
-  const found = [...rec, ...here, ...mods, ...acts].filter(i => norm(`${i.t} ${i.path || ''}`).includes(nq));
+  const found = [...unsavedDocs, ...rec, ...here, ...mods, ...acts].filter(i => norm(`${i.t} ${i.path || ''}`).includes(nq));
   const seen = new Set(), uniq = found.filter(i => { const k = `${i.t}|${i.path}`; if (seen.has(k)) return false; seen.add(k); return true; }).slice(0, 40);
   if (NATIVE) uniq.push({ g: 'Buscar', t: `Buscar “${q.trim()}” en tu equipo`, ic: 'search', run: () => { setFocus(false, { instant: true }); if (view !== 'home') go('home'); exQ.value = q.trim(); ex.q = q.trim(); runSearch(); } });
   return uniq;

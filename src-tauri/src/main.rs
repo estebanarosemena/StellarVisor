@@ -20,6 +20,7 @@ const MAX_BYTES: u64 = 256 * 1024 * 1024;
 
 struct Startup(Mutex<Option<String>>);
 static WINDOWS: AtomicUsize = AtomicUsize::new(1);
+static SAVES: AtomicUsize = AtomicUsize::new(1);
 
 #[derive(Serialize)]
 struct Entry {
@@ -29,6 +30,16 @@ struct Entry {
     size: u64,
     /// milliseconds since 1970
     modified: u64,
+}
+
+/// A text file as the reader gets it: the text (lines ending in \n), and how the file was written so a save writes it
+/// back the same way. lossy: it was not UTF-8 (or was UTF-16), so saving would change characters.
+#[derive(Serialize)]
+struct Text {
+    text: String,
+    lossy: bool,
+    bom: bool,
+    crlf: bool,
 }
 
 #[derive(Serialize)]
@@ -97,7 +108,7 @@ fn startup_file(state: State<Startup>) -> Option<String> {
     state.0.lock().ok().and_then(|mut f| f.take())
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 fn places(app: AppHandle) -> Places {
     let p = app.path();
     let s = |r: tauri::Result<PathBuf>| r.ok().filter(|d| d.is_dir()).map(|d| d.to_string_lossy().into_owned());
@@ -112,7 +123,7 @@ fn places(app: AppHandle) -> Places {
     }
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 fn list_dir(path: String) -> Result<Vec<Entry>, String> {
     let mut out = Vec::new();
     for e in fs::read_dir(&path).map_err(err)?.flatten() {
@@ -128,28 +139,38 @@ fn list_dir(path: String) -> Result<Vec<Entry>, String> {
     Ok(out)
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 fn stat(path: String) -> Result<Entry, String> {
     let p = PathBuf::from(&path);
     let md = fs::metadata(&p).map_err(err)?;
     Ok(entry(&p, &md))
 }
 
-#[tauri::command]
-fn read_text(path: String) -> Result<String, String> {
+#[tauri::command(async)]
+fn read_text(path: String) -> Result<Text, String> {
     let md = fs::metadata(&path).map_err(err)?;
     if md.len() > MAX_TEXT {
         return Err("too_big".into());
     }
     let bytes = fs::read(&path).map_err(err)?;
-    let text = match String::from_utf8(bytes) {
-        Ok(s) => s,
-        Err(e) => String::from_utf8_lossy(e.as_bytes()).into_owned(),
+    let utf16 = |b: &[u8], le: bool| -> String {
+        let units: Vec<u16> = b.chunks_exact(2).map(|c| if le { u16::from_le_bytes([c[0], c[1]]) } else { u16::from_be_bytes([c[0], c[1]]) }).collect();
+        String::from_utf16_lossy(&units)
     };
-    Ok(text.strip_prefix('\u{feff}').map(str::to_owned).unwrap_or(text))
+    let (text, lossy, bom) = if bytes.starts_with(&[0xEF, 0xBB, 0xBF]) {
+        match String::from_utf8(bytes[3..].to_vec()) { Ok(t) => (t, false, true), Err(e) => (String::from_utf8_lossy(e.as_bytes()).into_owned(), true, true) }
+    } else if bytes.starts_with(&[0xFF, 0xFE]) {
+        (utf16(&bytes[2..], true), true, false)
+    } else if bytes.starts_with(&[0xFE, 0xFF]) {
+        (utf16(&bytes[2..], false), true, false)
+    } else {
+        match String::from_utf8(bytes) { Ok(t) => (t, false, false), Err(e) => (String::from_utf8_lossy(e.as_bytes()).into_owned(), true, false) }
+    };
+    let crlf = text.contains("\r\n");
+    Ok(Text { text: if crlf { text.replace("\r\n", "\n") } else { text }, lossy, bom, crlf })
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 fn read_bytes(path: String) -> Result<tauri::ipc::Response, String> {
     let md = fs::metadata(&path).map_err(err)?;
     if md.len() > MAX_BYTES {
@@ -158,20 +179,37 @@ fn read_bytes(path: String) -> Result<tauri::ipc::Response, String> {
     Ok(tauri::ipc::Response::new(fs::read(&path).map_err(err)?))
 }
 
-/// Saves through a temporary file next to the original and a rename, so a crash or a full disk never leaves half a file.
-#[tauri::command]
-fn write_text(path: String, text: String) -> Result<Entry, String> {
-    let p = PathBuf::from(&path);
+/// Saves through a temporary file next to the original, flushed to the disk, then a rename: a crash, a power cut or a
+/// full disk never leaves half a file. The file keeps its BOM, its CRLF line ends and its permissions; a link is
+/// written through to the file it points to.
+#[tauri::command(async)]
+fn write_text(path: String, text: String, bom: Option<bool>, crlf: Option<bool>) -> Result<Entry, String> {
+    use std::io::Write;
+    let asked = PathBuf::from(&path);
+    let link = fs::symlink_metadata(&asked).map(|m| m.file_type().is_symlink()).unwrap_or(false);
+    let p = if link { fs::canonicalize(&asked).unwrap_or_else(|_| asked.clone()) } else { asked.clone() };
     let dir = p.parent().ok_or("bad_path")?;
     let name = p.file_name().ok_or("bad_path")?.to_string_lossy().into_owned();
-    let tmp = dir.join(format!(".{name}.stellarreader-tmp"));
-    fs::write(&tmp, text.as_bytes()).map_err(err)?;
-    if let Err(e) = fs::rename(&tmp, &p) {
+    let tmp = dir.join(format!(".{name}.{}-{}.stellarreader-tmp", std::process::id(), SAVES.fetch_add(1, Ordering::Relaxed)));
+    let body = if crlf.unwrap_or(false) { text.replace("\r\n", "\n").replace('\n', "\r\n") } else { text };
+    let write = || -> std::io::Result<()> {
+        let mut f = fs::File::create(&tmp)?;
+        if bom.unwrap_or(false) {
+            f.write_all(&[0xEF, 0xBB, 0xBF])?;
+        }
+        f.write_all(body.as_bytes())?;
+        f.sync_all()?;
+        if let Ok(old) = fs::metadata(&p) {
+            let _ = fs::set_permissions(&tmp, old.permissions());
+        }
+        Ok(())
+    };
+    if let Err(e) = write().and_then(|_| fs::rename(&tmp, &p)) {
         let _ = fs::remove_file(&tmp);
         return Err(err(e));
     }
     let md = fs::metadata(&p).map_err(err)?;
-    Ok(entry(&p, &md))
+    Ok(entry(&asked, &md))
 }
 
 /// Lower case without accents, so "imagenes" finds "Imágenes".
@@ -237,7 +275,7 @@ async fn search(root: String, query: String, limit: Option<usize>) -> Result<Vec
 }
 
 /// Shows the file in the system's file manager.
-#[tauri::command]
+#[tauri::command(async)]
 fn reveal(path: String) -> Result<(), String> {
     #[cfg(windows)]
     std::process::Command::new("explorer").args(["/select,", &path]).spawn().map_err(err)?;
@@ -308,9 +346,10 @@ fn show_later(w: tauri::WebviewWindow) {
 
 /// Another start while StellarReader runs: a file opens in a focus-mode window of its own; no file brings the main
 /// window forward.
-fn second_start(app: &AppHandle, argv: Vec<String>) {
+fn second_start(app: &AppHandle, argv: Vec<String>, cwd: String) {
     match argv.into_iter().skip(1).find(|a| !a.starts_with('-')) {
         Some(file) => {
+            let file = { let p = PathBuf::from(&file); if p.is_relative() && !cwd.is_empty() { PathBuf::from(&cwd).join(p).to_string_lossy().into_owned() } else { file } };
             let n = WINDOWS.fetch_add(1, Ordering::Relaxed);
             let script = format!("window.__SR_OPEN = {};", serde_json::to_string(&file).unwrap_or_else(|_| "null".into()));
             let built = WebviewWindowBuilder::new(app, format!("doc{n}"), WebviewUrl::App("index.html".into()))
@@ -337,9 +376,10 @@ fn second_start(app: &AppHandle, argv: Vec<String>) {
 }
 
 fn main() {
-    let file = std::env::args().skip(1).find(|a| !a.starts_with('-'));
+    let file = std::env::args_os().skip(1).map(|a| a.to_string_lossy().into_owned()).find(|a| !a.starts_with('-'))
+        .map(|f| { let p = PathBuf::from(&f); if p.is_relative() { std::env::current_dir().map(|d| d.join(&p).to_string_lossy().into_owned()).unwrap_or(f) } else { f } });
     tauri::Builder::default()
-        .plugin(tauri_plugin_single_instance::init(|app, argv, _cwd| second_start(app, argv)))
+        .plugin(tauri_plugin_single_instance::init(|app, argv, cwd| second_start(app, argv, cwd)))
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_opener::init())
         .manage(Startup(Mutex::new(file)))

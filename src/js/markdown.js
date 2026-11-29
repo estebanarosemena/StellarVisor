@@ -5,7 +5,10 @@
 (() => {
 const esc = R.esc;
 const slug = s => s.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^\w\s-]/g, '').trim().replace(/\s+/g, '-') || 'seccion';
-const safeUrl = u => /^\s*(javascript|data|vbscript):/i.test(u) ? '#' : u;
+/* a link or image goes to the web, mail, a file next to the document or a place in it; anything else (javascript:,
+   data:, even hidden behind tabs or control characters) goes nowhere */
+const okUrl = u => { const c = String(u).replace(/[\u0000-\u0020\u007f-\u009f]/g, ''); return !/^[a-z][a-z0-9+.-]*:/i.test(c) || /^(https?|mailto):/i.test(c); };
+const safeUrl = u => okUrl(u) ? u : '#';
 
 /* HTML in a document (READMEs are full of it): a short list of harmless tags and attributes is kept, the rest is shown
    as text. Images keep their address in data-src: the reader decides what loads (a file next to the document does,
@@ -21,7 +24,7 @@ function cleanTag(tag) {
   while ((a = re.exec(m[3]))) {
     const k = a[1].toLowerCase(); if (!ATTRS.has(k)) continue;
     const v = (a[2] || '').replace(/^["']|["']$/g, '');
-    if ((k === 'src' || k === 'href') && /^\s*(javascript|vbscript|data):/i.test(v)) continue;
+    if ((k === 'src' || k === 'href') && !okUrl(v)) continue;
     attrs += ` ${name === 'img' && k === 'src' ? 'data-src' : k}="${esc(v)}"`;
   }
   return `<${name}${attrs}${name === 'a' ? ' target="_blank" rel="noopener"' : ''}>`;
@@ -67,7 +70,8 @@ function list(items) {
 function render(src, off = 0, ids = {}) {
   const lines = src.replace(/\r\n?/g, '\n').split('\n');
   const out = [], toc = [];
-  const uid = t => { const b = slug(t); let id = b, n = 2; while (ids[id]) id = `${b}-${n++}`; ids[id] = 1; return id; };
+  /* ids start with h- so a heading never takes the id of a piece of the app (#toc, #toasts...) */
+  const uid = t => { const b = `h-${slug(t)}`; let id = b, n = 2; while (ids[id]) id = `${b}-${n++}`; ids[id] = 1; return id; };
   let i = 0, m;
   while (i < lines.length) {
     const l = lines[i];
@@ -92,8 +96,8 @@ function render(src, off = 0, ids = {}) {
     }
     if (/^\s*([-*_])(\s*\1){2,}\s*$/.test(l)) { out.push('<hr>'); i++; continue; }
     if (/^\s*>/.test(l)) {
-      const buf = []; while (i < lines.length && /^\s*>/.test(lines[i])) buf.push(lines[i++].replace(/^\s*>\s?/, ''));
-      out.push(`<blockquote>${render(buf.join('\n'), off, ids).html}</blockquote>`); continue;
+      const start = i, buf = []; while (i < lines.length && /^\s*>/.test(lines[i])) buf.push(lines[i++].replace(/^\s*>\s?/, ''));
+      out.push(`<blockquote>${render(buf.join('\n'), off + start, ids).html}</blockquote>`); continue;
     }
     if (l.includes('|') && i + 1 < lines.length && TSEP.test(lines[i + 1])) {
       const cells = r => r.trim().replace(/^\|/, '').replace(/\|$/, '').split('|').map(c => c.trim());

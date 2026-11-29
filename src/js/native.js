@@ -18,7 +18,7 @@ R.native = {
   stat: path => invoke('stat', { path }),
   read: path => invoke('read_text', { path }),
   bytes: path => invoke('read_bytes', { path }),
-  write: (path, text) => invoke('write_text', { path, text }),
+  write: (path, text, bom = false, crlf = false) => invoke('write_text', { path, text, bom, crlf }),
   search: (root, query, limit = 200) => invoke('search', { root, query, limit }),
   reveal: path => invoke('reveal', { path }),
   startup: () => invoke('startup_file'),
