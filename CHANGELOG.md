@@ -3,6 +3,15 @@
 All notable changes to StellarReader. Versions follow [Semantic Versioning](https://semver.org): small fixes are
 patches (1.0.x), new things and medium changes are minor versions (1.x.0).
 
+## [1.11.3] - 2026-11-29
+
+### Fixed
+- Searching across the PC: a new search stops the one still running, so typing no longer piles up scans.
+- Builds are reproducible: the crates (Cargo.lock) and the Tauri CLI are pinned, and a release tag must match the
+  app's version.
+- Unit tests run on every build: the Markdown sanitizer, the SQLite reader (also on 300 damaged files), the 3D model
+  parsers and the ZIP reader and writer with its checksum.
+
 ## [1.11.2] - 2026-11-29
 
 ### Fixed

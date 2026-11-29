@@ -3,7 +3,7 @@
 'use strict';
 (() => {
 const R = window.R = window.R || {};
-R.VERSION = '1.11.2';
+R.VERSION = '1.11.3';
 R.$ = (s, r = document) => r.querySelector(s);
 R.$$ = (s, r = document) => Array.from(r.querySelectorAll(s));
 R.esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));

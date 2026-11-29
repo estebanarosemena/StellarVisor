@@ -28,6 +28,8 @@ jobs:
           node-version: 22
       - name: Interface checks
         run: node tools/check.mjs
+      - name: Unit tests (sanitizer, SQLite, 3D, ZIP)
+        run: node tools/test.mjs
       # a release is only made from a tag that names the version the app says it is
       - name: The tag matches the version
         if: startsWith(github.ref, 'refs/tags/v')

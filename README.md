@@ -138,7 +138,7 @@ and written only when you open and save them; the recent files list and your set
 - **File icons**: [Material Icon Theme](https://github.com/material-extensions/vscode-material-icon-theme) (MIT),
   generated with `tools/build-icons.mjs` (1 362 extensions, 2 148 file names, folders in Spanish too).
 - **Releases** are built on GitHub from this repository (`.github/workflows/build.yml`), never on a personal computer.
-- `node tools/check.mjs` checks the interface (scripts parse, nothing points to a missing file, one version
+- `node tools/check.mjs && node tools/test.mjs` checks the interface (scripts parse, nothing points to a missing file, one version
   everywhere, tokens only).
 
 The design rules are in [DESIGN.md](DESIGN.md) and the product's in [PRODUCT.md](PRODUCT.md).
