@@ -1,0 +1,55 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "StellarReader",
+  "version": "1.0.0",
+  "identifier": "com.estebanarosemena.stellarreader",
+  "build": {
+    "frontendDist": "../src"
+  },
+  "app": {
+    "withGlobalTauri": true,
+    "windows": [
+      {
+        "label": "main",
+        "title": "StellarReader",
+        "width": 1320,
+        "height": 840,
+        "minWidth": 1100,
+        "minHeight": 700,
+        "center": true,
+        "decorations": false,
+        "visible": false
+      }
+    ],
+    "security": {
+      "csp": null
+    }
+  },
+  "bundle": {
+    "active": true,
+    "targets": "all",
+    "publisher": "Esteban Arosemena",
+    "copyright": "Copyright (C) 2026 Esteban Arosemena. GPL-3.0-or-later.",
+    "category": "Productivity",
+    "shortDescription": "A very light reader and editor for your files",
+    "longDescription": "StellarReader opens your files in a calm, fast window: Markdown read and edited on a real sheet, code with colours, JSON as a tree, CSV as a table and images. Part of the Stellar family, with StellarHub's look.",
+    "icon": [
+      "icons/32x32.png",
+      "icons/128x128.png",
+      "icons/128x128@2x.png",
+      "icons/icon.icns",
+      "icons/icon.ico"
+    ],
+    "fileAssociations": [
+      { "ext": ["md", "markdown", "mdown", "mkd"], "name": "Markdown", "description": "Documento Markdown", "role": "Editor" },
+      { "ext": ["txt", "log", "ini", "cfg", "conf"], "name": "Text", "description": "Texto", "role": "Editor" },
+      { "ext": ["json", "jsonc", "yaml", "yml", "toml", "xml"], "name": "Data", "description": "Datos", "role": "Editor" },
+      { "ext": ["csv", "tsv"], "name": "Table", "description": "Tabla", "role": "Viewer" }
+    ],
+    "windows": {
+      "nsis": {
+        "installMode": "currentUser"
+      }
+    }
+  }
+}
