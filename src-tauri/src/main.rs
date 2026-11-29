@@ -249,17 +249,61 @@ fn write_text(path: String, text: String, bom: Option<bool>, crlf: Option<bool>,
             return Err("read_only".into());
         }
     }
-    if let Err(e) = write().and_then(|_| fs::rename(&tmp, &p)) {
-        let _ = fs::remove_file(&tmp);
-        return Err(err(e));
+    let attrs = win_attrs(&p);
+    match write().and_then(|_| fs::rename(&tmp, &p)) {
+        Ok(()) => {}
+        // a folder where the file can be changed but no new file made: the file is written where it is
+        Err(e) if e.kind() == std::io::ErrorKind::PermissionDenied => {
+            let _ = fs::remove_file(&tmp);
+            let mut f = fs::OpenOptions::new().write(true).truncate(true).open(&p).map_err(|_| err(e))?;
+            if bom.unwrap_or(false) {
+                f.write_all(&[0xEF, 0xBB, 0xBF]).map_err(err)?;
+            }
+            f.write_all(body.as_bytes()).map_err(err)?;
+            f.sync_all().map_err(err)?;
+        }
+        Err(e) => {
+            let _ = fs::remove_file(&tmp);
+            return Err(err(e));
+        }
     }
-    // the file keeps its permissions (a script stays executable)
+    // the file keeps its permissions (a script stays executable) and, on Windows, its hidden or system mark
     if let Some(perm) = old {
         let _ = fs::set_permissions(&p, perm);
     }
+    set_win_attrs(&p, attrs);
     let md = fs::metadata(&p).map_err(err)?;
     Ok(entry(&asked, &md))
 }
+
+/// A file's hidden / system / archive marks on Windows (none elsewhere), to put back after it is replaced.
+#[cfg(windows)]
+fn win_attrs(p: &Path) -> u32 {
+    use std::os::windows::ffi::OsStrExt;
+    let w: Vec<u16> = p.as_os_str().encode_wide().chain(Some(0)).collect();
+    let a = unsafe { windows_sys::Win32::Storage::FileSystem::GetFileAttributesW(w.as_ptr()) };
+    if a == u32::MAX { 0 } else { a & (0x2 | 0x4) }
+}
+#[cfg(not(windows))]
+fn win_attrs(_: &Path) -> u32 {
+    0
+}
+#[cfg(windows)]
+fn set_win_attrs(p: &Path, extra: u32) {
+    use std::os::windows::ffi::OsStrExt;
+    if extra == 0 {
+        return;
+    }
+    let w: Vec<u16> = p.as_os_str().encode_wide().chain(Some(0)).collect();
+    unsafe {
+        let now = windows_sys::Win32::Storage::FileSystem::GetFileAttributesW(w.as_ptr());
+        if now != u32::MAX {
+            windows_sys::Win32::Storage::FileSystem::SetFileAttributesW(w.as_ptr(), now | extra);
+        }
+    }
+}
+#[cfg(not(windows))]
+fn set_win_attrs(_: &Path, _: u32) {}
 
 /// "%C3%A1" back to "á": the path of a file written from bytes travels in a header, which only carries ASCII.
 fn pct_decode(s: &str) -> Option<String> {
@@ -513,6 +557,19 @@ fn second_start(app: &AppHandle, argv: Vec<String>, cwd: String) {
                 let _ = w.unminimize();
                 let _ = w.show();
                 let _ = w.set_focus();
+            } else {
+                // the main window was closed while a document window stayed open: starting again opens a new one
+                let built = WebviewWindowBuilder::new(app, "main", WebviewUrl::App("index.html".into()))
+                    .title("StellarReader")
+                    .inner_size(1320.0, 840.0)
+                    .min_inner_size(1100.0, 700.0)
+                    .decorations(false)
+                    .visible(false)
+                    .center()
+                    .build();
+                if let Ok(w) = built {
+                    show_later(w);
+                }
             }
         }
     }
