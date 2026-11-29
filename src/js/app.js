@@ -1837,7 +1837,7 @@ function renderPdf() {
       if (m.pages) { d.pages = m.pages; md.stats[0] = [R.num(m.pages), m.pages === 1 ? t('page') : t('pages')]; paintStats(); paintInfo(); }
       if (m.toc) { md.toc = m.toc; paintToc(); requestAnimationFrame(spy); }
     },
-    change: dirty => { if (md.doc !== d) return; if (dirty) markDirty(); else if (md.dirty) { md.dirty = false; syncTools(); paintInfo(); paintOpen(); } } });
+    change: dirty => { if (md.doc !== d) return; if (dirty) markDirty(); else if (md.dirty) { md.dirty = false; syncTools(); paintInfo(); paintOpen(); paintTree(); } } });  /* the tree's dot too */
 }
 /* PDF editing: the marks are flattened into a new copy next to the original, never over it (as Word documents are) */
 async function savePdf() {
@@ -1845,7 +1845,7 @@ async function savePdf() {
   if (!d.marks || !d.marks.length) { toast(t('Nothing to save yet'), { sub: t('Mark the PDF in Edit mode first: highlight, write, draw or sign.'), sound: 'unavailable' }); return; }
   let bytes; try { bytes = await R.pdf.save(d); } catch (e) { toast(t("Couldn't create the PDF"), { sub: e && e.message === 'encrypted' ? t("This PDF is protected and can't be changed.") : errText(e), sound: 'error' }); return; }
   const name = t('{name} (edited).pdf', { name: d.name.replace(/\.pdf$/i, '') });
-  const done = () => { R.pdf.saved(d); if (md.doc === d) md.dirty = false; drafts.delete(docKey(d)); syncTools(); paintInfo(); paintOpen(); paintDock(); };
+  const done = () => { R.pdf.saved(d); if (md.doc === d) md.dirty = false; drafts.delete(docKey(d)); syncTools(); paintInfo(); paintOpen(); paintTree(); paintDock(); };
   if (!NATIVE) {
     const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([bytes], { type: 'application/pdf' })); a.download = name; a.click();
     setTimeout(() => URL.revokeObjectURL(a.href), 4000); done(); toast(t('PDF ready'), { sub: name, sound: 'success' }); return;
