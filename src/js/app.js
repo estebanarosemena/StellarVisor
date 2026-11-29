@@ -279,7 +279,7 @@ const hr = new Date().getHours();
 $('#hello').textContent = hr < 6 ? 'Buenas noches' : hr < 12 ? 'Buenos días' : hr < 20 ? 'Buenas tardes' : 'Buenas noches';
 function paintCaps() {
   const mine = R.MODS.filter(m => inst.has(m.id));
-  $('#caps').innerHTML = `<span class="caps-l">Abre</span>${mine.map(m => `<span class="chip" style="--tone:${R.TONE[m.tone]}"><i></i>${m.name}</span>`).join('')}<button class="chip more" data-act="store">${ic('plus')}Lo que viene</button>`;
+  $('#caps').innerHTML = `<span class="caps-l">Abre</span>${mine.map(m => `<span class="chip" style="--tone:${R.TONE[m.tone]}"><i></i>${m.short || m.name}</span>`).join('')}<button class="chip more" data-act="store">${ic('plus')}Lo que viene</button>`;
 }
 const ex = { cur: null, back: [], fwd: [], view: R.load('sr.exView', 'grid'), q: '', results: null, searching: false, sort: R.load('sr.sort', 'name') };
 const SORTS = [['name', 'Nombre'], ['date', 'Fecha de modificación'], ['size', 'Tamaño'], ['type', 'Tipo']];
