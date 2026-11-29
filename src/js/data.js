@@ -16,10 +16,10 @@ R.MODS = [
     blurb: 'Tus notas en una hoja de verdad.',
     long: 'Abre cualquier archivo .md en una hoja: continua o por páginas A4, en Noche, Papel o Sepia, con títulos, tablas, código con colores y listas de tareas. Empieza en modo lectura; pulsa Editar (Ctrl E) cuando quieras cambiar algo y guarda con Ctrl S.',
     feats: ['Hoja continua o páginas A4', 'Noche, Papel o Sepia', 'Edición con un clic (Ctrl E)', 'Tareas que se marcan desde la vista', 'Índice que sigue tu lectura', 'Guarda sin romper el archivo'] },
-  { id: 'pdf', name: 'PDF', ic: 'pdf', tone: 'coral', cat: 'docs', size: 2.4, ver: '1.1.0', soon: true, ext: ['pdf'], kind: 'Documento PDF', hot: 'El siguiente',
-    blurb: 'Lee, subraya, firma y une PDFs.',
-    long: 'Un lector de PDF que abre al instante incluso archivos de cientos de páginas. Subraya, anota, rellena formularios y firma; une, divide y reordena páginas sin subir nada a internet.',
-    feats: ['Resaltar, anotar y comentar', 'Rellenar formularios y firmar', 'Unir, dividir y reordenar páginas', 'Comprimir para enviar por correo'] },
+  { id: 'pdf', name: 'PDF', ic: 'pdf', tone: 'coral', cat: 'docs', size: .1, ver: '1.3.0', builtin: true, ext: ['pdf'], kind: 'Documento PDF', hot: 'Nuevo',
+    blurb: 'Lee cualquier PDF al instante.',
+    long: 'Abre PDF al instante con el visor que ya trae el sistema, sin descargar nada: páginas, zoom, buscar, girar e imprimir, incluso con cientos de páginas. Subrayar, firmar y unir PDFs llegarán en una próxima versión.',
+    feats: ['Abre al instante, sin programas extra', 'Zoom, buscar y girar páginas', 'Imprimir o guardar una copia', 'Subrayar y firmar, más adelante'] },
   { id: 'doc', name: 'Documentos', ic: 'doc', tone: 'steel', cat: 'docs', size: 3.1, ver: '1.1.0', soon: true, ext: ['docx', 'doc', 'odt', 'rtf'], kind: 'Documento de Word',
     blurb: 'Word sin Word: lo básico, rápido.',
     long: 'Edita documentos de Word y LibreOffice con las herramientas que de verdad se usan: fuente, tamaño, color, estilos, márgenes y tamaño de página. Lo que no entiende lo guarda tal cual, así el archivo no se rompe.',
@@ -99,12 +99,12 @@ R.CAT = {
 R.HERO = [
   { mod: 'md', eyebrow: 'Incluido', title: 'Tus notas en una hoja de verdad', sub: 'Markdown en una hoja continua o por páginas A4, en Noche, Papel o Sepia. Edita con un clic.', shot: 'md' },
   { mod: 'code', eyebrow: 'Incluido', title: 'Un editor para cada lenguaje', sub: '16 lenguajes con sus colores y números de línea, además de texto, registros y configuración.', shot: 'codeLangs' },
-  { mod: 'pdf', eyebrow: 'Muy pronto', title: 'Tus PDF, sin programas pesados', sub: 'Leer, subrayar, firmar y unir documentos, en un módulo de pocos megas.', shot: 'pageHl' },
+  { mod: 'pdf', eyebrow: 'Nuevo · incluido', title: 'Tus PDF, sin programas pesados', sub: 'Ábrelos al instante, busca, gira e imprime, con el visor que ya trae tu sistema.', shot: 'page' },
   { mod: 'img', eyebrow: 'Incluido', title: 'Tus fotos, al instante', sub: 'PNG, JPG, WebP, AVIF y SVG. Pasa de una a otra con las flechas.', shot: 'photo' },
 ];
 R.SHELVES = [
-  { t: 'Incluidos', p: 'Vienen con StellarReader, listos para abrir', ids: ['md', 'code', 'json', 'sheet', 'img'] },
-  { t: 'Muy pronto', p: 'Los siguientes módulos en llegar', ids: ['pdf', 'doc', 'zip', 'book', 'mail', 'sqlite', 'log'] },
+  { t: 'Incluidos', p: 'Vienen con StellarReader, listos para abrir', ids: ['md', 'pdf', 'code', 'json', 'sheet', 'img'] },
+  { t: 'Muy pronto', p: 'Los siguientes módulos en llegar', ids: ['doc', 'zip', 'book', 'mail', 'sqlite', 'log'] },
   { t: 'Imágenes y medios', p: 'Mira antes de abrir otro programa', ids: ['img', '3d', 'font', 'book', 'mail'] },
 ];
 R.TOP = ['md', 'code', 'json', 'sheet', 'img', 'pdf', 'doc', 'zip', 'mail'];
@@ -116,6 +116,7 @@ R.kindFor = name => {
   const e = R.ext(name), m = R.modFor(name); if (!m || !m.builtin) return null;
   if (m.id === 'md') return 'md';
   if (m.id === 'img') return 'image';
+  if (m.id === 'pdf') return 'pdf';
   if (m.id === 'sheet') return ['csv', 'tsv'].includes(e) ? 'table' : null;
   if (m.id === 'json') return e === 'json' || e === 'jsonc' ? 'json' : 'code';
   return 'code';
@@ -177,7 +178,7 @@ R.DOCS = {
 
 Un lector y editor **muy ligero** para tus archivos. Todo empieza en modo lectura; cuando quieras cambiar algo, pulsa **Editar** o \`Ctrl E\`, y guarda con \`Ctrl S\`.
 
-> Cada formato es un módulo. Cinco vienen incluidos y el resto está en camino. Todo funciona sin conexión.
+> Cada formato es un módulo. Seis vienen incluidos y el resto está en camino. Todo funciona sin conexión.
 
 ## Cómo funciona
 
@@ -194,7 +195,8 @@ Un lector y editor **muy ligero** para tus archivos. Todo empieza en modo lectur
 | JSON y datos | .json, .yaml, .toml, .xml | Incluido |
 | Tablas | .csv, .tsv | Incluido |
 | Imágenes | .png, .jpg, .webp, .svg | Incluido |
-| PDF, Word, comprimidos | .pdf, .docx, .zip | Pronto |
+| PDF | .pdf | Incluido, para leer |
+| Word, comprimidos, libros | .docx, .zip, .epub | Pronto |
 
 ## Código con colores
 
@@ -215,7 +217,7 @@ Las casillas se marcan desde la propia vista:
 
 - [x] Explorador de archivos propio
 - [x] Hoja continua y páginas A4
-- [ ] Lector de PDF
+- [x] Lector de PDF
 - [ ] Editor de documentos de Word
 
 ## Atajos

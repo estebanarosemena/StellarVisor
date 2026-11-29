@@ -237,7 +237,9 @@ function pumpThumbs() {
   }
 }
 function watchThumbs(box) { if (!NATIVE || !thumbIO) return; $$('.thumb.lazy', box).forEach(t => thumbIO.observe(t)); }
-const mimeOf = name => ({ png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', webp: 'image/webp', gif: 'image/gif', avif: 'image/avif', bmp: 'image/bmp', svg: 'image/svg+xml', ico: 'image/x-icon' })[R.ext(name)] || 'application/octet-stream';
+/* the kinds read as bytes and shown, never edited as text */
+const BIN = k => k === 'image' || k === 'pdf';
+const mimeOf = name => ({ pdf: 'application/pdf', png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', webp: 'image/webp', gif: 'image/gif', avif: 'image/avif', bmp: 'image/bmp', svg: 'image/svg+xml', ico: 'image/x-icon' })[R.ext(name)] || 'application/octet-stream';
 
 /* ================= the left panel: files ================= */
 function paintRecents() {
@@ -615,8 +617,10 @@ desk.dataset.paper = md.paper;
 /* data-k: the kinds of document a tool is for */
 dtools.innerHTML = `<div class="seg" id="modeSeg" data-k="md code json table"><i class="ind"></i><button data-mode="read" class="on">${ic('eye')}Leer</button><button data-mode="edit">${ic('edit')}Editar</button></div>
   <button class="tb" data-t="prev" data-k="image" title="Anterior (←)" aria-label="Imagen anterior">${ic('back')}</button><button class="tb" data-t="next" data-k="image" title="Siguiente (→)" aria-label="Imagen siguiente">${ic('fwd')}</button>
-  <span class="dt-sep"></span>
-  <button class="tb" data-t="zout" title="Alejar (Ctrl −)" aria-label="Alejar">${ic('minus')}</button><button class="tb zv" data-t="zreset" title="Tamaño normal (Ctrl 0)" id="zv">100 %</button><button class="tb" data-t="zin" title="Acercar (Ctrl +)" aria-label="Acercar">${ic('plus')}</button>
+  <span class="dt-sep" data-k="image"></span>
+  <span class="zoom" data-k="md code json table image"><button class="tb" data-t="zout" title="Alejar (Ctrl −)" aria-label="Alejar">${ic('minus')}</button><button class="tb zv" data-t="zreset" title="Tamaño normal (Ctrl 0)" id="zv">100 %</button><button class="tb" data-t="zin" title="Acercar (Ctrl +)" aria-label="Acercar">${ic('plus')}</button></span>
+  <span class="pdf-note" data-k="pdf">${ic('pdf')}<span>Zoom, buscar e imprimir en la barra del PDF</span></span>
+  <span class="dt-sep" data-k="pdf"></span>
   <button class="tb" data-t="fit" data-k="image" id="tbFit" title="Ajustar a la ventana" aria-label="Ajustar a la ventana">${ic('expand')}</button>
   <span class="dt-sep" data-k="md code json table"></span>
   <span class="papers" data-k="md code json table">${[['night', 'Noche (clara en el modo claro)'], ['paper', 'Papel'], ['sepia', 'Sepia']].map(([k, t]) => `<button class="pp ${k}" data-paper="${k}" title="Hoja: ${t}" aria-label="Hoja ${t}"></button>`).join('')}</span>
@@ -649,7 +653,9 @@ function fitZoom() {
   /* the sheet narrows down to 560 px; below that the whole desk is scaled. The desk's own side padding (wider when the
      focus outline sits beside the sheet) is taken out of the room the sheet has */
   const cs = getComputedStyle(desk), pad = (parseFloat(cs.paddingLeft) || 0) + (parseFloat(cs.paddingRight) || 0);
-  md.ez = Math.min(md.zoom, w / (560 + pad)); desk.style.zoom = md.ez.toFixed(4);
+  const pdf = md.doc && md.doc.kind === 'pdf';
+  md.ez = pdf ? 1 : Math.min(md.zoom, w / (560 + pad)); desk.style.zoom = md.ez.toFixed(4);
+  desk.style.setProperty('--fh', `${mdScroll.clientHeight}px`);
   const avail = w / md.ez - pad;
   desk.style.setProperty('--avail', `${Math.floor(avail)}px`); desk.classList.toggle('narrow', avail < 860);
   if (!mdSrc.hidden) growSrc();
@@ -669,11 +675,11 @@ async function openDoc(n, kind, o = {}) {
   /* the document already open, with changes: shown as it is, never read again over them */
   if (md.doc && md.doc.node === n && md.dirty) { if (o.focus && !focus) setFocus(true, o); else if (view !== 'md') go('md'); return; }
   const tok = ++openTok;
-  let src = null, url = null, enc = null;
+  let src = null, url = null, enc = null, pages = 0;
   const draft = drafts.get(n.id);
   if (n.real) {
     try {
-      if (kind === 'image') { const buf = await N.bytes(n.path); url = URL.createObjectURL(new Blob([buf], { type: mimeOf(n.name) })); }
+      if (BIN(kind)) { const buf = await N.bytes(n.path); url = URL.createObjectURL(new Blob([buf], { type: mimeOf(n.name) })); if (kind === 'pdf') pages = pdfPages(buf); }
       else if (draft) { src = draft.src; enc = draft.doc.enc; }
       else { const r = await N.read(n.path); src = r.text; enc = { lossy: r.lossy, bom: r.bom, crlf: r.crlf }; }
     } catch (e) {
@@ -684,15 +690,16 @@ async function openDoc(n, kind, o = {}) {
     }
     if (tok !== openTok) { if (url) URL.revokeObjectURL(url); return; }
     addRecent(n);
-  } else if (kind !== 'image') src = draft ? draft.src : n.src ?? R.docFor(n.name);
-  openMd({ name: n.name, node: n, kind, src, url, enc, dirty: !!draft }, o);
+  } else if (kind === 'pdf') { const buf = samplePdf(n.name); url = URL.createObjectURL(new Blob([buf], { type: 'application/pdf' })); pages = 1; }
+  else if (kind !== 'image') src = draft ? draft.src : n.src ?? R.docFor(n.name);
+  openMd({ name: n.name, node: n, kind, src, url, enc, pages, dirty: !!draft }, o);
   if (enc && enc.lossy) toast('Este archivo no está en UTF-8', { sub: 'Se muestra lo mejor posible; al guardarlo, StellarReader te preguntará antes de cambiar sus caracteres.', sound: 'warning' });
 }
 async function openBrowserFile(file, o = {}) {
   const kind = R.kindFor(file.name);
   if (!kind) { const m = R.modFor(file.name); if (m) return openDetail(m, { file: { name: file.name } }); toast(`StellarReader todavía no abre archivos .${R.ext(file.name) || '?'}`, { sub: file.name, sound: 'unavailable' }); return; }
   const doc = { name: file.name, node: null, kind, real: true, key: `file:${file.name}` };
-  if (kind === 'image') doc.url = URL.createObjectURL(file); else doc.src = await file.text();
+  if (BIN(kind)) { doc.url = URL.createObjectURL(file); if (kind === 'pdf') doc.pages = pdfPages(await file.arrayBuffer()); } else doc.src = await file.text();
   openMd(doc, o);
 }
 function openMd(doc, o = {}) {
@@ -739,9 +746,10 @@ function renderDoc(animate) {
   else if (k === 'json') renderJson(d.src);
   else if (k === 'table') renderTable(d.src);
   else if (k === 'image') renderImage();
+  else if (k === 'pdf') renderPdf();
   paintToc(); paintStats(); paintInfo();
   if (!fb.hidden && fq.value) requestAnimationFrame(() => runFind(true));
-  if (animate) assemble(mdBody, 160, 26, '.pg:first-child .pg-in > *, .pg.cont > *, .pg.wide, .imgv');
+  if (animate) assemble(mdBody, 160, 26, '.pg:first-child .pg-in > *, .pg.cont > *, .pg.wide, .imgv, .pdfv');
   requestAnimationFrame(spy);
 }
 /* pages: lay the blocks out in one page, then deal them into A4 pages (a heading never stays alone at a page's foot) */
@@ -895,6 +903,33 @@ function renderImage() {
   if (img) img.addEventListener('load', () => { md.stats[0] = [`${img.naturalWidth} × ${img.naturalHeight}`, 'píxeles']; paintStats(); paintInfo(); }, { once: true });
   else md.stats[0] = ['1920 × 1280', 'píxeles'];
 }
+/* PDF: the system's own viewer (WebView2's on Windows) inside the desk; it brings pages, zoom, find, rotate and print */
+function renderPdf() {
+  const d = md.doc;
+  mdBody.className = 'pages';
+  mdBody.innerHTML = `<div class="pdfv"><iframe src="${d.url}#view=FitH" title="${esc(d.name)}"></iframe></div>`;
+  const size = (d.node && d.node.size) || '';
+  md.stats = [[d.pages ? d.pages.toLocaleString('es') : '—', d.pages === 1 ? 'página' : 'páginas'], ['PDF', 'formato', 'PDF'], [size || '—', 'tamaño', size || null]].filter(s => s[2] !== null);
+}
+/* how many pages: the page objects in the file (a good guess without parsing it; 0 when it cannot tell) */
+function pdfPages(buf) {
+  const b = new Uint8Array(buf), t = new TextDecoder('latin1').decode(b.length > 48e6 ? b.subarray(0, 48e6) : b);
+  const counts = [...t.matchAll(/\/Type\s*\/Pages\b[^>]*?\/Count\s+(\d+)/g)].map(m => +m[1]);
+  return counts.length ? Math.max(...counts) : (t.match(/\/Type\s*\/Page\b(?!s)/g) || []).length;
+}
+/* the preview's sample PDFs: one page with the file's name, made on the spot */
+function samplePdf(name) {
+  const title = name.replace(/\.pdf$/i, '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[()\\]/g, '');
+  const text = `BT /F1 30 Tf 72 740 Td (${title}) Tj ET BT /F1 13 Tf 72 708 Td (Un PDF de ejemplo de la vista previa de StellarReader.) Tj ET`;
+  const objs = ['<< /Type /Catalog /Pages 2 0 R >>', '<< /Type /Pages /Kids [3 0 R] /Count 1 >>',
+    '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Contents 4 0 R /Resources << /Font << /F1 5 0 R >> >> >>',
+    `<< /Length ${text.length} >>\nstream\n${text}\nendstream`, '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>'];
+  let out = '%PDF-1.4\n'; const offs = [];
+  objs.forEach((o, i) => { offs.push(out.length); out += `${i + 1} 0 obj\n${o}\nendobj\n`; });
+  const x = out.length;
+  out += `xref\n0 ${objs.length + 1}\n0000000000 65535 f \n${offs.map(o => `${String(o).padStart(10, '0')} 00000 n \n`).join('')}trailer\n<< /Size ${objs.length + 1} /Root 1 0 R >>\nstartxref\n${x}\n%%EOF\n`;
+  return new TextEncoder().encode(out);
+}
 async function stepImage(dir) {
   const n = md.doc && md.doc.node; if (!n || !n.parent) return;
   if (NATIVE) { try { await loadDir(n.parent); } catch { return; } }
@@ -915,19 +950,19 @@ function paintStats() {
 /* focus mode, right of the sheet: what the document is, how far you are, whether it is saved */
 function paintInfo() {
   const d = md.doc; if (!d) return;
-  const editable = d.kind !== 'image';
+  const editable = !BIN(d.kind);
   fInfo.innerHTML = `<div class="fi-file">${fic(R.fileIcon(d.name))}<span><b>${esc(d.name)}</b><small>${esc(docWhere(d))}</small></span></div>
-    <div class="fi-stats">${md.stats.map(([v, l]) => `<div><b>${esc(v)}</b><span>${esc(l)}</span></div>`).join('')}<div><b id="fPct">0 %</b><span>${d.kind === 'image' ? 'recorrido' : 'leído'}</span></div></div>
+    <div class="fi-stats">${md.stats.map(([v, l]) => `<div><b>${esc(v)}</b><span>${esc(l)}</span></div>`).join('')}<div><b id="fPct">0 %</b><span>${BIN(d.kind) ? 'recorrido' : 'leído'}</span></div></div>
     <i class="bar fi-bar"><span id="fBar"></span></i>
     ${editable ? `<div class="fi-state${md.dirty ? ' dirty' : ''}">${md.dirty ? `${ic('edit')}<span>Cambios sin guardar</span><button class="btn sm pri" data-t="save">Guardar</button>` : `${ic('check')}<span>${d.node ? 'Todo guardado' : 'Sin cambios'}</span>`}</div>` : ''}
-    <div class="fi-keys">${d.kind === 'image' ? '<span><kbd>← →</kbd>Otra imagen</span>' : '<span><kbd>Ctrl E</kbd>Editar</span>'}<span><kbd>Ctrl K</kbd>Buscar</span><span><kbd>Ctrl +</kbd>Acercar</span></div>`;
+    <div class="fi-keys">${d.kind === 'image' ? '<span><kbd>← →</kbd>Otra imagen</span>' : d.kind === 'pdf' ? '<span><kbd>Ctrl F</kbd>Buscar en el PDF</span>' : '<span><kbd>Ctrl E</kbd>Editar</span>'}<span><kbd>Ctrl K</kbd>Buscar</span><span><kbd>Ctrl +</kbd>Acercar</span></div>`;
   spy();
 }
 /* the outline follows the reading position; the bar at the top shows how far you are */
 let spyQ = false;
 function spy() {
   spyQ = false; if (!md.doc) return;
-  const top = mdScroll.scrollTop, max = mdScroll.scrollHeight - mdScroll.clientHeight, p = max > 0 ? top / max : (md.doc.kind === 'image' ? 1 : 0);
+  const top = mdScroll.scrollTop, max = mdScroll.scrollHeight - mdScroll.clientHeight, p = max > 0 ? top / max : (BIN(md.doc.kind) ? 1 : 0);
   $('#mdProg').style.setProperty('--p', p.toFixed(4));
   const pct = $('#fPct'); if (pct) { pct.textContent = `${Math.round(p * 100)} %`; $('#fBar').style.setProperty('--v', p.toFixed(3)); }
   if (md.mode !== 'read' || !md.toc.length) return;
@@ -976,7 +1011,7 @@ mdBody.addEventListener('click', e => {
 /* read / edit: the same sheet, the source in it */
 const growSrc = () => { mdSrc.style.height = 'auto'; mdSrc.style.height = `${mdSrc.scrollHeight}px`; };
 function setMode(mode, quiet) {
-  if (!md.doc || md.doc.kind === 'image') return;
+  if (!md.doc || BIN(md.doc.kind)) return;
   setOn($('#modeSeg'), $(`[data-mode="${mode}"]`, $('#modeSeg')));
   if (mode === md.mode) return;
   const ratio = mdScroll.scrollTop / Math.max(1, mdScroll.scrollHeight - mdScroll.clientHeight);
@@ -1072,7 +1107,7 @@ function togglePages() {
 }
 function toggleFit() { md.fit = !md.fit; syncTools(); sound('tab_switch'); const v = $('.imgv', mdBody); if (v) v.classList.toggle('fit', md.fit); }
 async function saveDoc(o = {}) {
-  const d = md.doc; if (!d || d.kind === 'image') return;
+  const d = md.doc; if (!d || BIN(d.kind)) return;
   if (o.doc && o.doc !== d) return;
   if (md.mode === 'edit') d.src = mdSrc.value;
   if (NATIVE && d.enc && d.enc.lossy && !o.force) {
@@ -1180,6 +1215,7 @@ function stepFind(d) {
   hitI = (hitI + d + n) % n; sound('focus_move'); paintFind(true);
 }
 function openFind() {
+  if (md.doc && md.doc.kind === 'pdf') { const f = $('.pdfv iframe', mdBody); if (f) f.focus(); toast('Busca dentro del PDF', { sub: 'Haz clic en el documento y pulsa Ctrl F: el visor tiene su propia búsqueda.', sound: false }); return; }
   if (!md.doc || md.doc.kind === 'image') return;
   const sel = String(getSelection() || '').trim();
   if (sel && sel.length < 80 && !sel.includes('\n')) fq.value = sel;
@@ -1244,7 +1280,7 @@ function exportMenu(btn) {
 let focus = false;
 const rail = $('#rail'), fmenu = $('#fmenu'), fmenuO = $('#fmenuO');
 function paintRail() {
-  const ed = md.mode === 'edit', img = md.doc && md.doc.kind === 'image';
+  const ed = md.mode === 'edit', img = md.doc && BIN(md.doc.kind);
   rail.innerHTML = `<button class="rl logo" data-f="menu" aria-label="Menú" title="Menú">${PLANET}</button><span class="rl-sep"></span>
     ${img ? '' : `<button class="rl${ed ? ' on' : ''}" data-f="edit" title="${ed ? 'Volver a leer' : 'Editar'} (Ctrl E)" aria-label="${ed ? 'Leer' : 'Editar'}">${ic(ed ? 'eye' : 'edit')}</button>`}
     <button class="rl" data-f="full" title="Abrir StellarReader completo" aria-label="Abrir StellarReader completo">${ic('collapse')}</button>`;
@@ -1529,7 +1565,7 @@ async function boot() {
       assemble($('#v-home'), 80, 70);
       anim($('#side'), [{ opacity: 0, transform: 'translate3d(-16px,0,0)' }, { opacity: 1, transform: 'none' }], { d: 640, delay: 40, e: EASE.spring, clear: true });
       anim(dock, [{ opacity: 0, translate: '0 40px' }, { opacity: 1, translate: '0 0' }], { d: 700, delay: 260, e: EASE.spring, clear: true });
-    } else assemble(mdBody, 120, 26, '.pg:first-child .pg-in > *, .pg.cont > *, .pg.wide, .imgv');
+    } else assemble(mdBody, 120, 26, '.pg:first-child .pg-in > *, .pg.cont > *, .pg.wide, .imgv, .pdfv');
     setTimeout(() => $$('#drives .bar>span').forEach(s => s.style.setProperty('--v', s.dataset.v)), 520);
     layoutInds(true); R.placeToasts(); dk.idle = false;
     sound('app_start');

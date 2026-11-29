@@ -56,9 +56,10 @@ moment.
 | **Code** | 16 languages and plain text | Colours for each language, line numbers, edit and save |
 | **JSON and data** | `.json` `.jsonc` `.yaml` `.toml` `.xml` | JSON as a tree you can fold, the rest with colours |
 | **Tables** | `.csv` `.tsv` | A table with a fixed header, sorted by any column |
+| **PDF** | `.pdf` | Opens at once with the system's own viewer: pages, zoom, find, rotate, print |
 | **Images** | `.png` `.jpg` `.webp` `.gif` `.svg` `.avif` `.bmp` | Fit, zoom, the next and previous picture in the folder |
 
-The **Modules** screen shows them all, and the ones that are coming next (PDF, Word documents, archives, books,
+The **Modules** screen shows them all, and the ones that are coming next (Word documents, archives, books,
 e-mail, SQLite, 3D models, fonts).
 
 ## 🪟 Two windows
@@ -137,7 +138,8 @@ The design rules are in [DESIGN.md](DESIGN.md) and the product's in [PRODUCT.md]
 - [x] Module store
 - [x] Light mode with StellarHub's daylight sky
 - [ ] Modules downloaded on demand, signed and verified (the store's *Get*)
-- [ ] PDF (read, highlight, sign, merge)
+- [x] PDF: read
+- [ ] PDF: highlight, sign, merge
 - [ ] Word documents (`.docx`, `.odt`, `.rtf`)
 - [ ] Archives, books, e-mail, SQLite, 3D models, fonts
 - [ ] Conversion between formats (Markdown to PDF and HTML)
