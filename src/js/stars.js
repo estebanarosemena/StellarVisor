@@ -157,6 +157,7 @@ R.tickers.add((dt, t) => {
   starAcc += dt; if (t > nextShot && S.shooting && moving) starDirty = true;
   /* nothing touched for a while: the sky holds still (a shooting star still crosses it now and then); every redraw
      would also make the glass panels above it blur again, which is what costs when nothing happens */
+  R.animating = fast;
   if (!starDirty && !fast && R.isIdle()) return;
   if (!starDirty && starAcc < (fast ? 0 : .04)) return;
   const d = Math.min(starAcc, .25); starAcc = 0; starDirty = false;

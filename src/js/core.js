@@ -139,15 +139,23 @@ R.assemble = (root, base = 0, step = 40, sel = '[data-asm]') => {
 /* ---------- one frame loop for everything that moves every frame ---------- */
 R.tickers = new Set();
 let last = performance.now();
+/* nothing touched for a while and nothing moving (R.animating, set by the sky while a shooting star crosses): the loop
+   sleeps, waking four times a second, and at once on any input */
+let sleepT = 0;
 const frame = t => {
+  sleepT = 0;
   const dt = Math.min(.05, Math.max(0, (t - last) / 1000)); last = t;
   for (const f of R.tickers) { try { f(dt, t); } catch (e) { console.error(e); } }
-  requestAnimationFrame(frame);
+  if (R.isIdle() && !R.animating) sleepT = setTimeout(() => requestAnimationFrame(frame), 250);
+  else requestAnimationFrame(frame);
 };
 requestAnimationFrame(frame);
-/* nothing touched for a while: decoration drops to a few frames a second */
+/* nothing touched for a while: decoration rests */
 let lastInput = performance.now();
-['pointermove', 'pointerdown', 'keydown', 'wheel', 'touchstart'].forEach(ev => addEventListener(ev, () => { lastInput = performance.now(); }, { passive: true, capture: true }));
+['pointermove', 'pointerdown', 'keydown', 'wheel', 'touchstart'].forEach(ev => addEventListener(ev, () => {
+  lastInput = performance.now();
+  if (sleepT) { clearTimeout(sleepT); sleepT = 0; last = performance.now(); requestAnimationFrame(frame); }
+}, { passive: true, capture: true }));
 R.isIdle = () => performance.now() - lastInput > 8000;
 
 /* ---------- interface sounds (StellarHub's files and trims; one AudioContext, one sound per gesture) ---------- */
