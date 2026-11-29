@@ -3,7 +3,7 @@
 'use strict';
 (() => {
 const R = window.R = window.R || {};
-R.VERSION = '1.12.6';
+R.VERSION = '1.12.7';
 R.$ = (s, r = document) => r.querySelector(s);
 R.$$ = (s, r = document) => Array.from(r.querySelectorAll(s));
 R.esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -189,17 +189,21 @@ function sndCtx() {
   return snd.ctx;
 }
 function sndVolume() { if (snd.master) { const v = Math.max(0, Math.min(1, +R.settings.volume || 0)); snd.master.gain.value = v * v * 1.6; } }
+const FAILED = {}; /* a sound that could not load is not fetched again on every hover */
 function sndLoad(file) {
-  const have = snd.buf.get(file); if (have) return have;
+  const have = snd.buf.get(file); if (have === FAILED) return null; if (have) return have;
   const ctx = sndCtx(); if (!ctx) return null;
   const p = fetch(`sounds/${file}.ogg`).then(r => { if (!r.ok) throw new Error(r.status); return r.arrayBuffer(); })
-    .then(a => ctx.decodeAudioData(a)).then(b => { snd.buf.set(file, b); return b; }, () => { snd.buf.delete(file); return null; });
+    .then(a => ctx.decodeAudioData(a)).then(b => { snd.buf.set(file, b); return b; }, () => { snd.buf.set(file, FAILED); return null; });
   snd.buf.set(file, p); return p;
 }
 function sndPlay(file, gain, delay = 0) {
   const at = performance.now();
   const start = b => {
-    const ctx = snd.ctx; if (!b || !ctx || ctx.state !== 'running') return;
+    const ctx = snd.ctx; if (!b || !ctx) return;
+    /* the gesture that unlocks audio plays its own sound once the context is running */
+    if (ctx.state === 'suspended') { ctx.resume().then(() => { if (performance.now() - at < 300) start(b); }, () => {}); return; }
+    if (ctx.state !== 'running') return;
     const src = ctx.createBufferSource(), g = ctx.createGain(); src.buffer = b; g.gain.value = gain;
     src.connect(g); g.connect(snd.master); src.onended = () => { try { g.disconnect(); } catch {} };
     src.start(delay ? ctx.currentTime + delay : 0);
@@ -247,12 +251,12 @@ addEventListener('pointerover', e => {
 
 /* ---------- toasts: dark glass, a small planet as the signifier; they sit beside the dock or above it ---------- */
 R.toast = (msg, o = {}) => {
-  const box = R.$('#toasts'); const el = document.createElement('div'); el.className = 'toast';
+  const box = R.$('#toasts'); const el = document.createElement('div'); el.className = 'toast'; if (o.sticky) el.dataset.sticky = '1';
   el.innerHTML = `<span><span class="tm">${R.esc(msg)}</span>${o.sub ? `<span class="tt">${R.esc(o.sub)}</span>` : ''}</span>`;
   el.title = o.sub ? `${msg}\n${o.sub}` : msg;
   let closed = false;
   const close = () => {
-    if (closed) return; closed = true;
+    if (closed) return; closed = true; el.dataset.closing = '1';
     R.anim(el, [{ opacity: 1, transform: 'none' }, { opacity: 0, transform: 'translate3d(0,8px,0) scale(.96)' }], { d: 240, e: R.EASE.io })
       .finished.then(() => el.remove(), () => el.remove());
   };
@@ -261,7 +265,10 @@ R.toast = (msg, o = {}) => {
     b.addEventListener('click', () => { close(); o.onAction && o.onAction(); }); el.appendChild(b);
   }
   box.appendChild(el);
-  while (box.children.length > 3) box.firstElementChild.remove();
+  /* at most three on screen: the oldest that is not closing and not a long task's goes first */
+  for (const live = () => [...box.children].filter(c => !c.dataset.closing); live().length > 3;) {
+    const v = live().find(c => !c.dataset.sticky); if (!v) break; v.dataset.closing = '1'; v.remove();
+  }
   R.anim(el, [{ opacity: 0, transform: 'translate3d(0,18px,0) scale(.94)' }, { opacity: 1, transform: 'none' }], { d: 560, e: R.EASE.spring, clear: true });
   if (o.sound !== false) R.sound(o.sound || 'toast');
   /* a sticky toast (a long task) stays until it is closed, and its second line can change */

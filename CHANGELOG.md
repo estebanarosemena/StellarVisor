@@ -3,6 +3,16 @@
 All notable changes to StellarReader. Versions follow [Semantic Versioning](https://semver.org): small fixes are
 patches (1.0.x), new things and medium changes are minor versions (1.x.0).
 
+## [1.12.7] - 2026-11-29
+
+### Fixed
+- Settings saved by an older version, or damaged, fall back to their defaults instead of breaking the settings sheet.
+- The click that wakes the sound up now makes its sound; a sound file that fails to load is not fetched again on every
+  hover.
+- A burst of messages no longer pushes out a long task's progress message.
+- With reduced motion turned on in the system, the daylight sky stays still, and the app follows that setting if it
+  changes while open.
+
 ## [1.12.6] - 2026-11-29
 
 ### Fixed

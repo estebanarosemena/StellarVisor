@@ -5,7 +5,13 @@
 const { $, $$, esc, ic, anim, assemble, EASE, sound, toast } = R;
 const S = R.settings;
 const DEF = { mode: 'dark', accent: '#FF7A66', accent2: '#9ED6FF', stars: true, shooting: true, motion: 'full', corners: 'mid', density: 'comfortable', volume: .7, sounds: true };
-for (const k in DEF) if (S[k] === undefined) S[k] = DEF[k];
+/* a value saved by an older version, or damaged, falls back to its default instead of breaking the sheet */
+const VALID = { mode: ['dark', 'light', 'system'], motion: ['full', 'calm'], corners: ['soft', 'mid', 'sharp'], density: ['comfortable', 'compact'] };
+for (const k in DEF) {
+  const v = S[k], d = DEF[k];
+  const ok = typeof v === typeof d && (typeof d !== 'number' || (v >= 0 && v <= 1)) && (!/^accent/.test(k) || /^#[0-9a-f]{6}$/i.test(v)) && (!VALID[k] || VALID[k].includes(v));
+  if (!ok) S[k] = d;
+}
 /* the colour pairs are StellarHub's */
 const ACCENTS = [['#FF7A66', '#9ED6FF', 'Coral y hielo'], ['#9ED6FF', '#FF9E7A', 'Hielo y coral'], ['#F4C26B', '#8FD3E8', 'Ámbar'], ['#7FE0B4', '#FFB08A', 'Menta'], ['#FF8FB1', '#A6E3FF', 'Rosa'], ['#C9D4E8', '#FF7A66', 'Plata']];
 

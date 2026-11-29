@@ -6,7 +6,8 @@
 const cv = R.$('#stars'), cx = cv.getContext('2d'); let SW = 0, SH_ = 0, DPR = 1;
 const S = R.sky = { stars: true, twinkle: true, parallax: true, shooting: true, starSpeed: 1, starBright: 1 };
 let cleared = false;
-const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const reducedQ = matchMedia('(prefers-reduced-motion: reduce)'); let reduced = reducedQ.matches;
+reducedQ.addEventListener('change', () => { reduced = reducedQ.matches; starDirty = true; });
 let stars = [];
 const star = () => ({ x: Math.random(), y: Math.random(), z: .15 + Math.random() * .85, r: Math.random() * 1.1 + .25, p: Math.random() * 6.28, tw: .4 + Math.random() * 1.4 });
 stars = Array.from({ length: 240 }, star);
@@ -56,7 +57,7 @@ const magR = m => Math.max(.55, 2.5 - m * .4);
 function drawDaylight() {
   if (!field) makeField();
   if (!sky) readSky();
-  const par = S.parallax ? 1 : 0;
+  const par = S.parallax && !reduced ? 1 : 0;
   const ox = Math.round(mouse.x.v * 4 * par), oy = Math.round(mouse.y.v * 3 * par), al = starAlpha.v;
   const key = `${SW}x${SH_}|${DPR}|${ox}|${oy}|${al.toFixed(2)}|${sky.theme}|${sky.ink}|${sky.grid}|${sky.mark}`;
   if (!starDirty && key === dayKey) return;
