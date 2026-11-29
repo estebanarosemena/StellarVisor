@@ -187,6 +187,7 @@ The design rules are in [DESIGN.md](DESIGN.md) and the product's in [PRODUCT.md]
 - [x] Light mode with StellarHub's daylight sky
 - [x] Community viewers: a public catalog, stars and comments on GitHub, checked downloads, a sandbox for each
 - [x] A Windows installer like StellarHub's, file-type icons, sounds that are StellarVisor's own in the volume mixer
+- [ ] Installer: choose kind by kind which files open with StellarVisor (Markdown, text, JSON, logs...), instead of one switch for all
 - [x] PDF: read
 - [ ] PDF: highlight, sign, merge
 - [x] Word documents: read `.docx`
