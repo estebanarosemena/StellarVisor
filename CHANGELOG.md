@@ -3,6 +3,13 @@
 All notable changes to StellarReader. Versions follow [Semantic Versioning](https://semver.org): small fixes are
 patches (1.0.x), new things and medium changes are minor versions (1.x.0).
 
+## [1.12.6] - 2026-11-29
+
+### Fixed
+- Editing Markdown, the outline takes you to the right heading even when titles repeat or a heading sits in a quote
+  or a list.
+- The welcome guide lists the shortcuts for find, print and settings.
+
 ## [1.12.5] - 2026-11-29
 
 ### Fixed

@@ -1,4 +1,8 @@
-StellarReader 1.12.5: resting, done right.
+StellarReader 1.12.6: small fixes.
+
+- Editing Markdown, the outline lands on the right heading when titles repeat.
+
+From 1.12.5: resting, done right.
 
 - Fixes to 1.12.4's resting loop: never twice at once, never stuck awake, smooth shooting stars.
 
@@ -26,5 +30,5 @@ From 1.12.0: Markdown reads as GitHub shows it.
 - A malformed heading can no longer freeze the app.
 - From 1.11: edit Word documents, a content security policy, and StellarReader writes only where you decided.
 
-**Install:** `StellarReader_1.12.5_x64-setup.exe` (Windows, no administrator needed) or the `.msi`; `.deb` or
+**Install:** `StellarReader_1.12.6_x64-setup.exe` (Windows, no administrator needed) or the `.msi`; `.deb` or
 `.AppImage` for Linux. Everything is in [CHANGELOG.md](https://github.com/estebanarosemena/StellarReader/blob/main/CHANGELOG.md).
