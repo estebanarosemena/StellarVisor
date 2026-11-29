@@ -66,10 +66,10 @@ R.MODS = [
     blurb: 'Gira y mide modelos para imprimir.',
     long: 'Mira modelos STL, OBJ y glTF, gíralos, mide sus dimensiones y revisa que estén listos para imprimir.',
     feats: ['STL, OBJ y glTF', 'Girar, acercar y medir', 'Modo alambre', 'Captura en PNG'] },
-  { id: 'font', name: 'Fuentes', ic: 'font', tone: 'rose', cat: 'media', size: .4, ver: '1.1.0', soon: true, ext: ['ttf', 'otf', 'woff', 'woff2'], kind: 'Fuente',
-    blurb: 'Todos los glifos, y la instalas.',
-    long: 'Mira cómo se ve una fuente con tu propio texto, todos sus glifos y pesos, e instálala con un clic.',
-    feats: ['Vista previa con tu texto', 'Todos los glifos y pesos', 'Instalar con un clic', 'Comparar fuentes'] },
+  { id: 'font', name: 'Fuentes', ic: 'font', tone: 'rose', cat: 'media', size: .1, ver: '1.7.0', builtin: true, hot: 'Nuevo', ext: ['ttf', 'otf', 'woff', 'woff2', 'ttc'], kind: 'Fuente',
+    blurb: 'Mírala con tu texto, sin instalarla.',
+    long: 'Mira cómo se ve una fuente con tu propio texto y a varios tamaños, sus caracteres, sus pesos si es variable, y lo que dice de sí misma: versión, diseño y licencia. No se instala nada. Instalarla con un clic y comparar fuentes llegarán en una próxima versión.',
+    feats: ['Vista previa con tu texto', 'Varios tamaños de un vistazo', 'Caracteres y pesos', 'Versión, diseño y licencia'] },
 ];
 
 /* ---------- the store: screenshots per module, categories, the hero carousel and the shelves ---------- */
@@ -103,8 +103,8 @@ R.HERO = [
   { mod: 'img', eyebrow: 'Incluido', title: 'Tus fotos, al instante', sub: 'PNG, JPG, WebP, AVIF y SVG. Pasa de una a otra con las flechas.', shot: 'photo' },
 ];
 R.SHELVES = [
-  { t: 'Incluidos', p: 'Vienen con StellarReader, listos para abrir', ids: ['md', 'pdf', 'doc', 'book', 'code', 'json', 'sheet', 'img', 'zip'] },
-  { t: 'Muy pronto', p: 'Los siguientes módulos en llegar', ids: ['mail', 'sqlite', 'log', '3d', 'font'] },
+  { t: 'Incluidos', p: 'Vienen con StellarReader, listos para abrir', ids: ['md', 'pdf', 'doc', 'book', 'code', 'json', 'sheet', 'img', 'zip', 'font'] },
+  { t: 'Muy pronto', p: 'Los siguientes módulos en llegar', ids: ['mail', 'sqlite', 'log', '3d'] },
   { t: 'Imágenes y medios', p: 'Mira antes de abrir otro programa', ids: ['img', '3d', 'font', 'book', 'mail'] },
 ];
 R.TOP = ['md', 'code', 'json', 'sheet', 'img', 'pdf', 'doc', 'zip', 'mail'];
@@ -120,6 +120,7 @@ R.kindFor = name => {
   if (m.id === 'doc') return e === 'docx' ? 'docx' : null;
   if (m.id === 'zip') return e === 'zip' ? 'zip' : null;
   if (m.id === 'book') return 'epub';
+  if (m.id === 'font') return 'font';
   if (m.id === 'sheet') return ['csv', 'tsv'].includes(e) ? 'table' : null;
   if (m.id === 'json') return e === 'json' || e === 'jsonc' ? 'json' : 'code';
   return 'code';
@@ -156,7 +157,7 @@ R.TREE = d('Este equipo', [
     f('config.json', '3 KB', 'hoy'), f('fotos-viaje.zip', '212 MB', 'sáb'),
   ], 'docs'),
   d('Descargas', [f('Manual de usuario.pdf', '8,4 MB', 'hoy'), f('Cuentos del faro.epub', '1,1 MB', 'dom'), f('Factura 0042.msg', '220 KB', 'vie'),
-    f('Inter-Variable.ttf', '804 KB', 'jue'), f('servidor.log', '1,6 GB', 'hoy'), f('inventario.sqlite', '18 MB', 'mié'),
+    f('Unbounded.woff2', '48 KB', 'jue'), f('servidor.log', '1,6 GB', 'hoy'), f('inventario.sqlite', '18 MB', 'mié'),
     f('engranaje.stl', '3,9 MB', 'mié'), f('datos-abiertos.csv', '96 MB', 'mar')], 'down'),
   d('Imágenes', [f('Atardecer en la playa.jpg', '4,2 MB', 'sáb'), f('Nebulosa.png', '7,9 MB', 'vie'), f('Montañas.heic', '2,6 MB', 'vie'),
     f('Logo.svg', '12 KB', 'jue'), f('Retrato.webp', '640 KB', 'mié'), f('Ciudad de noche.jpg', '5,1 MB', 'mar')], 'pics'),
@@ -181,7 +182,7 @@ R.DOCS = {
 
 Un lector y editor **muy ligero** para tus archivos. Todo empieza en modo lectura; cuando quieras cambiar algo, pulsa **Editar** o \`Ctrl E\`, y guarda con \`Ctrl S\`.
 
-> Cada formato es un módulo. Nueve vienen incluidos y el resto está en camino. Todo funciona sin conexión.
+> Cada formato es un módulo. Diez vienen incluidos y el resto está en camino. Todo funciona sin conexión.
 
 ## Cómo funciona
 
@@ -202,6 +203,7 @@ Un lector y editor **muy ligero** para tus archivos. Todo empieza en modo lectur
 | Word | .docx | Incluido, para leer |
 | Comprimidos | .zip | Incluido: mira dentro y extrae |
 | Libros | .epub | Incluido: recuerda por dónde ibas |
+| Fuentes | .ttf, .otf, .woff2 | Incluido: con tu texto |
 | Correos, bases de datos | .msg, .sqlite | Pronto |
 
 ## Código con colores

@@ -238,7 +238,7 @@ function pumpThumbs() {
 }
 function watchThumbs(box) { if (!NATIVE || !thumbIO) return; $$('.thumb.lazy', box).forEach(t => thumbIO.observe(t)); }
 /* the kinds read as bytes and shown, never edited as text */
-const BIN = k => k === 'image' || k === 'pdf' || k === 'docx' || k === 'zip' || k === 'epub';
+const BIN = k => k === 'image' || k === 'pdf' || k === 'docx' || k === 'zip' || k === 'epub' || k === 'font';
 const mimeOf = name => ({ pdf: 'application/pdf', png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', webp: 'image/webp', gif: 'image/gif', avif: 'image/avif', bmp: 'image/bmp', svg: 'image/svg+xml', ico: 'image/x-icon' })[R.ext(name)] || 'application/octet-stream';
 
 /* ================= the left panel: files ================= */
@@ -618,13 +618,13 @@ desk.dataset.paper = md.paper;
 dtools.innerHTML = `<div class="seg" id="modeSeg" data-k="md code json table"><i class="ind"></i><button data-mode="read" class="on">${ic('eye')}Leer</button><button data-mode="edit">${ic('edit')}Editar</button></div>
   <button class="tb" data-t="prev" data-k="image" title="Anterior (←)" aria-label="Imagen anterior">${ic('back')}</button><button class="tb" data-t="next" data-k="image" title="Siguiente (→)" aria-label="Imagen siguiente">${ic('fwd')}</button>
   <span class="dt-sep" data-k="image"></span>
-  <span class="zoom" data-k="md code json table image docx epub"><button class="tb" data-t="zout" title="Alejar (Ctrl −)" aria-label="Alejar">${ic('minus')}</button><button class="tb zv" data-t="zreset" title="Tamaño normal (Ctrl 0)" id="zv">100 %</button><button class="tb" data-t="zin" title="Acercar (Ctrl +)" aria-label="Acercar">${ic('plus')}</button></span>
+  <span class="zoom" data-k="md code json table image docx epub font"><button class="tb" data-t="zout" title="Alejar (Ctrl −)" aria-label="Alejar">${ic('minus')}</button><button class="tb zv" data-t="zreset" title="Tamaño normal (Ctrl 0)" id="zv">100 %</button><button class="tb" data-t="zin" title="Acercar (Ctrl +)" aria-label="Acercar">${ic('plus')}</button></span>
   <button class="tb" data-t="zipall" data-k="zip" title="Extraer todo en una carpeta" aria-label="Extraer todo">${ic('down')}<span class="tb-l">Extraer todo</span></button>
   <span class="pdf-note" data-k="pdf">${ic('pdf')}<span>Zoom, buscar e imprimir en la barra del PDF</span></span>
   <span class="dt-sep" data-k="pdf"></span>
   <button class="tb" data-t="fit" data-k="image" id="tbFit" title="Ajustar a la ventana" aria-label="Ajustar a la ventana">${ic('expand')}</button>
-  <span class="dt-sep" data-k="md code json table docx epub"></span>
-  <span class="papers" data-k="md code json table docx epub">${[['night', 'Noche (clara en el modo claro)'], ['paper', 'Papel'], ['sepia', 'Sepia']].map(([k, t]) => `<button class="pp ${k}" data-paper="${k}" title="Hoja: ${t}" aria-label="Hoja ${t}"></button>`).join('')}</span>
+  <span class="dt-sep" data-k="md code json table docx epub font"></span>
+  <span class="papers" data-k="md code json table docx epub font">${[['night', 'Noche (clara en el modo claro)'], ['paper', 'Papel'], ['sepia', 'Sepia']].map(([k, t]) => `<button class="pp ${k}" data-paper="${k}" title="Hoja: ${t}" aria-label="Hoja ${t}"></button>`).join('')}</span>
   <button class="tb" data-t="pages" data-k="md" id="tbPages"></button>
   <span class="fmt-tools" data-k="md">${[['bold', 'Negrita (Ctrl B)', '<b>B</b>'], ['italic', 'Cursiva (Ctrl I)', '<i>I</i>'], ['h', 'Título', 'H'], ['ul', 'Lista', ic('list')], ['task', 'Tarea', ic('check')], ['link', 'Enlace', ic('share')], ['code', 'Código', ic('code')], ['quote', 'Cita', '<b>“</b>']]
     .map(([k, t, g]) => `<button class="tb ft" data-fmt="${k}" title="${t}" aria-label="${t}">${g}</button>`).join('')}</span>
@@ -686,13 +686,14 @@ async function openDoc(n, kind, o = {}) {
   /* the document already open, with changes: shown as it is, never read again over them */
   if (md.doc && md.doc.node === n && md.dirty) { if (o.focus && !focus) setFocus(true, o); else if (view !== 'md') go('md'); return; }
   const tok = ++openTok;
-  let src = null, url = null, enc = null, pages = 0, docx = null, zip = null, book = null;
+  let src = null, url = null, enc = null, pages = 0, docx = null, zip = null, book = null, font = null;
   const draft = drafts.get(n.id);
   if (n.real) {
     try {
       if (kind === 'docx') docx = await R.docx.toHtml(await N.bytes(n.path));
       else if (kind === 'zip') zip = await openZip(await N.bytes(n.path));
       else if (kind === 'epub') book = await R.epub.open(await N.bytes(n.path));
+      else if (kind === 'font') font = await R.font.open(await N.bytes(n.path), n.name);
       else if (BIN(kind)) { const buf = await N.bytes(n.path); url = URL.createObjectURL(new Blob([buf], { type: mimeOf(n.name) })); if (kind === 'pdf') pages = pdfPages(buf); }
       else if (draft) { src = draft.src; enc = draft.doc.enc; }
       else { const r = await N.read(n.path); src = r.text; enc = { lossy: r.lossy, bom: r.bom, crlf: r.crlf }; }
@@ -704,19 +705,21 @@ async function openDoc(n, kind, o = {}) {
     }
     if (tok !== openTok) { if (url) URL.revokeObjectURL(url); [docx, book].forEach(x => x && x.urls.forEach(u => URL.revokeObjectURL(u))); return; }
     addRecent(n);
-  } else if (kind === 'epub') { try { book = await R.epub.open(await R.epub.sample()); } catch (e) { toast('No se pudo leer el libro', { sub: docxErr(e), sound: 'error' }); return; } if (tok !== openTok) return; }
+  } else if (kind === 'font') { try { font = await R.font.open(await (await fetch('fonts/unbounded-latin.woff2')).arrayBuffer(), 'Unbounded.woff2'); } catch (e) { toast('No se pudo leer la fuente', { sub: errText(e), sound: 'error' }); return; } if (tok !== openTok) return; }
+  else if (kind === 'epub') { try { book = await R.epub.open(await R.epub.sample()); } catch (e) { toast('No se pudo leer el libro', { sub: docxErr(e), sound: 'error' }); return; } if (tok !== openTok) return; }
   else if (kind === 'zip') { try { zip = await openZip(await sampleZip()); } catch (e) { toast('No se pudo leer el archivo', { sub: errText(e), sound: 'error' }); return; } if (tok !== openTok) return; }
   else if (kind === 'docx') { try { docx = await R.docx.toHtml(await R.docx.sample(n.name)); } catch (e) { toast('No se pudo leer el documento', { sub: errText(e), sound: 'error' }); return; } if (tok !== openTok) return; }
   else if (kind === 'pdf') { const buf = samplePdf(n.name); url = URL.createObjectURL(new Blob([buf], { type: 'application/pdf' })); pages = 1; }
   else if (kind !== 'image') src = draft ? draft.src : n.src ?? R.docFor(n.name);
-  openMd({ name: n.name, node: n, kind, src, url, enc, pages, docx, zip, book, dirty: !!draft }, o);
+  openMd({ name: n.name, node: n, kind, src, url, enc, pages, docx, zip, book, font, dirty: !!draft }, o);
   if (enc && enc.lossy) toast('Este archivo no está en UTF-8', { sub: 'Se muestra lo mejor posible; al guardarlo, StellarReader te preguntará antes de cambiar sus caracteres.', sound: 'warning' });
 }
 async function openBrowserFile(file, o = {}) {
   const kind = R.kindFor(file.name), tok = ++openTok;
   if (!kind) { const m = R.modFor(file.name); if (m) return openDetail(m, { file: { name: file.name } }); toast(`StellarReader todavía no abre archivos .${R.ext(file.name) || '?'}`, { sub: file.name, sound: 'unavailable' }); return; }
   const doc = { name: file.name, node: null, kind, real: true, key: `file:${file.name}` };
-  if (kind === 'epub') { try { doc.book = await R.epub.open(await file.arrayBuffer()); } catch (e) { toast('No se pudo leer el libro', { sub: `${file.name}: ${docxErr(e)}`, sound: 'error' }); return; } }
+  if (kind === 'font') { try { doc.font = await R.font.open(await file.arrayBuffer(), file.name); } catch (e) { toast('No se pudo leer la fuente', { sub: `${file.name}: ${fontErr(e)}`, sound: 'error' }); return; } }
+  else if (kind === 'epub') { try { doc.book = await R.epub.open(await file.arrayBuffer()); } catch (e) { toast('No se pudo leer el libro', { sub: `${file.name}: ${docxErr(e)}`, sound: 'error' }); return; } }
   else if (kind === 'zip') { try { doc.zip = await openZip(await file.arrayBuffer()); } catch (e) { toast('No se pudo leer el archivo', { sub: `${file.name}: ${docxErr(e)}`, sound: 'error' }); return; } }
   else if (kind === 'docx') { try { doc.docx = await R.docx.toHtml(await file.arrayBuffer()); } catch (e) { toast('No se pudo leer el documento', { sub: `${file.name}: ${docxErr(e)}`, sound: 'error' }); return; } }
   else if (BIN(kind)) { doc.url = URL.createObjectURL(file); if (kind === 'pdf') doc.pages = pdfPages(await file.arrayBuffer()); } else doc.src = await file.text();
@@ -773,6 +776,7 @@ function renderDoc(animate) {
   else if (k === 'docx') renderDocx();
   else if (k === 'zip') renderZip();
   else if (k === 'epub') renderBook();
+  else if (k === 'font') renderFont();
   paintToc(); paintStats(); paintInfo();
   if (!fb.hidden && fq.value) requestAnimationFrame(() => runFind(true));
   if (animate) assemble(mdBody, 160, 26, '.pg:first-child .pg-in > *, .pg.cont > *, .pg.wide, .imgv, .pdfv');
@@ -1021,6 +1025,7 @@ async function openInZip(name, zd = md.doc) {
   if (tok !== openTok) return;
   const doc = { name: base, node: null, kind, key, inZip: { doc: zd, path: name }, size: R.bytes(f.full) };
   if (kind === 'docx') { try { doc.docx = await R.docx.toHtml(data.slice().buffer); } catch (e) { toast('No se pudo leer el documento', { sub: docxErr(e), sound: 'error' }); return; } }
+  else if (kind === 'font') { try { doc.font = await R.font.open(data.slice().buffer, base); } catch (e) { toast('No se pudo leer la fuente', { sub: fontErr(e), sound: 'error' }); return; } }
   else if (kind === 'epub') { try { doc.book = await R.epub.open(data.slice().buffer); } catch (e) { toast('No se pudo leer el libro', { sub: docxErr(e), sound: 'error' }); return; } }
   else if (kind === 'zip') { try { doc.zip = await openZip(data.slice().buffer); } catch (e) { toast('No se pudo leer', { sub: docxErr(e), sound: 'error' }); return; } }
   else if (BIN(kind)) { doc.url = URL.createObjectURL(new Blob([data], { type: mimeOf(base) })); if (kind === 'pdf') doc.pages = pdfPages(data); }
@@ -1065,6 +1070,35 @@ mdBody.addEventListener('click', e => {
   const dbtn = e.target.closest('[data-zd]'); if (dbtn) { md.doc.zip.cwd = dbtn.dataset.zd; sound('tab_switch'); renderZip(); mdScroll.scrollTop = 0; assemble(mdBody, 0, 18, '.zp-row'); return; }
   const r = e.target.closest('[data-zp]'); if (r) openInZip(r.dataset.zp);
 });
+/* fonts: the font itself on the sheet, with your text at several sizes, its characters, its weights and its names */
+const fontErr = e => /font|decode|load/i.test(errText(e)) || (e && e.name === 'SyntaxError') ? 'No es una fuente válida o está dañada.' : errText(e);
+const FONT_SAMPLE = 'El veloz murciélago hindú comía feliz cardillo y kiwi.';
+const FONT_CHARS = 'ABCDEFGHIJKLMNÑOPQRSTUVWXYZabcdefghijklmnñopqrstuvwxyz0123456789ÁÉÍÓÚÜáéíóúü¿?¡!.,;:«»“”‘’"\'()[]{}@#$€%&*+-=/\\<>~_|';
+function renderFont() {
+  const d = md.doc, f = d.font, ff = `'${f.family}',var(--text)`;
+  const text = d.fontText || FONT_SAMPLE;
+  const wght = f.axes.find(a => a.tag === 'wght');
+  const weights = wght ? [100, 200, 300, 400, 500, 600, 700, 800, 900].filter(w => w >= wght.min && w <= wght.max) : [];
+  const meta = [['Estilo', f.style], ['Nombre completo', f.full], ['Versión', f.version], ['Formato', f.kind], ['Glifos', f.glyphs ? f.glyphs.toLocaleString('es') : ''], ['Peso', f.weight ? String(f.weight) : ''],
+    ['Ejes variables', f.axes.map(a => `${a.tag} ${a.min}–${a.max}`).join(' · ')], ['Diseño', f.designer], ['Fabricante', f.maker], ['Licencia', f.license], ['Copyright', f.copyright]].filter(([, v]) => v);
+  mdBody.className = 'pages';
+  mdBody.innerHTML = `<div class="pg md-body wide font-pg" style="--ff:${esc(ff)}">
+    <header class="ft-head"><h1 class="ft-name">${esc(f.name)}</h1><p class="ft-sub">${esc([f.style, f.axes.length ? 'variable' : '', f.glyphs ? `${f.glyphs.toLocaleString('es')} glifos` : ''].filter(Boolean).join(' · '))}</p></header>
+    <div class="ft-try" contenteditable="plaintext-only" spellcheck="false" aria-label="Escribe para probar la fuente">${esc(text)}</div>
+    <div class="ft-sizes">${[12, 16, 22, 32, 48, 72].map(px => `<div class="ft-sz"><span>${px}</span><p style="font-size:${px}px">${esc(text)}</p></div>`).join('')}</div>
+    ${weights.length ? `<h3 class="ft-h">Pesos</h3><div class="ft-weights">${weights.map(w => `<div class="ft-w"><span>${w}</span><p style="font-weight:${w}">${esc(text)}</p></div>`).join('')}</div>` : ''}
+    <h3 class="ft-h">Caracteres</h3><div class="ft-grid">${[...FONT_CHARS].map(c => `<span title="U+${c.codePointAt(0).toString(16).toUpperCase().padStart(4, '0')}">${esc(c)}</span>`).join('')}</div>
+    ${meta.length ? `<h3 class="ft-h">Sobre la fuente</h3><dl class="ft-meta">${meta.map(([k, v]) => `<dt>${esc(k)}</dt><dd>${esc(v.length > 400 ? `${v.slice(0, 400)}…` : v)}</dd>`).join('')}</dl>` : ''}
+  </div>`;
+  const known = f.kind !== 'WOFF2', size = (d.node && d.node.size) || d.size || '';
+  md.stats = [
+    known ? [f.glyphs ? f.glyphs.toLocaleString('es') : '—', 'glifos'] : [size || '—', 'tamaño'],
+    known ? [f.axes.length ? 'Variable' : 'Fija', 'fuente', f.axes.length ? 'fuente variable' : 'fuente fija'] : null,
+    [f.kind.split(' ')[0], 'formato', f.kind.split(' ')[0]],
+  ].filter(Boolean);
+  const tryEl = $('.ft-try', mdBody);
+  tryEl.addEventListener('input', () => { const t = tryEl.textContent.replace(/\s+/g, ' ').trim() || FONT_SAMPLE; d.fontText = t; $$('.ft-sz p, .ft-w p', mdBody).forEach(p => { p.textContent = t; }); });
+}
 /* books: one long sheet with a book's type; the place you got to is remembered (per file, on this PC) */
 const bookKey = d => d.node && d.node.real ? d.node.path : d.inZip ? `${docKey(d.inZip.doc)}:${d.inZip.path}` : d.name;
 function saveBookPos() {

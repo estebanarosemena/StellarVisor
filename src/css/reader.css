@@ -750,11 +750,11 @@ body.focus .imgv.fit img{max-height:calc(100vh - 150px)}
 #fdrag{display:none;position:fixed;z-index:44;top:0;left:0;right:0;height:14px}
 body.focus #fdrag{display:block}
 /* the outline is for documents with sections (Markdown, JSON); the rest show their facts in the bar */
-.md-doc:is([data-kind=code],[data-kind=table],[data-kind=image],[data-kind=pdf],[data-kind=zip]) .md-main{grid-template-columns:minmax(0,1fr) 0px}
-.md-doc:is([data-kind=code],[data-kind=table],[data-kind=image],[data-kind=pdf],[data-kind=zip]) .md-out{border-left-color:transparent}
+.md-doc:is([data-kind=code],[data-kind=table],[data-kind=image],[data-kind=pdf],[data-kind=zip],[data-kind=font]) .md-main{grid-template-columns:minmax(0,1fr) 0px}
+.md-doc:is([data-kind=code],[data-kind=table],[data-kind=image],[data-kind=pdf],[data-kind=zip],[data-kind=font]) .md-out{border-left-color:transparent}
 .md-meta{font-size:var(--fs-cap);color:var(--faint);white-space:nowrap;margin-right:6px}
 .md-doc:is([data-kind=md],[data-kind=json],[data-kind=docx],[data-kind=epub]).out-on .md-meta{display:none}
-body.focus .md-doc:is([data-kind=code],[data-kind=table],[data-kind=image],[data-kind=pdf],[data-kind=zip]) .md-out{display:none}
+body.focus .md-doc:is([data-kind=code],[data-kind=table],[data-kind=image],[data-kind=pdf],[data-kind=zip],[data-kind=font]) .md-out{display:none}
 /* narrow windows: the sheet follows the width (A4's at most) instead of shrinking; wide sheets scroll sideways */
 .pg{max-width:var(--avail,none)}
 .pg.wide{max-width:none}
@@ -921,3 +921,24 @@ body.focus .md-doc[data-kind=pdf] .desk{padding-bottom:16px}
 .book .bk-title .bk-a{color:var(--mute);font-style:italic;text-indent:0;text-align:center}
 .book img{display:block;max-width:100%;height:auto;margin:1.2em auto;border-radius:2px}
 .book blockquote{margin:1em 1.5em}
+
+/* fonts: the font on the sheet */
+.pg.font-pg{width:min(var(--avail,960px),960px);padding:48px 56px 56px}
+.font-pg :is(.ft-name,.ft-try,.ft-sz p,.ft-w p,.ft-grid span){font-family:var(--ff)}
+.ft-head{margin-bottom:22px}
+.font-pg .ft-name{font-size:56px;line-height:1.08;margin:0 0 8px;letter-spacing:0;font-weight:inherit}
+.ft-sub{color:var(--mute);margin:0}
+.ft-try{font-size:30px;line-height:1.3;padding:16px 18px;border:1px dashed var(--line);border-radius:var(--r-m);outline:none;margin-bottom:26px;transition:border-color calc(160ms*var(--f))}
+.ft-try:focus{border-color:color-mix(in oklab,var(--accent) 60%,transparent)}
+.ft-sizes,.ft-weights{display:flex;flex-direction:column;gap:6px}
+.ft-sz,.ft-w{display:grid;grid-template-columns:42px minmax(0,1fr);align-items:baseline;gap:14px;border-top:1px solid var(--line);padding-top:6px}
+.ft-sz span,.ft-w span{font-size:12px;color:var(--faint);font-variant-numeric:tabular-nums}
+.ft-sz p,.ft-w p{margin:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;line-height:1.25}
+.ft-w p{font-size:26px}
+.font-pg .ft-h{margin:34px 0 12px;font-size:15px;color:var(--mute);letter-spacing:.02em}
+.ft-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(54px,1fr));gap:6px}
+.ft-grid span{display:grid;place-items:center;aspect-ratio:1;font-size:26px;border:1px solid var(--line);border-radius:var(--r-s);transition:background-color calc(140ms*var(--f))}
+.ft-grid span:hover{background:var(--raise2)}
+.ft-meta{display:grid;grid-template-columns:150px minmax(0,1fr);gap:8px 18px;margin:0}
+.ft-meta dt{color:var(--mute);font-size:13.5px}
+.ft-meta dd{margin:0;font-size:14px;overflow-wrap:anywhere}

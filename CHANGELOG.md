@@ -3,6 +3,14 @@
 All notable changes to StellarReader. Versions follow [Semantic Versioning](https://semver.org): small fixes are
 patches (1.0.x), new things and medium changes are minor versions (1.x.0).
 
+## [1.7.0] - 2026-11-29
+
+### New
+- **Fonts** (`.ttf`, `.otf`, `.woff`, `.woff2`, `.ttc`) are a built-in module: the font on the sheet with your own
+  text (type in the box and every line follows), six sizes at a glance, its weights when it is a variable font, its
+  characters, and what it says about itself (style, version, glyphs, designer, maker, license, copyright). Nothing
+  is installed. Installing with one click and comparing fonts come later.
+
 ## [1.6.0] - 2026-11-29
 
 ### New
