@@ -12,7 +12,7 @@ use std::collections::HashMap;
 use std::io::Cursor;
 use std::sync::mpsc::{channel, Sender};
 use std::sync::{Arc, Mutex};
-use std::time::Duration;
+use std::time::{Duration, Instant};
 use tauri::{AppHandle, Manager, State};
 
 struct Clip {
@@ -28,6 +28,8 @@ enum Msg {
 pub struct Sounds {
     tx: Mutex<Option<Sender<Msg>>>,
     clips: Mutex<HashMap<String, Arc<Clip>>>,
+    /// when the last sound asked for ends: the app waits for it before the process exits (the closing sound)
+    busy: Mutex<Instant>,
 }
 
 impl Sounds {
@@ -58,7 +60,14 @@ impl Sounds {
             }
         });
         let ok = ok_rx.recv_timeout(Duration::from_secs(3)).unwrap_or(false);
-        Sounds { tx: Mutex::new(if ok { Some(tx) } else { None }), clips: Mutex::new(HashMap::new()) }
+        Sounds { tx: Mutex::new(if ok { Some(tx) } else { None }), clips: Mutex::new(HashMap::new()), busy: Mutex::new(Instant::now()) }
+    }
+
+    /// at exit: waits (up to `cap`) for what is playing to end, so the closing sound is heard whole after the window is gone
+    pub fn wait_quiet(&self, cap: Duration) {
+        let until = self.busy.lock().map(|b| *b).unwrap_or_else(|_| Instant::now());
+        let now = Instant::now();
+        if until > now { std::thread::sleep((until - now).min(cap) + Duration::from_millis(40)); }
     }
 
     fn clip(&self, app: &AppHandle, name: &str) -> Result<Arc<Clip>, String> {
@@ -92,6 +101,9 @@ pub async fn play_sound(app: AppHandle, sounds: State<'_, Sounds>, name: String,
     }
     let tx = sounds.tx.lock().map_err(|_| "busy")?.clone().ok_or("no_output")?;
     let clip = sounds.clip(&app, &name)?;
+    let secs = clip.samples.len() as f32 / (clip.channels.max(1) as f32 * clip.rate.max(1) as f32) + delay.clamp(0.0, 1.0);
+    let end = Instant::now() + Duration::from_secs_f32(secs.clamp(0.0, 10.0));
+    if let Ok(mut b) = sounds.busy.lock() { if end > *b { *b = end; } }
     tx.send(Msg::Play(clip, gain, delay)).map_err(|_| "no_output".to_string())
 }
 

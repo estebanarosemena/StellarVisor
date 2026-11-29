@@ -69,7 +69,11 @@ R.native = {
       W.onResized(save); W.onMoved(save);
     },
     /* a document with changes asks before the window closes (the X, Alt F4, the taskbar) */
-    guard: ask => W && W.onCloseRequested && W.onCloseRequested(e => { if (ask()) e.preventDefault(); }),
+    /* ...and when it does close, the closing sound plays (the app waits for it to end before it exits: sound.rs) */
+    guard: ask => W && W.onCloseRequested && W.onCloseRequested(e => {
+      e.preventDefault(); if (ask()) return;
+      R.sound('app_exit'); setTimeout(() => W.destroy().catch(() => {}), 90);  /* the sound reaches the app before the window goes */
+    }),
   },
   /* files dragged from the system onto the window: enter, leave, drop (with their paths) */
   onDrop: (enter, leave, drop) => {

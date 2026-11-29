@@ -19,9 +19,9 @@ look is StellarHub's.
 ## Surfaces and modes
 - **StellarVisor**: a left panel that follows the screen (Home: pinned folders, places, drives; the reader: the
   document's folder as a tree; the Viewer store: its sections), with what is open and the three sections (Home,
-  Viewers, Document) at its foot; the content large on the right, up to the window's edges. A file opened from
-  Windows opens in the reader with its folder beside it.
-- **Focus mode**: the sheet's full-screen button. Only the sheet, the outline outside it, the document's facts, the
+  Viewers, Document) at its foot; the content large on the right, up to the window's edges.
+- **Focus mode**: the window a file opens in from Windows (a double click, Open with), and the sheet's full-screen
+  button. Only the sheet, the outline outside it, the document's facts, the
   floating tools and a minimal rail; nothing else competes with the document.
 - Start screen (the boot overlay): the planet, seconds long.
 

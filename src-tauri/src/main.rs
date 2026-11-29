@@ -600,6 +600,12 @@ fn main() {
             }
             Ok(())
         })
-        .run(tauri::generate_context!())
-        .expect("StellarVisor could not start");
+        .build(tauri::generate_context!())
+        .expect("StellarVisor could not start")
+        /* the last window closed: the closing sound (sound.rs) finishes before the process ends */
+        .run(|app, event| {
+            if let tauri::RunEvent::Exit = event {
+                app.state::<sound::Sounds>().wait_quiet(Duration::from_millis(1500));
+            }
+        });
 }

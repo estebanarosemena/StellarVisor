@@ -604,7 +604,8 @@ html[data-mode=light] .rail:not(:hover,:focus-within){opacity:.62}
 .rl-sep{width:16px;height:1px;background:var(--line);margin:2px 0}
 /* the window's buttons: in the top right corner, shown when the pointer gets there */
 .fhot{position:fixed;z-index:45;top:0;right:0;width:170px;height:48px;justify-content:flex-end;align-items:flex-start}
-.fwin{display:flex;gap:2px;padding:6px 8px 0 0;opacity:0;transition:opacity calc(300ms*var(--f))}
+/* the window's buttons are always there in focus mode (they used to show only under the pointer) */
+.fwin{display:flex;gap:2px;padding:6px 8px 0 0;opacity:.72;transition:opacity calc(300ms*var(--f))}
 .fhot:hover .fwin{opacity:1}
 .fmenu-o{position:fixed;inset:0;z-index:60}
 .fmenu{position:absolute;left:10px;top:10px;bottom:10px;width:min(320px,calc(100vw - 20px));display:flex;flex-direction:column;padding:14px 10px 12px;border-radius:var(--r-l);overflow:hidden;
@@ -760,7 +761,8 @@ body.focus .md-doc:is([data-kind=code],[data-kind=table],[data-kind=image],[data
 .pg.wide{max-width:none}
 .desk.narrow .pg:not(.wide){padding:60px 44px 72px}
 .desk.narrow .src-pg:not(.mono){padding-left:44px;padding-right:44px}
-.md-read{container-type:inline-size}
+/* the bar's tools hide one by one as the reader narrows (the tools live in the bar since 1.13) */
+.md-doc{container-type:inline-size}
 @container (max-width:700px){
   .dtools .papers,.dtools [data-t=export],.dtools [data-t=pages]{display:none!important}
   .dtools .seg button{padding:0 10px}
@@ -1086,8 +1088,10 @@ body.side-drag{cursor:col-resize;user-select:none}
 .tree{flex:1;min-height:0;overflow:auto;outline:none;padding:2px 0 6px;margin-top:2px}
 .tr{position:relative;display:flex;align-items:center;gap:7px;height:26px;padding:0 8px 0 calc(6px + var(--d)*14px);border-radius:7px;font-size:var(--fs-sm);
   color:var(--mute);cursor:pointer;white-space:nowrap;transition:background-color calc(120ms*var(--f)),color calc(120ms*var(--f))}
-.tr::before{content:"";position:absolute;left:13px;top:0;bottom:0;width:calc(var(--d)*14px);pointer-events:none;
-  background:repeating-linear-gradient(90deg,color-mix(in oklab,var(--line2) 70%,transparent) 0 1px,transparent 1px 14px)}
+/* one guide per level above the row, in the middle of that level's chevron column: each 14 px tile is clear at both of
+   its edges, so at any scale (125 %, 150 %) no part of a line spills onto the next column or the row's own chevron */
+.tr::before{content:"";position:absolute;left:6px;top:0;bottom:0;width:calc(var(--d)*14px);pointer-events:none;
+  background:linear-gradient(90deg,transparent 6.5px,color-mix(in oklab,var(--line2) 70%,transparent) 6.5px 7.5px,transparent 7.5px) 0 0/14px 100% repeat-x}
 .tr:hover{background:var(--raise);color:var(--ink)}
 .tr.on{background:color-mix(in oklab,var(--accent) 9%,transparent);color:var(--ink)}
 .tr.on .tr-n{font-weight:600}
@@ -1230,18 +1234,10 @@ body.side-drag{cursor:col-resize;user-select:none}
 .cm-pts b{font-weight:600;font-size:var(--fs-sm)}
 .cm-pts small{font-size:var(--fs-cap);color:var(--faint);line-height:1.4}
 
-/* ================= the reader: a real sheet on a light desk, one bar with the file and its tools ================= */
+/* ================= the reader: a real sheet on the desk, one bar with the file and its tools. The bar and the desk follow
+   the app's theme (Settings > Appearance); the sheet's own colour (Paper, Sepia, Night) is set on the sheet only ================= */
+body:not(.focus) .md-bar{background:var(--raise)}
 .md-doc{inset:0;border-radius:var(--r-m)}
-body:not(.focus) .md-doc:is([data-paper=paper],[data-paper=sepia]){
-  --deep:#FFFFFF;--void:#E8EBF0;--ink:#141A2A;--mute:#4B5568;--faint:#5A6072;--accent:#BE3F2F;--accent2:#0E71A7;--on-accent:#FFFFFF;
-  --ok:#18794E;--warn:#8F5C00;--bad:#BE2D3A;--raise:rgba(38,48,78,.045);--raise2:rgba(38,48,78,.08);--raise3:rgba(38,48,78,.12);
-  --line:rgba(38,48,78,.13);--line2:rgba(38,48,78,.23);--rim:inset 0 1px 0 rgba(255,255,255,.95);--sheen:linear-gradient(transparent,transparent);
-  --acc-soft:rgba(190,63,47,.09);--acc-line:rgba(190,63,47,.32);--ice-soft:rgba(14,113,167,.08);--ice-line:rgba(14,113,167,.3);
-  color-scheme:light;color:var(--ink);background:#E8EBF0;border-color:rgba(255,255,255,.07);box-shadow:0 30px 60px -30px rgba(0,0,0,.9)}
-body:not(.focus) .md-doc[data-paper=sepia]{--void:#E7E0D2;background:#E7E0D2}
-body:not(.focus) .md-doc:is([data-paper=paper],[data-paper=sepia]) .md-bar{background:#F7F8FA;border-bottom-color:#DDE2EA}
-body:not(.focus) .md-doc[data-paper=sepia] .md-bar{background:#F4EEE2;border-bottom-color:#E0D6C3}
-body:not(.focus) .md-doc:is([data-paper=paper],[data-paper=sepia]) .md-scroll{background:none}
 .md-bar{flex-wrap:wrap;gap:6px 8px;min-height:50px;padding:6px 10px 6px 16px}
 .md-bar .nm{flex:1 1 160px}
 .md-bar .nm>span{display:flex;min-width:0}
@@ -1257,8 +1253,6 @@ body:not(.focus) .md-bar .dtools .seg{background:var(--raise2)}
 body.focus .md-bar>.dtools{display:flex}
 body:not(.focus) .desk{padding-top:30px}
 body:not(.focus) .findbar{top:14px}
-/* the Night swatch keeps its colour on the light bar */
-body:not(.focus) .md-doc:is([data-paper=paper],[data-paper=sepia]) .pp.night{background:#1A2132;box-shadow:inset 0 0 0 1px rgba(38,48,78,.25)}
 /* Settings > Interface size: eight choices in one row */
 .seg[data-seg=zoom] button{padding:0 6px;font-size:var(--fs-cap)}
 /* Home: nothing opened yet, the line spans the row */

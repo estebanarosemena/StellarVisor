@@ -180,7 +180,8 @@ const SOUND_EV = {
   error: { g: .45, gap: 300, tier: 2 }, unavailable: { g: .45, gap: 400, tier: 2 },
   scan_start: { g: .5, gap: 500, tier: 1 }, progress_tick: { g: .25, gap: 220, tier: 0 },
   delete: { g: .5, gap: 200, tier: 1 }, undo: { g: .5, gap: 200, tier: 1 }, copy: { g: .45, gap: 200, tier: 1 },
-  app_start: { g: .5, gap: 3000, tier: 3 }, update_installed: { g: .55, gap: 2000, tier: 3 },
+  app_start: { g: .5, gap: 3000, tier: 3 }, app_exit: { g: .5, gap: 2000, tier: 3 }, update_installed: { g: .55, gap: 2000, tier: 3 },
+  refresh: { g: .45, gap: 300, tier: 1 },
 };
 /* a view change is the trackpad click and, 20 ms later, one of seven swooshes in turn */
 const SWOOSH = { n: -1, files: [['navigate_swoosh_1', .53], ['navigate_swoosh_2', .55], ['navigate_swoosh_3', .58],
@@ -245,23 +246,52 @@ R.sound.preload = list => {
 };
 R.sound.volume = sndVolume;
 
-/* the wiring: a click on anything that acts sounds unless its handler played something more specific;
-   hover sounds only for a real mouse movement (never when the page scrolls under a still pointer) */
-const ACTS = 'button,a[href],[role=button],.fi,.mcard,.row,.toc a';
+/* the wiring, StellarHub's rules (ui/js/sounds.js): PRIMARY elements play hover, every other clickable thing and the
+   rows that light up play hover_soft (not right after a primary one, nor inside it); a click on anything that acts
+   clicks unless its handler played something more specific; a segment already chosen says nothing; a disabled button
+   pressed says it is unavailable. Hover sounds only for a real mouse movement: never while dragging, nor when the page
+   scrolls under a still pointer */
+const ROWS = '.tr[data-i]:not(.ld), .tv tbody tr, .md-body tbody tr, .zp-row, .ft-grid span, .mcard.cmv, .edit-card, .ml-file, .db-t, .lg-f, .jt > summary, input[type=range], input[type=color]';
+const HOVER = '.dk, .btn, .get, .acard, .mcard[role=button], .rc, .hm-drop, .lang, .swatch';
+const SOFT = `button, a[href], [role=button], [role=tab], [role=option], [role=menuitem], [role=switch], [role=checkbox], .toggle, .check, summary, select, label[for], .toc a, #brand, .search, .tv th[data-col], .lnk, ${ROWS}`;
+const CLICKABLE = 'button, a[href], [role=button], [role=tab], [role=option], [role=menuitem], [role=checkbox], summary, label[for], .fi, .toc a, .check';
+const CHOICE = '.seg button, [role=tab]', TOGGLE = '.toggle, [role=switch]';
+const pre = new WeakMap();
+let deadAt = -1e9;
 addEventListener('click', e => {
-  const el = e.target.closest(ACTS); if (!el) return;
-  if (el.disabled || el.getAttribute('aria-disabled') === 'true') { R.sound('unavailable'); return; }
-  if (performance.now() - snd.ownAt < 40) return;
-  R.sound('click');
+  const el = e.target.closest && e.target.closest(`${TOGGLE}, ${CHOICE}, ${CLICKABLE}`);
+  pre.set(e, { el, wasOn: !!(el && el.matches(CHOICE) && el.classList.contains('on')), dis: !!(el && el.disabled) });
+}, true);
+addEventListener('click', e => {
+  const p = pre.get(e); if (!p || !p.el || !e.isTrusted || p.dis || performance.now() - deadAt < 800) return;
+  if (performance.now() - snd.ownAt < 40) return;  /* its handler played its own sound */
+  if (p.el.matches(CHOICE)) { if (!p.wasOn) R.sound('tab_switch'); return; }
+  if (p.el.matches(TOGGLE)) { R.sound(p.el.classList.contains('on') ? 'toggle_on' : 'toggle_off'); return; }
+  if (e.detail > 0 || e.target.matches('button, a[href]')) R.sound('click');
 });
-let moved = 0, hovered = null;
-addEventListener('pointermove', e => { if (e.pointerType === 'mouse' && (e.movementX || e.movementY)) moved = performance.now(); }, { passive: true });
-const LOUD = '.btn,.dk,.acard,.get', SOFT = '.tb,.pp,.fi,.si,.crow,.arow,.crumb,.toc a,.seg button,.snav button,.iconbtn,.nb,.chip.more,.rl,.fm-a,.cx-i,.hc-dots button';
-addEventListener('pointerover', e => {
-  const el = e.target.closest(`${LOUD},${SOFT}`);
-  if (el === hovered) return; hovered = el;
-  if (!el || el.disabled || performance.now() - moved > 60) return;
-  R.sound(el.matches(LOUD) ? 'hover' : 'hover_soft');
+/* a disabled button takes no click: the press itself, under the pointer, says it is not available */
+addEventListener('pointerdown', e => {
+  if (e.button !== 0 || !e.isTrusted) return;
+  const hit = el => { const r = el.getBoundingClientRect(); return r.width && e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom; };
+  const b = R.$$('button[disabled], [role=button][aria-disabled="true"]').find(el => !el.closest('.view:not(.is-on), [hidden]') && hit(el));
+  if (b) { deadAt = performance.now(); R.sound('unavailable'); }
+}, { capture: true, passive: true });
+const SOFT_GAP = 90;
+let movedAt = -1e9, scrolledAt = -1e9, hoverAt = -1e9;
+addEventListener('pointermove', e => { if (e.isTrusted && (e.movementX || e.movementY)) movedAt = performance.now(); }, { capture: true, passive: true });
+addEventListener('scroll', () => { scrolledAt = performance.now(); }, { capture: true, passive: true });
+addEventListener('wheel', () => { scrolledAt = performance.now(); }, { capture: true, passive: true });
+document.addEventListener('pointerover', e => {
+  if (e.pointerType !== 'mouse' || e.buttons || !e.isTrusted) return;
+  const t = e.target; if (!t || !t.closest) return;
+  const prim = t.closest(HOVER);
+  const el = prim || t.closest(SOFT); if (!el || el.disabled || el.getAttribute('aria-disabled') === 'true') return;
+  if (e.relatedTarget && el.contains(e.relatedTarget)) return;   /* moving inside it, not entering */
+  const now = performance.now();
+  if (now - movedAt > 60 || now - scrolledAt < 250) return;      /* the page moved under a still pointer */
+  if (prim) { if (R.sound('hover')) hoverAt = now; return; }
+  if (now - hoverAt < SOFT_GAP) return;                           /* a primary one just spoke */
+  R.sound('hover_soft');
 }, { passive: true });
 
 /* ---------- toasts: dark glass, a small planet as the signifier; they sit beside the dock or above it ---------- */

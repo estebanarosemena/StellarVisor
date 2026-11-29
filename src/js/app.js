@@ -2077,8 +2077,10 @@ async function saveDoc(o = {}) {
 }
 /* the tools: the floating bar, the focus info panel */
 document.addEventListener('click', e => {
-  const p = e.target.closest('[data-paper]'); if (p) return setPaper(p.dataset.paper);
-  const b = e.target.closest('[data-t]'); if (!b) return;
+  /* the sheet's colour swatches (the reader itself carries data-paper too, so only a button counts), then the tools
+     (data-t names a tool; an empty data-t marks a text that is translated, not a tool) */
+  const p = e.target.closest('button[data-paper]'); if (p) return setPaper(p.dataset.paper);
+  const b = e.target.closest('[data-t]:not([data-t=""])'); if (!b) return;
   const act = b.dataset.t;
   if (act === 'zin') zoomStep(1); else if (act === 'zout') zoomStep(-1); else if (act === 'zreset') setZoom(1);
   else if (act === 'pages') togglePages(); else if (act === 'toc') toggleOut(); else if (act === 'save') saveDoc(); else if (act === 'export') exportMenu(b);
@@ -2353,7 +2355,7 @@ function palItems(q) {
     { g: G_ACTS, t: t('Settings'), ic: 'gear', small: 'Ctrl ,', run: () => R.openSettings() },
     { g: G_ACTS, t: R.settings.sounds ? t('Mute the sounds') : t('Turn on the sounds'), ic: R.settings.sounds ? 'soundOff' : 'soundOn', run: toggleSound },
     NATIVE && { g: G_ACTS, t: t('Clear the recent list'), ic: 'trash', run: () => { R.save('sr.recent', []); paintRecents(); toast(t('Recent list cleared'), { sound: 'delete' }); } },
-    !NATIVE && { g: G_ACTS, t: t('Reset the preview'), ic: 'refresh', run: () => { ['sr.exView', 'sr.out', 'sr.zoom', 'sr.paper', 'sr.paged'].forEach(k => localStorage.removeItem(k)); location.href = location.pathname; } },
+    !NATIVE && { g: G_ACTS, t: t('Reset the preview'), ic: 'refresh', run: () => { ['sr.exView', 'sr.out2', 'sr.zoom', 'sr.sheet', 'sr.paged'].forEach(k => localStorage.removeItem(k)); location.href = location.pathname; } },
   ].filter(Boolean);
   const file = (n, g = t('Files'), when) => { const need = needs(n); return { g, t: n.name, path: where(n), fi: R.fileIcon(n.name), small: need ? t('Coming soon: {name}', { name: need.later || need.name }) : when || n.ago, run: () => openNode(n, { focus }) }; };
   const mods = R.MODS.map(m => ({ g: t('Viewers'), t: m.name, path: m.blurb, ic: m.ic, small: inst.has(m.id) ? t('Included') : t('Soon'), run: () => { setFocus(false, { instant: true }); openDetail(m); } }));
@@ -2454,7 +2456,7 @@ function askClose() {
 $$('[data-win]').forEach(b => b.addEventListener('click', () => {
   if (!NATIVE) return toast(t('Window controls'), { sub: t("They work in the desktop app; in the browser they don't do anything.") });
   const w = b.dataset.win;
-  if (w === 'min') N.win.min(); else if (w === 'max') N.win.max(); else if (!askClose()) N.win.close();
+  if (w === 'min') N.win.min(); else if (w === 'max') N.win.max(); else if (!askClose()) N.win.close();  /* the closing sound: N.win.guard */
 }));
 if (NATIVE) N.win.guard(askClose);
 addEventListener('beforeunload', e => { if (!NATIVE && unsaved()) { e.preventDefault(); e.returnValue = ''; } });
@@ -2517,14 +2519,14 @@ async function boot() {
   if (NATIVE) await Promise.all(PLACES.map(p => loadDir(p.n).catch(() => {})));
   paintRecents(); paintPlaces(); paintPins(); paintOpen(); paintTree(); paintCaps(); renderEx(false); paintSnav(); paintStFoot(); buildDock(); paintRail(); syncTools();
   storeShow('mine', { instant: true });
-  /* started with a file (a double click, Open with, or ?abrir=name in the preview): it opens in the reader, with its
-     folder beside it, and without the start sound (you came for the file, not for the app) */
+  /* started with a file (a double click, Open with, or ?abrir=name in the preview): it opens in focus mode, only the
+     document, and without the start sound (you came for the file, not for the app); the full app is one click away */
   let file = null;
   if (NATIVE) { try { file = window.__SR_OPEN || await N.startup(); } catch { file = null; } }
-  if (file) await openPath(file, { instant: true });
+  if (file) await openPath(file, { focus: true, instant: true });
   /* Settings > General > When the app opens: Where I left off (the last document you had, if it is still there) */
   else if (R.settings.startView === 'last') { const last = recents().find(r => r.n && !r.n.dir && R.kindFor(r.n.name)); if (last) await openNode(last.n, { instant: true }); }
-  else if (!NATIVE) { const s = new URLSearchParams(location.search).get('abrir'), sn = s && R.nodeByName(s); if (sn) { file = s; openNode(sn, { instant: true }); } }
+  else if (!NATIVE) { const s = new URLSearchParams(location.search).get('abrir'), sn = s && R.nodeByName(s); if (sn) { file = s; openNode(sn, { focus: true, instant: true }); } }
   const t0 = performance.now();
   await Promise.race([document.fonts.ready, new Promise(r => setTimeout(r, 1500))]);
   if (md.doc && md.mode === 'read' && (md.doc.kind === 'docx' || (md.paged && md.doc.kind === 'md'))) renderDoc(false);  /* pages are measured with the real fonts */

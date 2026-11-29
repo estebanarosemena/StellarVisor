@@ -64,7 +64,7 @@ const SOUND_GROUP = {
   panel_open: 'soundUi', panel_close: 'soundUi', toggle_on: 'soundUi', toggle_off: 'soundUi', key_type: 'soundUi',
   toast: 'soundAlerts', success: 'soundAlerts', warning: 'soundAlerts', error: 'soundAlerts', unavailable: 'soundAlerts',
   scan_start: 'soundTasks', progress_tick: 'soundTasks', delete: 'soundTasks', undo: 'soundTasks', copy: 'soundTasks', refresh: 'soundTasks',
-  app_start: 'soundSystem', update_installed: 'soundSystem',
+  app_start: 'soundSystem', app_exit: 'soundSystem', update_installed: 'soundSystem',
 };
 {
   const raw = R.sound;
