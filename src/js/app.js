@@ -362,7 +362,10 @@ $('#exView').addEventListener('click', e => {
   const b = e.target.closest('button'); if (!b || b.dataset.v === ex.view) return;
   ex.view = b.dataset.v; R.save('sr.exView', ex.view); sound('tab_switch'); setOn($('#exView'), b); renderEx(true);
 });
-enter.home = () => { sideOn(); paintRecents(); };
+/* back on Home (or back in the window): a folder listed a while ago is read again, so new files show up */
+const freshen = () => { if (NATIVE && view === 'home' && ex.cur && !ex.q && Date.now() - (ex.cur.loaded || 0) > 4000) loadDir(ex.cur, true).then(() => { if (view === 'home' && !ex.q) renderEx(false); }, () => {}); };
+enter.home = () => { sideOn(); paintRecents(); freshen(); };
+addEventListener('focus', freshen);
 
 /* ---------- opening things ---------- */
 async function openPath(path, o = {}) {
@@ -666,7 +669,7 @@ function renderDoc(animate) {
   md.toc = []; md.stats = [];
   if (k === 'md') {
     const r = R.md.render(d.src); md.toc = r.toc; md.words = r.words;
-    layoutPages(r.html);
+    layoutPages(r.html); fixImages();
     md.stats = [[(r.words || 0).toLocaleString('es'), 'palabras'], [`${Math.max(1, Math.round(r.words / 200))} min`, 'de lectura'], [r.toc.length, 'secciones']];
   } else if (k === 'code') renderCode(d.src, R.md.langOf(d.name));
   else if (k === 'json') renderJson(d.src);
@@ -695,6 +698,24 @@ function layoutPages(html) {
     const pin = document.createElement('div'); pin.className = 'pg-in'; ks.forEach(k => pin.appendChild(k));
     pg.appendChild(pin); pg.insertAdjacentHTML('beforeend', `<span class="pn">${i + 1} de ${pages.length}</span>`);
     mdBody.appendChild(pg);
+  });
+}
+/* images in a document: a file next to it is read from the disk; the internet is not reached (no request leaves
+   StellarReader by itself), its images show their description instead */
+let imgUrls = [];
+function fixImages() {
+  imgUrls.forEach(u => URL.revokeObjectURL(u)); imgUrls = [];
+  const d = md.doc, n = d.node;
+  $$('img[data-src]', mdBody).forEach(img => {
+    const src = img.dataset.src;
+    const off = (label, title) => { const c = document.createElement('span'); c.className = 'img-off'; c.title = title; c.innerHTML = `${ic('img')}<span>${esc(label)}</span>`; img.replaceWith(c); };
+    if (/^https?:/i.test(src)) return off(img.alt || 'Imagen de internet', `No se carga: ${src}`);
+    if (!NATIVE || !n || !n.real || !n.parent) return off(img.alt || src, src);
+    const sep = n.path.includes('\\') ? '\\' : '/', out = [];
+    const parts = (n.parent.path.replace(/[\\/]$/, '') + sep + decodeURIComponent(src.split(/[?#]/)[0]).replace(/[\\/]/g, sep)).split(sep);
+    for (const p of parts) { if (p === '..') out.pop(); else if (p !== '.') out.push(p); }
+    const path = out.join(sep);
+    N.bytes(path).then(buf => { const url = URL.createObjectURL(new Blob([buf], { type: mimeOf(path) })); imgUrls.push(url); img.src = url; }, () => off(img.alt || src, path));
   });
 }
 /* code and text: numbered lines in the language's colours; very long files show their first 20 000 lines */

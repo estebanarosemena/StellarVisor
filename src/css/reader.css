@@ -692,7 +692,7 @@ body.focus .fmenu-o.on{display:block}
 .mbadge.ok{color:var(--ok);background:color-mix(in oklab,var(--ok) 12%,transparent)}
 .lg .lg-ok{width:16px;height:16px;color:var(--ok);stroke-width:var(--ic-w-bold)}
 /* wide sheets: code, data and tables take the width they need (at least A4's, a little more) */
-.pg.wide{width:max-content;min-width:960px;max-width:none}
+.pg.wide{width:max-content;min-width:min(960px,var(--avail,960px));max-width:none}
 .md-body .cv pre{margin:0;padding:0;border:0;border-radius:0;background:none;box-shadow:none;overflow:visible}
 .code-pg{padding:30px 34px 34px 18px}
 .cv{display:flex;font:400 13.5px/1.75 'Cascadia Mono',Consolas,monospace}
@@ -779,3 +779,14 @@ body.focus .md-doc:is([data-kind=code],[data-kind=table],[data-kind=image]) .md-
   .side-pane .si.drv-i{padding-top:6px;padding-bottom:6px}
   .sp-sec+.sp-sec{margin-top:8px}
 }
+/* code scrolls sideways inside its sheet; JSON keeps A4's width and wraps long values */
+.pg.code-pg{max-width:var(--avail,none);overflow-x:auto}
+.pg.json-pg{width:var(--pw);min-width:0;max-width:var(--avail,none)}
+.json-pg .jt-l{white-space:normal}
+::-webkit-scrollbar-corner{background:transparent}
+.img-off{display:inline-flex;align-items:center;gap:6px;max-width:100%;padding:3px 9px;margin:2px 4px 2px 0;border-radius:var(--r-pill);vertical-align:middle;
+  font:500 var(--fs-cap)/1.3 var(--text);color:var(--mute);background:var(--raise2);box-shadow:inset 0 0 0 1px var(--line)}
+.img-off svg{width:13px;height:13px;flex:none}
+.img-off span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.md-body [align=center]{text-align:center}
+.md-body table:not(.tv) img{max-width:100%}

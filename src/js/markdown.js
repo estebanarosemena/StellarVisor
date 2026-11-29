@@ -7,11 +7,34 @@ const esc = R.esc;
 const slug = s => s.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^\w\s-]/g, '').trim().replace(/\s+/g, '-') || 'seccion';
 const safeUrl = u => /^\s*(javascript|data|vbscript):/i.test(u) ? '#' : u;
 
+/* HTML in a document (READMEs are full of it): a short list of harmless tags and attributes is kept, the rest is shown
+   as text. Images keep their address in data-src: the reader decides what loads (a file next to the document does,
+   the internet does not, js/app.js fixImages) */
+const TAGS = new Set(['div', 'p', 'span', 'a', 'img', 'table', 'thead', 'tbody', 'tr', 'td', 'th', 'br', 'hr', 'b', 'strong', 'i', 'em', 'u', 's', 'del',
+  'sub', 'sup', 'kbd', 'code', 'pre', 'details', 'summary', 'h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'ul', 'ol', 'li', 'blockquote', 'picture', 'center', 'small', 'mark', 'figure', 'figcaption']);
+const ATTRS = new Set(['align', 'width', 'height', 'src', 'alt', 'title', 'href', 'colspan', 'rowspan', 'open']);
+function cleanTag(tag) {
+  const m = /^<(\/?)([a-zA-Z][\w-]*)([^>]*)>$/.exec(tag); if (!m) return esc(tag);
+  const name = m[2].toLowerCase(); if (!TAGS.has(name)) return esc(tag);
+  if (m[1]) return `</${name}>`;
+  let attrs = ''; const re = /([\w-]+)(?:\s*=\s*("[^"]*"|'[^']*'|[^\s"'>]+))?/g; let a;
+  while ((a = re.exec(m[3]))) {
+    const k = a[1].toLowerCase(); if (!ATTRS.has(k)) continue;
+    const v = (a[2] || '').replace(/^["']|["']$/g, '');
+    if ((k === 'src' || k === 'href') && /^\s*(javascript|vbscript|data):/i.test(v)) continue;
+    attrs += ` ${name === 'img' && k === 'src' ? 'data-src' : k}="${esc(v)}"`;
+  }
+  return `<${name}${attrs}${name === 'a' ? ' target="_blank" rel="noopener"' : ''}>`;
+}
+const htmlBlock = s => s.split(/(<\/?[a-zA-Z][^>]*>)/).map((p, i) => i % 2 ? cleanTag(p) : esc(p).replace(/&amp;(#?\w+;)/g, '&$1')).join('');
+const HTML_START = /^\s*<\/?([a-zA-Z][\w-]*)(?=[\s>/]|$)/;
+
 function inline(s) {
   const codes = [];
   s = s.replace(/`([^`]+)`/g, (_, c) => { codes.push(c); return `\u0000${codes.length - 1}\u0000`; });
   s = esc(s)
-    .replace(/!\[([^\]]*)\]\(([^)\s]+)\)/g, (_, a, u) => `<img alt="${a}" src="${safeUrl(u)}">`)
+    .replace(/&lt;(\/?)(br|kbd|sub|sup|b|i|u|s|mark|small)\s*\/?&gt;/gi, (_, c, t) => `<${c}${t.toLowerCase()}>`)
+    .replace(/!\[([^\]]*)\]\(([^)\s]+)\)/g, (_, a, u) => `<img alt="${a}" data-src="${safeUrl(u)}">`)
     .replace(/\[([^\]]+)\]\(([^)\s]+)\)/g, (_, t, u) => `<a href="${safeUrl(u)}" target="_blank" rel="noopener">${t}</a>`)
     .replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>')
     .replace(/__([^_]+)__/g, '<strong>$1</strong>')
@@ -49,6 +72,12 @@ function render(src, off = 0, ids = {}) {
   while (i < lines.length) {
     const l = lines[i];
     if (!l.trim()) { i++; continue; }
+    /* comments are not shown; an HTML block runs to the next blank line */
+    if (/^\s*<!--/.test(l)) { while (i < lines.length && !lines[i].includes('-->')) i++; i++; continue; }
+    if ((m = HTML_START.exec(l)) && TAGS.has(m[1].toLowerCase())) {
+      const buf = []; while (i < lines.length && lines[i].trim()) buf.push(lines[i++]);
+      out.push(htmlBlock(buf.join('\n'))); continue;
+    }
     if ((m = /^(```|~~~)\s*([\w+#-]*)/.exec(l))) {
       const fence = m[1], lang = m[2].toLowerCase(), buf = []; i++;
       while (i < lines.length && !lines[i].startsWith(fence)) buf.push(lines[i++]);
