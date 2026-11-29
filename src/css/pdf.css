@@ -1,0 +1,114 @@
+/* StellarVisor · the PDF viewer and editor (js/pdf.js). Each page is a white sheet on the desk, with the same shadow as
+   the other documents; over its canvas, the text layer (transparent, for selecting and finding), the highlights, the
+   ink and the boxes you place. Tokens only, as in reader.css; the marks carry their own colours. */
+
+/* the outline: a PDF's bookmarks sit beside the sheet like a document's sections */
+.md-doc[data-kind=pdf].out-on .md-main{grid-template-columns:minmax(0,1fr) 252px}
+.md-doc[data-kind=pdf].out-on .md-out{border-left-color:var(--line)}
+.md-doc[data-kind=pdf].out-on .md-meta{display:none}
+body.focus .md-doc[data-kind=pdf].out-on .md-out{display:block}
+body.focus .md-doc[data-kind=pdf] .md-main{grid-template-columns:minmax(0,1fr) 0px}
+@media (max-width:1559px){body.focus .md-doc[data-kind=pdf].out-on .desk{padding-left:318px}}
+@media (max-width:1399px){.md-doc[data-kind=pdf].out-on .md-main{grid-template-columns:minmax(0,1fr) 208px}}
+
+/* the pages */
+.pdf-pages{gap:34px}
+.pdf-pg{position:relative;flex:none;isolation:isolate;border-radius:3px;background:var(--paper);color-scheme:only light;
+  box-shadow:0 0 0 1px color-mix(in srgb,var(--shade) 12%,transparent),0 2px 6px -2px color-mix(in srgb,var(--shade) 50%,transparent),0 50px 100px -40px color-mix(in srgb,var(--shade) 95%,transparent);
+  --scale-factor:1;--user-unit:1;--total-scale-factor:calc(var(--scale-factor) * var(--user-unit));--scale-round-x:1px;--scale-round-y:1px}
+.pdf-cv{position:absolute;inset:0;width:100%;height:100%;border-radius:inherit;pointer-events:none}
+.pdf-hl,.pdf-ink{position:absolute;inset:0;width:100%;height:100%;overflow:visible;pointer-events:none}
+.pdf-hl{z-index:1;mix-blend-mode:multiply}
+.pdf-ink{z-index:3}
+.pdf-ink path{fill:none;stroke-linecap:round;stroke-linejoin:round}
+.pdf-ml{position:absolute;inset:0;z-index:4;pointer-events:none}
+.pdf-ln{position:absolute;inset:0;z-index:5;pointer-events:none}
+.pdf-ln a{position:absolute;pointer-events:auto;border-radius:3px;transition:background-color calc(150ms*var(--f))}
+.pdf-ln a:hover{background:color-mix(in oklab,var(--accent2) 14%,transparent)}
+.pdf-pn{position:absolute;left:0;right:0;top:100%;padding-top:9px;text-align:center;font-size:var(--fs-cap);color:var(--faint);font-variant-numeric:tabular-nums;user-select:none;pointer-events:none}
+.pdf-anc{position:absolute;left:0;width:1px;height:1px;pointer-events:none}
+.pdf-anc.flash{animation:none}
+/* opening (or a file that could not be read): a sheet with the state in the middle */
+.pdf-wait{width:min(var(--pw,860px),var(--avail,860px));aspect-ratio:210/297;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;color:var(--faint);font-size:var(--fs-sm)}
+.pdf-wait.err{color:var(--mute);text-align:center;padding:0 48px;--paper:var(--deep)}
+.pdf-wait.err b{font:600 var(--fs-h3) var(--text);color:var(--ink)}
+.pdf-spin{width:26px;height:26px;border-radius:50%;border:2.5px solid color-mix(in oklab,var(--faint) 30%,transparent);border-top-color:var(--accent);animation:pdfSpin 1s linear infinite}
+@keyframes pdfSpin{to{transform:rotate(360deg)}}
+@media (prefers-reduced-motion:reduce){.pdf-spin{animation-duration:3s}}
+
+/* the text layer (pdf.js's TextLayer; the rules it needs, from its own viewer) */
+.pdf-pg .textLayer{position:absolute;inset:0;z-index:2;overflow:clip;user-select:text;-webkit-user-select:text;opacity:1;line-height:1;text-align:initial;-webkit-text-size-adjust:none;text-size-adjust:none;forced-color-adjust:none;transform-origin:0 0;caret-color:CanvasText;
+  --min-font-size:1;--text-scale-factor:calc(var(--total-scale-factor) * var(--min-font-size));--min-font-size-inv:calc(1 / var(--min-font-size))}
+.pdf-pg .textLayer :is(span,br){color:transparent;position:absolute;white-space:pre;cursor:text;transform-origin:0% 0%}
+.pdf-pg .textLayer>:not(.markedContent),.pdf-pg .textLayer .markedContent span:not(.markedContent){z-index:1;--font-height:0;font-size:calc(var(--text-scale-factor) * var(--font-height));--scale-x:1;--rotate:0deg;
+  transform:rotate(var(--rotate)) scaleX(var(--scale-x)) scale(var(--min-font-size-inv))}
+.pdf-pg .textLayer .markedContent{display:contents}
+.pdf-pg .textLayer span[role=img]{user-select:none;cursor:default}
+.pdf-pg .textLayer ::selection{background:color-mix(in oklab,var(--accent2) 32%,transparent)}
+.pdf-pg .textLayer br::selection{background:transparent}
+.pdf-pg .textLayer .endOfContent{display:block;position:absolute;inset:100% 0 0;z-index:0;cursor:default;user-select:none}
+.pdf-pg .textLayer.selecting .endOfContent{top:0}
+/* the reader's find bar marks words in the text layer: the colour shows through, the letters stay the page's */
+.pdf-pg .textLayer mark.hit{color:transparent;background:color-mix(in srgb,#F5B70A 42%,transparent);box-shadow:none;border-radius:2px;margin:-1px;padding:1px}
+.pdf-pg .textLayer mark.hit.cur{color:transparent;background:color-mix(in srgb,#E8590C 55%,transparent);box-shadow:0 0 0 2px color-mix(in srgb,#E8590C 35%,transparent)}
+
+/* the marks you place */
+.pdf-tx{position:absolute;white-space:pre;line-height:1.2;font-family:Arial,Helvetica,"Liberation Sans",sans-serif;min-width:.6em;min-height:1.2em;outline:none;caret-color:currentColor}
+.pdf-tx.editing{pointer-events:auto;cursor:text;user-select:text;-webkit-user-select:text;outline:1.5px dashed color-mix(in oklab,var(--accent2) 75%,transparent);outline-offset:3px;background:color-mix(in srgb,var(--paper) 60%,transparent)}
+.pdf-sg{position:absolute;user-select:none;pointer-events:none}
+.pdf-sel{position:absolute;border:1.5px solid var(--accent2);border-radius:4px;box-shadow:0 0 0 3px color-mix(in oklab,var(--accent2) 18%,transparent);pointer-events:none}
+.pdf-sel.erase{border-color:var(--bad);border-style:dashed;box-shadow:0 0 0 3px color-mix(in oklab,var(--bad) 16%,transparent);background:color-mix(in oklab,var(--bad) 8%,transparent)}
+.pdf-del{position:absolute;top:-13px;right:-13px;width:24px;height:24px;border-radius:50%;display:grid;place-items:center;pointer-events:auto;cursor:pointer;color:var(--paper);background:var(--accent2);
+  box-shadow:0 0 0 2px var(--paper),0 6px 14px -6px color-mix(in srgb,var(--shade) 80%,transparent);transition:transform calc(160ms*var(--f)) var(--e-snap),background-color calc(150ms*var(--f))}
+.pdf-del:hover{background:var(--bad);transform:scale(1.08)}
+.pdf-del svg{width:13px;height:13px;stroke-width:2.4}
+.pdf-rs{position:absolute;right:-7px;bottom:-7px;width:13px;height:13px;border-radius:50%;background:var(--paper);border:2px solid var(--accent2);pointer-events:auto;cursor:nwse-resize}
+.pdf-box{position:absolute;mix-blend-mode:multiply;border-radius:2px;opacity:.9}
+.pdf-ink path.live{opacity:.92}
+
+/* what the pointer does in each tool (Edit mode) */
+.pdf-pages[data-tool=pen] .pdf-pg,.pdf-pages[data-tool=sign] .pdf-pg{cursor:crosshair}
+.pdf-pages[data-tool=text] .pdf-pg{cursor:text}
+.pdf-pages[data-tool=hl] .pdf-pg{cursor:crosshair}
+.pdf-pages[data-tool=erase] .pdf-pg{cursor:cell}
+.pdf-pages:is([data-tool=pen],[data-tool=text],[data-tool=sign],[data-tool=erase]) .textLayer{pointer-events:none}
+.pdf-pages:not([data-tool=""]) .pdf-ln{display:none}
+.pdf-pages[data-tool=pen] .pdf-pg{touch-action:none}
+
+/* the bar: the marking tools replace the reading ones while editing (as Word's format bar) */
+.dtools.editing[data-kind=pdf] .zoom,.dtools.editing[data-kind=pdf] .dt-sep:not(.pf-sep),.dtools.editing[data-kind=pdf] [data-pdft=print]{display:none!important}
+.pfmt{gap:2px}
+.pfmt .tb.ft svg{width:17px;height:17px}
+.pfmt .tb.ft.on{color:var(--accent);background:var(--raise2)}
+.pfmt .wcol.on{box-shadow:0 0 0 2px var(--deep),0 0 0 3.5px var(--accent)}
+.pfmt .wsel{max-width:72px}
+.pfmt [hidden]{display:none!important}
+@container (max-width:760px){.dtools.editing .pfmt .pf-size{display:none!important}}
+@container (max-width:640px){.dtools.editing .pfmt .pf-cols{display:none!important}}
+
+/* the signature window */
+.pdf-sign{z-index:70}
+.pdf-sign .scrim{opacity:1}
+.sg-card{position:absolute;left:50%;top:50%;transform:translate3d(-50%,-50%,0);width:min(560px,calc(100vw - 32px));padding:18px 18px 16px;border-radius:var(--r-l);
+  background:var(--sheen),var(--deep);border:1px solid var(--line2);box-shadow:var(--rim),var(--lift-hi)}
+.sg-head{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:0 2px 12px}
+.sg-head b{font:600 var(--fs-h3) var(--display);letter-spacing:-.01em;color:var(--ink)}
+.sg-inks{display:flex;gap:6px}
+.sg-inks .wcol{width:20px;height:20px;border-color:rgba(255,255,255,.28)}
+.sg-inks .wcol.on{box-shadow:0 0 0 2px var(--deep),0 0 0 3.5px var(--accent)}
+.sg-pad{position:relative;height:200px;border-radius:var(--r-m);background:var(--paper);box-shadow:inset 0 0 0 1px var(--line2),inset 0 2px 8px -4px color-mix(in srgb,var(--shade) 40%,transparent);overflow:hidden;color-scheme:only light}
+.sg-pad canvas{position:absolute;inset:0;width:100%;height:100%;cursor:crosshair;touch-action:none;z-index:1}
+.sg-line{position:absolute;left:28px;right:28px;bottom:52px;border-top:1.5px dashed rgba(20,26,42,.22)}
+.sg-hint{position:absolute;left:0;right:0;bottom:24px;text-align:center;font-size:var(--fs-sm);color:rgba(20,26,42,.48);transition:opacity calc(200ms*var(--f))}
+.sg-pad.inked .sg-hint{opacity:0}
+.sg-acts{display:flex;align-items:center;gap:8px;margin-top:14px}
+.sg-acts span{flex:1}
+
+/* printing: the pages as images (with the marks), one per sheet of paper */
+.pdf-print{display:none}
+@media print{
+  body.pdf-printing .pdf-pages>.pdf-pg{display:none!important}
+  body.pdf-printing .pdf-print{display:block!important}
+  body.pdf-printing .pdf-print img{display:block;max-width:100%;max-height:100vh;margin:0 auto;break-after:page;page-break-after:always}
+  body.pdf-printing .pdf-print img:last-child{break-after:auto;page-break-after:auto}
+}

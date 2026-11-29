@@ -18,12 +18,12 @@
   "Saves without breaking the file": "Guarda sin romper el archivo",
 
   "PDF document": "Documento PDF",
-  "Read any PDF instantly.": "Lee cualquier PDF al instante.",
-  "Opens PDFs instantly with the viewer your system already has, nothing to download: pages, zoom, search, rotate and print, even with hundreds of pages. Highlighting, signing and merging PDFs are coming in a future version.": "Abre PDF al instante con el visor que ya trae el sistema, sin descargar nada: páginas, zoom, buscar, girar e imprimir, incluso con cientos de páginas. Subrayar, firmar y unir PDF llegarán en una próxima versión.",
-  "Opens instantly, no extra software": "Abre al instante, sin programas extra",
-  "Zoom, search and rotate pages": "Zoom, buscar y girar páginas",
-  "Print or save a copy": "Imprimir o guardar una copia",
-  "Highlight and sign, later on": "Subrayar y firmar, más adelante",
+  "Read, highlight and sign any PDF.": "Lee, subraya y firma cualquier PDF.",
+  "Opens PDFs on real sheets, drawn by StellarVisor itself: sharp at any zoom, with search, the document's bookmarks in the outline, links and printing. Press Edit to highlight, add text boxes, draw and sign; saving creates an edited copy and leaves the original untouched.": "Abre los PDF en hojas de verdad, dibujadas por el propio StellarVisor: nítidas con cualquier zoom, con búsqueda, los marcadores del documento en el índice, enlaces e impresión. Pulsa Editar para subrayar, añadir cuadros de texto, dibujar y firmar; al guardar se crea una copia editada y el original queda intacto.",
+  "Sharp pages at any zoom": "Páginas nítidas con cualquier zoom",
+  "Search, bookmarks and links": "Búsqueda, marcadores y enlaces",
+  "Highlight, write, draw and sign": "Subrayar, escribir, dibujar y firmar",
+  "Saves an edited copy, the original untouched": "Guarda una copia editada, el original intacto",
 
   "Legacy Word, .odt and .rtf": "Word antiguo, .odt y .rtf",
   "Word document": "Documento de Word",

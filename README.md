@@ -64,7 +64,7 @@ moment.
 | **Code** | 16 languages and plain text | Colours for each language, line numbers, edit and save |
 | **JSON and data** | `.json` `.jsonc` `.yaml` `.toml` `.xml` | JSON as a tree you can fold, the rest with colours |
 | **Tables** | `.csv` `.tsv` | A table with a fixed header, sorted by any column |
-| **PDF** | `.pdf` | Opens at once with the system's own viewer: pages, zoom, find, rotate, print |
+| **PDF** | `.pdf` | Every page drawn on the sheet, sharp at any zoom: select and find the text (`Ctrl F`), its bookmarks in the outline, its links, print. Edit: highlight, text boxes, pen, your signature, undo; saved as a new copy ("name (edited).pdf"), never over the original |
 | **Word** | `.docx` | A4 pages with headings, lists, tables, images and the outline; edit the basics and save a copy |
 | **Books** | `.epub` | A book's type on one sheet, its table of contents, and it opens where you left it |
 | **E-mails** | `.eml` | The message without trackers, and its attachments opened or saved |
@@ -162,7 +162,9 @@ chose to extract into); the recent files list and your settings stay on your PC.
   per file opened while it runs. A content security policy keeps the window to its own files.
 - **Readers**: each format is read in the app, with no library: Markdown (`js/markdown.js`), Word (`js/docx.js`, and
   `js/docxw.js` to write it), books (`js/epub.js`), e-mails (`js/mail.js`), SQLite (`js/sqlite.js`), fonts
-  (`js/font.js`), 3D models (`js/model.js`); ZIP is read and written in `js/docx.js`. PDF uses the system's viewer.
+  (`js/font.js`), 3D models (`js/model.js`); ZIP is read and written in `js/docx.js`. PDF (`js/pdf.js`) is drawn by
+  [pdf.js](https://mozilla.github.io/pdf.js/) and its marks are written by [pdf-lib](https://pdf-lib.js.org), both in
+  `src/vendor/` and loaded only when a PDF is opened or saved.
 - **Interface**: plain HTML, CSS and JavaScript with no framework (`src/`), drawn by the system's webview (WebView2 on
   Windows, WebKitGTK on Linux). `css/stellar.css` is StellarHub's design system, copied as it is; `css/reader.css` is
   StellarVisor's own, with tokens only.
@@ -190,7 +192,8 @@ The design rules are in [DESIGN.md](DESIGN.md) and the product's in [PRODUCT.md]
 - [x] A Windows installer like StellarHub's, file-type icons, sounds that are StellarVisor's own in the volume mixer
 - [ ] Installer: choose kind by kind which files open with StellarVisor, instead of one switch for all; ticked by default: PDF, Word documents and Markdown only
 - [x] PDF: read
-- [ ] PDF: highlight, sign, merge
+- [x] PDF: highlight, text boxes, pen and signature (saved as a copy)
+- [ ] PDF: merge, fill forms
 - [x] Word documents: read `.docx`
 - [x] Word documents: edit the basics (saved as a copy), new documents
 - [ ] Word documents: `.doc`, `.odt`, `.rtf`; saving in place
@@ -219,7 +222,8 @@ StellarVisor is free software: you can redistribute it and/or modify it under th
 
 Built with [Tauri](https://tauri.app) (MIT / Apache-2.0), the
 [Material Icon Theme](https://github.com/material-extensions/vscode-material-icon-theme) icons (MIT, see
-`src/icons/LICENSE`) and the [Unbounded](https://github.com/googlefonts/unbounded) and
+`src/icons/LICENSE`), [pdf.js](https://github.com/mozilla/pdf.js) (Apache-2.0, see `src/vendor/pdfjs/LICENSE`),
+[pdf-lib](https://github.com/Hopding/pdf-lib) (MIT, see `src/vendor/pdf-lib/LICENSE.md`) and the [Unbounded](https://github.com/googlefonts/unbounded) and
 [Onest](https://github.com/simpals/onest) fonts (SIL Open Font License 1.1).
 
 Sounds: StellarHub's **Orbital** set (CC0), except the soft hover of secondary elements, based on

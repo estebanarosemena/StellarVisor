@@ -276,7 +276,7 @@ function watchThumbs(box) { if (!NATIVE || !thumbIO) return; $$('.thumb.lazy', b
 /* the kinds read as bytes and shown, never edited as text */
 /* the kinds whose text can be edited and saved */
 const EDITABLE = k => k === 'md' || k === 'code' || k === 'json' || k === 'table';
-const CAN_EDIT = k => EDITABLE(k) || k === 'docx';
+const CAN_EDIT = k => EDITABLE(k) || k === 'docx' || k === 'pdf';
 const BIN = k => k === 'community' || k === 'image' || k === 'pdf' || k === 'docx' || k === 'zip' || k === 'epub' || k === 'font' || k === 'mail' || k === 'model' || k === 'db';
 const mimeOf = name => ({ pdf: 'application/pdf', png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', webp: 'image/webp', gif: 'image/gif', avif: 'image/avif', bmp: 'image/bmp', svg: 'image/svg+xml', ico: 'image/x-icon' })[R.ext(name)] || 'application/octet-stream';
 
@@ -1031,14 +1031,13 @@ const mdBody = $('#mdBody'), mdScroll = $('#mdScroll'), mdSrc = $('#mdSrc'), src
 mdDoc.classList.toggle('out-on', md.out);
 desk.dataset.paper = md.paper; mdDoc.dataset.paper = md.paper;
 /* data-k: the kinds of document a tool is for */
-dtools.innerHTML = `<div class="seg" id="modeSeg" data-k="md code json table docx"><i class="ind"></i><button data-mode="read" class="on">${ic('eye')}${t('Read')}</button><button data-mode="edit">${ic('edit')}${t('Edit')}</button></div>
+dtools.innerHTML = `<div class="seg" id="modeSeg" data-k="md code json table docx pdf"><i class="ind"></i><button data-mode="read" class="on">${ic('eye')}${t('Read')}</button><button data-mode="edit">${ic('edit')}${t('Edit')}</button></div>
   <button class="tb" data-t="prev" data-k="image" title="${t('Previous (←)')}" aria-label="${t('Previous image')}">${ic('back')}</button><button class="tb" data-t="next" data-k="image" title="${t('Next (→)')}" aria-label="${t('Next image')}">${ic('fwd')}</button>
   <span class="dt-sep" data-k="image"></span>
-  <span class="zoom" data-k="md code json table image docx epub font mail db log"><button class="tb" data-t="zout" title="${t('Zoom out (Ctrl −)')}" aria-label="${t('Zoom out')}">${ic('minus')}</button><button class="tb zv" data-t="zreset" title="${t('Actual size (Ctrl 0)')}" id="zv">100 %</button><button class="tb" data-t="zin" title="${t('Zoom in (Ctrl +)')}" aria-label="${t('Zoom in')}">${ic('plus')}</button></span>
+  <span class="zoom" data-k="md code json table image docx epub font mail db log pdf"><button class="tb" data-t="zout" title="${t('Zoom out (Ctrl −)')}" aria-label="${t('Zoom out')}">${ic('minus')}</button><button class="tb zv" data-t="zreset" title="${t('Actual size (Ctrl 0)')}" id="zv">100 %</button><button class="tb" data-t="zin" title="${t('Zoom in (Ctrl +)')}" aria-label="${t('Zoom in')}">${ic('plus')}</button></span>
   <button class="tb" data-t="zipall" data-k="zip" title="${t('Extract all to a folder')}" aria-label="${t('Extract all')}">${ic('down')}<span class="tb-l">${t('Extract all')}</span></button>
   <button class="tb" data-t="wire" data-k="model" id="tbWire" title="${t('Wireframe')}" aria-label="${t('Show as wireframe')}">${ic('grid')}</button><button class="tb" data-t="view0" data-k="model" title="${t('Reset view (double-click)')}" aria-label="${t('Reset view')}">${ic('refresh')}</button><button class="tb" data-t="png" data-k="model" title="${t('Save an image')}" aria-label="${t('Save an image')}">${ic('img')}</button>
-  <span class="pdf-note" data-k="pdf">${ic('pdf')}<span>${t('Zoom, find and print in the PDF bar')}</span></span>
-  <span class="dt-sep" data-k="pdf"></span>
+  <span class="dt-sep" data-k="pdf"></span>${R.pdf.bar()}
   <button class="tb" data-t="fit" data-k="image" id="tbFit" title="${t('Fit to window')}" aria-label="${t('Fit to window')}">${ic('expand')}</button>
   <span class="dt-sep" data-k="md code json table docx epub font mail db log"></span>
   <span class="papers" data-k="md code json table docx epub font mail db log">${[['night', t('Night (Light in light mode)')], ['paper', t('Paper')], ['sepia', t('Sepia')]].map(([k, name]) => `<button class="pp ${k}" data-paper="${k}" title="${t('Sheet: {name}', { name })}" aria-label="${t('Sheet {name}', { name })}"></button>`).join('')}</span>
@@ -1053,10 +1052,10 @@ dtools.innerHTML = `<div class="seg" id="modeSeg" data-k="md code json table doc
     .map(([k, label, g]) => `<button class="tb ft" data-w="${k}" title="${label}" aria-label="${label}"><i class="wi wi-${g}"></i></button>`).join('')}
     <select class="wsel" data-wsel="margins" title="${t('Page margins')}" aria-label="${t('Page margins')}"><option value="normal">${R.tc('margins', 'Normal')}</option><option value="narrow">${R.tc('margins', 'Narrow')}</option><option value="wide">${R.tc('margins', 'Wide')}</option></select></span>
   <span class="dt-sep" data-k="md code json table docx epub"></span>
-  <button class="tb" data-t="toc" data-k="md json docx epub" id="tbToc" title="${t('Contents')}" aria-label="${t('Contents')}">${ic('toc')}</button>
+  <button class="tb" data-t="toc" data-k="md json docx epub pdf" id="tbToc" title="${t('Contents')}" aria-label="${t('Contents')}">${ic('toc')}</button>
   <button class="tb" data-t="zipback" id="tbZip" title="${t('Back to the archive')}" aria-label="${t('Back to the archive')}">${ic('zip')}</button>
   <button class="tb" data-t="reveal" id="tbReveal" title="${t('Show in folder')}" aria-label="${t('Show in folder')}">${ic('folder')}</button>
-  <button class="tb save" data-t="save" data-k="md code json table docx" id="tbSave" title="${t('Save (Ctrl S)')}" aria-label="${t('Save')}">${ic('save')}<i></i></button>
+  <button class="tb save" data-t="save" data-k="md code json table docx pdf" id="tbSave" title="${t('Save (Ctrl S)')}" aria-label="${t('Save')}">${ic('save')}<i></i></button>
   <button class="tb" data-t="export" data-k="md" title="${t('Export')}" aria-label="${t('Export')}">${ic('share')}</button>`;
 function syncTools() {
   const k = md.doc ? md.doc.kind : 'md';
@@ -1082,12 +1081,13 @@ function fitZoom() {
   /* the sheet narrows down to 560 px; below that the whole desk is scaled. The desk's own side padding (wider when the
      focus outline sits beside the sheet) is taken out of the room the sheet has */
   const cs = getComputedStyle(desk), pad = (parseFloat(cs.paddingLeft) || 0) + (parseFloat(cs.paddingRight) || 0);
-  const pdf = md.doc && (md.doc.kind === 'pdf' || md.doc.kind === 'model');
-  md.ez = pdf ? 1 : Math.min(md.zoom, w / (560 + pad)); desk.style.zoom = md.ez.toFixed(4);
+  const fixed = md.doc && md.doc.kind === 'model';
+  md.ez = fixed ? 1 : Math.min(md.zoom, w / (560 + pad)); desk.style.zoom = md.ez.toFixed(4);
   desk.style.setProperty('--fh', `${mdScroll.clientHeight}px`);
   const avail = w / md.ez - pad;
   desk.style.setProperty('--avail', `${Math.floor(avail)}px`); desk.classList.toggle('narrow', avail < 860);
   if (!mdSrc.hidden) growSrc();
+  if (md.doc && md.doc.kind === 'pdf') R.pdf.fit();
 }
 let relayT = 0, relayW = 0;
 addEventListener('resize', () => {
@@ -1111,7 +1111,7 @@ let openTok = 0;
 async function openDoc(n, kind, o = {}) {
   /* the document already open, with changes: shown as it is, never read again over them */
   if (md.doc && md.doc.node === n && md.dirty) { if (o.focus && !focus) setFocus(true, o); else if (view !== 'md') go('md'); return; }
-  { const dr = drafts.get(n.id); if (dr && dr.doc.docx) { reopenDraft(n.id); return; } }
+  { const dr = drafts.get(n.id); if (dr && (dr.doc.docx || dr.doc.kind === 'pdf')) { reopenDraft(n.id); return; } }
   const tok = ++openTok;
   let src = null, url = null, enc = null, pages = 0, docx = null, zip = null, book = null, font = null, mail = null, model = null, db = null, cvBuf = null;
   const draft = drafts.get(n.id);
@@ -1125,7 +1125,7 @@ async function openDoc(n, kind, o = {}) {
       else if (kind === 'mail') mail = R.mail.open(await N.bytes(n.path));
       else if (kind === 'model') model = R.model.open(await N.bytes(n.path), n.name);
       else if (kind === 'db') db = R.sqlite.open(await N.bytes(n.path));
-      else if (BIN(kind)) { const buf = await N.bytes(n.path); url = URL.createObjectURL(new Blob([buf], { type: mimeOf(n.name) })); if (kind === 'pdf') pages = pdfPages(buf); }
+      else if (BIN(kind)) { const buf = await N.bytes(n.path); url = URL.createObjectURL(new Blob([buf], { type: mimeOf(n.name) })); }
       else if (draft) { src = draft.src; enc = draft.doc.enc; }
       else { const r = await N.read(n.path); src = r.text; enc = { lossy: r.lossy, bom: r.bom, crlf: r.crlf }; }
     } catch (e) {
@@ -1143,7 +1143,7 @@ async function openDoc(n, kind, o = {}) {
   else if (kind === 'epub') { try { book = await R.epub.open(await R.epub.sample()); } catch (e) { toast(t("Couldn't read the book"), { sub: docxErr(e), sound: 'error' }); return; } if (tok !== openTok) return; }
   else if (kind === 'zip') { try { zip = await openZip(await sampleZip()); } catch (e) { toast(t("Couldn't read the file"), { sub: errText(e), sound: 'error' }); return; } if (tok !== openTok) return; }
   else if (kind === 'docx') { try { docx = await R.docx.toHtml(await R.docx.sample(n.name)); } catch (e) { toast(t("Couldn't read the document"), { sub: errText(e), sound: 'error' }); return; } if (tok !== openTok) return; }
-  else if (kind === 'pdf') { const buf = samplePdf(n.name); url = URL.createObjectURL(new Blob([buf], { type: 'application/pdf' })); pages = 1; }
+  else if (kind === 'pdf') { const buf = R.pdf.sample(n.name); url = URL.createObjectURL(new Blob([buf], { type: 'application/pdf' })); }
   else if (kind !== 'image') src = draft ? draft.src : n.src ?? R.docFor(n.name);
   if (kind === 'community' && !cvBuf) { toast(t('Community viewers open files in the app'), { sound: 'unavailable' }); return; }
   openMd({ name: n.name, node: n, kind, src, url, enc, pages, docx, zip, book, font, mail, model, db, cv: o.cv, cvBuf, dirty: !!draft }, o);
@@ -1160,7 +1160,7 @@ async function openBrowserFile(file, o = {}) {
   else if (kind === 'epub') { try { doc.book = await R.epub.open(await file.arrayBuffer()); } catch (e) { toast(t("Couldn't read the book"), { sub: `${file.name}: ${docxErr(e)}`, sound: 'error' }); return; } }
   else if (kind === 'zip') { try { doc.zip = await openZip(await file.arrayBuffer()); } catch (e) { toast(t("Couldn't read the file"), { sub: `${file.name}: ${docxErr(e)}`, sound: 'error' }); return; } }
   else if (kind === 'docx') { try { doc.docx = await R.docx.toHtml(await file.arrayBuffer()); } catch (e) { toast(t("Couldn't read the document"), { sub: `${file.name}: ${docxErr(e)}`, sound: 'error' }); return; } }
-  else if (BIN(kind)) { doc.url = URL.createObjectURL(file); if (kind === 'pdf') doc.pages = pdfPages(await file.arrayBuffer()); } else doc.src = await file.text();
+  else if (BIN(kind)) doc.url = URL.createObjectURL(file); else doc.src = await file.text();
   if (tok !== openTok) { freeDoc(doc); return; }
   openMd(doc, o);
 }
@@ -1207,6 +1207,7 @@ const refind = () => { if (!fb.hidden && fq.value) requestAnimationFrame(() => r
 function renderDoc(animate) {
   const d = md.doc, k = d.kind;
   if (view3d) { view3d.destroy(); view3d = null; }
+  if (k !== 'pdf') R.pdf.close();
   md.toc = []; md.stats = [];
   if (k === 'md') {
     const r = R.md.render(d.src); md.toc = r.toc; md.words = r.words;
@@ -1474,7 +1475,7 @@ async function fillFromBytes(doc, data) {
     else if (kind === 'mail') doc.mail = R.mail.open(buf());
     else if (kind === 'model') doc.model = R.model.open(buf(), base);
     else if (kind === 'db') doc.db = R.sqlite.open(buf());
-    else if (BIN(kind)) { doc.url = URL.createObjectURL(new Blob([data], { type: mimeOf(base) })); if (kind === 'pdf') doc.pages = pdfPages(data); }
+    else if (BIN(kind)) doc.url = URL.createObjectURL(new Blob([data], { type: mimeOf(base) }));
     else doc.src = new TextDecoder().decode(data).replace(/^﻿/, '').replace(/\r\n?/g, '\n');
     return true;
   } catch (e) { toast(t("Couldn't read it"), { sub: `${base}: ${kind === 'font' ? fontErr(e) : docxErr(e)}`, sound: 'error' }); return false; }
@@ -1824,34 +1825,37 @@ function newDocx() {
   setTimeout(() => { if (md.doc === doc) setMode('edit'); }, 420);
 }
 const docxErr = e => (e instanceof RangeError ? t('The file is damaged.') : null) || ({ bad_db: t("It isn't an SQLite database or it's damaged."), no_rowid: t("This table is WITHOUT ROWID and can't be shown yet."), bad_model: t("It isn't a valid STL or OBJ model."), no_webgl: t("This PC can't draw in 3D (WebGL isn't available)."), bad_crc: t("The archive is damaged (its checksum doesn't match)."), bad_epub: t("The book is damaged or isn't an EPUB."), locked: t("It's password protected."), not_zip: t("It isn't a valid .docx document (it may be an old .doc with another name)."), bad_docx: t('The document is damaged.'), zip64: t('The document is too large (ZIP64).'), too_big_part: t('A part of the document is too large to open.'), zip_method: t("The document uses a compression StellarVisor can't read.") })[e && e.message] || errText(e);
-/* PDF: the system's own viewer (WebView2's on Windows) inside the desk; it brings pages, zoom, find, rotate and print */
+/* PDF: drawn by js/pdf.js on the desk's own sheets (pdf.js is loaded the first time a PDF opens); the page count and
+   the outline arrive once the file is read */
 function renderPdf() {
-  const d = md.doc;
-  mdBody.className = 'pages';
-  mdBody.innerHTML = `<div class="pdfv"><iframe src="${d.url}#view=FitH" title="${esc(d.name)}"></iframe></div>`;
-  const size = (d.node && d.node.size) || d.size || '';
-  md.stats = [[d.pages ? R.num(d.pages) : '—', d.pages === 1 ? t('page') : t('pages')], ['PDF', t('format'), 'PDF'], [size || '—', t('size'), size || null]].filter(s => s[2] !== null);
+  const d = md.doc, size = (d.node && d.node.size) || d.size || '';
+  md.stats = [[d.pages ? R.num(d.pages) : '…', d.pages === 1 ? t('page') : t('pages')], ['PDF', t('format'), 'PDF'], [size || '—', t('size'), size || null]].filter(s => s[2] !== null);
+  R.pdf.render(d, { body: mdBody, scroll: mdScroll, desk, ez: () => md.ez, editing: () => md.mode === 'edit', refind, fit: fitZoom,
+    meta: m => {
+      if (md.doc !== d) return;
+      if (m.pages) { d.pages = m.pages; md.stats[0] = [R.num(m.pages), m.pages === 1 ? t('page') : t('pages')]; paintStats(); paintInfo(); }
+      if (m.toc) { md.toc = m.toc; paintToc(); requestAnimationFrame(spy); }
+    },
+    change: dirty => { if (md.doc !== d) return; if (dirty) markDirty(); else if (md.dirty) { md.dirty = false; syncTools(); paintInfo(); paintOpen(); } } });
 }
-/* how many pages: the page objects in the file (a good guess without parsing it; 0 when it cannot tell) */
-function pdfPages(buf) {
-  const b = new Uint8Array(buf), t = new TextDecoder('latin1').decode(b.length > 48e6 ? b.subarray(0, 48e6) : b);
-  const counts = [...t.matchAll(/\/Type\s*\/Pages\b/g)].map(m => { const w = t.slice(Math.max(0, m.index - 400), m.index + 400), c = /\/Count\s+(\d+)/.exec(w); return c ? +c[1] : 0; });
-  return counts.length ? Math.max(...counts) : (t.match(/\/Type\s*\/Page\b(?!s)/g) || []).length;
-}
-/* the preview's sample PDFs: one page with the file's name, made on the spot */
-function samplePdf(name) {
-  const title = name.replace(/\.pdf$/i, '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[()\\]/g, '').replace(/[^\x20-\x7e]/g, '?');
-  /* the PDF's own font only has plain ASCII: the line is folded like the title */
-  const line = t('A sample PDF from the StellarVisor preview.').normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[()\\]/g, '').replace(/[^\x20-\x7e]/g, '?');
-  const text = `BT /F1 30 Tf 72 740 Td (${title}) Tj ET BT /F1 13 Tf 72 708 Td (${line}) Tj ET`;
-  const objs = ['<< /Type /Catalog /Pages 2 0 R >>', '<< /Type /Pages /Kids [3 0 R] /Count 1 >>',
-    '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Contents 4 0 R /Resources << /Font << /F1 5 0 R >> >> >>',
-    `<< /Length ${text.length} >>\nstream\n${text}\nendstream`, '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>'];
-  let out = '%PDF-1.4\n'; const offs = [];
-  objs.forEach((o, i) => { offs.push(out.length); out += `${i + 1} 0 obj\n${o}\nendobj\n`; });
-  const x = out.length;
-  out += `xref\n0 ${objs.length + 1}\n0000000000 65535 f \n${offs.map(o => `${String(o).padStart(10, '0')} 00000 n \n`).join('')}trailer\n<< /Size ${objs.length + 1} /Root 1 0 R >>\nstartxref\n${x}\n%%EOF\n`;
-  return new TextEncoder().encode(out);
+/* PDF editing: the marks are flattened into a new copy next to the original, never over it (as Word documents are) */
+async function savePdf() {
+  const d = md.doc; if (!d || d.kind !== 'pdf') return;
+  if (!d.marks || !d.marks.length) { toast(t('Nothing to save yet'), { sub: t('Mark the PDF in Edit mode first: highlight, write, draw or sign.'), sound: 'unavailable' }); return; }
+  let bytes; try { bytes = await R.pdf.save(d); } catch (e) { toast(t("Couldn't create the PDF"), { sub: e && e.message === 'encrypted' ? t("This PDF is protected and can't be changed.") : errText(e), sound: 'error' }); return; }
+  const name = t('{name} (edited).pdf', { name: d.name.replace(/\.pdf$/i, '') });
+  const done = () => { R.pdf.saved(d); md.dirty = false; drafts.delete(docKey(d)); syncTools(); paintInfo(); paintOpen(); paintDock(); };
+  if (!NATIVE) {
+    const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([bytes], { type: 'application/pdf' })); a.download = name; a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 4000); done(); toast(t('PDF ready'), { sub: name, sound: 'success' }); return;
+  }
+  let path; try { path = await N.saveDialog(d.node && d.node.real ? d.node.path.replace(/[^\\/]+$/, name) : name, [{ name: 'PDF', extensions: ['pdf'] }]); } catch (e) { toast(t("Couldn't open the dialog"), { sub: errText(e), sound: 'error' }); return; }
+  if (!path) return;
+  /* the same file however its path is written (slashes, case, a trailing dot): never the original */
+  const samePath = (a, b) => { const n = p => String(p).replace(/[\\/]+/g, '/').replace(/[. ]+$/, '').toLowerCase(); return n(a) === n(b); };
+  if (d.node && d.node.real && samePath(path, d.node.path)) { toast(t('Choose another name'), { sub: t("StellarVisor saves the changes in a copy and doesn't replace the original document."), sound: 'warning' }); return; }
+  try { const e = await N.writeBytes(path, bytes, true); done(); toast(t('Saved as a copy'), { sub: path, sound: 'success', action: t('Open the copy'), onAction: () => openPath(e.path || path) }); }
+  catch (e) { toast(t("Couldn't save"), { sub: errText(e), sound: 'error' }); }
 }
 /* an image from an archive: the arrows walk the images in the same folder of the archive */
 function stepZipImage(dir) {
@@ -1964,6 +1968,10 @@ mdBody.addEventListener('click', e => {
 const growSrc = () => { mdSrc.style.height = 'auto'; mdSrc.style.height = `${mdSrc.scrollHeight}px`; };
 function setMode(mode, quiet) {
   if (md.doc && md.doc.kind === 'docx') return setDocxMode(mode, quiet);
+  if (md.doc && md.doc.kind === 'pdf') {
+    setOn($('#modeSeg'), $(`[data-mode="${mode}"]`, $('#modeSeg'))); if (mode === md.mode) return;
+    md.mode = mode; if (!quiet) sound('tab_switch'); R.pdf.mode(mode === 'edit'); syncTools(); paintRail(); paintInfo(); return;
+  }
   if (!md.doc || !EDITABLE(md.doc.kind)) return;
   setOn($('#modeSeg'), $(`[data-mode="${mode}"]`, $('#modeSeg')));
   if (mode === md.mode) return;
@@ -2063,6 +2071,7 @@ function togglePages() {
 function toggleFit() { md.fit = !md.fit; syncTools(); sound('tab_switch'); const v = $('.imgv', mdBody); if (v) v.classList.toggle('fit', md.fit); }
 async function saveDoc(o = {}) {
   if (md.doc && md.doc.kind === 'docx') return saveDocx();
+  if (md.doc && md.doc.kind === 'pdf') return savePdf();
   const d = md.doc; if (!d || !EDITABLE(d.kind)) return;
   if (o.doc && o.doc !== d) return;
   if (md.mode === 'edit') d.src = mdSrc.value;
@@ -2130,7 +2139,7 @@ function clearHits() {
   hits = []; hitI = -1;
 }
 /* the source is searched while text is edited; a Word document being edited is searched on its sheet */
-const srcFind = () => md.mode === 'edit' && md.doc && md.doc.kind !== 'docx';
+const srcFind = () => md.mode === 'edit' && md.doc && md.doc.kind !== 'docx' && md.doc.kind !== 'pdf';
 function runFind(keep) {
   clearHits(); srcHits = [];
   const q = fq.value.normalize('NFC'), nq = fold1(q);
@@ -2181,7 +2190,6 @@ function stepFind(d) {
   hitI = (hitI + d + n) % n; sound('focus_move'); paintFind(true);
 }
 function openFind() {
-  if (md.doc && md.doc.kind === 'pdf') { const f = $('.pdfv iframe', mdBody); if (f) f.focus(); toast(t('Search inside the PDF'), { sub: t('Click the document and press Ctrl F: the viewer has its own search.'), sound: false }); return; }
   if (!md.doc || md.doc.kind === 'image') return;
   const sel = String(getSelection() || '').trim();
   if (sel && sel.length < 80 && !sel.includes('\n')) fq.value = sel;
@@ -2511,9 +2519,9 @@ addEventListener('keydown', e => {
   if (view === 'md' && md.doc) {
     if (mod && k === 'e') { e.preventDefault(); setMode(md.mode === 'read' ? 'edit' : 'read'); return; }
     if (mod && k === 'f') { e.preventDefault(); openFind(); return; }
-    if (mod && k === 'p') { e.preventDefault(); if (md.doc.kind === 'pdf') toast(t('To print a PDF'), { sub: t("Use the print button in the PDF's bar."), sound: false }); else if (md.doc.kind === 'model') saveModelPng(); else printDoc(); return; }
+    if (mod && k === 'p') { e.preventDefault(); if (md.doc.kind === 'pdf') R.pdf.print(); else if (md.doc.kind === 'model') saveModelPng(); else printDoc(); return; }
     if (mod && k === 's') { e.preventDefault(); saveDoc(); return; }
-    if (mod && (k === '+' || k === '=' || k === '-' || k === '0') && (md.doc.kind === 'pdf' || md.doc.kind === 'model')) { e.preventDefault(); return; }
+    if (mod && (k === '+' || k === '=' || k === '-' || k === '0') && md.doc.kind === 'model') { e.preventDefault(); return; }
     if (mod && (k === '+' || k === '=')) { e.preventDefault(); zoomStep(1); return; }
     if (mod && k === '-') { e.preventDefault(); zoomStep(-1); return; }
     if (mod && k === '0') { e.preventDefault(); setZoom(1); return; }
