@@ -2549,6 +2549,8 @@ async function boot() {
      document, and without the start sound (you came for the file, not for the app); the full app is one click away */
   let file = null;
   if (NATIVE) { try { file = window.__SR_OPEN || await N.startup(); } catch { file = null; } }
+  /* a version downloaded in the background installs now, on the start screen (js/update.js); the app comes back updated */
+  if (!file && R.update && await R.update.atStart()) return;
   if (file) await openPath(file, { focus: true, instant: true });
   /* Settings > General > When the app opens: Where I left off (the last document you had, if it is still there) */
   else if (R.settings.startView === 'last') { const last = recents().find(r => r.n && !r.n.dir && R.kindFor(r.n.name)); if (last) await openNode(last.n, { instant: true }); }
@@ -2565,6 +2567,7 @@ async function boot() {
     setTimeout(() => $$('#drives .bar>span').forEach(s => s.style.setProperty('--v', s.dataset.v)), 520);
     layoutInds(true); R.placeToasts();
     if (!file) sound('app_start');
+    if (R.update) R.update.boot();  /* its own updates: the first check 3.5 s from now, then every 6 hours */
     requestAnimationFrame(() => R.sound.preload(['click', 'app_exit', 'hover', 'hover_soft', 'navigate', 'navigate_swoosh_1', 'tab_switch', 'panel_open', 'panel_close', 'toast', 'success', 'toggle_on', 'toggle_off', 'palette_open', 'key_type', 'focus_move', 'dropdown']));
   }, Math.max(0, 500 - (performance.now() - t0)));
 }

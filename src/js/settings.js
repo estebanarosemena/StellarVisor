@@ -11,6 +11,7 @@ const DEF = {
   intensity: 'max', animSpeed: 1, parallax: true, lite: false,
   sounds: true, volume: .7, soundUi: true, soundAlerts: true, soundTasks: true, soundSystem: true,
   startView: 'home', keepWindow: true,
+  autoUpdate: true, autoUpdateFeatures: true, skipVersion: '',
 };
 /* a value saved by an older version, or damaged, falls back to its default instead of breaking the sheet */
 const VALID = { mode: ['dark', 'light', 'system'], theme: ['deep', 'dusk', 'eclipse'], zoom: ['auto', '0.8', '0.9', '1', '1.1', '1.15', '1.25', '1.4'],
@@ -64,7 +65,7 @@ const SOUND_GROUP = {
   panel_open: 'soundUi', panel_close: 'soundUi', toggle_on: 'soundUi', toggle_off: 'soundUi', key_type: 'soundUi',
   toast: 'soundAlerts', success: 'soundAlerts', warning: 'soundAlerts', error: 'soundAlerts', unavailable: 'soundAlerts',
   scan_start: 'soundTasks', progress_tick: 'soundTasks', delete: 'soundTasks', undo: 'soundTasks', copy: 'soundTasks', refresh: 'soundTasks',
-  app_start: 'soundSystem', app_exit: 'soundSystem', update_installed: 'soundSystem',
+  app_start: 'soundSystem', app_exit: 'soundSystem', update_installed: 'soundSystem', update_available: 'soundSystem',
 };
 {
   const raw = R.sound;
@@ -116,7 +117,7 @@ Object.assign(R.ICONS, {
   download: '<path d="M12 4v11m-4.5-4.5L12 15l4.5-4.5"/><path d="M4.5 19.5h15"/>',
 });
 const SECTIONS = [['look', t('Appearance'), 'palette'], ['language', t('Language'), 'globe'], ['background', t('Background'), 'sparkle'], ['motion', t('Animation'), 'play'],
-  ['sound', t('Sound'), 'speaker'], ['reader', t('Reader'), 'doc'], ['general', t('General'), 'gear'], ['data', t('Data'), 'db'], ['keys', t('Shortcuts'), 'keyboard'], ['about', t('About'), 'shield']];
+  ['sound', t('Sound'), 'speaker'], ['reader', t('Reader'), 'doc'], ['general', t('General'), 'gear'], ['data', t('Data'), 'db'], ['keys', t('Shortcuts'), 'keyboard'], ['updates', t('Updates'), 'download'], ['about', t('About'), 'shield']];
 const O = document.createElement('div');
 O.className = 'overlay'; O.id = 'setO';
 O.innerHTML = `<div class="scrim"></div><div class="sheet" role="dialog" aria-label="${esc(t('Settings'))}"><nav id="setNav"><h2>${esc(t('Settings'))}</h2><i class="ind"></i></nav><div class="body" id="setBody"></div><button class="iconbtn x" data-set="close" aria-label="${esc(t('Close'))}">${ic('x')}</button></div>`;
@@ -198,7 +199,7 @@ function page(id) {
     ${row(t('Interface'), t('Clicks, tabs, menus, panels and switches.'), tog('soundUi', S.soundUi))}
     ${row(t('Notifications'), t('Messages, warnings and errors.'), tog('soundAlerts', S.soundAlerts))}
     ${row(t('Tasks'), t('Saving, deleting, undoing and copying.'), tog('soundTasks', S.soundTasks))}
-    ${row(t('System'), t('Opening StellarVisor.'), tog('soundSystem', S.soundSystem))}
+    ${row(t('System'), t('Opening StellarVisor and its updates.'), tog('soundSystem', S.soundSystem))}
     ${row(t('Play a sample'), t('Hear how loud they are.'), `<button class="btn sec" data-set="sample">${ic('speaker')}${t('Play a sample')}</button>`)}</div>`;
   if (id === 'reader') return `<div class="sec"><h3>${t('Reader')}</h3><p>${t('How a document opens.')}</p>
     ${block(t('Sheet'), t('Also on the sheet\'s bar.'), seg('paper', [['paper', t('Paper')], ['sepia', t('Sepia')], ['night', R.ROOT.dataset.mode === 'light' ? t('Light') : t('Night')]], rd.paper))}
@@ -213,6 +214,14 @@ function page(id) {
     ${row(t('Recent files'), t('The list on Home (paths and names) and where you stopped reading each one.'), `<button class="btn sec" data-set="recent">${t('Clear')}</button>`)}
     ${row(t('Reset settings'), t('Puts the settings back the way they came. Your recent and pinned files are kept.'), `<button class="btn danger" data-set="reset">${t('Reset')}</button>`)}
     <p class="set-note">${t('Images from the internet in a document are not loaded: no file can make StellarVisor connect.')}</p></div>`;
+  /* StellarHub's Settings > Updates (js/update.js fills what is waiting) */
+  if (id === 'updates') { const U = R.update || {};
+    return `<div class="sec"><h3>${t('Updates')}</h3><p>${t('StellarVisor updates itself from its GitHub repository.')}</p>
+    ${row(t('Installed version'), `StellarVisor ${esc(R.VERSION)}<i class="alt" id="updCopy">${U.copyNote && U.copyNote() ? ` · ${esc(U.copyNote())}` : ''}</i><small class="su-last" id="updLast">${U.lastNote ? esc(U.lastNote()) : ''}</small>`, `<button class="btn sec" data-set="checkupd">${ic('refresh')}${t('Check now')}</button>`)}
+    <div class="su-state" id="updState"></div>
+    ${row(t('Check for updates automatically'), t('When the app opens and every few hours. Big versions (like 2.0.0) are announced with a window, and small fixes (like 1.2.3) wait here.'), tog('autoUpdate', S.autoUpdate))}
+    ${row(t('Install new features automatically'), t('Versions with new features (like 1.2.0) download in the background and install the next time you open StellarVisor. Turn it off to choose each time.'), tog('autoUpdateFeatures', S.autoUpdateFeatures))}
+    ${row(t('Release notes'), t('What changed in each version, on GitHub.'), `<button class="btn sec" data-set="relnotes">${ic('external')}${t('Open in GitHub')}</button>`)}</div>`; }
   if (id === 'keys') return `<div class="sec"><h3>${t('Shortcuts')}</h3><p>${t('To get around without the mouse.')}</p>
     <div class="keys">${KEYS().map(([k, n]) => `<div><kbd>${k}</kbd><span>${n}</span></div>`).join('')}</div></div>`;
   return `<div class="sec"><div class="about-h"><svg viewBox="0 0 24 24" fill="none"><path d="M1.8 12.6A10.2 3 0 0 1 22.2 12.6" transform="rotate(-20 12 12.6)" style="stroke:var(--brand2)" stroke-opacity=".55" stroke-width="1.6"/><circle cx="12" cy="12.6" r="5.2" style="fill:var(--brand)"/><path d="M22.2 12.6A10.2 3 0 0 1 1.8 12.6" transform="rotate(-20 12 12.6)" style="stroke:var(--brand2)" stroke-width="1.6"/><circle cx="19.6" cy="4.4" r="1.5" style="fill:var(--brand2)"/></svg>
@@ -233,6 +242,7 @@ function show(id, quiet) {
   sec = id;
   $$('button[data-sec]', nav).forEach(b => b.classList.toggle('on', b.dataset.sec === id));
   body.innerHTML = page(id); placeNav(quiet); requestAnimationFrame(placeSegs);
+  if (id === 'updates' && R.update && R.update.paintSettings) R.update.paintSettings($('#updState', body));
   if (!quiet) { sound('tab_switch'); assemble(body, 0, 30, '.sec > *'); }
 }
 R.openSettings = (id = sec) => {
@@ -306,6 +316,13 @@ O.addEventListener('click', e => {
   }
   if (a === 'custom') { $$('.swatch', O).forEach(s => s.classList.toggle('on', s === tgt)); $('#cpickRow').hidden = false; sound('tab_switch'); return; }
   if (a === 'sample') { R.sound('success', { gain: 1 }); return; }
+  if (a === 'relnotes') { if (R.update) R.update.openNotes(); return; }
+  if (a === 'checkupd') {
+    if (!R.update || tgt.disabled) return;
+    const html = tgt.innerHTML; tgt.disabled = true; tgt.classList.add('su-busy'); tgt.innerHTML = `<span class="su-spin"></span>${t('Checking GitHub…')}`;
+    R.update.check(true).finally(() => { if (tgt.isConnected) { tgt.disabled = false; tgt.classList.remove('su-busy'); tgt.innerHTML = html; } });
+    return;
+  }
   if (a === 'export') return exportSettings();
   if (a === 'import') return importSettings();
   if (a === 'recent') { R.save('sr.recent', []); R.save('sr.pos', {}); if (R.onSetting) R.onSetting('recent'); toast(t('Recent files cleared'), { sound: 'delete' }); return; }

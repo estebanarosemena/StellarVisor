@@ -17,12 +17,19 @@ ads**, and it never sends anything about you, your files or what you do with the
   else.
 
 ## When StellarVisor goes online
-It doesn't. Pictures from the internet in a document, a book or an e-mail are **not fetched** (an e-mail's tracking
+Pictures from the internet in a document, a book or an e-mail are **not fetched** (an e-mail's tracking
 pixels never tell the sender you opened it); a note says how many were left out. A link you click opens in your
 browser; that is your browser's request, not StellarVisor's. The window's content security policy keeps it to
 StellarVisor's own files.
 
-The one exception is the **Community** page (*Viewers > Community*), and only while it is open: it reads the catalog
+**Updates.** When it opens and every 6 hours, StellarVisor asks GitHub (`api.github.com`) for the latest release of
+this repository, with no account and nothing about you beyond what any web request carries (your IP address, to
+GitHub). If you install an update, the installer comes from this repository's release files on `github.com` (and
+the GitHub hosts it redirects to), is checked (SHA-256 and the author's signature) and runs; nothing is sent.
+*Settings > Updates > Check for updates automatically* turns the check off, and then StellarVisor only asks when
+you press *Check now*.
+
+**Community.** Besides updates, there is the **Community** page (*Viewers > Community*), and only while it is open: it reads the catalog
 of community viewers from GitHub (`raw.githubusercontent.com`) and their stars and comments (`api.github.com`), with
 no account and nothing about you beyond what any web request carries (your IP address, to GitHub). *Get* downloads
 that viewer's files from the same place and checks each one against the catalog's SHA-256 before keeping it in

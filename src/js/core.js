@@ -181,6 +181,7 @@ const SOUND_EV = {
   scan_start: { g: .5, gap: 500, tier: 1 }, progress_tick: { g: .25, gap: 220, tier: 0 },
   delete: { g: .5, gap: 200, tier: 1 }, undo: { g: .5, gap: 200, tier: 1 }, copy: { g: .45, gap: 200, tier: 1 },
   app_start: { g: .5, gap: 3000, tier: 3 }, app_exit: { g: .5, gap: 2000, tier: 3 }, update_installed: { g: .55, gap: 2000, tier: 3 },
+  update_available: { g: .5, gap: 2000, tier: 2 },
   refresh: { g: .45, gap: 300, tier: 1 },
 };
 /* a view change is the trackpad click and, 20 ms later, one of seven swooshes in turn */
