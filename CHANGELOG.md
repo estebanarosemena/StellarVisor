@@ -30,6 +30,7 @@ patches (1.0.x), new things and medium changes are minor versions (1.x.0).
 - Back and Forward in the explorer only move once the folder is shown; the last file you asked for is the one that
   opens.
 - `.tsv` is always split by tabs; menus stay inside the window; links only go to the web, mail or files.
+- In a narrow focus window with the outline open, the sheet fits beside it.
 
 ## [1.1.0] - 2026-11-29
 
