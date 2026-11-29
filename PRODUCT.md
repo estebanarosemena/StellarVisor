@@ -1,7 +1,9 @@
 # StellarReader: product context
 
 ## What it is
-A very light reader and editor for the files people keep around: notes, documentation, code, data and pictures. One
+A very light reader and editor for the files people keep around: notes, documentation, code, data and pictures,
+and also PDF, Word documents, books, e-mails, archives, databases, logs, fonts and 3D models (fourteen modules,
+all included). One
 small desktop app (Rust + Tauri 2, one plain HTML/CSS/JS interface drawn by the system's webview) that opens a file
 quickly, shows it well and lets you change it without a heavy editor. The reading side of the Stellar family; its
 look is StellarHub's.
@@ -32,4 +34,5 @@ look is StellarHub's.
   backdrop-filter on large areas, no per-frame loops besides the sky and the dock.
 - Writing: sentence case, no ALL-CAPS labels, no emojis in the UI, no purple gradients.
 - Layouts are designed for 1100 x 700 CSS px and must not wrap badly or overlap there; focus mode down to 720 x 560.
-- Nothing is faked in the app: what is not built yet says so (the store's *Coming soon*).
+- Nothing is faked in the app: what is not built yet says so (each module's page names what comes later for it,
+  and the store's captions show only what works today).

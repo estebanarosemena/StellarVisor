@@ -45,7 +45,8 @@ is StellarHub's `base.css`, unchanged; `src/css/reader.css` adds StellarReader's
   numbered list, an editorial card; a module's page with its icon, a strip of facts, screenshots drawn in HTML
   (`js/mocks.js`, no images), what's new, formats and information.
 - Module icons: a squircle in the module's tone with the glyph in white and a faint orbit across it.
-- The button: *Abrir* for what is included, *Pronto* for what is coming; nothing pretends to download.
+- The button: *Abrir* for what is included (today, all fourteen), *Pronto* for a module still on its way; nothing
+  pretends to download. A format a module does not open yet is named on its page as coming later.
 
 ## File icons
 Material Icon Theme (VS Code's), looked up like VS Code does: the whole file name, then the longest extension; folders

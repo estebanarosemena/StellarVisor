@@ -987,7 +987,7 @@ body.focus .md-doc[data-kind=pdf] .desk{padding-bottom:16px}
 
 /* logs: a line per row, its level's colour on the left and in its text */
 .pg.log-pg{width:min(var(--avail,1100px),1240px);padding:0 0 18px}
-.lg-bar{position:sticky;top:64px;z-index:2;display:flex;flex-wrap:wrap;align-items:center;gap:6px;padding:12px 14px;border-bottom:1px solid var(--line);background:color-mix(in oklab,var(--deep) 92%,transparent);backdrop-filter:blur(10px)}
+.lg-bar{position:sticky;top:64px;z-index:2;display:flex;flex-wrap:wrap;align-items:center;gap:6px;padding:12px 14px;border-bottom:1px solid var(--line);background:var(--deep)}
 .lg-f{display:flex;align-items:center;gap:7px;height:30px;padding:0 11px;border-radius:var(--r-pill);border:1px solid var(--line);font:500 12.5px var(--text);color:var(--faint);transition:color calc(140ms*var(--f)),background-color calc(140ms*var(--f)),opacity calc(140ms*var(--f))}
 .lg-f i{width:8px;height:8px;border-radius:50%;background:var(--lc)}
 .lg-f em{font-style:normal;color:var(--faint);font-variant-numeric:tabular-nums}
