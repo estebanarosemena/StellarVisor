@@ -3,6 +3,34 @@
 All notable changes to StellarReader. Versions follow [Semantic Versioning](https://semver.org): small fixes are
 patches (1.0.x), new things and medium changes are minor versions (1.x.0).
 
+## [1.2.0] - 2026-11-29
+
+### New
+- **Light mode**, as in StellarHub (*Settings → Appearance → Mode*: Dark, Light or Like the system). The light sky is
+  StellarHub's daylight chart, with its grid, the ecliptic and the constellations; the accents are drawn deeper so text
+  keeps its contrast.
+- **Format bar** while editing Markdown: bold, italic, heading, list, task, link, code and quote (`Ctrl B`, `Ctrl I`).
+  `Ctrl Z` undoes them.
+- **Explorer**: sort by name, date, size or type (remembered), and move with the keyboard: arrows, `Home` / `End`, a
+  letter to jump to a name, `Enter` to open.
+- Unsaved documents are listed in the search (`Ctrl K`) under *Unsaved*, and a new document you leave keeps its text.
+- JSON with comments (`.jsonc`) opens as a tree.
+
+### Fixed
+- **Files that are not UTF-8** (old Windows text, UTF-16) no longer get silently changed: StellarReader asks before a
+  save would change their characters. UTF-8 files keep their BOM and their CRLF line ends.
+- Opening the document you are editing again no longer reads it from the disk over your changes.
+- Saving marks the document saved only if nothing was typed meanwhile; the file is flushed to the disk before it
+  replaces the old one, keeps its permissions, and a link is saved through to its file.
+- A slow drive or a big image no longer freezes the window: the disk is read off the main thread.
+- A file opened from a terminal with a relative path is found where it was typed.
+- A heading called *TOC* or *Toasts* can no longer take the app's own pieces; GitHub-style anchors find their heading.
+- A `%` in an image or link path no longer stops the document from showing; a task inside a quote ticks its own line.
+- Find keeps its place in text written with decomposed accents (files from a Mac).
+- Back and Forward in the explorer only move once the folder is shown; the last file you asked for is the one that
+  opens.
+- `.tsv` is always split by tabs; menus stay inside the window; links only go to the web, mail or files.
+
 ## [1.1.0] - 2026-11-29
 
 ### New

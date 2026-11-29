@@ -52,9 +52,9 @@ moment.
 
 | Module | Opens | What you can do |
 | --- | --- | --- |
-| **Markdown** | `.md` `.markdown` `.txt` | Read it formatted on a sheet (one endless sheet or A4 pages, Night, Paper or Sepia), edit it with one click (`Ctrl E`), tick tasks from the reading view, outline that follows you |
+| **Markdown** | `.md` `.markdown` `.txt` | Read it formatted on a sheet (one endless sheet or A4 pages, Night, Paper or Sepia), edit it with one click (`Ctrl E`) and a format bar, tick tasks from the reading view, outline that follows you |
 | **Code** | 16 languages and plain text | Colours for each language, line numbers, edit and save |
-| **JSON and data** | `.json` `.yaml` `.toml` `.xml` | JSON as a tree you can fold, the rest with colours |
+| **JSON and data** | `.json` `.jsonc` `.yaml` `.toml` `.xml` | JSON as a tree you can fold, the rest with colours |
 | **Tables** | `.csv` `.tsv` | A table with a fixed header, sorted by any column |
 | **Images** | `.png` `.jpg` `.webp` `.gif` `.svg` `.avif` `.bmp` | Fit, zoom, the next and previous picture in the folder |
 
@@ -135,12 +135,13 @@ The design rules are in [DESIGN.md](DESIGN.md) and the product's in [PRODUCT.md]
 - [x] Code, JSON, tables and images
 - [x] Focus mode for files opened from the system
 - [x] Module store
+- [x] Light mode with StellarHub's daylight sky
 - [ ] Modules downloaded on demand, signed and verified (the store's *Get*)
 - [ ] PDF (read, highlight, sign, merge)
 - [ ] Word documents (`.docx`, `.odt`, `.rtf`)
 - [ ] Archives, books, e-mail, SQLite, 3D models, fonts
 - [ ] Conversion between formats (Markdown to PDF and HTML)
-- [ ] macOS build, light mode, the eight languages of StellarHub
+- [ ] macOS build, the eight languages of StellarHub
 
 ## 🤝 Contributing
 
