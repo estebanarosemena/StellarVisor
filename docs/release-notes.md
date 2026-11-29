@@ -1,4 +1,8 @@
-StellarReader 1.12.3: the interface's texts, read through.
+StellarReader 1.12.4: StellarReader rests when you do.
+
+- Idle, it draws nothing and does no work: the CPU it used while idle dropped by about two thirds.
+
+From 1.12.3: the interface's texts, read through.
 
 - Nothing promises what is not there, and each thing has one name.
 
@@ -18,5 +22,5 @@ From 1.12.0: Markdown reads as GitHub shows it.
 - A malformed heading can no longer freeze the app.
 - From 1.11: edit Word documents, a content security policy, and StellarReader writes only where you decided.
 
-**Install:** `StellarReader_1.12.3_x64-setup.exe` (Windows, no administrator needed) or the `.msi`; `.deb` or
+**Install:** `StellarReader_1.12.4_x64-setup.exe` (Windows, no administrator needed) or the `.msi`; `.deb` or
 `.AppImage` for Linux. Everything is in [CHANGELOG.md](https://github.com/estebanarosemena/StellarReader/blob/main/CHANGELOG.md).

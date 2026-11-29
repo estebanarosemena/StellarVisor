@@ -3,6 +3,15 @@
 All notable changes to StellarReader. Versions follow [Semantic Versioning](https://semver.org): small fixes are
 patches (1.0.x), new things and medium changes are minor versions (1.x.0).
 
+## [1.12.4] - 2026-11-29
+
+### Fixed
+- StellarReader rests when you do: after a few seconds without input the sky holds still, the frame loop sleeps
+  (waking at once on any input), and nothing animates in views that are not on screen. Measured in the app, an idle
+  window now does no layout, no style work and draws no frames; the CPU it used while idle dropped by about two
+  thirds.
+- README and PRIVACY.md describe today's app.
+
 ## [1.12.3] - 2026-11-29
 
 ### Fixed
