@@ -202,7 +202,14 @@ function sndLoad(file) {
     .then(a => ctx.decodeAudioData(a)).then(b => { snd.buf.set(file, b); return b; }, () => { snd.buf.set(file, FAILED); return null; });
   snd.buf.set(file, p); return p;
 }
+/* in the app the sounds are played by StellarVisor itself (src-tauri/src/sound.rs), so Windows' volume mixer lists
+   them under StellarVisor and not "Microsoft Edge WebView2"; the webview's own audio is the fallback (the preview, or a
+   computer with no output device), and no AudioContext is made while the app plays them */
+const nInvoke = window.__TAURI__ && window.__TAURI__.core ? window.__TAURI__.core.invoke : null;
+let nativeSnd = !!nInvoke;
+const masterGain = () => { const v = Math.max(0, Math.min(1, +R.settings.volume || 0)); return v * v * 1.6; };
 function sndPlay(file, gain, delay = 0) {
+  if (nativeSnd) { nInvoke('play_sound', { name: file, gain: gain * masterGain(), delay }).catch(e => { if (/no_output/.test(String(e))) nativeSnd = false; }); return; }
   const at = performance.now();
   const start = b => {
     const ctx = snd.ctx; if (!b || !ctx) return;
@@ -224,15 +231,18 @@ R.sound = (ev, o = {}) => {
   snd.hist = snd.hist.filter(h => now - h.at < 100);
   if (snd.hist.some(h => h.tier > d.tier)) return false;
   if (d.tier === 1 && snd.hist.some(h => h.tier === 1)) return false;
-  const ctx = sndCtx(); if (!ctx) return false;
-  if (ctx.state === 'suspended') ctx.resume().catch(() => {});
+  if (!nativeSnd) { const ctx = sndCtx(); if (!ctx) return false; if (ctx.state === 'suspended') ctx.resume().catch(() => {}); }
   snd.last[ev] = now; snd.hist.push({ tier: d.tier, at: now });
   if (ev !== 'click' && d.tier >= 1) snd.ownAt = now;  /* this gesture has its own sound: no generic click on top */
   sndPlay(d.f || ev, d.g * (o.gain ?? 1));
   if (ev === 'navigate') { SWOOSH.n = (SWOOSH.n + 1) % SWOOSH.files.length; const [f, g] = SWOOSH.files[SWOOSH.n]; sndPlay(f, g, .02); }
   return true;
 };
-R.sound.preload = list => list.forEach(e => sndLoad((SOUND_EV[e] && SOUND_EV[e].f) || e));
+R.sound.preload = list => {
+  const files = list.map(e => (SOUND_EV[e] && SOUND_EV[e].f) || e);
+  if (nativeSnd) { nInvoke('preload_sounds', { names: files }).then(ok => { if (!ok) nativeSnd = false; }, () => { nativeSnd = false; }); return; }
+  files.forEach(sndLoad);
+};
 R.sound.volume = sndVolume;
 
 /* the wiring: a click on anything that acts sounds unless its handler played something more specific;

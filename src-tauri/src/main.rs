@@ -4,6 +4,8 @@
 // own, in focus mode.
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+mod sound;
+
 use serde::{Deserialize, Serialize};
 use std::collections::{HashSet, VecDeque};
 use std::fs;
@@ -588,7 +590,8 @@ fn main() {
         .plugin(tauri_plugin_opener::init())
         .manage(Startup(Mutex::new(file)))
         .manage(Allowed::default())
-        .invoke_handler(tauri::generate_handler![startup_file, places, list_dir, stat, read_text, read_bytes, write_text, write_bytes, pick_save, pick_folder, search, reveal])
+        .manage(sound::Sounds::start())
+        .invoke_handler(tauri::generate_handler![startup_file, places, list_dir, stat, read_text, read_bytes, write_text, write_bytes, pick_save, pick_folder, search, reveal, sound::play_sound, sound::preload_sounds])
         .setup(|app| {
             if let Some(w) = app.get_webview_window("main") {
                 show_later(w);
