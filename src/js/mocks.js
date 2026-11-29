@@ -62,7 +62,7 @@ R.MOCK = {
   log: () => `<div class="mk-log">${logLines()}</div>`,
   logFilter: () => `<div class="mk-tools"><span class="pill">Info</span><span class="pill on">Avisos</span><span class="pill on">Errores</span></div><div class="mk-log">${logLines(true)}</div>`,
   logLive: () => `<div class="mk-badge live">En vivo · 1,6 GB</div><div class="mk-log">${logLines()}</div>`,
-  sql: () => `${code('SELECT nombre, stock\nFROM inventario\nWHERE stock < 10;', 'js')}${table(4, 2)}`,
+  sql: () => `${code('CREATE TABLE productos (\n  id INTEGER PRIMARY KEY,\n  nombre TEXT NOT NULL,\n  precio REAL\n);', 'js')}`,
   model: () => gear(),
   modelWire: () => gear(true),
   modelMeasure: () => gear(false, true),
