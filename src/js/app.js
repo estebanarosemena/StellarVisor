@@ -619,6 +619,7 @@ async function openDoc(n, kind, o = {}) {
       else src = draft != null ? draft : await N.read(n.path);
     } catch (e) {
       const big = errText(e) === 'too_big';
+      if (/os error [23]/.test(errText(e))) dropRecent(n.path);
       toast(big ? 'El archivo es demasiado grande' : 'No se pudo abrir el archivo', { sub: big ? 'StellarReader abre textos de hasta 64 MB e imágenes de hasta 256 MB.' : `${n.name}: ${errText(e)}`, sound: 'error' });
       return;
     }
@@ -702,7 +703,8 @@ function renderCode(src, lang, note = '') {
   const nums = Array.from({ length: lines.length }, (_, i) => i + 1).join('\n');
   mdBody.className = 'pages';
   mdBody.innerHTML = `<div class="pg md-body wide code-pg">${note}<div class="cv"><pre class="ln" aria-hidden="true">${nums}</pre><pre class="cc"><code>${lines.join('\n')}</code></pre></div>${cut ? `<p class="cv-cut">Se muestran las primeras ${CODE_MAX.toLocaleString('es')} de ${all.length.toLocaleString('es')} líneas.</p>` : ''}</div>`;
-  md.stats = [[all.length.toLocaleString('es'), all.length === 1 ? 'línea' : 'líneas'], [R.md.langName(lang) || 'Texto', 'lenguaje'], [R.bytes(new Blob([src]).size), 'tamaño']];
+  const lname = R.md.langName(lang) || 'Texto', size = R.bytes(new Blob([src]).size);
+  md.stats = [[all.length.toLocaleString('es'), all.length === 1 ? 'línea' : 'líneas'], [lname, 'lenguaje', lname], [size, 'tamaño', size]];
 }
 /* JSON: a tree that folds (two levels open), each type in its colour; not valid, the text with where it fails */
 const JSON_MAX = 400;
@@ -712,7 +714,7 @@ function renderJson(src) {
   catch (e) {
     const m = /position (\d+)/.exec(e.message), pos = m ? +m[1] : -1, line = pos >= 0 ? src.slice(0, pos).split('\n').length : 0;
     renderCode(src, 'json', `<div class="jv-err">${ic('x')}<span><b>Este JSON no es válido</b><small>${esc(e.message)}${line ? ` · línea ${line}` : ''}</small></span></div>`);
-    md.stats[1] = ['No válido', 'JSON'];
+    md.stats[1] = ['No válido', 'JSON', 'JSON no válido'];
     return;
   }
   let count = 0;
@@ -731,7 +733,7 @@ function renderJson(src) {
   mdBody.innerHTML = `<div class="pg md-body wide json-pg"><div class="jt-root">${node(v, null, 0)}</div></div>`;
   if (v && typeof v === 'object') md.toc = (Array.isArray(v) ? v.slice(0, JSON_MAX).map((_, i) => `[${i}]`) : Object.keys(v).slice(0, JSON_MAX)).map((t, i) => ({ lv: 1, text: String(t), id: `jk-${i}` }));
   const top = v && typeof v === 'object' ? (Array.isArray(v) ? v.length : Object.keys(v).length) : 1;
-  md.stats = [[top.toLocaleString('es'), Array.isArray(v) ? 'elementos' : 'claves'], [count.toLocaleString('es'), 'valores'], ['Válido', 'JSON']];
+  md.stats = [[top.toLocaleString('es'), Array.isArray(v) ? 'elementos' : 'claves'], [count.toLocaleString('es'), 'valores'], ['Válido', 'JSON', 'JSON válido']];
 }
 /* tables: CSV or TSV (comma, semicolon or tab, found from the first line), the header fixed, sorted by any column */
 const TABLE_MAX = 5000;
@@ -756,7 +758,7 @@ function renderTable(src) {
   mdBody.innerHTML = `<div class="pg md-body wide table-pg"><table class="tv"><thead><tr><th class="rn">#</th>${t.head.map((h, i) => `<th data-col="${i}" class="${t.col === i ? (t.dir > 0 ? 'asc' : 'desc') : ''}"><span>${esc(h)}</span>${ic('up', 'so')}</th>`).join('')}</tr></thead><tbody></tbody></table></div>`;
   paintRows();
   const sepName = { ',': 'coma', ';': 'punto y coma', '\t': 'tabulador' }[t.sep];
-  md.stats = [[t.rows.length.toLocaleString('es'), 'filas'], [t.head.length, 'columnas'], [sepName, 'separador']];
+  md.stats = [[t.rows.length.toLocaleString('es'), 'filas'], [t.head.length, 'columnas'], [sepName, 'separador', `separado por ${sepName}`]];
 }
 const numOf = s => +String(s).replace(/\s/g, '').replace(',', '.');
 function paintRows() {
@@ -784,7 +786,8 @@ function renderImage() {
   const d = md.doc;
   mdBody.className = 'pages';
   mdBody.innerHTML = `<div class="imgv${md.fit ? ' fit' : ''}">${d.url ? `<img src="${d.url}" alt="${esc(d.name)}" draggable="false">` : `<span class="thumb big" style="--g:${sampleArt(d.node || d)}"></span>`}</div>`;
-  md.stats = [['…', 'píxeles'], [R.ext(d.name).toUpperCase(), 'formato'], [(d.node && d.node.size) || '—', 'tamaño']];
+  const fmt = R.ext(d.name).toUpperCase(), size = (d.node && d.node.size) || '';
+  md.stats = [['…', 'píxeles'], [fmt, 'formato', fmt], [size || '—', 'tamaño', size || null]].filter(s => s[2] !== null);
   const img = $('.imgv img', mdBody);
   if (img) img.addEventListener('load', () => { md.stats[0] = [`${img.naturalWidth} × ${img.naturalHeight}`, 'píxeles']; paintStats(); paintInfo(); }, { once: true });
   else md.stats[0] = ['1920 × 1280', 'píxeles'];
@@ -804,7 +807,7 @@ const tocHTML = () => {
 function paintToc() { $('#toc').innerHTML = tocHTML(); }
 function paintStats() {
   $('#mdStats').innerHTML = md.stats.map(([v, l]) => `<div><b>${esc(v)}</b><span>${esc(l)}</span></div>`).join('');
-  $('#mdMeta').textContent = md.stats.map(([v, l]) => `${v} ${l}`).join(' · ');
+  $('#mdMeta').textContent = md.stats.map(([v, l, m]) => m ?? `${v} ${l}`).join(' · ');
 }
 /* focus mode, right of the sheet: what the document is, how far you are, whether it is saved */
 function paintInfo() {

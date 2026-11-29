@@ -739,7 +739,7 @@ body.focus .fmenu-o.on{display:block}
 .imgv img{display:block;border-radius:6px;background:repeating-conic-gradient(var(--raise2) 0 25%,transparent 0 50%) 0 0/16px 16px;
   box-shadow:0 2px 6px -2px color-mix(in srgb,var(--shade) 50%,transparent),0 50px 100px -40px color-mix(in srgb,var(--shade) 95%,transparent)}
 .imgv.fit img{max-width:100%;max-height:calc(100vh - 220px);object-fit:contain}
-.imgv .thumb.big{width:min(860px,100%);height:auto;aspect-ratio:3/2;border-radius:8px}
+.imgv .thumb.big{height:min(580px,calc(100vh - 240px));width:auto;max-width:100%;aspect-ratio:3/2;border-radius:8px}
 body.focus .imgv.fit img{max-height:calc(100vh - 150px)}
 .src-pg.mono{width:max-content;min-width:960px}
 .src-pg.mono .md-src{font-size:13.5px;white-space:pre;overflow-wrap:normal;overflow-x:auto}
@@ -751,3 +751,4 @@ body.focus #fdrag{display:block}
 .md-doc:is([data-kind=code],[data-kind=table],[data-kind=image]) .md-out{border-left-color:transparent}
 .md-meta{font-size:var(--fs-cap);color:var(--faint);white-space:nowrap;margin-right:6px}
 .md-doc:is([data-kind=md],[data-kind=json]).out-on .md-meta{display:none}
+body.focus .md-doc:is([data-kind=code],[data-kind=table],[data-kind=image]) .md-out{display:none}
