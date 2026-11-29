@@ -43,6 +43,10 @@ body.focus .md-doc[data-kind=pdf] .md-main{grid-template-columns:minmax(0,1fr) 0
 .pdf-pg .textLayer>:not(.markedContent),.pdf-pg .textLayer .markedContent span:not(.markedContent){z-index:1;--font-height:0;font-size:calc(var(--text-scale-factor) * var(--font-height));--scale-x:1;--rotate:0deg;
   transform:rotate(var(--rotate)) scaleX(var(--scale-x)) scale(var(--min-font-size-inv))}
 .pdf-pg .textLayer .markedContent{display:contents}
+/* a rotated page: its text turns with it (pdf.js's viewer rules), so selecting, finding and highlighting land on the words */
+.pdf-pg .textLayer[data-main-rotation="90"]{left:0;top:0;transform:rotate(90deg) translateY(-100%)}
+.pdf-pg .textLayer[data-main-rotation="180"]{left:0;top:0;transform:rotate(180deg) translate(-100%,-100%)}
+.pdf-pg .textLayer[data-main-rotation="270"]{left:0;top:0;transform:rotate(270deg) translateX(-100%)}
 .pdf-pg .textLayer span[role=img]{user-select:none;cursor:default}
 .pdf-pg .textLayer ::selection{background:color-mix(in oklab,var(--accent2) 32%,transparent)}
 .pdf-pg .textLayer br::selection{background:transparent}

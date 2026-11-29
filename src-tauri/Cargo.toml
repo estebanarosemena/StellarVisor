@@ -1,6 +1,6 @@
 [package]
 name = "stellarvisor"
-version = "1.15.1"
+version = "1.16.0"
 description = "StellarVisor: a very light reader and editor for your files"
 authors = ["Esteban Arosemena"]
 license = "GPL-3.0-or-later"

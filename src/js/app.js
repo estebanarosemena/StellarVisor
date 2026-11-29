@@ -544,6 +544,7 @@ function closeDocView() {
   setTimeout(() => {
     if (md.doc) return;
     if (view3d) { view3d.destroy(); view3d = null; }
+    if (R.pdf && R.pdf.close) R.pdf.close();  /* the PDF's document, observers and work go with it */
     mdBody.innerHTML = ''; freeDoc(d); paintToc(); syncTools();
   }, 500);
   document.title = 'StellarVisor'; if (NATIVE) N.win.title('StellarVisor');
@@ -1813,7 +1814,7 @@ async function saveDocx() {
   /* the same file however its path is written (slashes, case, a trailing dot): never the original */
   const samePath = (a, b) => { const n = p => String(p).replace(/[\\/]+/g, '/').replace(/[. ]+$/, '').toLowerCase(); return n(a) === n(b); };
   if (d.node && d.node.real && samePath(path, d.node.path)) { toast(t('Choose another name'), { sub: t("StellarVisor saves the changes in a copy and doesn't replace the original document."), sound: 'warning' }); return; }
-  try { const e = await N.writeBytes(path, bytes, true); md.dirty = false; drafts.delete(docKey(d)); syncTools(); paintInfo(); paintDock(); toast(t('Saved as a copy'), { sub: path, sound: 'success', action: t('Open the copy'), onAction: () => openPath(e.path || path) }); }
+  try { const e = await N.writeBytes(path, bytes, true); if (md.doc === d) md.dirty = false; drafts.delete(docKey(d));  /* another document opened meanwhile keeps its own changes */ syncTools(); paintInfo(); paintDock(); toast(t('Saved as a copy'), { sub: path, sound: 'success', action: t('Open the copy'), onAction: () => openPath(e.path || path) }); }
   catch (e) { toast(t("Couldn't save"), { sub: errText(e), sound: 'error' }); }
 }
 let untitledDocx = 0;
@@ -1844,7 +1845,7 @@ async function savePdf() {
   if (!d.marks || !d.marks.length) { toast(t('Nothing to save yet'), { sub: t('Mark the PDF in Edit mode first: highlight, write, draw or sign.'), sound: 'unavailable' }); return; }
   let bytes; try { bytes = await R.pdf.save(d); } catch (e) { toast(t("Couldn't create the PDF"), { sub: e && e.message === 'encrypted' ? t("This PDF is protected and can't be changed.") : errText(e), sound: 'error' }); return; }
   const name = t('{name} (edited).pdf', { name: d.name.replace(/\.pdf$/i, '') });
-  const done = () => { R.pdf.saved(d); md.dirty = false; drafts.delete(docKey(d)); syncTools(); paintInfo(); paintOpen(); paintDock(); };
+  const done = () => { R.pdf.saved(d); if (md.doc === d) md.dirty = false; drafts.delete(docKey(d)); syncTools(); paintInfo(); paintOpen(); paintDock(); };
   if (!NATIVE) {
     const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([bytes], { type: 'application/pdf' })); a.download = name; a.click();
     setTimeout(() => URL.revokeObjectURL(a.href), 4000); done(); toast(t('PDF ready'), { sub: name, sound: 'success' }); return;

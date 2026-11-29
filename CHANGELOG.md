@@ -3,6 +3,38 @@
 All notable changes to StellarVisor. Versions follow [Semantic Versioning](https://semver.org): small fixes are
 patches (1.0.x), new things and medium changes are minor versions (1.x.0).
 
+## [1.16.0] - 2026-11-29
+
+### Added
+- **StellarVisor's own PDF reader.** PDFs open on real sheets drawn by StellarVisor (pdf.js), like the other documents,
+  instead of the system's viewer framed inside the sheet: sharp at any zoom, pages drawn as you reach them, text you can
+  select and find with Ctrl F, the document's bookmarks in the outline, its links, and printing. The page count is
+  right (it said 8 for a 14-page PDF).
+- **PDF editing.** *Edit* gives highlight (over text or a box), text boxes, a pen, a signature you draw once and place
+  on any page, eraser and undo. Saving writes an edited copy next to the original, "name (edited).pdf" (pdf-lib), and
+  never touches the original.
+- **The installer lets you choose, kind by kind, which files open with StellarVisor**, in three columns with their
+  icons. A new install ticks only PDF, Word documents and Markdown; an upgrade keeps your choice. A ticked kind becomes
+  the default only where no app has it yet. Silent installs take `/FILES=pdf,docx,md` (or `all`, `none`).
+
+### Changed
+- A file opened from Windows (a double click, *Open with*) opens in focus mode, only the document, as it did before
+  1.13; focus mode's window buttons are always shown.
+- Sounds follow StellarHub's rules everywhere: cards, recent files, languages and the main buttons play the hover
+  sound, every other control and the rows that light up the soft one; a choice already made says nothing; a disabled
+  button pressed says it is not available. Closing the app plays its closing sound whole.
+- The reader's bar and desk follow the app's theme (Settings > Appearance); Night, Paper and Sepia change only the sheet.
+- Faster start: the start screen no longer waits half a second on top of the loading, folders are read together, and
+  the window no longer waits for the audio device. Photo thumbnails are made small and kept; 25 unused sounds are gone.
+
+### Fixed
+- StellarVisor appears in Windows' *Open with* list and in Settings > Apps > Default apps, for every kind of file.
+- The reader's tools did nothing (show in folder, export, save, zoom, pages, outline): the bar works again, and hides
+  tools one by one on a narrow window instead of overflowing.
+- The folder tree's guide lines no longer cross the arrows or show double at 125 %.
+- A setting changed in one window no longer undoes one changed in another; the "not available" sound no longer plays
+  under a menu or a dialog.
+
 ## [1.15.1] - 2026-11-29
 
 ### Fixed

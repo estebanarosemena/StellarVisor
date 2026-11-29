@@ -11,7 +11,7 @@ const V = p => new URL(`vendor/${p}`, document.baseURI).href;
 const SVGNS = 'http://www.w3.org/2000/svg';
 const SHEET = 860;            /* the width of a sheet at 100 %, the same as the other documents' */
 const MAX_PX = 16e6;          /* the most pixels one page's canvas gets (WebKit's limit is 16.7 M) */
-const TEXT_MAX = 2000;        /* pages whose text is laid out for selection and Ctrl F */
+const TEXT_MAX = 600;         /* pages whose text is laid out for selection and Ctrl F (more would be millions of nodes) */
 const FONT = 'Arial, Helvetica, "Liberation Sans", sans-serif';
 const BASE = .9465;           /* where the first baseline sits in a line of 1.2, for Arial / Liberation Sans (in em) */
 
@@ -81,7 +81,9 @@ const newId = () => `m${Date.now().toString(36)}${(seq++).toString(36)}`;
 const dpr = () => window.devicePixelRatio || 1;
 
 R.pdf.close = () => {
-  const st = S; if (!st) return; S = null;
+  const st = S; if (!st) return;
+  finishText(); drag = null; editing = null;  /* nothing of this document carries into the next one */
+  S = null;
   if (st.h) delete st.h.body.dataset.tool;
   if (st.io) st.io.disconnect();
   if (st.ro) st.ro.disconnect();
@@ -117,7 +119,12 @@ R.pdf.render = async (d, h) => {
     return;
   }
   if (S !== st) return;
-  await build(st);
+  try { await build(st); } catch (e) {
+    if (S !== st) return;
+    const why = String(e && e.message || e);
+    h.body.innerHTML = `<div class="pdf-pg pdf-wait err"><b>${t("Couldn't open the PDF")}</b><span>${esc(why)}</span></div>`;
+    R.toast(t("Couldn't open the PDF"), { sub: `${d.name}: ${why}`, sound: 'error' });
+  }
 };
 
 async function build(st) {
@@ -205,7 +212,7 @@ async function draw(p) {
   if (!p.text) text(p);
   if (k !== st.k) queue(p);
 }
-function release(p) { if (p.task) { p.task.cancel(); p.task = null; } if (p.cv) { p.cv.width = 0; p.cv.remove(); p.cv = null; } p.k = 0; }
+function release(p) { if (p.task) { p.task.cancel(); p.task = null; } if (p.cv) { p.cv.width = 0; p.cv.remove(); p.cv = null; } p.k = 0; if (p.page) p.page.cleanup(); }  /* pdf.js's drawing data for the page goes too */
 
 /* the text under the page: transparent, for selecting and for the reader's find bar */
 function text(p) {
@@ -331,7 +338,7 @@ function commit(before) {
   d.undo.push(before); if (d.undo.length > 200) d.undo.shift();
   changed();
 }
-function changed() { const d = S.d; S.h.change(snap() !== d.savedMarks); }
+function changed() { const d = S.d; S.h.change(!!(d.marks && d.marks.length) && snap() !== d.savedMarks); }  /* no marks: the file as it is on disk */
 function undo() {
   const st = S; if (!st) return;
   finishText();
@@ -511,7 +518,7 @@ function editText(m, before = snap()) {
   e.spellcheck = false;
   e.focus({ preventScroll: true });
   const r = document.createRange(); r.selectNodeContents(e); r.collapse(false); const s = getSelection(); s.removeAllRanges(); s.addRange(r);
-  e.addEventListener('input', () => { m.text = e.innerText.replace(/\n$/, ''); const sb = p.el.querySelector('.pdf-sel'); if (sb) { const [x1, y1, x2, y2] = bbox(m); sb.style.width = px(x2 - x1 + 6); sb.style.height = px(y2 - y1 + 6); } });
+  e.addEventListener('input', () => { m.text = e.innerText.replace(/\n$/, ''); if (S) S.h.change(true);  /* typed text counts as unsaved at once (Alt F4 asks) */ const sb = p.el.querySelector('.pdf-sel'); if (sb) { const [x1, y1, x2, y2] = bbox(m); sb.style.width = px(x2 - x1 + 6); sb.style.height = px(y2 - y1 + 6); } });
   e.addEventListener('blur', finishText, { once: true });
   e.addEventListener('keydown', k => { if (k.key === 'Escape') { k.preventDefault(); k.stopPropagation(); e.blur(); } });
   paintBar();
@@ -569,6 +576,8 @@ document.addEventListener('pointerup', onUp);
 document.addEventListener('pointercancel', onUp);
 document.addEventListener('keydown', e => {
   const st = S; if (!st || !st.edit || !st.h.body.isConnected || st.h.body.hidden) return;
+  /* only while the reader is the screen in view, with no dialog, menu or palette over it */
+  if (!document.querySelector('#v-md.is-on') || document.querySelector('.overlay.on, #ctx:not([hidden])')) return;
   if (document.querySelector('.pdf-sign')) return;
   if (e.target.closest && e.target.closest('input, textarea, select, [contenteditable="true"], [contenteditable="plaintext-only"]')) return;
   const mod = e.ctrlKey || e.metaKey;
@@ -659,8 +668,9 @@ R.pdf.print = async () => {
   const box = document.createElement('div'); box.className = 'pdf-print'; const urls = [];
   try {
     for (const p of st.pages) {
-      const page = await getPage(p); if (S !== st) return;
-      let k = 150 / 72; if (p.w * p.h * k * k > MAX_PX) k = Math.sqrt(MAX_PX / (p.w * p.h));
+      const page = await getPage(p); if (S !== st) { urls.forEach(u => URL.revokeObjectURL(u)); return; }
+      /* a long PDF prints at a lower resolution, so hundreds of page images fit in memory */
+      let k = (n <= 30 ? 150 : n <= 150 ? 110 : 72) / 72; if (p.w * p.h * k * k > MAX_PX) k = Math.sqrt(MAX_PX / (p.w * p.h));
       const vp = page.getViewport({ scale: k }), cv = document.createElement('canvas'); cv.width = Math.floor(vp.width); cv.height = Math.floor(vp.height);
       const ctx = cv.getContext('2d', { alpha: false });
       await page.render({ canvasContext: ctx, viewport: vp, intent: 'print' }).promise;
@@ -670,7 +680,7 @@ R.pdf.print = async () => {
       const im = new Image(); im.src = u; im.alt = ''; box.append(im);
       if (note) note.sub(t('{n} of {total}', { n: R.num(p.i + 1), total: R.num(n) }));
     }
-    await Promise.all([...box.querySelectorAll('img')].map(i => i.decode().catch(() => {})));
+    if (n <= 30) await Promise.all([...box.querySelectorAll('img')].map(i => i.decode().catch(() => {})));  /* a long one decodes as it prints */
   } catch (e) { R.toast(t("Couldn't print"), { sub: String(e && e.message || e), sound: 'error' }); urls.forEach(u => URL.revokeObjectURL(u)); return; }
   finally { st.printing = false; if (note) note.close(); }
   if (S !== st) { urls.forEach(u => URL.revokeObjectURL(u)); return; }
