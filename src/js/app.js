@@ -433,7 +433,8 @@ function openNode(n, o = {}) {
   return openDoc(n, kind, o);
 }
 /* the dock's Document and a module's Open with nothing open: the system's dialog in the app, a sample in the preview */
-const SAMPLE = { md: 'Bienvenida.md', code: 'main.rs', json: 'config.json', sheet: 'ventas-noviembre.csv', img: 'Nebulosa.png' };
+const SAMPLE = { md: 'Bienvenida.md', code: 'main.rs', json: 'config.json', sheet: 'ventas-noviembre.csv', img: 'Nebulosa.png', pdf: 'Informe trimestral.pdf', doc: 'Contrato de alquiler.docx', book: 'Cuentos del faro.epub',
+  mail: 'Factura 0042.eml', zip: 'fotos-viaje.zip', font: 'Unbounded.woff2', '3d': 'engranaje.stl', sqlite: 'inventario.sqlite', log: 'servidor.log' };
 function openSomething(modId) {
   if (md.doc && (!modId || (R.modFor(md.doc.name) || {}).id === modId)) return go('md');
   if (NATIVE) return pickFile();
@@ -644,6 +645,7 @@ function syncTools() {
   dtools.dataset.kind = k; mdDoc.dataset.kind = k;
   $$('[data-k]', dtools).forEach(el => { el.hidden = !el.dataset.k.split(' ').includes(k); });
   $('#tbReveal').hidden = !(NATIVE && md.doc && md.doc.node && md.doc.node.real);
+  $$('[data-t=prev], [data-t=next]', dtools).forEach(b => { if (md.doc && md.doc.kind === 'image' && !md.doc.node && !md.doc.inZip) b.hidden = true; });
   const parent = md.doc && (md.doc.inZip || md.doc.inMail), zb = $('#tbZip'); zb.hidden = !parent; if (parent) { zb.title = `Volver a ${parent.doc.name}`; zb.innerHTML = ic(md.doc.inMail ? 'mail' : 'zip'); }
   $('#zv').textContent = `${Math.round(md.zoom * 100)} %`;
   $$('.pp', dtools).forEach(b => b.classList.toggle('on', b.dataset.paper === md.paper));
@@ -708,10 +710,10 @@ async function openDoc(n, kind, o = {}) {
     } catch (e) {
       const big = errText(e) === 'too_big';
       if (/os error [23]/.test(errText(e))) dropRecent(n.path);
-      if (tok === openTok) toast(big ? 'El archivo es demasiado grande' : 'No se pudo abrir el archivo', { sub: big ? 'StellarReader abre textos de hasta 64 MB e imágenes de hasta 256 MB.' : `${n.name}: ${kind === 'font' ? fontErr(e) : /^(docx|zip|epub)$/.test(kind) ? docxErr(e) : errText(e)}`, sound: 'error' });
+      if (tok === openTok) toast(big ? 'El archivo es demasiado grande' : 'No se pudo abrir el archivo', { sub: big ? 'StellarReader abre textos de hasta 64 MB e imágenes de hasta 256 MB.' : `${n.name}: ${kind === 'font' ? fontErr(e) : docxErr(e)}`, sound: 'error' });
       return;
     }
-    if (tok !== openTok) { if (url) URL.revokeObjectURL(url); [docx, book, mail].forEach(x => x && x.urls.forEach(u => URL.revokeObjectURL(u))); return; }
+    if (tok !== openTok) { freeDoc({ url, docx, book, mail, font }); return; }
     addRecent(n);
   } else if (kind === 'mail') { mail = R.mail.open(R.mail.sample()); }
   else if (kind === 'model') { model = R.model.open(R.model.sample(), n.name); }
@@ -775,6 +777,7 @@ function paintDocBar() {
 }
 
 /* ---------- drawing a document, by kind ---------- */
+const refind = () => { if (!fb.hidden && fq.value) requestAnimationFrame(() => runFind(true)); };
 function renderDoc(animate) {
   const d = md.doc, k = d.kind;
   if (view3d) { view3d.destroy(); view3d = null; }
@@ -964,6 +967,7 @@ function paintRows() {
   const shown = rows.slice(0, TABLE_MAX);
   $('tbody', mdBody).innerHTML = shown.map((r, i) => `<tr><td class="rn">${i + 1}</td>${t.head.map((_, j) => `<td>${esc(r[j] ?? '')}</td>`).join('')}</tr>`).join('')
     + (rows.length > TABLE_MAX ? `<tr class="tv-cut"><td colspan="${t.head.length + 1}">Se muestran ${TABLE_MAX.toLocaleString('es')} de ${rows.length.toLocaleString('es')} filas.</td></tr>` : '');
+  refind();
 }
 mdBody.addEventListener('click', e => {
   const th = e.target.closest('.tv th[data-col]'); if (!th || !md.table) return;
@@ -977,7 +981,7 @@ function renderImage() {
   const d = md.doc;
   mdBody.className = 'pages';
   mdBody.innerHTML = `<div class="imgv${md.fit ? ' fit' : ''}">${d.url ? `<img src="${d.url}" alt="${esc(d.name)}" draggable="false">` : `<span class="thumb big" style="--g:${sampleArt(d.node || d)}"></span>`}</div>`;
-  const fmt = R.ext(d.name).toUpperCase(), size = (d.node && d.node.size) || '';
+  const fmt = R.ext(d.name).toUpperCase(), size = (d.node && d.node.size) || d.size || '';
   md.stats = [['…', 'píxeles'], [fmt, 'formato', fmt], [size || '—', 'tamaño', size || null]].filter(s => s[2] !== null);
   const img = $('.imgv img', mdBody);
   if (img) img.addEventListener('load', () => { md.stats[0] = [`${img.naturalWidth} × ${img.naturalHeight}`, 'píxeles']; paintStats(); paintInfo(); }, { once: true });
@@ -1049,7 +1053,7 @@ async function fillFromBytes(doc, data) {
 }
 const freeDoc = d => { if (d.url) URL.revokeObjectURL(d.url); [d.docx, d.book, d.mail].forEach(x => x && x.urls.forEach(u => URL.revokeObjectURL(u))); if (d.font && d.font.face) document.fonts.delete(d.font.face); };
 /* a document something can still come back to: a draft, or a draft opened from it (its Back button returns to it) */
-const inUse = d => [...drafts.values()].some(x => x.doc === d || (x.doc.inMail && x.doc.inMail.doc === d) || (x.doc.inZip && x.doc.inZip.doc === d));
+const inUse = d => [...drafts.values()].some(x => { for (let c = x.doc, n = 0; c && n < 32; c = (c.inZip || c.inMail || {}).doc, n++) if (c === d) return true; return false; });
 async function openInZip(name, zd = md.doc) {
   const key = `zip:${docKey(zd)}:${zipPath(null, name)}`;
   if (drafts.has(key)) { reopenDraft(key); return; }
@@ -1100,7 +1104,7 @@ async function extractAll() {
 mdBody.addEventListener('click', e => {
   if (!md.doc || md.doc.kind !== 'zip') return;
   const s = e.target.closest('[data-zsave]'); if (s) { e.stopPropagation(); saveFromZip(s.dataset.zsave); return; }
-  const dbtn = e.target.closest('[data-zd]'); if (dbtn) { md.doc.zip.cwd = dbtn.dataset.zd; sound('tab_switch'); renderZip(); mdScroll.scrollTop = 0; assemble(mdBody, 0, 18, '.zp-row'); return; }
+  const dbtn = e.target.closest('[data-zd]'); if (dbtn) { md.doc.zip.cwd = dbtn.dataset.zd; sound('tab_switch'); renderZip(); mdScroll.scrollTop = 0; refind(); assemble(mdBody, 0, 18, '.zp-row'); return; }
   const r = e.target.closest('[data-zp]'); if (r) openInZip(r.dataset.zp);
 });
 /* logs: each line in its level's colour (lines without a level, like a stack trace, go with the one before), and
@@ -1143,6 +1147,7 @@ function paintLog() {
   }
   const out = parts.join(''), shown = parts.length;
   box.innerHTML = out || '<div class="es es-sm"><b>Ninguna línea</b><p>Ninguna línea cumple el filtro.</p></div>';
+  refind();
   if (n > shown) box.insertAdjacentHTML('beforeend', `<p class="cv-cut">Se muestran las primeras ${shown.toLocaleString('es')} líneas de ${n.toLocaleString('es')} que cumplen el filtro.</p>`);
 }
 mdBody.addEventListener('click', e => {
@@ -1172,7 +1177,7 @@ function renderDb() {
 mdBody.addEventListener('click', e => {
   if (!md.doc || md.doc.kind !== 'db') return;
   const b = e.target.closest('[data-tb]'); if (!b) return;
-  md.doc.dbTable = +b.dataset.tb; sound('tab_switch'); renderDb(); paintStats(); paintInfo(); mdScroll.scrollTop = 0;
+  md.doc.dbTable = +b.dataset.tb; sound('tab_switch'); renderDb(); paintStats(); paintInfo(); mdScroll.scrollTop = 0; refind();
 });
 /* 3D models: a canvas in the desk, the model turned with the mouse */
 let view3d = null;
@@ -1261,7 +1266,7 @@ function renderFont() {
     [f.kind.split(' ')[0], 'formato', f.kind.split(' ')[0]],
   ].filter(Boolean);
   const tryEl = $('.ft-try', mdBody);
-  tryEl.addEventListener('input', () => { const t = tryEl.textContent.replace(/\s+/g, ' ').trim() || FONT_SAMPLE; d.fontText = t; $$('.ft-sz p, .ft-w p', mdBody).forEach(p => { p.textContent = t; }); });
+  tryEl.addEventListener('input', () => { const t = tryEl.textContent.replace(/\s+/g, ' ').trim() || FONT_SAMPLE; d.fontText = t; $$('.ft-sz p, .ft-w p', mdBody).forEach(p => { p.textContent = t; }); refind(); });
 }
 /* books: one long sheet with a book's type; the place you got to is remembered (per file, on this PC) */
 const bookKey = d => d.node && d.node.real ? d.node.path : d.inZip ? `${docKey(d.inZip.doc)}:${d.inZip.path}` : d.name;
@@ -1301,7 +1306,7 @@ function renderPdf() {
   const d = md.doc;
   mdBody.className = 'pages';
   mdBody.innerHTML = `<div class="pdfv"><iframe src="${d.url}#view=FitH" title="${esc(d.name)}"></iframe></div>`;
-  const size = (d.node && d.node.size) || '';
+  const size = (d.node && d.node.size) || d.size || '';
   md.stats = [[d.pages ? d.pages.toLocaleString('es') : '—', d.pages === 1 ? 'página' : 'páginas'], ['PDF', 'formato', 'PDF'], [size || '—', 'tamaño', size || null]].filter(s => s[2] !== null);
 }
 /* how many pages: the page objects in the file (a good guess without parsing it; 0 when it cannot tell) */
@@ -1585,7 +1590,7 @@ function runFind(keep) {
       const low = fold1(mdSrc.value); let i = low.indexOf(nq);
       while (i >= 0 && srcHits.length < 5000) { srcHits.push(i); i = low.indexOf(nq, i + nq.length); }
     } else {
-      const walker = document.createTreeWalker(mdBody, NodeFilter.SHOW_TEXT, { acceptNode: t => t.parentElement.closest('.cb-lang, .pn, .ln, button') ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT });
+      const walker = document.createTreeWalker(mdBody, NodeFilter.SHOW_TEXT, { acceptNode: t => t.parentElement.closest('.cb-lang, .pn, .ln, .tb, .lg-l > i, .rn') ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT });
       const texts = []; while (walker.nextNode()) texts.push(walker.currentNode);
       for (const t of texts) {
         if (t.nodeValue !== t.nodeValue.normalize('NFC')) t.nodeValue = t.nodeValue.normalize('NFC');
@@ -1939,12 +1944,13 @@ addEventListener('keydown', e => {
   if (view === 'md' && md.doc) {
     if (mod && k === 'e') { e.preventDefault(); setMode(md.mode === 'read' ? 'edit' : 'read'); return; }
     if (mod && k === 'f') { e.preventDefault(); openFind(); return; }
-    if (mod && k === 'p' && md.doc.kind === 'md') { e.preventDefault(); printDoc(); return; }
+    if (mod && k === 'p') { e.preventDefault(); if (md.doc.kind === 'pdf') toast('Para imprimir un PDF', { sub: 'Usa el botón de imprimir de la barra del PDF.', sound: false }); else if (md.doc.kind === 'model') saveModelPng(); else printDoc(); return; }
     if (mod && k === 's') { e.preventDefault(); saveDoc(); return; }
+    if (mod && (k === '+' || k === '=' || k === '-' || k === '0') && (md.doc.kind === 'pdf' || md.doc.kind === 'model')) { e.preventDefault(); return; }
     if (mod && (k === '+' || k === '=')) { e.preventDefault(); zoomStep(1); return; }
     if (mod && k === '-') { e.preventDefault(); zoomStep(-1); return; }
     if (mod && k === '0') { e.preventDefault(); setZoom(1); return; }
-    if (md.doc.kind === 'image' && !typing(e) && (e.key === 'ArrowLeft' || e.key === 'ArrowRight')) { e.preventDefault(); stepImage(e.key === 'ArrowLeft' ? -1 : 1); return; }
+    if (md.doc.kind === 'image' && (md.doc.node || md.doc.inZip) && !typing(e) && (e.key === 'ArrowLeft' || e.key === 'ArrowRight')) { e.preventDefault(); stepImage(e.key === 'ArrowLeft' ? -1 : 1); return; }
   }
   if (view === 'home' && e.altKey && e.key === 'ArrowLeft') { e.preventDefault(); exBack(); return; }
   if (view === 'home' && e.altKey && e.key === 'ArrowRight') { e.preventDefault(); exFwd(); return; }

@@ -41,10 +41,143 @@
       "icons/icon.ico"
     ],
     "fileAssociations": [
-      { "ext": ["md", "markdown", "mdown", "mkd"], "name": "Markdown", "description": "Documento Markdown", "role": "Editor" },
-      { "ext": ["txt", "log", "ini", "cfg", "conf"], "name": "Text", "description": "Texto", "role": "Editor" },
-      { "ext": ["json", "jsonc", "yaml", "yml", "toml", "xml"], "name": "Data", "description": "Datos", "role": "Editor" },
-      { "ext": ["csv", "tsv"], "name": "Table", "description": "Tabla", "role": "Viewer" }
+      {
+        "ext": [
+          "md",
+          "markdown",
+          "mdown",
+          "mkd"
+        ],
+        "name": "Markdown",
+        "description": "Documento Markdown",
+        "role": "Editor"
+      },
+      {
+        "ext": [
+          "txt",
+          "ini",
+          "cfg",
+          "conf"
+        ],
+        "name": "Text",
+        "description": "Texto",
+        "role": "Editor"
+      },
+      {
+        "ext": [
+          "log"
+        ],
+        "name": "Log",
+        "description": "Registro",
+        "role": "Viewer"
+      },
+      {
+        "ext": [
+          "json",
+          "jsonc",
+          "yaml",
+          "yml",
+          "toml",
+          "xml"
+        ],
+        "name": "Data",
+        "description": "Datos",
+        "role": "Editor"
+      },
+      {
+        "ext": [
+          "csv",
+          "tsv"
+        ],
+        "name": "Table",
+        "description": "Tabla",
+        "role": "Editor"
+      },
+      {
+        "ext": [
+          "pdf"
+        ],
+        "name": "PDF",
+        "description": "Documento PDF",
+        "role": "Viewer"
+      },
+      {
+        "ext": [
+          "docx"
+        ],
+        "name": "Word",
+        "description": "Documento de Word",
+        "role": "Viewer"
+      },
+      {
+        "ext": [
+          "epub"
+        ],
+        "name": "Book",
+        "description": "Libro electrónico",
+        "role": "Viewer"
+      },
+      {
+        "ext": [
+          "eml"
+        ],
+        "name": "Mail",
+        "description": "Correo",
+        "role": "Viewer"
+      },
+      {
+        "ext": [
+          "zip"
+        ],
+        "name": "Archive",
+        "description": "Archivo comprimido",
+        "role": "Viewer"
+      },
+      {
+        "ext": [
+          "sqlite",
+          "sqlite3",
+          "db3"
+        ],
+        "name": "Database",
+        "description": "Base de datos SQLite",
+        "role": "Viewer"
+      },
+      {
+        "ext": [
+          "stl",
+          "obj"
+        ],
+        "name": "Model",
+        "description": "Modelo 3D",
+        "role": "Viewer"
+      },
+      {
+        "ext": [
+          "ttf",
+          "otf",
+          "woff",
+          "woff2"
+        ],
+        "name": "Font",
+        "description": "Fuente",
+        "role": "Viewer"
+      },
+      {
+        "ext": [
+          "png",
+          "jpg",
+          "jpeg",
+          "webp",
+          "gif",
+          "svg",
+          "avif",
+          "bmp"
+        ],
+        "name": "Image",
+        "description": "Imagen",
+        "role": "Viewer"
+      }
     ],
     "windows": {
       "nsis": {

@@ -8,7 +8,7 @@ const invoke = T.core.invoke;
 const W = T.window && T.window.getCurrentWindow ? T.window.getCurrentWindow() : null;
 const WV = T.webviewWindow && T.webviewWindow.getCurrentWebviewWindow ? T.webviewWindow.getCurrentWebviewWindow() : null;
 const FILTERS = [
-  { name: 'Todo lo que abre StellarReader', extensions: ['md', 'markdown', 'txt', 'json', 'yaml', 'yml', 'toml', 'xml', 'csv', 'tsv', 'png', 'jpg', 'jpeg', 'webp', 'gif', 'svg', 'avif', 'bmp', 'pdf', 'docx', 'zip', 'jsonc', 'epub', 'ttf', 'otf', 'woff', 'woff2', 'ttc', 'eml', 'stl', 'obj', 'sqlite', 'sqlite3', 'db', 'db3',
+  { name: 'Todo lo que abre StellarReader', extensions: ['md', 'markdown', 'mdown', 'mkd', 'txt', 'json', 'yaml', 'yml', 'toml', 'xml', 'csv', 'tsv', 'png', 'jpg', 'jpeg', 'webp', 'gif', 'svg', 'avif', 'bmp', 'ico', 'pdf', 'docx', 'zip', 'jsonc', 'epub', 'ttf', 'otf', 'woff', 'woff2', 'ttc', 'eml', 'stl', 'obj', 'sqlite', 'sqlite3', 'db', 'db3',
     'rs', 'py', 'js', 'ts', 'c', 'cpp', 'h', 'cs', 'java', 'go', 'html', 'css', 'sql', 'sh', 'ps1', 'lua', 'php', 'kt', 'swift', 'rb', 'log', 'ini', 'cfg', 'conf'] },
   { name: 'Todos los archivos', extensions: ['*'] },
 ];
