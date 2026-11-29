@@ -3,6 +3,29 @@
 All notable changes to StellarVisor. Versions follow [Semantic Versioning](https://semver.org): small fixes are
 patches (1.0.x), new things and medium changes are minor versions (1.x.0).
 
+## [1.18.0] - 2026-11-29
+
+### Added
+- **Comics.** .cbz, .cbr, .cb7 and .cbt open in the Books viewer as a comic reader: one page or two side by side
+  (the cover alone), fit width or height, manga mode (right to left), a page slider and thumbnails, ComicInfo.xml's
+  series and title, and the page you were on remembered. RAR, 7-Zip and TAR are read by libarchive.js.
+- **Kindle and FictionBook books.** .mobi, .azw, .azw3, .fb2 and .fbz open on the same sheet as EPUB (Kindle by
+  foliate-js); a book with DRM says so.
+- **Subtitles.** .srt, .vtt, .ass/.ssa, .sbv and .lrc as a list of cues with a timeline, search and overlaps marked;
+  *Edit* changes text and times, shifts everything, syncs by two points and fixes overlaps; it saves an SRT or VTT copy.
+- **Calendars.** .ics as a month and an agenda in your time zone, repeating events included; one event as its own
+  .ics, all as CSV.
+- **Contacts.** .vcf (vCard 2.1 to 4.0) as cards with their photos; export all as CSV, one file per contact, or a QR
+  code for a contact.
+- **Photo privacy.** The Images viewer's *Privacy* panel shows what a photo says about you (where it was taken, when,
+  the camera and its serial number, the author) and saves a clean copy with all of it removed and the picture's bytes
+  untouched. A photo with a location is marked.
+- **Mermaid diagrams.** ```mermaid blocks in Markdown are drawn in the sheet's colours (with their source and export
+  to SVG or PNG), and .mmd files open as diagrams, edited with a live preview.
+
+### Changed
+- StellarVisor now opens 99 kinds of file with 18 viewers. The installer offers the new kinds (unticked).
+
 ## [1.17.1] - 2026-11-29
 
 ### Fixed

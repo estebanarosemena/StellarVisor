@@ -108,7 +108,7 @@ function draw(src, th = theme()) {
   if (done.has(key)) return Promise.resolve(done.get(key));
   if (pending.has(key)) return pending.get(key);
   const p = queue.then(async () => {
-    const m = await lib();
+    let m; try { m = await lib(); } catch (e) { const r = { err: errOf(e) }; done.set(key, r); return r; }  /* remembered: A4 pages don't lay out again and again */
     m.initialize({ startOnLoad: false, securityLevel: 'strict', theme: 'base', themeVariables: th.vars, fontFamily: th.font, htmlLabels: false, layout: 'dagre',
       flowchart: { htmlLabels: false, useMaxWidth: true }, sequence: { useMaxWidth: true }, state: { layout: 'dagre' }, suppressErrorRendering: true, maxTextSize: 200000, maxEdges: 2000 });
     const id = `mmd${++seq}`;
@@ -263,6 +263,7 @@ async function save(fig, fmt) {
     const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([bytes], { type: fmt === 'svg' ? 'image/svg+xml' : 'image/png' })); a.download = name; a.click();
     setTimeout(() => URL.revokeObjectURL(a.href), 4000); R.toast(t('Image ready'), { sub: name, sound: 'success' }); return;
   }
+  if (R.reader && R.reader.saveCopy) { await R.reader.saveCopy(bytes, name, { name: fmt === 'svg' ? t('SVG image') : t('PNG image'), extensions: [fmt] }, fmt === 'svg' ? 'image/svg+xml' : 'image/png'); return; }  /* never over the source */
   let path; try { path = await N.saveDialog(name, [{ name: fmt === 'svg' ? t('SVG image') : t('PNG image'), extensions: [fmt] }]); } catch (e) { R.toast(t("Couldn't open the dialog"), { sub: errText(e), sound: 'error' }); return; }
   if (!path) return;
   try { await N.writeBytes(path, bytes, true); R.toast(t('Image saved'), { sub: path, sound: 'success' }); } catch (e) { R.toast(t("Couldn't save"), { sub: errText(e), sound: 'error' }); }

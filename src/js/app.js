@@ -724,7 +724,7 @@ function openNode(n, o = {}) {
 }
 /* the dock's Document and a module's Open with nothing open: the system's dialog in the app, a sample in the preview */
 const SAMPLE = { md: 'Welcome.md', code: 'main.rs', json: 'config.json', sheet: 'november-sales.csv', img: 'Nebula.png', pdf: 'Quarterly report.pdf', doc: 'Rental agreement.docx', book: 'Lighthouse tales.epub',
-  mail: 'Invoice 0042.eml', zip: 'trip-photos.zip', font: 'Unbounded.woff2', '3d': 'gear.stl', sqlite: 'inventory.sqlite', log: 'server.log', mermaid: 'release-flow.mmd' };
+  mail: 'Invoice 0042.eml', zip: 'trip-photos.zip', font: 'Unbounded.woff2', '3d': 'gear.stl', sqlite: 'inventory.sqlite', log: 'server.log', mermaid: 'release-flow.mmd', subs: 'Night train.srt', ical: 'Team calendar.ics', vcard: 'Contacts.vcf' };
 function openSomething(modId) {
   if (md.doc && (!modId || (R.modFor(md.doc.name) || {}).id === modId)) return go('md');
   if (NATIVE) return pickFile();
@@ -2049,7 +2049,11 @@ mdBody.addEventListener('click', e => {
 });
 /* read / edit: the same sheet, the source in it */
 const growSrc = () => { mdSrc.style.height = 'auto'; mdSrc.style.height = `${mdSrc.scrollHeight}px`; };
+/* a field still being typed in (a subtitle's time) is taken before the sheet changes or is saved: its change event
+   comes with the blur */
+const commitField = () => { const a = document.activeElement; if (a && a.closest && a.closest('#mdBody') && /^(INPUT|SELECT)$/.test(a.tagName)) a.blur(); };
 function setMode(mode, quiet) {
+  commitField();
   if (md.doc && md.doc.kind === 'docx') return setDocxMode(mode, quiet);
   if (md.doc && md.doc.kind === 'pdf') {
     setOn($('#modeSeg'), $(`[data-mode="${mode}"]`, $('#modeSeg'))); if (mode === md.mode) return;
@@ -2171,6 +2175,7 @@ function togglePages() {
 }
 function toggleFit() { md.fit = !md.fit; syncTools(); sound('tab_switch'); const v = $('.imgv', mdBody); if (v) v.classList.toggle('fit', md.fit); }
 async function saveDoc(o = {}) {
+  commitField();
   if (md.doc && md.doc.kind === 'docx') return saveDocx();
   if (md.doc && md.doc.kind === 'pdf') return savePdf();
   if (md.doc && md.doc.kind === 'image') return saveImage();
@@ -2568,6 +2573,8 @@ R.reader = {
   get: () => ({ paper: md.paper, paged: md.paged, out: md.out }),
   set: (k, v) => { if (k === 'paper') setPaper(v); else if (k === 'paged' && v !== md.paged) togglePages(); else if (k === 'out' && v !== md.out) toggleOut(); },
   reset: () => { setPaper('paper'); if (md.paged) togglePages(); if (md.out) toggleOut(); setZoom(1); },
+  /* a new file next to the open document, never the document itself (js/diagram.js's image export) */
+  saveCopy: (bytes, name, filter, mime) => md.doc ? saveCopy(md.doc, bytes, name, filter, mime) : Promise.resolve(null),
 };
 R.onSetting = k => { if (k === 'sounds' || k === 'import') paintSound(); if (k === 'recent' || k === 'reset' || k === 'import') { if (k === 'recent') posMap = {}; paintRecents(); paintSound(); } if (k === 'reset') { sideW(SIDE_MAX); if (sideHidden) setSideHidden(false, true); } if (k === 'reset') { ex.view = 'grid'; ex.sort = 'name'; if (view === 'explorer') renderEx(true); }
   if (k === 'corners' || k === 'density' || k === 'reset' || k === 'import' || k === 'zoom' || k === 'theme' || k === 'mode') requestAnimationFrame(() => { layoutInds(true); markSnav(true); }); };

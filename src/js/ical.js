@@ -237,6 +237,8 @@ function occurrences(cal, from, to) {
     const until = r.until != null ? r.until : r.untilW ? (ev.allDay ? Date.UTC(r.untilW.y, r.untilW.m - 1, r.untilW.d) : toUtc({ ...r.untilW, h: r.untilW.date ? 23 : r.untilW.h, mi: r.untilW.date ? 59 : r.untilW.mi, s: r.untilW.date ? 59 : r.untilW.s }, zone)) : null;
     const margin = Math.max(ev.len, DAY) + 2 * DAY;
     each(st, r, d => {
+      /* long before the window: no time-zone maths (it is what costs), only the wall clock plus a day of zones */
+      if (Date.UTC(d.y, d.m - 1, d.d, st.h || 0, st.mi || 0) + margin + DAY < from) return true;
       const w = { ...st, y: d.y, m: d.m, d: d.d }, utc = ev.allDay ? Date.UTC(d.y, d.m - 1, d.d) : toUtc(w, zone);
       if (until != null && utc > until) return false;
       if (utc - margin > to) return false;
@@ -381,7 +383,7 @@ function detail(cal, o) {
 }
 function initUi(cal) {
   const now = Date.now(), nx = nextAfter(cal, new Date(new Date().getFullYear(), new Date().getMonth(), 1).getTime());
-  let at = nx ? nx.start : cal.events.length ? Math.max(...cal.events.map(e => e.allDay ? new Date(e.start.w.y, e.start.w.m - 1, e.start.w.d).getTime() : e.start.utc)) : now;
+  let at = nx ? nx.start : cal.events.length ? cal.events.reduce((mx, e) => Math.max(mx, e.allDay ? new Date(e.start.w.y, e.start.w.m - 1, e.start.w.d).getTime() : e.start.utc), -Infinity) : now;
   const d = new Date(at);
   return { y: d.getFullYear(), m: d.getMonth(), view: 'month', sel: null };
 }

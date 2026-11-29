@@ -93,7 +93,7 @@ const pref = Object.assign({ spread: false, cover: true, fit: 'height', strip: f
 const keepPref = () => R.save('sr.comic', { spread: pref.spread, cover: pref.cover, fit: pref.fit, strip: pref.strip });
 let S = null;   /* the comic on the desk: { d, c, env, root, ... } */
 /* on the desk and in sight; a comic whose page was replaced by another document lets its pages go */
-const live = () => { if (S && !S.root.isConnected) leave(); return !!(S && S.root.getClientRects().length); };
+const live = () => { if (S && !S.root.isConnected) leave(); return !!(S && S.root.getClientRects().length && document.querySelector('#v-md.is-on')); };  /* Home and the store are hidden, not gone: their keys stay theirs */
 const svg = d => `<svg class="i" viewBox="0 0 24 24" aria-hidden="true">${d}</svg>`;
 const ICO = {
   spread: svg('<path d="M3.5 5.5h7.2a1.3 1.3 0 0 1 1.3 1.3v12.7a1.3 1.3 0 0 0-1.3-1.3H3.5zM20.5 5.5h-7.2A1.3 1.3 0 0 0 12 6.8v12.7a1.3 1.3 0 0 1 1.3-1.3h7.2z"/>'),
