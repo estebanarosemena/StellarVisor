@@ -1007,3 +1007,25 @@ body.focus .md-doc[data-kind=pdf] .desk{padding-bottom:16px}
 .lg-l.lv-d span{color:var(--mute)}
 .lg-l.lv-e{background:color-mix(in oklab,var(--bad) 7%,transparent)}
 .zp-row:focus-visible,.ml-file:focus-visible,.db-t:focus-visible,.lg-f:focus-visible{outline:2px solid color-mix(in oklab,var(--accent) 70%,transparent);outline-offset:-2px}
+
+/* Word editing: the sheet is the editor; a Word-like bar while editing */
+.pg.wedit{outline:none;caret-color:var(--accent)}
+.pg.wedit:focus-within{box-shadow:var(--lift),0 0 0 1px color-mix(in oklab,var(--accent) 40%,transparent)}
+.docx.m-narrow .pg{padding-left:36px;padding-right:36px}
+.docx.m-wide .pg{padding-left:110px;padding-right:110px}
+.wfmt{gap:2px}
+.wsel{height:30px;border-radius:var(--r-s);border:1px solid var(--line);background:var(--raise);color:var(--ink);font:500 12.5px var(--text);padding:0 4px;cursor:pointer;max-width:92px}
+/* while a Word document is edited, the bar keeps only what edits (zoom comes back when reading) */
+.dtools.editing[data-kind=docx] .zoom,.dtools.editing[data-kind=docx] .dt-sep{display:none!important}
+.wsel option{background:var(--deep);color:var(--ink)}
+.wcols{display:flex;gap:3px;padding:0 4px}
+.wcol{width:16px;height:16px;border-radius:50%;background:var(--s);border:1px solid var(--line);cursor:pointer;transition:transform calc(140ms*var(--f))}
+.wcol:hover{transform:scale(1.18)}
+.wi{display:block;width:15px;height:12px;background:linear-gradient(currentColor,currentColor) 0 0/100% 1.6px no-repeat,linear-gradient(currentColor,currentColor) 0 50%/70% 1.6px no-repeat,linear-gradient(currentColor,currentColor) 0 100%/100% 1.6px no-repeat}
+.wi-ac{background:linear-gradient(currentColor,currentColor) 50% 0/100% 1.6px no-repeat,linear-gradient(currentColor,currentColor) 50% 50%/60% 1.6px no-repeat,linear-gradient(currentColor,currentColor) 50% 100%/100% 1.6px no-repeat}
+.wi-ar{background:linear-gradient(currentColor,currentColor) 100% 0/100% 1.6px no-repeat,linear-gradient(currentColor,currentColor) 100% 50%/70% 1.6px no-repeat,linear-gradient(currentColor,currentColor) 100% 100%/100% 1.6px no-repeat}
+.wi-aj{background:linear-gradient(currentColor,currentColor) 0 0/100% 1.6px no-repeat,linear-gradient(currentColor,currentColor) 0 50%/100% 1.6px no-repeat,linear-gradient(currentColor,currentColor) 0 100%/100% 1.6px no-repeat}
+.wi-ul{background:radial-gradient(circle,currentColor 1.3px,transparent 1.6px) 0 0/4px 4px no-repeat,radial-gradient(circle,currentColor 1.3px,transparent 1.6px) 0 50%/4px 4px no-repeat,radial-gradient(circle,currentColor 1.3px,transparent 1.6px) 0 100%/4px 4px no-repeat,linear-gradient(currentColor,currentColor) 6px 1px/9px 1.6px no-repeat,linear-gradient(currentColor,currentColor) 6px 50%/9px 1.6px no-repeat,linear-gradient(currentColor,currentColor) 6px 100%/9px 1.6px no-repeat}
+.wi-ol{background:linear-gradient(currentColor,currentColor) 0 0/2px 4px no-repeat,linear-gradient(currentColor,currentColor) 0 50%/3px 3px no-repeat,linear-gradient(currentColor,currentColor) 0 100%/3px 3px no-repeat,linear-gradient(currentColor,currentColor) 6px 1px/9px 1.6px no-repeat,linear-gradient(currentColor,currentColor) 6px 50%/9px 1.6px no-repeat,linear-gradient(currentColor,currentColor) 6px 100%/9px 1.6px no-repeat}
+@container (max-width:980px){.dtools.editing .wfmt .wcols,.dtools.editing .wfmt [data-w=justifyFull]{display:none}}
+@container (max-width:800px){.dtools.editing .wfmt [data-w=insertOrderedList],.dtools.editing .wfmt [data-wsel=margins]{display:none}}

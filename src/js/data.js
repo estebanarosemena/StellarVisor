@@ -21,9 +21,9 @@ R.MODS = [
     long: 'Abre PDF al instante con el visor que ya trae el sistema, sin descargar nada: páginas, zoom, buscar, girar e imprimir, incluso con cientos de páginas. Subrayar, firmar y unir PDFs llegarán en una próxima versión.',
     feats: ['Abre al instante, sin programas extra', 'Zoom, buscar y girar páginas', 'Imprimir o guardar una copia', 'Subrayar y firmar, más adelante'] },
   { id: 'doc', short: 'Word', name: 'Documentos', ic: 'doc', tone: 'steel', cat: 'docs', size: .1, ver: '1.4.0', builtin: true, ext: ['docx', 'doc', 'odt', 'rtf'], later: 'Word antiguo, .odt y .rtf', kind: 'Documento de Word', hot: 'Nuevo',
-    blurb: 'Word sin Word: léelo en páginas A4.',
-    long: 'Lee documentos de Word (.docx) en páginas A4, con sus títulos, listas, tablas, imágenes, enlaces y formato, y un índice que sigue tu lectura. Editar con las herramientas de Word (fuente, tamaño, color, márgenes) y abrir .doc, .odt y .rtf llegarán en una próxima versión.',
-    feats: ['Páginas A4, en Noche, Papel o Sepia', 'Títulos, listas, tablas e imágenes', 'Índice que sigue tu lectura', 'Buscar en el documento (Ctrl F)'] },
+    blurb: 'Word sin Word: léelo y edita lo básico.',
+    long: 'Lee documentos de Word (.docx) en páginas A4, con sus títulos, listas, tablas, imágenes, enlaces y formato, y un índice que sigue tu lectura. Edítalos sobre la misma hoja con lo básico de Word: negrita, cursiva, subrayado, tamaño, color, estilos, alineación, listas y márgenes; al guardar se crea una copia .docx y el original no se toca. También puedes empezar uno nuevo. Abrir .doc, .odt y .rtf llegará en una próxima versión.',
+    feats: ['Páginas A4, en Noche, Papel o Sepia', 'Edita: tamaño, color, estilos, alineación, márgenes', 'Guarda una copia .docx, el original intacto', 'Documentos nuevos desde cero'] },
   { id: 'img', name: 'Imágenes', ic: 'img', tone: 'mint', cat: 'media', size: .2, ver: '1.0.0', builtin: true, ext: ['png', 'jpg', 'jpeg', 'webp', 'gif', 'svg', 'avif', 'bmp', 'ico'], kind: 'Imagen',
     blurb: 'Visor instantáneo, con las flechas.',
     long: 'Abre fotos al instante y pasa de una a otra de la misma carpeta con las flechas. Ajústala a la ventana o mírala a tamaño real, con sus medidas y su peso.',
@@ -76,7 +76,7 @@ R.MODS = [
 const SHOTS = {
   md: [['Lee con formato', 'md'], ['Edita con un clic', 'mdEdit'], ['Índice automático', 'mdToc']],
   pdf: [['Abre al instante', 'page'], ['Cientos de páginas, sin esperar', 'thumbs']],
-  doc: [['Páginas A4', 'doc'], ['Tablas e imágenes', 'docTable']],
+  doc: [['Páginas A4', 'doc'], ['Edita lo básico', 'docMargins'], ['Tablas e imágenes', 'docTable']],
   img: [['Todos los formatos', 'photo'], ['De una a otra con las flechas', 'photoGrid']],
   sheet: [['Cabecera fija', 'table'], ['Ordena por columna', 'tableFilter']],
   json: [['Árbol plegable', 'tree'], ['Valida al instante', 'treeOk']],
@@ -100,7 +100,7 @@ R.HERO = [
   { mod: 'md', eyebrow: 'Incluido', title: 'Tus notas en una hoja de verdad', sub: 'Markdown en una hoja continua o por páginas A4, en Noche, Papel o Sepia. Edita con un clic.', shot: 'md' },
   { mod: 'code', eyebrow: 'Incluido', title: 'Un editor para cada lenguaje', sub: '16 lenguajes con sus colores y números de línea, además de texto, registros y configuración.', shot: 'codeLangs' },
   { mod: 'pdf', eyebrow: 'Nuevo · incluido', title: 'Tus PDF, sin programas pesados', sub: 'Ábrelos al instante, busca, gira e imprime, con el visor que ya trae tu sistema.', shot: 'page' },
-  { mod: 'doc', eyebrow: 'Nuevo · incluido', title: 'Word sin Word', sub: 'Documentos .docx en páginas A4, con sus títulos, listas, tablas e imágenes, y un índice que sigue tu lectura.', shot: 'doc' },
+  { mod: 'doc', eyebrow: 'Nuevo · incluido', title: 'Word sin Word', sub: 'Lee .docx en páginas A4 y edita lo básico (tamaño, color, estilos, márgenes) sobre la misma hoja.', shot: 'doc' },
   { mod: 'book', eyebrow: 'Nuevo · incluido', title: 'Tus libros, donde los dejaste', sub: 'EPUB con tipografía de libro, en Noche, Papel o Sepia, con su índice y su portada.', shot: 'book' },
   { mod: 'mail', eyebrow: 'Nuevo · incluido', title: 'Correos sin rastreadores', sub: 'Abre un .eml guardado con sus adjuntos; las imágenes de internet no se cargan.', shot: 'mail' },
   { mod: 'img', eyebrow: 'Incluido', title: 'Tus fotos, al instante', sub: 'PNG, JPG, WebP, AVIF y SVG. Pasa de una a otra con las flechas.', shot: 'photo' },
@@ -208,7 +208,7 @@ Un lector y editor **muy ligero** para tus archivos. Todo empieza en modo lectur
 | Tablas | .csv, .tsv | Incluido |
 | Imágenes | .png, .jpg, .webp, .svg | Incluido |
 | PDF | .pdf | Incluido, para leer |
-| Word | .docx | Incluido, para leer |
+| Word | .docx | Incluido: leer y editar lo básico |
 | Comprimidos | .zip | Incluido: mira dentro y extrae |
 | Libros | .epub | Incluido: recuerda por dónde ibas |
 | Fuentes | .ttf, .otf, .woff2 | Incluido: con tu texto |

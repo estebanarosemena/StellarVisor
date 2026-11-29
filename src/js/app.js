@@ -240,6 +240,7 @@ function watchThumbs(box) { if (!NATIVE || !thumbIO) return; $$('.thumb.lazy', b
 /* the kinds read as bytes and shown, never edited as text */
 /* the kinds whose text can be edited and saved */
 const EDITABLE = k => k === 'md' || k === 'code' || k === 'json' || k === 'table';
+const CAN_EDIT = k => EDITABLE(k) || k === 'docx';
 const BIN = k => k === 'image' || k === 'pdf' || k === 'docx' || k === 'zip' || k === 'epub' || k === 'font' || k === 'mail' || k === 'model' || k === 'db';
 const mimeOf = name => ({ pdf: 'application/pdf', png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', webp: 'image/webp', gif: 'image/gif', avif: 'image/avif', bmp: 'image/bmp', svg: 'image/svg+xml', ico: 'image/x-icon' })[R.ext(name)] || 'application/octet-stream';
 
@@ -620,7 +621,7 @@ const mdBody = $('#mdBody'), mdScroll = $('#mdScroll'), mdSrc = $('#mdSrc'), src
 mdDoc.classList.toggle('out-on', md.out);
 desk.dataset.paper = md.paper;
 /* data-k: the kinds of document a tool is for */
-dtools.innerHTML = `<div class="seg" id="modeSeg" data-k="md code json table"><i class="ind"></i><button data-mode="read" class="on">${ic('eye')}Leer</button><button data-mode="edit">${ic('edit')}Editar</button></div>
+dtools.innerHTML = `<div class="seg" id="modeSeg" data-k="md code json table docx"><i class="ind"></i><button data-mode="read" class="on">${ic('eye')}Leer</button><button data-mode="edit">${ic('edit')}Editar</button></div>
   <button class="tb" data-t="prev" data-k="image" title="Anterior (←)" aria-label="Imagen anterior">${ic('back')}</button><button class="tb" data-t="next" data-k="image" title="Siguiente (→)" aria-label="Imagen siguiente">${ic('fwd')}</button>
   <span class="dt-sep" data-k="image"></span>
   <span class="zoom" data-k="md code json table image docx epub font mail db log"><button class="tb" data-t="zout" title="Alejar (Ctrl −)" aria-label="Alejar">${ic('minus')}</button><button class="tb zv" data-t="zreset" title="Tamaño normal (Ctrl 0)" id="zv">100 %</button><button class="tb" data-t="zin" title="Acercar (Ctrl +)" aria-label="Acercar">${ic('plus')}</button></span>
@@ -634,11 +635,18 @@ dtools.innerHTML = `<div class="seg" id="modeSeg" data-k="md code json table"><i
   <button class="tb" data-t="pages" data-k="md" id="tbPages"></button>
   <span class="fmt-tools" data-k="md">${[['bold', 'Negrita (Ctrl B)', '<b>B</b>'], ['italic', 'Cursiva (Ctrl I)', '<i>I</i>'], ['h', 'Título', 'H'], ['ul', 'Lista', ic('list')], ['task', 'Tarea', ic('check')], ['link', 'Enlace', ic('share')], ['code', 'Código', ic('code')], ['quote', 'Cita', '<b>“</b>']]
     .map(([k, t, g]) => `<button class="tb ft" data-fmt="${k}" title="${t}" aria-label="${t}">${g}</button>`).join('')}</span>
+  <span class="fmt-tools wfmt" data-k="docx">${[['bold', 'Negrita (Ctrl B)', '<b>B</b>'], ['italic', 'Cursiva (Ctrl I)', '<i>I</i>'], ['underline', 'Subrayado (Ctrl U)', '<u>U</u>']]
+    .map(([k, t, g]) => `<button class="tb ft" data-w="${k}" title="${t}" aria-label="${t}">${g}</button>`).join('')}<select class="wsel" data-wsel="size" title="Tamaño de letra" aria-label="Tamaño de letra"><option value="">Tam.</option>${[9, 10, 11, 12, 14, 16, 18, 20, 24, 28, 36].map(p => `<option value="${p}">${p}</option>`).join('')}</select>
+    <span class="wcols">${['#C0392B', '#E67E22', '#1E6FD9', '#1E8E5A', '#7D3C98', '#7F8C8D'].map(c => `<button class="wcol" data-w="color:${c}" style="--s:${c}" title="Color del texto" aria-label="Color ${c}"></button>`).join('')}</span>
+    <select class="wsel" data-wsel="block" title="Estilo del párrafo" aria-label="Estilo del párrafo"><option value="">Estilo</option><option value="p">Normal</option><option value="h2">Título 1</option><option value="h3">Título 2</option><option value="h4">Título 3</option><option value="blockquote">Cita</option></select>
+    ${[['justifyLeft', 'Alinear a la izquierda', 'al'], ['justifyCenter', 'Centrar', 'ac'], ['justifyRight', 'Alinear a la derecha', 'ar'], ['justifyFull', 'Justificar', 'aj'], ['insertUnorderedList', 'Lista', 'ul'], ['insertOrderedList', 'Lista numerada', 'ol']]
+    .map(([k, t, g]) => `<button class="tb ft" data-w="${k}" title="${t}" aria-label="${t}"><i class="wi wi-${g}"></i></button>`).join('')}
+    <select class="wsel" data-wsel="margins" title="Márgenes de la página" aria-label="Márgenes de la página"><option value="normal">Normales</option><option value="narrow">Estrechos</option><option value="wide">Anchos</option></select></span>
   <span class="dt-sep" data-k="md code json table docx epub"></span>
   <button class="tb" data-t="toc" data-k="md json docx epub" id="tbToc" title="Índice" aria-label="Índice">${ic('toc')}</button>
   <button class="tb" data-t="zipback" id="tbZip" title="Volver al archivo comprimido" aria-label="Volver al archivo comprimido">${ic('zip')}</button>
   <button class="tb" data-t="reveal" id="tbReveal" title="Mostrar en la carpeta" aria-label="Mostrar en la carpeta">${ic('folder')}</button>
-  <button class="tb save" data-t="save" data-k="md code json table" id="tbSave" title="Guardar (Ctrl S)" aria-label="Guardar">${ic('save')}<i></i></button>
+  <button class="tb save" data-t="save" data-k="md code json table docx" id="tbSave" title="Guardar (Ctrl S)" aria-label="Guardar">${ic('save')}<i></i></button>
   <button class="tb" data-t="export" data-k="md" title="Exportar" aria-label="Exportar">${ic('share')}</button>`;
 function syncTools() {
   const k = md.doc ? md.doc.kind : 'md';
@@ -692,6 +700,7 @@ let openTok = 0;
 async function openDoc(n, kind, o = {}) {
   /* the document already open, with changes: shown as it is, never read again over them */
   if (md.doc && md.doc.node === n && md.dirty) { if (o.focus && !focus) setFocus(true, o); else if (view !== 'md') go('md'); return; }
+  { const dr = drafts.get(n.id); if (dr && dr.doc.docx) { reopenDraft(n.id); return; } }
   const tok = ++openTok;
   let src = null, url = null, enc = null, pages = 0, docx = null, zip = null, book = null, font = null, mail = null, model = null, db = null;
   const draft = drafts.get(n.id);
@@ -746,7 +755,7 @@ function openMd(doc, o = {}) {
   if (doc.src != null) doc.src = String(doc.src).replace(/\r\n?/g, '\n');
   /* what you leave with changes is kept as a draft (and the window asks before closing) */
   if (md.doc && md.dirty && docKey(md.doc) !== docKey(doc)) {
-    if (md.mode === 'edit') md.doc.src = mdSrc.value;
+    if (md.mode === 'edit') { if (md.doc.kind === 'docx') syncDocx(); else md.doc.src = mdSrc.value; }
     const left = md.doc; drafts.set(docKey(left), { doc: left, src: left.src });
     if (!left.node || !left.node.real) toast(`“${left.name}” tiene cambios sin guardar`, { sub: 'Lo encuentras en la búsqueda (Ctrl K), en Sin guardar.', sound: false, action: 'Volver', onAction: () => reopenDraft(docKey(left)) });
   }
@@ -1299,11 +1308,91 @@ function renderBook() {
 }
 /* Word: the document turned into HTML when it opened, laid out on A4 pages (Word documents are always paged) */
 function renderDocx() {
-  const x = md.doc.docx;
-  layoutPages(x.html, true); mdBody.classList.add('docx');
+  const d = md.doc, x = d.docx, editing = md.mode === 'edit';
+  layoutPages(x.html, !editing); mdBody.classList.add('docx'); mdBody.classList.remove('m-narrow', 'm-wide'); if (x.margins && x.margins !== 'normal') mdBody.classList.add(`m-${x.margins}`);
+  if (editing) {
+    const pg = $('.pg', mdBody); pg.contentEditable = 'true'; pg.spellcheck = true; pg.classList.add('wedit');
+    pg.addEventListener('input', () => { markDirty(); clearTimeout(docxT); docxT = setTimeout(syncDocx, 250); });
+  }
+  /* the outline from the headings that are there now (edits included) */
+  const hs = $$('h1, h2, h3, h4, h5, h6', mdBody); let n = 0;
+  x.toc = hs.map(h => { if (!h.id) h.id = `h-w${n++}`; return { id: h.id, lv: +h.tagName[1], text: h.textContent.trim() }; }).filter(t => t.text);
+  x.words = (mdBody.textContent.match(/[\p{L}\p{N}]+/gu) || []).length;
   md.toc = x.toc; md.words = x.words;
   const pages = $$('.pg', mdBody).length;
   md.stats = [[x.words.toLocaleString('es'), 'palabras'], [pages, pages === 1 ? 'página' : 'páginas'], [x.toc.length, 'secciones']];
+}
+/* Word editing: the sheet itself is edited (one continuous sheet while editing, A4 pages when reading); saving writes
+   a new .docx next to the original, never over it, because a document can hold things this editor does not keep */
+let docxT = 0;
+function syncDocx() {
+  const d = md.doc; if (!d || !d.docx || md.mode !== 'edit') return;
+  const pg = $('.pg.wedit', mdBody); if (!pg) return;
+  const c = pg.cloneNode(true); $$('mark.hit', c).forEach(m => m.replaceWith(...m.childNodes)); $$('.pn', c).forEach(p => p.remove());
+  d.docx.html = c.innerHTML;
+}
+function setDocxMode(mode, quiet) {
+  setOn($('#modeSeg'), $(`[data-mode="${mode}"]`, $('#modeSeg')));
+  if (mode === md.mode) return;
+  if (md.mode === 'edit') syncDocx();
+  clearHits && clearHits();
+  md.mode = mode; if (!quiet) sound('tab_switch');
+  renderDoc(false); paintStats(); paintToc();
+  if (mode === 'edit') { const pg = $('.pg.wedit', mdBody); if (pg) { pg.focus({ preventScroll: true }); if (!md.doc.editTip) { md.doc.editTip = true; toast('Editando el documento', { sub: 'Al guardar se crea una copia .docx nueva: el original no se toca.', sound: false }); } } }
+  anim(mdBody, [{ opacity: 0, transform: 'translate3d(0,8px,0)' }, { opacity: 1, transform: 'none' }], { d: 340, e: EASE.out, clear: true });
+  syncTools(); paintRail(); paintInfo(); requestAnimationFrame(spy);
+}
+function wcmd(k) {
+  const pg = $('.pg.wedit', mdBody); if (!pg) return;
+  pg.focus({ preventScroll: true });
+  document.execCommand('styleWithCSS', false, true);
+  if (k.startsWith('color:')) document.execCommand('foreColor', false, k.slice(6));
+  else if (k === 'strike') document.execCommand('strikeThrough');
+  else document.execCommand(k);
+  syncDocx(); markDirty();
+}
+function wsel(kind, v) {
+  const pg = $('.pg.wedit', mdBody); if (!pg || !v) return;
+  if (kind === 'margins') { md.doc.docx.margins = v; mdBody.classList.remove('m-narrow', 'm-wide'); if (v !== 'normal') mdBody.classList.add(`m-${v}`); markDirty(); return; }
+  pg.focus({ preventScroll: true });
+  if (kind === 'block') document.execCommand('formatBlock', false, v);
+  else if (kind === 'size') {
+    /* the browser's own sizes are 1 to 7: mark with 7, then give those pieces the size in points */
+    document.execCommand('styleWithCSS', false, false); document.execCommand('fontSize', false, '7');
+    $$('font[size="7"]', pg).forEach(f => { const s = document.createElement('span'); s.style.fontSize = `${v}pt`; s.append(...f.childNodes); f.replaceWith(s); });
+    $$('span', pg).forEach(s => { if (s.style.fontSize === 'xxx-large') s.style.fontSize = `${v}pt`; });
+  }
+  syncDocx(); markDirty();
+}
+dtools.addEventListener('click', e => { const b = e.target.closest('[data-w]'); if (b) { e.preventDefault(); wcmd(b.dataset.w); } });
+dtools.addEventListener('mousedown', e => { if (e.target.closest('[data-w]')) e.preventDefault(); });
+dtools.addEventListener('change', e => { const s = e.target.closest('[data-wsel]'); if (s) { wsel(s.dataset.wsel, s.value); if (s.dataset.wsel !== 'margins') s.value = ''; } });
+mdBody.addEventListener('keydown', e => {
+  if (!md.doc || md.doc.kind !== 'docx' || md.mode !== 'edit' || !(e.ctrlKey || e.metaKey) || e.altKey) return;
+  const k = e.key.toLowerCase(); if (k === 'b' || k === 'i' || k === 'u') { e.preventDefault(); wcmd({ b: 'bold', i: 'italic', u: 'underline' }[k]); }
+});
+async function saveDocx() {
+  const d = md.doc; if (!d || !d.docx) return;
+  if (md.mode === 'edit') syncDocx();
+  const box = document.createElement('div'); box.innerHTML = d.docx.html;
+  let bytes; try { bytes = await R.docxw.fromHtml(box, { margins: d.docx.margins, shift: true }); } catch (e) { toast('No se pudo crear el documento', { sub: errText(e), sound: 'error' }); return; }
+  const stem = d.name.replace(/\.docx$/i, ''), name = d.node || d.inZip || d.inMail || d.real ? `${stem} (editado).docx` : `${stem}.docx`;
+  if (!NATIVE) {
+    const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([bytes], { type: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document' })); a.download = name; a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 4000); md.dirty = false; syncTools(); paintInfo(); toast('Documento listo', { sub: name, sound: 'success' }); return;
+  }
+  let path; try { path = await N.saveDialog(d.node && d.node.real ? d.node.path.replace(/[^\\/]+$/, name) : name, [{ name: 'Documento de Word', extensions: ['docx'] }]); } catch (e) { toast('No se pudo abrir el diálogo', { sub: errText(e), sound: 'error' }); return; }
+  if (!path) return;
+  if (d.node && d.node.real && path.toLowerCase() === d.node.path.toLowerCase()) { toast('Elige otro nombre', { sub: 'StellarReader guarda los cambios en una copia y no reemplaza el documento original.', sound: 'warning' }); return; }
+  try { const e = await N.writeBytes(path, bytes, true); md.dirty = false; drafts.delete(docKey(d)); syncTools(); paintInfo(); paintDock(); toast('Guardado como copia', { sub: path, sound: 'success', action: 'Abrir la copia', onAction: () => openPath(e.path || path) }); }
+  catch (e) { toast('No se pudo guardar', { sub: errText(e), sound: 'error' }); }
+}
+let untitledDocx = 0;
+function newDocx() {
+  untitledDocx++;
+  const name = untitledDocx > 1 ? `Documento ${untitledDocx}.docx` : 'Documento.docx';
+  openMd({ name, node: null, kind: 'docx', key: `newdocx:${untitledDocx}`, docx: { html: '<h1 class="dx-title">Sin título</h1><p>Escribe aquí. Usa la barra para dar formato: negrita, tamaño, color, títulos, listas y alineación.</p>', toc: [], words: 0, urls: [] } }, { focus });
+  setTimeout(() => setMode('edit'), 420);
 }
 const docxErr = e => (e instanceof RangeError ? 'El archivo está dañado.' : null) || ({ bad_db: 'No es una base de datos SQLite o está dañada.', no_rowid: 'Esta tabla es WITHOUT ROWID y todavía no se puede mostrar.', bad_model: 'No es un modelo STL u OBJ válido.', no_webgl: 'Este equipo no puede dibujar en 3D (WebGL no está disponible).', bad_crc: 'El archivo comprimido está dañado (no coincide su comprobación).', bad_epub: 'El libro está dañado o no es un EPUB.', locked: 'Está protegido con contraseña.', not_zip: 'No es un documento .docx válido (quizá es un .doc antiguo con otro nombre).', bad_docx: 'El documento está dañado.', zip64: 'El documento es demasiado grande (ZIP64).', too_big_part: 'Una parte del documento es demasiado grande para abrirla.', zip_method: 'El documento usa una compresión que StellarReader no lee.' })[e && e.message] || errText(e);
 /* PDF: the system's own viewer (WebView2's on Windows) inside the desk; it brings pages, zoom, find, rotate and print */
@@ -1361,7 +1450,7 @@ function paintStats() {
 /* focus mode, right of the sheet: what the document is, how far you are, whether it is saved */
 function paintInfo() {
   const d = md.doc; if (!d) return;
-  const editable = EDITABLE(d.kind);
+  const editable = CAN_EDIT(d.kind);
   fInfo.innerHTML = `<div class="fi-file">${fic(R.fileIcon(d.name))}<span><b>${esc(d.name)}</b><small>${esc(docWhere(d))}</small></span></div>
     <div class="fi-stats">${md.stats.map(([v, l]) => `<div><b>${esc(v)}</b><span>${esc(l)}</span></div>`).join('')}<div><b id="fPct">0 %</b><span>${BIN(d.kind) ? 'recorrido' : 'leído'}</span></div></div>
     <i class="bar fi-bar"><span id="fBar"></span></i>
@@ -1427,6 +1516,7 @@ mdBody.addEventListener('click', e => {
 /* read / edit: the same sheet, the source in it */
 const growSrc = () => { mdSrc.style.height = 'auto'; mdSrc.style.height = `${mdSrc.scrollHeight}px`; };
 function setMode(mode, quiet) {
+  if (md.doc && md.doc.kind === 'docx') return setDocxMode(mode, quiet);
   if (!md.doc || !EDITABLE(md.doc.kind)) return;
   setOn($('#modeSeg'), $(`[data-mode="${mode}"]`, $('#modeSeg')));
   if (mode === md.mode) return;
@@ -1525,6 +1615,7 @@ function togglePages() {
 }
 function toggleFit() { md.fit = !md.fit; syncTools(); sound('tab_switch'); const v = $('.imgv', mdBody); if (v) v.classList.toggle('fit', md.fit); }
 async function saveDoc(o = {}) {
+  if (md.doc && md.doc.kind === 'docx') return saveDocx();
   const d = md.doc; if (!d || !EDITABLE(d.kind)) return;
   if (o.doc && o.doc !== d) return;
   if (md.mode === 'edit') d.src = mdSrc.value;
@@ -1703,7 +1794,7 @@ function exportMenu(btn) {
 let focus = false;
 const rail = $('#rail'), fmenu = $('#fmenu'), fmenuO = $('#fmenuO');
 function paintRail() {
-  const ed = md.mode === 'edit', img = md.doc && !EDITABLE(md.doc.kind);
+  const ed = md.mode === 'edit', img = md.doc && !CAN_EDIT(md.doc.kind);
   rail.innerHTML = `<button class="rl logo" data-f="menu" aria-label="Menú" title="Menú">${PLANET}</button><span class="rl-sep"></span>
     ${img ? '' : `<button class="rl${ed ? ' on' : ''}" data-f="edit" title="${ed ? 'Volver a leer' : 'Editar'} (Ctrl E)" aria-label="${ed ? 'Leer' : 'Editar'}">${ic(ed ? 'eye' : 'edit')}</button>`}
     <button class="rl" data-f="full" title="Abrir StellarReader completo" aria-label="Abrir StellarReader completo">${ic('collapse')}</button>`;
@@ -1813,6 +1904,7 @@ function palItems(q) {
     { g: 'Acciones', t: 'Ir al inicio', ic: 'home', run: () => { setFocus(false, { instant: true }); go('home'); } },
     { g: 'Acciones', t: 'Abrir un archivo', ic: 'open', small: 'Ctrl O', run: pickFile },
     { g: 'Acciones', t: 'Nuevo documento', ic: 'plus', small: 'Ctrl N', run: newDoc },
+    { g: 'Acciones', t: 'Nuevo documento de Word', ic: 'doc', small: '.docx', run: newDocx },
     { g: 'Acciones', t: 'Explorar los módulos', ic: 'store', run: () => { setFocus(false, { instant: true }); go('store'); } },
     { g: 'Acciones', t: 'Abrir la guía de bienvenida', ic: 'book', run: () => (k => drafts.has(k) ? reopenDraft(k) : openMd({ name: 'Bienvenida.md', node: NATIVE ? null : R.nodeByName('Bienvenida.md'), kind: 'md', key: 'guide', src: R.DOCS['Bienvenida.md'] }, { focus }))(NATIVE ? 'guide' : (R.nodeByName('Bienvenida.md') || {}).id || 'guide') },
     !NATIVE && { g: 'Acciones', t: 'Simular clic derecho › Abrir con StellarReader', path: 'Bienvenida.md en modo enfoque', ic: 'expand', run: () => openFocusNode(R.nodeByName('Bienvenida.md')) },

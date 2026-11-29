@@ -3,6 +3,17 @@
 All notable changes to StellarReader. Versions follow [Semantic Versioning](https://semver.org): small fixes are
 patches (1.0.x), new things and medium changes are minor versions (1.x.0).
 
+## [1.11.0] - 2026-11-29
+
+### New
+- **Edit Word documents**, as asked from the start: *Editar* turns the sheet itself into the editor, with a Word-like
+  bar: bold, italic, underline (`Ctrl B` / `Ctrl I` / `Ctrl U`), size, colour, paragraph style (normal, two heading
+  levels, quote), alignment, bulleted and numbered lists, and page margins. Saving writes a **copy** (*name
+  (editado).docx*) that Word and LibreOffice open with their own styles; the original is never replaced, because a
+  document can hold things this editor does not keep (headers, comments, complex layouts).
+- **New Word document** in the search (`Ctrl K`).
+- Changes to a Word document you leave stay as a draft under *Sin guardar*.
+
 ## [1.10.2] - 2026-11-29
 
 ### Fixed

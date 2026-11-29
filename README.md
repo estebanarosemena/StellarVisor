@@ -63,7 +63,7 @@ moment.
 | **JSON and data** | `.json` `.jsonc` `.yaml` `.toml` `.xml` | JSON as a tree you can fold, the rest with colours |
 | **Tables** | `.csv` `.tsv` | A table with a fixed header, sorted by any column |
 | **PDF** | `.pdf` | Opens at once with the system's own viewer: pages, zoom, find, rotate, print |
-| **Word** | `.docx` | A4 pages with headings, lists, tables, images and the outline |
+| **Word** | `.docx` | A4 pages with headings, lists, tables, images and the outline; edit the basics and save a copy |
 | **Books** | `.epub` | A book's type on one sheet, its table of contents, and it opens where you left it |
 | **E-mails** | `.eml` | The message without trackers, and its attachments opened or saved |
 | **3D models** | `.stl` `.obj` | Turn it, come closer, see its wire, its size, and save a picture |
@@ -155,7 +155,8 @@ The design rules are in [DESIGN.md](DESIGN.md) and the product's in [PRODUCT.md]
 - [x] PDF: read
 - [ ] PDF: highlight, sign, merge
 - [x] Word documents: read `.docx`
-- [ ] Word documents: edit, `.doc`, `.odt`, `.rtf`
+- [x] Word documents: edit the basics (saved as a copy), new documents
+- [ ] Word documents: `.doc`, `.odt`, `.rtf`; saving in place
 - [x] Archives: `.zip`
 - [x] Books: `.epub`
 - [x] Fonts: preview
