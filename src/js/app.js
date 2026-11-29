@@ -17,15 +17,19 @@ const inst = R.BUILTIN;
 const includedMB = () => R.MODS.filter(m => inst.has(m.id)).reduce((s, m) => s + m.size, 0);
 
 /* ---------- static icons ---------- */
-$('#openBtn').innerHTML = `${ic('open')}Abrir archivo…`;
+$('#openBtn').innerHTML = `${ic('open')}Abrir archivo`;
 $('#newBtn').innerHTML = `${ic('plus')}Nuevo documento`;
+$('#folderBtn').innerHTML = `${ic('folder')}Abrir carpeta`;
+$('#hmDrop').innerHTML = `<span class="hd-ic">${ic('down')}</span><b>Suelta un archivo aquí</b><small>o haz clic para elegirlo. Markdown, Word, PDF, EPUB, tablas, imágenes, código y más.</small>`;
+$('#sideBtn').innerHTML = ic('panel');
+$('#pinAdd').innerHTML = ic('plus');
+[['new', 'plus'], ['pick', 'folder'], ['up', 'up'], ['fold', 'fold']].forEach(([k, i]) => { $(`[data-tr="${k}"]`).innerHTML = ic(i); });
 $('#exBack').innerHTML = ic('back'); $('#exFwd').innerHTML = ic('fwd'); $('#exUp').innerHTML = ic('up'); $('#exRe').innerHTML = ic('refresh');
 $('#exFind').insertAdjacentHTML('afterbegin', ic('search'));
 $('#stQ').parentElement.insertAdjacentHTML('afterbegin', ic('search'));
 $('#exView').insertAdjacentHTML('beforeend', `<button data-v="grid" aria-label="Cuadrícula" title="Cuadrícula">${ic('grid')}</button><button data-v="list" aria-label="Lista" title="Lista">${ic('list')}</button>`);
 $('#mdFocusBtn').innerHTML = ic('expand'); $('#mdClose').innerHTML = ic('x');
 $('#dropIc').innerHTML = ic('down');
-$('.ver-t').textContent = `StellarReader ${R.VERSION}${NATIVE ? '' : ' · vista previa'}`;
 const paintSound = () => { $('#sndBtn').innerHTML = ic(R.settings.sounds ? 'soundOn' : 'soundOff'); $('#sndBtn').title = R.settings.sounds ? 'Silenciar sonidos' : 'Activar sonidos'; };
 paintSound();
 
@@ -112,7 +116,7 @@ function go(name, o = {}) {
   if (name === view) { enter[name] && enter[name](); return; }
   if (palOpen) closePal(true); closeCtx();
   const from = $(`#v-${view}`), to = $(`#v-${name}`), fromName = view, tok = ++navTok;
-  view = name; paintDock(); setSide(name === 'store' ? 'store' : 'files', o.instant);
+  view = name; paintDock(); setSide(name === 'store' ? 'store' : name === 'md' ? 'tree' : 'home', o.instant);
   if (o.instant) {
     from.classList.remove('is-on'); to.classList.add('is-on');
     requestAnimationFrame(() => { layoutInds(true); enter[name] && enter[name](); });
@@ -140,63 +144,75 @@ function go(name, o = {}) {
   }, () => {});
   requestAnimationFrame(() => { layoutInds(true); enter[name] && enter[name](); });
 }
-$('#brand').addEventListener('click', () => go('home'));
+$('#brand').addEventListener('click', () => { homeMode('dash'); go('home'); });
 
-/* ---------- the left panel follows the view: files (Home, documents) or the store's sections ---------- */
-let sidePane = 'files';
+/* ---------- the left panel: its top part follows the view (Home: pinned and places; a document: its folder; the
+   store: its sections). What is open and the three sections stay below it on every screen ---------- */
+const PANES = { home: '#sideHome', tree: '#sideTree', store: '#sideStore' };
+let sidePane = 'home';
 function setSide(p, instant) {
-  if (p === sidePane) return; sidePane = p;
-  const show = $(p === 'store' ? '#sideStore' : '#sideFiles'), hide = $(p === 'store' ? '#sideFiles' : '#sideStore');
-  if (instant) { hide.hidden = true; show.hidden = false; if (p === 'store') markSnav(true); return; }
-  anim(hide, [{ opacity: 1, transform: 'none' }, { opacity: 0, transform: 'translate3d(-10px,0,0)' }], { d: 150, e: EASE.io }).finished.then(() => {
+  $('#sideHint').hidden = p !== 'tree';
+  if (p === sidePane) return;
+  const hide = $(PANES[sidePane]), show = $(PANES[p]); sidePane = p;
+  const done = () => { if (p === 'store') { markSnav(true); placeInd($('#stOrigin'), true); } if (p === 'tree') paintTree(); };
+  if (instant) { Object.values(PANES).forEach(k => { $(k).hidden = k !== PANES[p]; }); done(); return; }
+  /* the pane shown is always the one asked for last, even when its fade was cut short by another change */
+  const swap = () => {
     if (sidePane !== p) return;
-    hide.hidden = true; hide.getAnimations().forEach(a => a.cancel()); show.hidden = false;
-    if (p === 'store') markSnav(true);
-    assemble(show, 0, 26, p === 'store' ? '.sp-head, .snav > button, .sp-foot' : '.sp-sec h5, .sp-list > *');
-  }, () => {});
+    Object.values(PANES).forEach(k => { const el = $(k); el.hidden = k !== PANES[p]; el.getAnimations().forEach(a => a.cancel()); });
+    done();
+    assemble(show, 0, 22, p === 'store' ? '.sp-head, .snav > button, .sp-foot' : p === 'tree' ? '.tr-head, .tr' : '.sp-sec h5, .sp-list > *');
+  };
+  anim(hide, [{ opacity: 1, transform: 'none' }, { opacity: 0, transform: 'translate3d(-10px,0,0)' }], { d: 150, e: EASE.io }).finished.then(swap, swap);
 }
 
-/* ================= dock ================= */
-const dock = $('#dock');
-const dk = { mx: null, idle: false, v: [] };
+/* the panel's width: dragged at its edge (up to the width it has by default), hidden with Ctrl B */
+const SIDE_MAX = 300, SIDE_MIN = 220;
+const sideW = w => { w = Math.round(Math.max(SIDE_MIN, Math.min(SIDE_MAX, +w || SIDE_MAX))); document.documentElement.style.setProperty('--sidew', `${w}px`); return w; };
+sideW(R.load('sr.sidew', SIDE_MAX));
+let sideHidden = !!R.load('sr.sideOff', false);
+const afterSide = () => { R.placeToasts(); layoutInds(true); markSnav(true); if (view === 'md') { fitZoom(); spy(); } };
+function setSideHidden(off, quiet) {
+  sideHidden = off; R.save('sr.sideOff', off);
+  document.body.classList.toggle('side-off', off);
+  const b = $('#sideBtn'); b.title = off ? 'Mostrar el panel (Ctrl B)' : 'Ocultar el panel (Ctrl B)'; b.setAttribute('aria-label', off ? 'Mostrar el panel' : 'Ocultar el panel'); b.classList.toggle('on', off);
+  if (!quiet) sound(off ? 'panel_close' : 'panel_open');
+  setTimeout(afterSide, 380);
+}
+setSideHidden(sideHidden, true);
+$('#sideBtn').addEventListener('click', () => setSideHidden(!sideHidden));
+{
+  const grip = $('#sideGrip');
+  grip.addEventListener('pointerdown', e => {
+    if (e.button !== 0) return; e.preventDefault(); grip.setPointerCapture(e.pointerId); document.body.classList.add('side-drag');
+    const x0 = e.clientX, w0 = $('#side').offsetWidth;
+    const move = ev => { sideW(w0 + ev.clientX - x0); if (view === 'md') fitZoom(); };
+    const up = () => { grip.removeEventListener('pointermove', move); grip.removeEventListener('pointerup', up); grip.removeEventListener('pointercancel', up); document.body.classList.remove('side-drag'); R.save('sr.sidew', $('#side').offsetWidth); afterSide(); };
+    grip.addEventListener('pointermove', move); grip.addEventListener('pointerup', up); grip.addEventListener('pointercancel', up);
+  });
+  grip.addEventListener('dblclick', () => { sideW(SIDE_MAX); R.save('sr.sidew', SIDE_MAX); afterSide(); sound('tab_switch'); });
+}
+
+/* ================= the three sections: at the foot of the panel, and in the top bar while the panel is hidden ================= */
+const dock = $('#dock'), topNav = $('#topNav');
+const DOCK = [{ go: 'home', ic: 'home', t: 'Inicio' }, { go: 'store', ic: 'store', t: 'Módulos' }, { go: 'md', ic: 'doc', t: 'Documento' }];
 function buildDock() {
-  const items = [{ go: 'home', ic: 'home', t: 'Inicio' }, { go: 'store', ic: 'store', t: 'Módulos' }, 'sep', { go: 'md', ic: 'doc', t: 'Documento' }];
-  dock.innerHTML = items.map(it => it === 'sep' ? '<span class="sep"></span>'
-    : `<button class="dk" data-go="${it.go}" aria-label="${esc(it.t)}">${ic(it.ic)}<span class="tip">${esc(it.t)}</span></button>`).join('') + '<i class="dot"></i>';
-  paintDock(); R.placeToasts(); dk.idle = false; dk.v = [];
+  const html = DOCK.map(it => `<button class="dk" data-go="${it.go}" aria-label="${esc(it.t)}" title="${esc(it.t)}">${ic(it.ic)}</button>`).join('');
+  dock.innerHTML = html; topNav.innerHTML = html;
+  paintDock(); R.placeToasts();
 }
 function paintDock() {
-  $$('.dk', dock).forEach(b => b.classList.toggle('on', b.dataset.go === view));
-  const d = $('.dk[data-go="md"] .tip', dock); if (d) d.textContent = md && md.doc ? md.doc.name : 'Documento';
-  dk.idle = false;
+  $$('.dk', dock).concat($$('.dk', topNav)).forEach(b => {
+    b.classList.toggle('on', b.dataset.go === view);
+    if (b.dataset.go === 'md') { const t = md && md.doc ? md.doc.name : 'Documento'; b.title = t; b.setAttribute('aria-label', t); }
+  });
 }
-dock.addEventListener('click', e => {
+[dock, topNav].forEach(box => box.addEventListener('click', e => {
   const b = e.target.closest('.dk'); if (!b) return;
   if (b.dataset.go === 'md' && !md.doc) return openSomething();
+  if (b.dataset.go === 'home' && view === 'home') return homeMode('dash');
   go(b.dataset.go);
-});
-/* magnification (as StellarHub's): transform only, each icon keeps its 52 px layout box */
-dock.addEventListener('pointermove', e => { dk.mx = e.clientX; dk.idle = false; }, { passive: true });
-dock.addEventListener('pointerleave', () => { dk.mx = null; dk.idle = false; });
-R.tickers.add(dt => {
-  if (dk.idle) return;
-  const els = $$(':scope > .dk, :scope > .sep', dock), r = dock.getBoundingClientRect(), a = 1 - Math.exp(-dt * 16);
-  let E = 0, maxV = 1, still = true; const ext = [];
-  els.forEach((el, i) => {
-    const isDk = el.classList.contains('dk'), c = r.left + el.offsetLeft + el.offsetWidth / 2;
-    const t = isDk && dk.mx != null ? 1 + .38 * Math.exp(-(((c - dk.mx) / 64) ** 2)) : 1;
-    const v = dk.v[i] = (dk.v[i] ?? 1) + (t - (dk.v[i] ?? 1)) * a;
-    if (Math.abs(v - t) > .001) still = false;
-    ext[i] = isDk ? 52 * (v - 1) : 0; E += ext[i]; maxV = Math.max(maxV, v);
-  });
-  let acc = 0;
-  els.forEach((el, i) => { el.style.setProperty('--dv', dk.v[i].toFixed(4)); el.style.setProperty('--dx', (acc + ext[i] / 2 - E / 2).toFixed(2)); acc += ext[i]; });
-  dock.style.setProperty('--dkw', E.toFixed(2)); dock.style.setProperty('--dkh', (52 * (maxV - 1)).toFixed(2));
-  const on = $('.dk.on', dock), dot = $('.dot', dock);
-  if (on && dot) { dot.style.transform = `translateX(${on.offsetLeft + on.offsetWidth / 2 - 9 + (+on.style.getPropertyValue('--dx') || 0)}px)`; dot.style.opacity = 1; }
-  else if (dot) dot.style.opacity = 0;
-  if (still && dk.mx == null) dk.idle = true;
-});
+}));
 
 /* ================= file icons ================= */
 const THUMB = {
@@ -245,13 +261,92 @@ const CAN_EDIT = k => EDITABLE(k) || k === 'docx';
 const BIN = k => k === 'image' || k === 'pdf' || k === 'docx' || k === 'zip' || k === 'epub' || k === 'font' || k === 'mail' || k === 'model' || k === 'db';
 const mimeOf = name => ({ pdf: 'application/pdf', png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', webp: 'image/webp', gif: 'image/gif', avif: 'image/avif', bmp: 'image/bmp', svg: 'image/svg+xml', ico: 'image/x-icon' })[R.ext(name)] || 'application/octet-stream';
 
-/* ================= the left panel: files ================= */
+/* ================= Home: the start page (and the explorer, for a folder you pick) ================= */
+/* how far you read each file: Home's "where you left off", and the document opens there again */
+let posMap = R.load('sr.pos', {}), posT = 0;
+const posKey = n => n && (n.real ? n.path : `s:${n.name}`);
+const posOf = n => posMap[posKey(n)] || null;
+function savePos(p) {
+  const n = md.doc && md.doc.node; if (!n) return;
+  const k = posKey(n), old = posMap[k]; if (old && Math.abs(old.p - p) < .002) return;
+  posMap[k] = { p: Math.round(p * 1000) / 1000, at: Date.now() };
+  clearTimeout(posT); posT = setTimeout(() => {
+    Object.keys(posMap).sort((a, b) => posMap[b].at - posMap[a].at).slice(80).forEach(x => delete posMap[x]);
+    R.save('sr.pos', posMap);
+  }, 700);
+}
+/* a small picture of a file: the photo itself, or a page drawn the way the file looks */
+function miniOf(n) {
+  const k = R.kindFor(n.name) || '';
+  if (k === 'image') return `<span class="mini img">${iconOf(n, 'xl')}</span>`;
+  const cls = k === 'table' || k === 'db' ? 'grid' : k === 'epub' ? 'cover' : /^(zip|font|mail|model)$/.test(k) || !k ? 'solo' : 'page';
+  const inner = cls === 'solo' ? fic(R.fileIcon(n.name)) : cls === 'grid' ? '<i></i>'.repeat(15) : cls === 'cover' ? '<b></b><i></i><i></i>' : '<b></b><i></i><i></i><i></i><u></u><i></i><i></i>';
+  return `<span class="mini ${cls} k-${k || 'x'}"><span class="mp">${inner}</span></span>`;
+}
 function paintRecents() {
-  const list = recents().filter(r => r.n).slice(0, 6);
-  $('#recents').innerHTML = list.length ? list.map(({ n, when }) => {
-    const m = needs(n), on = md.doc && md.doc.node === n && view === 'md';
-    return `<button class="si${on ? ' on' : ''}" data-id="${esc(n.id)}" title="${esc(n.real ? n.path : n.name)}">${iconOf(n)}<span class="si-t"><b>${esc(n.name)}</b><small>${esc(n.real ? baseName(where(n)) : n.parent.name)} · ${esc(when)}</small></span>${m ? `<span class="need-i" title="Pronto: ${esc(m.later || m.name)}">${ic('clock')}</span>` : ''}</button>`;
-  }).join('') : '<p class="sp-empty">Lo que abras aparecerá aquí.</p>';
+  const list = recents().filter(r => r.n && !r.n.dir).slice(0, 10), box = $('#recents');
+  box.innerHTML = list.length ? list.map(({ n, when }) => `<button class="rc${needs(n) ? ' need' : ''}" data-id="${esc(n.id)}" title="${esc(n.real ? n.path : n.name)}">${miniOf(n)}
+    <span class="rc-n">${fic(R.fileIcon(n.name))}<b>${esc(n.name)}</b></span><small>${esc(n.real ? baseName(where(n)) : n.parent ? n.parent.name : '')}${when ? ` · ${esc(when)}` : ''}</small></button>`).join('')
+    : '<p class="sp-empty">Lo que abras aparecerá aquí.</p>';
+  watchThumbs(box); paintCont(list[0]);
+}
+function paintCont(r) {
+  const box = $('#hmCont');
+  if (!r) {
+    box.innerHTML = `<span class="mini page k-md"><span class="mp"><b></b><i></i><i></i><i></i><u></u><i></i><i></i></span></span><div class="hc-t"><small>Para empezar</small><h2><span>La guía de bienvenida</span></h2><p>Qué abre StellarReader, sus atajos y cómo editar.</p><span class="hc-sp"></span><div class="hc-acts"><button class="btn pri sm" data-act="guide">Abrir la guía</button></div></div>`;
+    return;
+  }
+  const { n, when } = r, pos = posOf(n), p = pos ? pos.p : 0, kind = R.kindFor(n.name) || '';
+  box.innerHTML = `${miniOf(n)}<div class="hc-t"><small>Sigue donde lo dejaste</small><h2>${fic(R.fileIcon(n.name))}<span>${esc(n.name)}</span></h2><p>${esc(where(n) || '')}${when ? ` · ${esc(when)}` : ''}</p><span class="hc-sp"></span>
+    <div class="hc-p"><span>${p > .01 ? (BIN(kind) ? 'Recorrido' : 'Leído') : 'Sin empezar'}</span><span>${p > .01 ? `${Math.round(p * 100)} %` : ''}</span></div><i class="bar"><span style="--v:${p.toFixed(3)}"></span></i>
+    <div class="hc-acts"><button class="btn pri sm" data-cont="${esc(n.id)}">${p > .01 ? 'Continuar leyendo' : 'Abrir'}</button>${CAN_EDIT(kind) ? `<button class="btn ghost sm" data-cont="${esc(n.id)}" data-edit="1">Editar</button>` : ''}</div></div>`;
+  watchThumbs(box);
+}
+$('#recents').addEventListener('click', e => { const b = e.target.closest('.rc'); if (b) openNode(nodeOf(b.dataset.id)); });
+$('#recents').addEventListener('contextmenu', e => { const b = e.target.closest('.rc'); if (!b) return; const n = nodeOf(b.dataset.id); if (!n) return; e.preventDefault(); openCtx(e.clientX, e.clientY, n); });
+$('#hmCont').addEventListener('click', async e => {
+  const b = e.target.closest('[data-cont]'); if (!b) return;
+  await openNode(nodeOf(b.dataset.cont));
+  if (b.dataset.edit) setTimeout(() => setMode('edit'), 420);
+});
+/* Home shows the start page, or the explorer when you open a folder (a place, a pinned folder, Abrir carpeta) */
+let hmMode = 'dash';
+function homeMode(m) {
+  if (m === hmMode) return; hmMode = m;
+  $('#hmDash').hidden = m !== 'dash'; $('#hmEx').hidden = m !== 'folder';
+  if (view === 'home') assemble(m === 'dash' ? $('#hmDash') : $('#hmEx'), 0, 30);
+  if (m === 'folder') requestAnimationFrame(() => placeInd($('#exView'), true));
+  if (m === 'dash') paintRecents();
+  sideOn();
+}
+function openFolder(n) {
+  if (!n) return;
+  setFocus(false, { instant: true });
+  homeMode('folder'); if (view !== 'home') go('home'); exGo(n);
+}
+function pickFolder(then) {
+  if (!NATIVE) { toast('Elegir una carpeta', { sub: 'En la app se abre el selector de carpetas del sistema.', sound: 'unavailable' }); return; }
+  N.pickFolder('Elegir una carpeta').then(p => { if (p) then(fsNode({ path: p, dir: true })); }, e => toast('No se pudo abrir el selector', { sub: errText(e), sound: 'error' }));
+}
+
+/* ================= the panel on Home: pinned, places, drives ================= */
+function pinsList() {
+  const saved = R.load('sr.pins', null);
+  if (!NATIVE) return (saved || ['Proyectos', 'Universidad', 'Notas de reunión.md'].map(x => (R.nodeByName(x) || {}).id)).map(id => R.nodeById(id)).filter(Boolean);
+  return (saved || []).filter(p => p && p.path).map(p => fsNode({ path: p.path, name: p.name, dir: !!p.dir }));
+}
+const isPinned = n => pinsList().some(x => x === n);
+function setPin(n, on) {
+  const list = pinsList().filter(x => x !== n); if (on) list.push(n);
+  R.save('sr.pins', NATIVE ? list.map(x => ({ path: x.path, name: x.name, dir: !!x.dir })) : list.map(x => x.id));
+  paintPins(); sound(on ? 'toggle_on' : 'toggle_off');
+  toast(on ? 'Fijado en Inicio' : 'Quitado de fijados', { sub: dispName(n), sound: false });
+}
+function paintPins() {
+  const list = pinsList();
+  $('#pins').innerHTML = list.length ? list.map(n => `<button class="si" data-id="${esc(n.id)}" title="${esc(n.real ? n.path : n.name)}">${iconOf(n)}<span class="si-t"><b>${esc(dispName(n))}</b></span>${n.dir && n.children ? `<span class="cnt">${n.children.length}</span>` : ''}</button>`).join('')
+    : '<p class="sp-empty">Clic derecho en una carpeta o un archivo › Fijar en Inicio.</p>';
+  sideOn();
 }
 function paintPlaces() {
   $('#places').innerHTML = PLACES.map(p => `<button class="si" data-id="${esc(p.n.id)}">${placeIcon(p.label)}<span class="si-t"><b>${esc(p.label)}</b></span>${p.n.children ? `<span class="cnt">${p.n.children.length}</span>` : ''}</button>`).join('');
@@ -259,31 +354,194 @@ function paintPlaces() {
 }
 function sideOn() {
   let act = null;
-  if (view === 'home' && !ex.q && ex.cur) {
+  if (view === 'home' && hmMode === 'folder' && !ex.q && ex.cur) {
+    const all = [...pinsList().filter(n => n.dir), ...PLACES.map(x => x.n), ...DRIVES.map(x => x.n)];
     if (NATIVE) {
-      const p = ex.cur.path.toLowerCase(), all = [...PLACES.map(x => x.n), ...DRIVES.map(x => x.n)];
+      const p = ex.cur.path.toLowerCase();
       const inside = all.filter(n => { const q = n.path.toLowerCase().replace(/[\\/]+$/, ''); return p === q || p === n.path.toLowerCase() || p.startsWith(`${q}\\`) || p.startsWith(`${q}/`); });
       act = inside.sort((a, b) => b.path.length - a.path.length)[0] || null;
     } else {
-      const top = R.pathOf(ex.cur)[1];
-      act = !top ? R.TREE : (PLACES.find(x => x.n === top) || DRIVES.find(x => x.n === top) || { n: R.TREE }).n;
+      const chain = R.pathOf(ex.cur); act = [...chain].reverse().find(x => all.includes(x)) || null;
     }
   }
-  $$('#places .si, #drives .si').forEach(b => b.classList.toggle('on', !!act && b.dataset.id === String(act.id)));
+  $$('#sideHome .si').forEach(b => b.classList.toggle('on', !!act && b.dataset.id === String(act.id)));
 }
-$('#sideFiles').addEventListener('click', e => {
+$('#sideHome').addEventListener('click', e => {
+  if (e.target.closest('#pinAdd')) return pickFolder(n => setPin(n, true));
   const b = e.target.closest('.si'); if (!b) return;
   const n = nodeOf(b.dataset.id); if (!n) return;
-  if (n.dir) { if (view !== 'home') go('home'); exGo(n); } else openNode(n);
+  n.dir ? openFolder(n) : openNode(n);
 });
-$('#sideFiles').addEventListener('contextmenu', e => { const b = e.target.closest('.si'); if (!b) return; const n = nodeOf(b.dataset.id); if (!n || n.dir) return; e.preventDefault(); openCtx(e.clientX, e.clientY, n); });
+$('#sideHome').addEventListener('contextmenu', e => { const b = e.target.closest('.si'); if (!b) return; const n = nodeOf(b.dataset.id); if (!n) return; e.preventDefault(); openCtx(e.clientX, e.clientY, n); });
+
+/* ================= the panel in the reader: the document's folder, as a tree ================= */
+const tree = $('#tree');
+const tr = { root: null, open: new Set(), cur: -1, rows: [], tok: 0 };
+const trKey = n => String(n.id);
+const sortTree = list => [...list].sort((a, b) => (b.dir - a.dir) || byName(a, b));
+const isDirty = n => !!n && ((md.doc && md.doc.node === n && md.dirty) || drafts.has(n.id));
+function trRows() {
+  const out = [];
+  const walk = (n, depth) => {
+    for (const c of sortTree(n.children || [])) {
+      if (out.length >= 3000) return;
+      out.push({ n: c, depth });
+      if (c.dir && tr.open.has(trKey(c))) { if (c.children) walk(c, depth + 1); else out.push({ loading: true, depth: depth + 1 }); }
+    }
+  };
+  if (tr.root) walk(tr.root, 0);
+  return out;
+}
+function paintTree() {
+  const root = tr.root, title = $('#trTitle');
+  title.textContent = root ? dispName(root) : 'Carpeta';
+  title.title = root ? (root.real ? root.path : R.pathOf(root).map(x => x.name).join(' › ')) : '';
+  $('[data-tr="up"]').disabled = !root || !root.parent; $('[data-tr="fold"]').disabled = !root;
+  if (!root) { tr.rows = []; tree.innerHTML = `<div class="es es-sm"><b>Sin carpeta</b><p>Abre un archivo de una carpeta y la verás aquí.</p><button class="btn sec sm" data-tr="pick">${ic('folder')}Abrir carpeta</button></div>`; return; }
+  tr.rows = trRows();
+  if (tr.cur >= tr.rows.length) tr.cur = tr.rows.length - 1;
+  const curN = md.doc && md.doc.node;
+  tree.innerHTML = tr.rows.length ? tr.rows.map((r, i) => {
+    if (r.loading) return `<div class="tr ld" style="--d:${r.depth}"><span class="tw"></span><span class="tr-n">Cargando…</span></div>`;
+    const n = r.n, open = n.dir && tr.open.has(trKey(n)), on = n === curN;
+    const icon = n.dir ? fic(R.fileIcon(n.name, true) + (open ? '-open' : '')) : fic(R.fileIcon(n.name));
+    return `<div class="tr${n.dir ? ' dir' : ''}${open ? ' open' : ''}${on ? ' on' : ''}${i === tr.cur ? ' kb' : ''}${n.name.startsWith('.') ? ' dim' : ''}" role="treeitem" data-i="${i}" aria-level="${r.depth + 1}"${n.dir ? ` aria-expanded="${open}"` : ''}${on ? ' aria-selected="true"' : ''} style="--d:${r.depth}" title="${esc(n.real ? n.path : n.name)}"><span class="tw">${n.dir ? ic('chev') : ''}</span>${icon}<span class="tr-n">${esc(n.name)}</span>${isDirty(n) ? '<i class="op-dot" title="Cambios sin guardar"></i>' : ''}</div>`;
+  }).join('') : '<p class="sp-empty">Esta carpeta está vacía.</p>';
+}
+/* the folder you are in stays while the document is inside it; another document elsewhere brings its own folder */
+async function treeFollow(n) {
+  if (!n || !n.parent) { paintTree(); return; }
+  let inside = false; if (tr.root) for (let x = n.parent; x; x = x.parent) if (x === tr.root) { inside = true; break; }
+  const tok = ++tr.tok;
+  if (!inside) { tr.root = n.parent; tr.open.clear(); tr.cur = -1; }
+  const chain = []; for (let x = n.parent; x && x !== tr.root; x = x.parent) chain.unshift(x);
+  chain.forEach(x => tr.open.add(trKey(x)));
+  if (NATIVE) for (const x of [tr.root, ...chain]) { try { await loadDir(x); } catch { /* shown as it is */ } if (tok !== tr.tok) return; }
+  paintTree();
+  const el = $('.tr.on', tree); if (el) el.scrollIntoView({ block: 'nearest' });
+}
+async function setTreeRoot(n) {
+  if (!n || !n.dir) return;
+  const tok = ++tr.tok; tr.root = n; tr.open.clear(); tr.cur = -1;
+  if (NATIVE) { try { await loadDir(n); } catch (e) { toast('No se pudo abrir esta carpeta', { sub: errText(e), sound: 'error' }); } }
+  if (tok !== tr.tok) return;
+  paintTree(); sound('navigate');
+}
+async function trToggle(n, force) {
+  const k = trKey(n), open = force ?? !tr.open.has(k);
+  if (open === tr.open.has(k)) return;
+  if (open) tr.open.add(k); else tr.open.delete(k);
+  sound('focus_move'); paintTree();
+  if (open && NATIVE && n.real && !n.children) {
+    try { await loadDir(n); } catch (e) { tr.open.delete(k); toast('No se pudo abrir esta carpeta', { sub: errText(e), sound: 'error' }); }
+    paintTree();
+  }
+}
+function trAct(i) {
+  const r = tr.rows[i]; if (!r || !r.n) return;
+  tr.cur = i;
+  if (r.n.dir) return trToggle(r.n);
+  openNode(r.n);
+}
+function markTreeCur() {
+  $$('.tr.kb', tree).forEach(x => x.classList.remove('kb'));
+  const el = $(`.tr[data-i="${tr.cur}"]`, tree); if (el) { el.classList.add('kb'); el.scrollIntoView({ block: 'nearest' }); }
+}
+tree.addEventListener('click', e => { const b = e.target.closest('.tr[data-i]'); if (b) trAct(+b.dataset.i); });
+tree.addEventListener('contextmenu', e => { const b = e.target.closest('.tr[data-i]'); if (!b) return; const r = tr.rows[+b.dataset.i]; if (!r || !r.n) return; e.preventDefault(); tr.cur = +b.dataset.i; markTreeCur(); openCtx(e.clientX, e.clientY, r.n); });
+tree.addEventListener('focus', () => { if (tr.cur < 0 && tr.rows.length) { const j = tr.rows.findIndex(r => r.n && md.doc && r.n === md.doc.node); tr.cur = j >= 0 ? j : 0; markTreeCur(); } });
+tree.addEventListener('keydown', e => {
+  if (!tr.rows.length || e.ctrlKey || e.altKey || e.metaKey) return;
+  let i = tr.cur < 0 ? 0 : tr.cur; const r = tr.rows[i], n = r && r.n;
+  if (e.key === 'ArrowDown') i = Math.min(tr.rows.length - 1, i + 1);
+  else if (e.key === 'ArrowUp') i = Math.max(0, i - 1);
+  else if (e.key === 'Home') i = 0; else if (e.key === 'End') i = tr.rows.length - 1;
+  else if (e.key === 'ArrowRight') { e.preventDefault(); if (!n || !n.dir) return; if (!tr.open.has(trKey(n))) return trToggle(n, true); i = Math.min(tr.rows.length - 1, i + 1); }
+  else if (e.key === 'ArrowLeft') {
+    e.preventDefault();
+    if (n && n.dir && tr.open.has(trKey(n))) return trToggle(n, false);
+    const j = n ? tr.rows.findIndex(x => x.n === n.parent) : -1; if (j < 0) return; i = j;
+  }
+  else if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); trAct(i); return; }
+  else return;
+  e.preventDefault();
+  if (i !== tr.cur) { tr.cur = i; markTreeCur(); sound('focus_move'); }
+});
+$('#sideTree').addEventListener('click', e => {
+  const b = e.target.closest('[data-tr]'); if (!b || b.disabled) return;
+  const a = b.dataset.tr;
+  if (a === 'new') newDoc();
+  else if (a === 'pick') pickFolder(setTreeRoot);
+  else if (a === 'up' && tr.root && tr.root.parent) setTreeRoot(tr.root.parent);
+  else if (a === 'fold') { tr.open.clear(); tr.cur = -1; paintTree(); sound('panel_close'); }
+});
+
+/* ================= what is open: every document you opened, until you close it ================= */
+const opened = [];
+const sameKey = (a, b) => String(a) === String(b);
+function trackOpen(doc) {
+  const key = docKey(doc); let e = opened.find(x => sameKey(x.key, key));
+  if (!e) { e = { key }; opened.push(e); }
+  e.name = doc.name; e.node = doc.node || null; e.doc = doc.node ? null : doc;
+  while (opened.length > 14) { const k = opened.findIndex(x => !sameKey(x.key, key) && !drafts.has(x.key)); if (k < 0) break; const [gone] = opened.splice(k, 1); if (gone.doc && !inUse(gone.doc)) freeDoc(gone.doc); }
+}
+function paintOpen() {
+  const cur = md.doc ? docKey(md.doc) : null;
+  $('#openN').textContent = opened.length || '';
+  $('#openList').innerHTML = opened.length ? opened.map(e => {
+    const on = cur != null && sameKey(e.key, cur), dirty = (on && md.dirty) || drafts.has(e.key);
+    return `<div class="si op${on ? ' on' : ''}" data-k="${esc(e.key)}" role="button" tabindex="0" title="${esc(e.node && e.node.real ? e.node.path : e.name)}">${fic(R.fileIcon(e.name))}<span class="si-t"><b>${esc(e.name)}</b></span>${dirty ? '<i class="op-dot" title="Cambios sin guardar"></i>' : ''}<button class="op-x" data-close="${esc(e.key)}" aria-label="Cerrar ${esc(e.name)}" title="Cerrar">${ic('x')}</button></div>`;
+  }).join('') : '<p class="sp-empty">Lo que abras aparecerá aquí.</p>';
+}
+function switchOpen(k) {
+  const e = opened.find(x => sameKey(x.key, k)); if (!e) return;
+  if (md.doc && sameKey(docKey(md.doc), k)) { setFocus(false, { instant: true }); if (view !== 'md') go('md'); return; }
+  if (drafts.has(e.key)) return reopenDraft(e.key);
+  if (e.node) return openNode(e.node);
+  if (e.doc) return openMd(e.doc);
+}
+function closeOpen(k, force) {
+  const i = opened.findIndex(x => sameKey(x.key, k)); if (i < 0) return;
+  const e = opened[i], cur = !!md.doc && sameKey(docKey(md.doc), k);
+  if (!force && ((cur && md.dirty) || drafts.has(e.key))) {
+    toast(`«${e.name}» tiene cambios sin guardar`, { sub: 'Si lo cierras, se pierden.', sound: 'warning', action: 'Cerrar sin guardar', onAction: () => closeOpen(k, true) });
+    return;
+  }
+  opened.splice(i, 1); drafts.delete(e.key); sound('panel_close');
+  if (cur) {
+    md.dirty = false;
+    const next = opened[Math.min(i, opened.length - 1)];
+    if (next) switchOpen(next.key); else closeDocView();
+  } else if (e.doc && !inUse(e.doc)) freeDoc(e.doc);
+  paintOpen(); paintTree(); paintDock();
+}
+/* the last document closed: back to Home, nothing left in the reader */
+function closeDocView() {
+  const d = md.doc; if (!d) return;
+  if (d.book) saveBookPos();
+  setFocus(false, { instant: true });
+  go('home');
+  md.doc = null; md.dirty = false; md.toc = []; md.stats = [];
+  setTimeout(() => {
+    if (md.doc) return;
+    if (view3d) { view3d.destroy(); view3d = null; }
+    mdBody.innerHTML = ''; freeDoc(d); paintToc(); syncTools();
+  }, 500);
+  document.title = 'StellarReader'; if (NATIVE) N.win.title('StellarReader');
+  paintRecents();
+}
+$('#openList').addEventListener('click', e => {
+  const x = e.target.closest('[data-close]'); if (x) { e.stopPropagation(); return closeOpen(x.dataset.close); }
+  const r = e.target.closest('.op'); if (r) switchOpen(r.dataset.k);
+});
+$('#openList').addEventListener('keydown', e => { const r = e.target.closest('.op'); if (!r) return; if (e.key === 'Enter') { e.preventDefault(); switchOpen(r.dataset.k); } else if (e.key === 'Delete') { e.preventDefault(); closeOpen(r.dataset.k); } });
 
 /* ================= Home: the explorer ================= */
 const hr = new Date().getHours();
 $('#hello').textContent = hr < 6 ? 'Buenas noches' : hr < 12 ? 'Buenos días' : hr < 20 ? 'Buenas tardes' : 'Buenas noches';
 function paintCaps() {
   const mine = R.MODS.filter(m => inst.has(m.id));
-  $('#caps').innerHTML = `<span class="caps-l">Abre</span>${mine.map(m => `<span class="chip" style="--tone:${R.TONE[m.tone]}"><i></i>${m.short || m.name}</span>`).join('')}<button class="chip more" data-act="store">${ic('apps')}Ver módulos</button>`;
+  $('#caps').innerHTML = `<span class="hs-ics">${mine.slice(0, 5).map(m => appIcon(m, 'xs')).join('')}</span><span class="hs-t"><b>${mine.length} módulos instalados</b> · todo funciona sin conexión</span><button class="lnk" data-act="store">Ver la tienda</button>`;
 }
 const ex = { cur: null, back: [], fwd: [], view: R.load('sr.exView', 'grid'), q: '', results: null, searching: false, sort: R.load('sr.sort', 'name') };
 const SORTS = [['name', 'Nombre'], ['date', 'Fecha de modificación'], ['size', 'Tamaño'], ['type', 'Tipo']];
@@ -324,7 +582,7 @@ function renderEx(animate, keepScroll) {
   $('#exBack').disabled = !ex.back.length; $('#exFwd').disabled = !ex.fwd.length; $('#exUp').disabled = !ex.cur.parent || !!ex.q;
   const path = R.pathOf(ex.cur);
   $('#crumbs').innerHTML = ex.q ? `<span class="crumb q">${ex.searching ? 'Buscando…' : `${all.length} ${all.length === 1 ? 'resultado' : 'resultados'}`}</span>`
-    : path.map((n, i) => `${i ? ic('chev', 'sepc') : ''}<button class="crumb" data-id="${esc(n.id)}">${!i ? ic(NATIVE ? 'drive' : 'desk') : iconOf(n)}${esc(dispName(n))}</button>`).join('');
+    : `<button class="crumb" data-home>${ic('home')}Inicio</button>` + path.map(n => `${ic('chev', 'sepc')}<button class="crumb" data-id="${esc(n.id)}">${!n.parent ? ic(NATIVE ? 'drive' : 'desk') : iconOf(n)}${esc(dispName(n))}</button>`).join('');
   const cr = $('#crumbs'); cr.scrollLeft = cr.scrollWidth;
   /* the status line: what is in the folder (or the search) */
   const dirs = all.filter(n => n.dir).length, files = all.length - dirs, bytes = all.reduce((s, n) => s + (n.dir ? 0 : n.bytes || 0), 0);
@@ -355,8 +613,8 @@ grid.addEventListener('contextmenu', e => {
   $$('.fi.sel', grid).forEach(x => x.classList.remove('sel')); b.classList.add('sel');
   const n = nodeOf(b.dataset.id); if (n) openCtx(e.clientX, e.clientY, n);
 });
-$('#crumbs').addEventListener('click', e => { const b = e.target.closest('.crumb[data-id]'); if (b) exGo(nodeOf(b.dataset.id)); });
-const exBack = () => { if (!ex.back.length) return; const from = ex.cur, p = ex.back[ex.back.length - 1]; exGo(p, false, () => { ex.back.pop(); ex.fwd.push(from); }); };
+$('#crumbs').addEventListener('click', e => { if (e.target.closest('.crumb[data-home]')) return homeMode('dash'); const b = e.target.closest('.crumb[data-id]'); if (b) exGo(nodeOf(b.dataset.id)); });
+const exBack = () => { if (!ex.back.length) { if (view === 'home' && hmMode === 'folder') homeMode('dash'); return; } const from = ex.cur, p = ex.back[ex.back.length - 1]; exGo(p, false, () => { ex.back.pop(); ex.fwd.push(from); }); };
 const exFwd = () => { if (!ex.fwd.length) return; const from = ex.cur, p = ex.fwd[ex.fwd.length - 1]; exGo(p, false, () => { ex.fwd.pop(); ex.back.push(from); }); };
 const exUp = () => { if (ex.cur && ex.cur.parent && !ex.q) exGo(ex.cur.parent); };
 async function exRefresh() {
@@ -408,7 +666,7 @@ $('#exView').addEventListener('click', e => {
 /* back on Home (or back in the window): a folder listed a while ago is read again, so new files show up */
 const listSig = n => (n.children || []).map(c => `${c.name}|${c.mtime || 0}|${c.bytes || 0}`).join('/');
 const freshen = () => {
-  if (!NATIVE || view !== 'home' || !ex.cur || ex.q || Date.now() - (ex.cur.loaded || 0) < 4000) return;
+  if (!NATIVE || view !== 'home' || hmMode !== 'folder' || !ex.cur || ex.q || Date.now() - (ex.cur.loaded || 0) < 4000) return;
   const before = listSig(ex.cur), cur = ex.cur;
   loadDir(cur, true).then(() => { if (view === 'home' && !ex.q && ex.cur === cur && listSig(cur) !== before) renderEx(false, true); }, () => {});
 };
@@ -423,7 +681,7 @@ async function openPath(path, o = {}) {
 }
 function openNode(n, o = {}) {
   if (!n) return;
-  if (n.dir) { setFocus(false, { instant: true }); if (view !== 'home') go('home'); exGo(n); return; }
+  if (n.dir) return openFolder(n);
   if (n.file) return openBrowserFile(n.file, o);
   const m = R.modFor(n.name), kind = R.kindFor(n.name);
   if (!m) {
@@ -449,18 +707,17 @@ function pickFile() {
 }
 
 /* ================= the store ================= */
-const st = { page: 'discover', nav: 'discover', mod: null, file: null, back: null, q: '', slide: 0 };
+const st = { page: 'mine', nav: 'mine', origin: 'official', mod: null, file: null, back: null, q: '', slide: 0 };
 const stPage = $('#stPage'), stScroll = $('#stScroll'), snav = $('#snav');
-const SNAV = [['discover', 'Descubrir', 'compass'], ['cat:docs', 'Documentos', 'doc'], ['cat:media', 'Imágenes y medios', 'img'], ['cat:data', 'Datos', 'sheet'], ['cat:code', 'Código', 'code'],
-  'sep', ['mine', 'Incluidos', 'apps'], ['updates', 'Novedades', 'refresh']];
-const PAGE_NAME = { discover: 'Descubrir', 'cat:docs': 'Documentos', 'cat:media': 'Imágenes y medios', 'cat:data': 'Datos', 'cat:code': 'Código', mine: 'Incluidos', updates: 'Novedades', search: 'Resultados', home: 'Inicio', md: 'Documento' };
+const SNAV = [['mine', 'Instalados', 'apps'], ['discover', 'Descubrir', 'compass'], 'Categorías', ['cat:docs', 'Documentos', 'doc'], ['cat:media', 'Imágenes y medios', 'img'], ['cat:data', 'Datos', 'sheet'], ['cat:code', 'Código', 'code']];
+const PAGE_NAME = { discover: 'Descubrir', 'cat:docs': 'Documentos', 'cat:media': 'Imágenes y medios', 'cat:data': 'Datos', 'cat:code': 'Código', mine: 'Instalados', updates: 'Novedades', community: 'Comunidad', search: 'Resultados', home: 'Inicio', md: 'Documento' };
 function paintSnav() {
-  snav.innerHTML = '<i class="ind"></i>' + SNAV.map(it => it === 'sep' ? '<span class="sn-sep"></span>'
+  snav.innerHTML = '<i class="ind"></i>' + SNAV.map(it => typeof it === 'string' ? `<span class="sn-lbl">${it}</span>`
     : `<button data-sp="${it[0]}">${ic(it[2])}<span>${it[1]}</span>${it[0] === 'mine' ? `<em class="bd">${inst.size}</em>` : ''}</button>`).join('');
   markSnav(true);
 }
 function markSnav(instant) {
-  const key = st.q ? null : st.nav;
+  const key = st.q || st.origin === 'community' ? null : st.nav;
   $$('button', snav).forEach(b => b.classList.toggle('on', b.dataset.sp === key));
   const on = $('button.on', snav), ind = $('.ind', snav); if (!ind) return;
   if (!on || !on.offsetHeight) { ind.style.opacity = 0; return; }
@@ -469,10 +726,17 @@ function markSnav(instant) {
   if (instant) { void ind.offsetWidth; ind.style.transition = ''; }
 }
 function paintStFoot() {
-  const soon = R.MODS.length - inst.size;
-  $('#stFoot').innerHTML = `<b>${inst.size} módulos incluidos · ${R.mb(includedMB())}</b><i class="bar"><span style="--v:${(inst.size / R.MODS.length).toFixed(3)}"></span></i><span>${soon ? `${soon} más en camino. ` : 'Todos, sin descargas. '}Todo funciona sin conexión.</span>`;
+  $('#stFoot').innerHTML = `<div class="seg orig" id="stOrigin"><i class="ind"></i><button data-origin="official"${st.origin === 'official' ? ' class="on"' : ''}>Oficiales</button><button data-origin="community"${st.origin === 'community' ? ' class="on"' : ''}>Comunidad</button></div>
+    <span>${st.origin === 'official' ? `${inst.size} módulos · ${R.mb(includedMB())} · sin conexión` : 'Hechos por otras personas'}</span>`;
+  requestAnimationFrame(() => placeInd($('#stOrigin'), true));
 }
-snav.addEventListener('click', e => { const b = e.target.closest('button[data-sp]'); if (!b) return; $('#stQ').value = ''; st.q = ''; storeShow(b.dataset.sp); });
+/* Oficiales: what comes with StellarReader; Comunidad: what others make (its page says what is coming) */
+function setOrigin(o) {
+  if (o !== st.origin) { st.origin = o; paintStFoot(); }
+  storeShow(o === 'community' ? 'community' : st.nav);
+}
+document.addEventListener('click', e => { const b = e.target.closest('[data-origin]'); if (b) setOrigin(b.dataset.origin); });
+snav.addEventListener('click', e => { const b = e.target.closest('button[data-sp]'); if (!b) return; $('#stQ').value = ''; st.q = ''; if (st.origin !== 'official') { st.origin = 'official'; paintStFoot(); } storeShow(b.dataset.sp); });
 let sqT = 0;
 $('#stQ').addEventListener('input', () => { clearTimeout(sqT); sqT = setTimeout(() => { st.q = $('#stQ').value.trim(); st.q ? storeShow('search', { quick: true }) : storeShow(st.nav, { quick: true }); }, 80); });
 
@@ -482,6 +746,8 @@ const gb = (m, size = '') => `<span class="gb" data-m="${m.id}">${getBtn(m, size
 const winMock = kind => `<div class="sh-win"><div class="sh-bar"><i></i><i></i><i></i></div><div class="sh-body">${R.mock(kind)}</div></div>`;
 const badge = m => inst.has(m.id) ? '<span class="mbadge ok">Incluido</span>' : '<span class="mbadge">Pronto</span>';
 const appCard = m => `<div class="acard" data-detail="${m.id}" role="button" tabindex="0">${appIcon(m, 'lg')}<b>${m.name}</b><small>${R.CAT[m.cat].t}</small>${gb(m)}</div>`;
+/* a module as a card: icon, name, what it does, and its button */
+const modCard = m => `<div class="mcard" data-asm data-detail="${m.id}" role="button" tabindex="0">${appIcon(m, 'md')}<span class="mc-t"><b>${m.name}</b><small>${m.blurb}</small><span class="mc-f">${badge(m)}${gb(m)}</span></span></div>`;
 const appRow = (m, extra = '') => `<div class="arow" data-asm data-detail="${m.id}" role="button" tabindex="0">${appIcon(m, 'md')}<span class="ar-t"><b>${m.name}${badge(m)}</b><small>${m.blurb}</small><span class="ar-ext">${m.ext.slice(0, 6).map(e => '.' + e).join('  ')}${m.ext.length > 6 ? '  …' : ''}</span></span>${extra}${gb(m)}</div>`;
 function shelf(s) {
   return `<section data-asm><div class="s-head"><div><h2>${s.t}</h2><p>${s.p}</p></div><div class="s-nav"><button class="nb" data-shelf="-1" aria-label="Anteriores">${ic('back')}</button><button class="nb" data-shelf="1" aria-label="Siguientes">${ic('fwd')}</button></div></div>
@@ -495,7 +761,7 @@ function pgDiscover() {
       <div class="hs-art">${winMock(h.shot)}</div></div>`; }).join('')}
     <div class="hc-dots">${R.HERO.map((_, i) => `<button data-slide="${i}" class="${i === st.slide ? 'on' : ''}" aria-label="Destacado ${i + 1}"><i></i></button>`).join('')}</div></div>`;
   const chart = `<section data-asm><div class="s-head"><div><h2>Todos los módulos</h2><p>Los catorce, de un vistazo</p></div></div>
-    <div class="chart">${R.TOP.map((id, i) => { const m = R.modById(id); return `<div class="crow" data-detail="${id}" role="button" tabindex="0"><span class="rk">${i + 1}</span>${appIcon(m, 'sm')}<span class="cr-t"><b>${m.name}</b><small>${m.blurb}</small></span>${gb(m)}</div>`; }).join('')}</div></section>`;
+    <div class="mgrid">${R.TOP.map(id => modCard(R.modById(id))).join('')}</div></section>`;
   const editorial = `<section class="edit-card" data-asm data-detail="code"><div><span class="chip acc">${ic('code')}Para quien programa</span><h2>16 lenguajes, un solo lector</h2>
     <p>Python, Rust, TypeScript, Go, C#, SQL y más, cada uno con sus colores y sus números de línea. Pasa a editar con un clic y guarda con Ctrl S.</p><button class="btn pri" data-detail="code">Ver Código y texto</button></div>
     <div class="ec-art">${R.LANGS.slice(0, 12).map((l, i) => `<span class="lgi" style="--i:${i}" title="${esc(l[1])}">${fic(R.fileIcon('x.' + l[4][0]))}</span>`).join('')}</div></section>`;
@@ -509,8 +775,15 @@ function pgCat(c) {
 }
 function pgMine() {
   const list = R.MODS.filter(m => inst.has(m.id));
-  return `<div class="st-head" data-asm><div><h1>Incluidos</h1><p>${list.length} módulos vienen con StellarReader ${R.VERSION} (${R.mb(includedMB())}). Se actualizan junto con la app.</p></div></div>
-    <div class="rows2 one">${list.map(m => appRow(m)).join('')}</div>`;
+  return `<div class="st-head" data-asm><div><h1>Instalados</h1><p>Los ${list.length} oficiales vienen con StellarReader ${R.VERSION} (${R.mb(includedMB())}), listos y sin conexión. Se actualizan junto con la app.</p></div></div>
+    <div class="mgrid">${list.map(modCard).join('')}</div>`;
+}
+function pgCommunity() {
+  return `<div class="st-head" data-asm><div><h1>Comunidad</h1><p>Módulos hechos por otras personas.</p></div></div>
+    <div class="comm" data-asm><span class="cm-ic">${ic('sparkle')}</span><h2>Muy pronto</h2>
+      <p>Cualquiera podrá crear su propio módulo, publicarlo aquí y recibir estrellas, valoraciones y comentarios. Los oficiales siguen como siempre: incluidos, revisados y sin conexión.</p>
+      <div class="cm-pts"><div>${ic('code')}<span><b>Crea</b><small>Un módulo es un lector para un tipo de archivo.</small></span></div><div>${ic('share')}<span><b>Comparte</b><small>Publícalo y aparece en Comunidad.</small></span></div><div>${ic('sparkle')}<span><b>Valora</b><small>Estrellas, reseñas y comentarios.</small></span></div></div>
+      <button class="btn sec" data-origin="official">Volver a Oficiales</button></div>`;
 }
 function pgUpdates() {
   const list = R.MODS.filter(m => inst.has(m.id));
@@ -558,10 +831,10 @@ function langsHTML() {
    page fades and the new one assembles */
 function storeShow(page, o = {}) {
   if (page === 'detail') { st.mod = o.mod; st.file = o.file || null; if (o.back) st.back = o.back; }
-  else if (page !== 'search') { st.nav = page; st.file = null; }
+  else if (page !== 'search' && page !== 'community') { st.nav = page; st.file = null; }
   st.page = page;
   const html = page === 'discover' ? pgDiscover() : page.startsWith('cat:') ? pgCat(page.slice(4)) : page === 'mine' ? pgMine()
-    : page === 'updates' ? pgUpdates() : page === 'search' ? pgSearch() : pgDetail(st.mod);
+    : page === 'updates' ? pgUpdates() : page === 'community' ? pgCommunity() : page === 'search' ? pgSearch() : pgDetail(st.mod);
   const fill = () => { stPage.innerHTML = html; if (!o.keepScroll) stScroll.scrollTop = 0; heroTimer(); requestAnimationFrame(shelfArrows); };
   markSnav();
   if (o.instant) { fill(); return; }
@@ -608,19 +881,19 @@ stPage.addEventListener('click', e => {
   if (d.detail) return openDetail(R.modById(d.detail));
 });
 stPage.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.matches('[data-detail][role=button]')) openDetail(R.modById(e.target.dataset.detail)); });
-enter.store = () => { markSnav(true); heroTimer(); };
+enter.store = () => { markSnav(true); heroTimer(); placeInd($('#stOrigin'), true); };
 
 /* ================= the reader ================= */
 /* A document is a sheet on a desk: one endless sheet for Markdown, or A4 pages; code with its lines; JSON as a tree; a
    table; an image. The tools float above; the outline sits outside the sheet. zoom: the reader's; fit: the window's. */
 const ZOOMS = [.5, .67, .8, .9, 1, 1.1, 1.25, 1.5, 1.75, 2];
-const md = { doc: null, mode: 'read', dirty: false, toc: [], stats: [], words: 0, out: R.load('sr.out', true),
-  zoom: R.load('sr.zoom', 1), paper: R.load('sr.paper', 'night'), paged: R.load('sr.paged', false), fit: true, ez: 1 };
+const md = { doc: null, mode: 'read', dirty: false, toc: [], stats: [], words: 0, out: R.load('sr.out2', false),
+  zoom: R.load('sr.zoom', 1), paper: R.load('sr.sheet', 'paper'), paged: R.load('sr.paged', false), fit: true, ez: 1 };
 const drafts = new Map();  /* unsaved changes of documents you moved away from, by path */
 const docKey = d => d && (d.node ? d.node.id : d.key);
 const mdBody = $('#mdBody'), mdScroll = $('#mdScroll'), mdSrc = $('#mdSrc'), srcPg = $('#srcPg'), mdDoc = $('#mdDoc'), desk = $('#desk'), dtools = $('#dtools'), fInfo = $('#fInfo');
 mdDoc.classList.toggle('out-on', md.out);
-desk.dataset.paper = md.paper;
+desk.dataset.paper = md.paper; mdDoc.dataset.paper = md.paper;
 /* data-k: the kinds of document a tool is for */
 dtools.innerHTML = `<div class="seg" id="modeSeg" data-k="md code json table docx"><i class="ind"></i><button data-mode="read" class="on">${ic('eye')}Leer</button><button data-mode="edit">${ic('edit')}Editar</button></div>
   <button class="tb" data-t="prev" data-k="image" title="Anterior (←)" aria-label="Imagen anterior">${ic('back')}</button><button class="tb" data-t="next" data-k="image" title="Siguiente (→)" aria-label="Imagen siguiente">${ic('fwd')}</button>
@@ -664,6 +937,7 @@ function syncTools() {
   $('#tbSave').classList.toggle('dirty', md.dirty);
   dtools.classList.toggle('editing', md.mode === 'edit');
   $('#mdDirty').hidden = !md.dirty;
+  $('#mdSaved').hidden = md.dirty || !md.doc || !md.doc.node || !CAN_EDIT(md.doc.kind);
   requestAnimationFrame(() => placeInd($('#modeSeg'), true));
 }
 /* the sheet keeps its A4 width; a narrower window scales it down to fit, on top of the reader's zoom */
@@ -765,10 +1039,14 @@ function openMd(doc, o = {}) {
   if (md.doc && md.doc.book) saveBookPos();
   md.doc = doc; md.dirty = !!doc.dirty; md.mode = 'read'; md.table = null;
   if (doc.dirty) drafts.delete(docKey(doc));
-  if (view !== 'md') go('md', o.focus || focus ? { instant: true, silent: true } : {});
+  if (view !== 'md') go('md', o.focus || focus || o.instant ? { instant: true, silent: true } : {});
   else if (!o.focus) sound('navigate');
   srcPg.hidden = true; mdBody.hidden = false; setOn($('#modeSeg'), $('[data-mode="read"]', $('#modeSeg')));
-  paintDocBar(); syncTools(); fitZoom(); renderDoc(true); mdScroll.scrollTop = 0; mdScroll.scrollLeft = 0; paintRecents(); paintDock();
+  paintDocBar(); syncTools(); fitZoom(); renderDoc(true); mdScroll.scrollTop = 0; mdScroll.scrollLeft = 0;
+  /* back where you left it (the reading position of each file is kept) */
+  const pos = doc.node && !doc.dirty && !/^(image|pdf|epub|model|font|zip)$/.test(doc.kind) ? posOf(doc.node) : null;
+  if (pos && pos.p > .01 && pos.p < .995) mdScroll.scrollTop = pos.p * (mdScroll.scrollHeight - mdScroll.clientHeight);
+  trackOpen(doc); paintOpen(); treeFollow(doc.node); paintRecents(); paintDock();
   if (o.focus && !focus) setFocus(true, o);
   if (focus) { paintRail(); if (fmOpen) paintFmenu(); }
 }
@@ -1063,7 +1341,7 @@ async function fillFromBytes(doc, data) {
 }
 const freeDoc = d => { if (d.url) URL.revokeObjectURL(d.url); [d.docx, d.book, d.mail].forEach(x => x && x.urls.forEach(u => URL.revokeObjectURL(u))); if (d.font && d.font.face) document.fonts.delete(d.font.face); };
 /* a document something can still come back to: a draft, or a draft opened from it (its Back button returns to it) */
-const inUse = d => [...drafts.values()].some(x => { for (let c = x.doc, n = 0; c && n < 32; c = (c.inZip || c.inMail || {}).doc, n++) if (c === d) return true; return false; });
+const inUse = d => [...drafts.values(), ...opened.filter(e => e.doc)].some(x => { for (let c = x.doc, n = 0; c && n < 32; c = (c.inZip || c.inMail || {}).doc, n++) if (c === d) return true; return false; });
 async function openInZip(name, zd = md.doc) {
   const key = `zip:${docKey(zd)}:${zipPath(null, name)}`;
   if (drafts.has(key)) { reopenDraft(key); return; }
@@ -1470,11 +1748,13 @@ function paintInfo() {
   spy();
 }
 /* the outline follows the reading position; the bar at the top shows how far you are */
-let spyQ = false;
+let spyQ = false, spyLock = null;
+['wheel', 'pointerdown', 'keydown', 'touchstart'].forEach(ev => mdScroll.addEventListener(ev, () => { if (spyLock) { spyLock = null; requestAnimationFrame(spy); } }, { passive: true }));
 function spy() {
   spyQ = false; if (!md.doc) return;
   const top = mdScroll.scrollTop, max = mdScroll.scrollHeight - mdScroll.clientHeight, p = max > 0 ? top / max : (BIN(md.doc.kind) ? 1 : 0);
   $('#mdProg').style.setProperty('--p', p.toFixed(4));
+  if (view === 'md' && md.mode === 'read' && max > 0 && !focus) savePos(p);
   const pct = $('#fPct'); if (pct) { pct.textContent = `${Math.round(p * 100)} %`; $('#fBar').style.setProperty('--v', p.toFixed(3)); }
   if (md.mode !== 'read' || !md.toc.length) return;
   const st0 = mdScroll.getBoundingClientRect().top;
@@ -1482,6 +1762,8 @@ function spy() {
   /* headings come in page order: the first one below the line ends the search */
   for (const t of md.toc) { const el = document.getElementById(t.id); if (!el) continue; if (el.getBoundingClientRect().top - st0 <= 120) cur = t.id; else break; }
   if (max > 0 && top >= max - 2) cur = md.toc[md.toc.length - 1].id;
+  /* a section chosen in the outline stays chosen, even a short one near the end the page cannot scroll up to */
+  if (spyLock && md.toc.some(t => t.id === spyLock)) cur = spyLock;
   const box = $('#toc'); let on = null;
   $$('a', box).forEach(a => { const y = a.dataset.h === cur; a.classList.toggle('on', y); if (y) on = a; });
   const ind = $('.ind', box);
@@ -1509,6 +1791,7 @@ function jumpTo(id) {
     return;
   }
   const el = document.getElementById(id); if (!el) return;
+  spyLock = id; requestAnimationFrame(spy);
   if (el.tagName === 'DETAILS') el.open = true;
   mdScroll.scrollBy({ top: el.getBoundingClientRect().top - st0 - 96, behavior: 'smooth' });
   el.classList.remove('flash'); void el.offsetWidth; el.classList.add('flash');
@@ -1561,7 +1844,7 @@ function setMode(mode, quiet) {
 }
 dtools.addEventListener('click', e => { const b = e.target.closest('#modeSeg button'); if (b) setMode(b.dataset.mode); });
 const markDirty = () => {
-  if (md.dirty) return; md.dirty = true; syncTools(); paintInfo(); if (fmOpen) paintFmenu();
+  if (md.dirty) return; md.dirty = true; syncTools(); paintInfo(); paintOpen(); paintTree(); if (fmOpen) paintFmenu();
   anim($('#mdDirty'), [{ opacity: 0, transform: 'scale(.8)' }, { opacity: 1, transform: 'none' }], { d: 380, e: EASE.spring, clear: true });
 };
 let edT = 0;
@@ -1617,13 +1900,13 @@ mdBody.addEventListener('click', e => {
   sound(on ? 'toggle_on' : 'toggle_off'); markDirty();
 });
 function toggleOut() {
-  md.out = !md.out; R.save('sr.out', md.out); sound(md.out ? 'panel_open' : 'panel_close');
+  md.out = !md.out; R.save('sr.out2', md.out); sound(md.out ? 'panel_open' : 'panel_close');
   mdDoc.classList.toggle('out-on', md.out); syncTools();
   if (md.out && focus) anim($('.md-out'), [{ opacity: 0, transform: 'translate3d(-12px,0,0)' }, { opacity: 1, transform: 'none' }], { d: 420, e: EASE.spring, clear: true });
   setTimeout(() => { fitZoom(); spy(); }, 460);
 }
 function setPaper(p) {
-  if (p === md.paper) return; md.paper = p; R.save('sr.paper', p); desk.dataset.paper = p; syncTools(); sound('tab_switch');
+  if (p === md.paper) return; md.paper = p; R.save('sr.sheet', p); desk.dataset.paper = p; mdDoc.dataset.paper = p; syncTools(); sound('tab_switch');
   anim(mdBody.hidden ? srcPg : mdBody, [{ opacity: .4 }, { opacity: 1 }], { d: 360, e: EASE.out, clear: true });
 }
 function togglePages() {
@@ -1646,7 +1929,7 @@ async function saveDoc(o = {}) {
     return;
   }
   if (!NATIVE) {
-    md.dirty = false; drafts.delete(docKey(d)); syncTools(); paintInfo(); if (fmOpen) paintFmenu();
+    md.dirty = false; drafts.delete(docKey(d)); syncTools(); paintInfo(); paintOpen(); paintTree(); if (fmOpen) paintFmenu();
     toast('Guardado', { sub: d.real ? 'En la vista previa queda en memoria; la app escribe en tu disco.' : `${d.name} · en la app se escribe en el disco.`, sound: 'success' });
     return;
   }
@@ -1662,7 +1945,8 @@ async function saveDoc(o = {}) {
     if (n.parent && n.parent.children && !n.parent.children.includes(n)) n.parent.children.push(n);
     if (md.doc === d && d.src === snap) md.dirty = false;
     for (const k of new Set([oldKey, n.id])) { const dr = drafts.get(k); if (!dr) continue; if (dr.src === snap) drafts.delete(k); else if (k !== n.id) { drafts.delete(k); drafts.set(n.id, dr); } }
-    addRecent(n); paintDocBar(); syncTools(); paintInfo(); paintDock(); if (fmOpen) paintFmenu();
+    { const oe = opened.find(x => sameKey(x.key, oldKey)); if (oe) { oe.key = n.id; oe.node = n; oe.doc = null; oe.name = n.name; } }
+    addRecent(n); paintDocBar(); syncTools(); paintInfo(); paintDock(); paintOpen(); treeFollow(n); if (fmOpen) paintFmenu();
     toast('Guardado', { sub: n.path, sound: 'success' });
   } catch (e) { toast('No se pudo guardar', { sub: errText(e), sound: 'error' }); }
 }
@@ -1877,7 +2161,7 @@ function setFocus(on, o = {}) {
     paintRail(); paintInfo(); fitZoom(); layoutInds(true);
     requestAnimationFrame(() => { fitZoom(); spy(); placeInd($('#modeSeg'), true); });
   };
-  if (document.startViewTransition && !o.instant && R.motion() === 1) document.startViewTransition(apply); else apply();
+  if (document.startViewTransition && !o.instant && R.motion() === 1 && !document.hidden) { const vt = document.startViewTransition(apply); vt.ready.catch(() => {}); vt.finished.catch(() => {}); } else apply();
   if (!o.silent && !o.instant) sound(on ? 'panel_open' : 'navigate');
   if (!on && history.replaceState && location.search) history.replaceState(null, '', location.pathname);
 }
@@ -1889,11 +2173,13 @@ function openFocusNode(n) {
 /* ================= the context menu (right click on a file) ================= */
 const ctx = $('#ctx'); let ctxActs = [];
 function openCtx(x, y, n) {
-  const m = R.modFor(n.name), canOpen = !!R.kindFor(n.name);
+  const m = n.dir ? null : R.modFor(n.name), canOpen = !n.dir && !!R.kindFor(n.name);
   const full = n.real ? n.path : `C:\\${R.pathOf(n).slice(1).map(z => z.name).join('\\')}`;
   ctxActs = [
     ['open', 'Abrir', () => openNode(n)],
-    canOpen && ['expand', 'Abrir en modo enfoque', () => openFocusNode(n), 'Como al abrirlo desde el sistema', 'acc'],
+    canOpen && ['expand', 'Abrir en modo enfoque', () => openFocusNode(n), 'Solo el documento, sin el resto', 'acc'],
+    n.dir && ['side', 'Ver en el panel del lector', () => { setTreeRoot(n); if (md.doc) go('md'); }],
+    ['pin', isPinned(n) ? 'Quitar de fijados' : 'Fijar en Inicio', () => setPin(n, !isPinned(n))],
     'sep',
     NATIVE && n.real && ['folder', 'Mostrar en la carpeta', () => N.reveal(n.path).catch(e => toast('No se pudo mostrar', { sub: errText(e), sound: 'error' }))],
     m && ['store', inst.has(m.id) ? `Ver el módulo ${m.name}` : `${m.name}: llega pronto`, () => openDetail(m, { file: n })],
@@ -1919,6 +2205,11 @@ addEventListener('blur', closeCtx);
 /* the webview's own menu (Back, Reload, Inspect) is not StellarReader's: only text keeps it (copy) */
 addEventListener('contextmenu', e => { if (NATIVE && !e.target.closest('input, textarea, .md-body')) e.preventDefault(); });
 
+function openGuide() {
+  const k = NATIVE ? 'guide' : (R.nodeByName('Bienvenida.md') || {}).id || 'guide';
+  if (drafts.has(k)) return reopenDraft(k);
+  openMd({ name: 'Bienvenida.md', node: NATIVE ? null : R.nodeByName('Bienvenida.md'), kind: 'md', key: 'guide', src: R.DOCS['Bienvenida.md'] }, { focus });
+}
 /* ================= the palette (Ctrl K) ================= */
 let palOpen = false, palIdx = 0, palList = [];
 const palO = $('#palO'), palQ = $('#palQ'), palRes = $('#palRes');
@@ -1930,7 +2221,7 @@ function palItems(q) {
     { g: 'Acciones', t: 'Nuevo documento', ic: 'plus', small: 'Ctrl N', run: newDoc },
     { g: 'Acciones', t: 'Nuevo documento de Word', ic: 'doc', small: '.docx', run: newDocx },
     { g: 'Acciones', t: 'Explorar los módulos', ic: 'store', run: () => { setFocus(false, { instant: true }); go('store'); } },
-    { g: 'Acciones', t: 'Abrir la guía de bienvenida', ic: 'book', run: () => (k => drafts.has(k) ? reopenDraft(k) : openMd({ name: 'Bienvenida.md', node: NATIVE ? null : R.nodeByName('Bienvenida.md'), kind: 'md', key: 'guide', src: R.DOCS['Bienvenida.md'] }, { focus }))(NATIVE ? 'guide' : (R.nodeByName('Bienvenida.md') || {}).id || 'guide') },
+    { g: 'Acciones', t: 'Abrir la guía de bienvenida', ic: 'book', run: openGuide },
     !NATIVE && { g: 'Acciones', t: 'Simular clic derecho › Abrir con StellarReader', path: 'Bienvenida.md en modo enfoque', ic: 'expand', run: () => openFocusNode(R.nodeByName('Bienvenida.md')) },
     { g: 'Acciones', t: 'Ajustes', ic: 'gear', small: 'Ctrl ,', run: () => R.openSettings() },
     { g: 'Acciones', t: R.settings.sounds ? 'Silenciar los sonidos' : 'Activar los sonidos', ic: R.settings.sounds ? 'soundOff' : 'soundOn', run: toggleSound },
@@ -1945,7 +2236,7 @@ function palItems(q) {
   const here = NATIVE ? ((ex.cur && ex.cur.children) || []).filter(n => !n.dir).map(n => file(n, 'En esta carpeta')) : R.nodes.filter(n => !n.dir).map(n => file(n));
   const found = [...unsavedDocs, ...rec, ...here, ...mods, ...acts].filter(i => norm(`${i.t} ${i.path || ''}`).includes(nq));
   const seen = new Set(), uniq = found.filter(i => { const k = `${i.t}|${i.path}`; if (seen.has(k)) return false; seen.add(k); return true; }).slice(0, 40);
-  if (NATIVE) uniq.push({ g: 'Buscar', t: `Buscar «${q.trim()}» en tu carpeta personal`, ic: 'search', run: () => { setFocus(false, { instant: true }); if (view !== 'home') go('home'); exQ.value = q.trim(); ex.q = q.trim(); runSearch(); } });
+  if (NATIVE) uniq.push({ g: 'Buscar', t: `Buscar «${q.trim()}» en tu carpeta personal`, ic: 'search', run: () => { setFocus(false, { instant: true }); homeMode('folder'); if (view !== 'home') go('home'); exQ.value = q.trim(); ex.q = q.trim(); runSearch(); } });
   return uniq;
 }
 function paintPal() {
@@ -2019,9 +2310,9 @@ $('#gearBtn').addEventListener('click', () => R.openSettings());
 R.reader = {
   get: () => ({ paper: md.paper, paged: md.paged, out: md.out }),
   set: (k, v) => { if (k === 'paper') setPaper(v); else if (k === 'paged' && v !== md.paged) togglePages(); else if (k === 'out' && v !== md.out) toggleOut(); },
-  reset: () => { setPaper('night'); if (md.paged) togglePages(); if (!md.out) toggleOut(); setZoom(1); },
+  reset: () => { setPaper('paper'); if (md.paged) togglePages(); if (md.out) toggleOut(); setZoom(1); },
 };
-R.onSetting = k => { if (k === 'sounds') paintSound(); if (k === 'recent' || k === 'reset') { paintRecents(); paintSound(); } if (k === 'reset') { ex.view = 'grid'; ex.sort = 'name'; if (view === 'explorer') renderEx(true); }
+R.onSetting = k => { if (k === 'sounds') paintSound(); if (k === 'recent' || k === 'reset') { paintRecents(); paintSound(); } if (k === 'reset') { sideW(SIDE_MAX); if (sideHidden) setSideHidden(false, true); } if (k === 'reset') { ex.view = 'grid'; ex.sort = 'name'; if (view === 'explorer') renderEx(true); }
   if (k === 'corners' || k === 'density' || k === 'reset') requestAnimationFrame(() => { layoutInds(true); markSnav(true); }); };
 const unsaved = () => md.dirty || drafts.size > 0;
 function askClose() {
@@ -2045,13 +2336,16 @@ document.addEventListener('click', e => {
   else if (a === 'store') go('store');
   else if (a === 'palette') openPal();
   else if (a === 'focus') setFocus(true);
-  else if (a === 'closeDoc') go('home');
+  else if (a === 'closeDoc') { if (md.doc) closeOpen(docKey(md.doc)); else go('home'); }
+  else if (a === 'folder') pickFolder(n => { openFolder(n); setTreeRoot(n); });
+  else if (a === 'guide') openGuide();
 });
 const typing = e => e.target.closest('input,textarea,[contenteditable]');
 addEventListener('keydown', e => {
   const k = e.key.toLowerCase(), mod = e.ctrlKey || e.metaKey;
   if (mod && k === 'k') { e.preventDefault(); if (palOpen) closePal(); else openPal(); return; }
   if (mod && e.key === ',') { e.preventDefault(); R.openSettings(); return; }
+  if (mod && k === 'b' && !e.shiftKey && !typing(e) && !(md.doc && md.doc.kind === 'docx' && md.mode === 'edit')) { e.preventDefault(); if (!focus) setSideHidden(!sideHidden); return; }
   if (e.key === 'Escape') {
     if (!ctx.hidden) return closeCtx();
     if (R.settingsOpen()) return R.closeSettings();
@@ -2059,11 +2353,12 @@ addEventListener('keydown', e => {
     if (fmOpen) return closeFmenu();
     if (!fb.hidden) return closeFind();
     if (view === 'store' && st.page === 'detail' && !typing(e)) return storeBack();
+    if (view === 'home' && hmMode === 'folder' && !typing(e)) return homeMode('dash');
   }
   if (palOpen) return;
   if (mod && k === 'o') { e.preventDefault(); pickFile(); return; }
   if (mod && k === 'n') { e.preventDefault(); newDoc(); return; }
-  if (e.key === 'F5' || (NATIVE && mod && k === 'r')) { e.preventDefault(); if (view === 'home') exRefresh(); return; }
+  if (e.key === 'F5' || (NATIVE && mod && k === 'r')) { e.preventDefault(); if (view === 'home' && hmMode === 'folder') exRefresh(); else if (view === 'md' && tr.root) treeFollow(md.doc && md.doc.node); return; }
   if (view === 'md' && md.doc) {
     if (mod && k === 'e') { e.preventDefault(); setMode(md.mode === 'read' ? 'edit' : 'read'); return; }
     if (mod && k === 'f') { e.preventDefault(); openFind(); return; }
@@ -2077,25 +2372,26 @@ addEventListener('keydown', e => {
   }
   if (view === 'home' && e.altKey && e.key === 'ArrowLeft') { e.preventDefault(); exBack(); return; }
   if (view === 'home' && e.altKey && e.key === 'ArrowRight') { e.preventDefault(); exFwd(); return; }
-  if (view === 'home' && e.key === 'Backspace' && !typing(e)) { e.preventDefault(); exUp(); }
+  if (view === 'home' && hmMode === 'folder' && e.key === 'Backspace' && !typing(e)) { e.preventDefault(); exUp(); }
 });
 addEventListener('mouseup', e => { if (view === 'home' && e.button === 3) exBack(); if (view === 'home' && e.button === 4) exFwd(); });
 
 /* ================= boot ================= */
 async function boot() {
-  if (NATIVE) N.win.show();  /* the window appears with the start screen already painted */
+  if (NATIVE) { await N.win.restore(); N.win.show(); N.win.keep(); }  /* the window appears where you left it, with the start screen already painted */
   try { await initPlaces(); } catch (e) { toast('No se pudieron leer tus carpetas', { sub: errText(e), sound: 'error' }); }
   const startDir = NATIVE ? (PLACES.find(p => p.label === 'Documentos') || PLACES.find(p => p.label === 'Carpeta personal') || { n: DRIVES[0] && DRIVES[0].n }).n : R.nodeByName('Documentos');
   if (startDir) { try { await loadDir(startDir); } catch { /* listed when visited */ } ex.cur = startDir; }
   else ex.cur = fsNode({ path: '/', dir: true });
   if (NATIVE) await Promise.all(PLACES.map(p => loadDir(p.n).catch(() => {})));
-  paintRecents(); paintPlaces(); paintCaps(); renderEx(false); paintSnav(); paintStFoot(); buildDock(); paintRail(); syncTools();
-  storeShow('discover', { instant: true });
-  /* started with a file (a double click, Open with, or ?abrir=name in the preview): it opens in focus mode */
+  paintRecents(); paintPlaces(); paintPins(); paintOpen(); paintTree(); paintCaps(); renderEx(false); paintSnav(); paintStFoot(); buildDock(); paintRail(); syncTools();
+  storeShow('mine', { instant: true });
+  /* started with a file (a double click, Open with, or ?abrir=name in the preview): it opens in the reader, with its
+     folder beside it, and without the start sound (you came for the file, not for the app) */
   let file = null;
   if (NATIVE) { try { file = window.__SR_OPEN || await N.startup(); } catch { file = null; } }
-  if (file) await openPath(file, { focus: true, instant: true });
-  else if (!NATIVE) { const s = new URLSearchParams(location.search).get('abrir'), sn = s && R.nodeByName(s); if (sn) openFocusNode(sn); }
+  if (file) await openPath(file, { instant: true });
+  else if (!NATIVE) { const s = new URLSearchParams(location.search).get('abrir'), sn = s && R.nodeByName(s); if (sn) { file = s; openNode(sn, { instant: true }); } }
   const t0 = performance.now();
   await Promise.race([document.fonts.ready, new Promise(r => setTimeout(r, 1500))]);
   if (md.doc && md.mode === 'read' && (md.doc.kind === 'docx' || (md.paged && md.doc.kind === 'md'))) renderDoc(false);  /* pages are measured with the real fonts */
@@ -2103,13 +2399,12 @@ async function boot() {
     const bootEl = $('#boot'); bootEl.classList.add('out'); setTimeout(() => bootEl.remove(), 500);
     R.warp.t = .7; setTimeout(() => { R.warp.t = 0; }, 320);
     if (!focus) {
-      assemble($('#v-home'), 80, 70);
+      if (view === 'home') assemble($('#v-home'), 80, 70); else assemble(mdBody, 120, 26, '.pg:first-child .pg-in > *, .pg.cont > *, .pg.wide, .imgv, .pdfv');
       anim($('#side'), [{ opacity: 0, transform: 'translate3d(-16px,0,0)' }, { opacity: 1, transform: 'none' }], { d: 640, delay: 40, e: EASE.spring, clear: true });
-      anim(dock, [{ opacity: 0, translate: '0 40px' }, { opacity: 1, translate: '0 0' }], { d: 700, delay: 260, e: EASE.spring, clear: true });
     } else assemble(mdBody, 120, 26, '.pg:first-child .pg-in > *, .pg.cont > *, .pg.wide, .imgv, .pdfv');
     setTimeout(() => $$('#drives .bar>span').forEach(s => s.style.setProperty('--v', s.dataset.v)), 520);
-    layoutInds(true); R.placeToasts(); dk.idle = false;
-    sound('app_start');
+    layoutInds(true); R.placeToasts();
+    if (!file) sound('app_start');
     requestAnimationFrame(() => R.sound.preload(['click', 'hover', 'hover_soft', 'navigate', 'navigate_swoosh_1', 'tab_switch', 'panel_open', 'panel_close', 'toast', 'success', 'toggle_on', 'toggle_off', 'palette_open', 'key_type', 'focus_move', 'dropdown']));
   }, Math.max(0, 500 - (performance.now() - t0)));
 }

@@ -1,4 +1,11 @@
-StellarReader 1.12.8: settings, in their place.
+StellarReader 1.13.0: a new layout.
+
+- The panel on the left follows the screen: pinned and places on Home, the document's folder as a tree in the reader, the store's sections in the store; what is open stays below.
+- The document is a white sheet on a light desk, with one bar for the file and its tools.
+- Home shows where you left off and your recent files; the store opens on Installed.
+- Windows remember their size and place; files from Windows open without the start sound.
+
+From 1.12.8: settings, in their place.
 
 - Restoring the settings resets the explorer too; indicators keep their size; a sharp sky on any monitor.
 
@@ -38,5 +45,5 @@ From 1.12.0: Markdown reads as GitHub shows it.
 - A malformed heading can no longer freeze the app.
 - From 1.11: edit Word documents, a content security policy, and StellarReader writes only where you decided.
 
-**Install:** `StellarReader_1.12.8_x64-setup.exe` (Windows, no administrator needed) or the `.msi`; `.deb` or
+**Install:** `StellarReader_1.13.0_x64-setup.exe` (Windows, no administrator needed) or the `.msi`; `.deb` or
 `.AppImage` for Linux. Everything is in [CHANGELOG.md](https://github.com/estebanarosemena/StellarReader/blob/main/CHANGELOG.md).

@@ -35,6 +35,37 @@ R.native = {
     close: () => W && W.close(),
     show: () => W && W.show().then(() => W.setFocus()).catch(() => {}),
     title: t => W && W.setTitle(t).catch(() => {}),
+    /* the window opens the size and in the place you left the last one (on a screen that is still there), maximized if
+       it was; every change is kept (in logical pixels, so a screen with another scale keeps the same size) */
+    restore: async () => {
+      if (!W) return;
+      let st = null; try { st = JSON.parse(localStorage.getItem('sr.win') || 'null'); } catch { st = null; }
+      if (!st || !(st.w > 300) || !(st.h > 200)) return;
+      const D = T.dpi || T.window || {};
+      try { if (D.LogicalSize) await W.setSize(new D.LogicalSize(Math.round(st.w), Math.round(st.h))); } catch { /* the default size */ }
+      try {
+        if (D.PhysicalPosition && st.x != null && T.window.availableMonitors) {
+          const mons = await T.window.availableMonitors();
+          const on = mons.some(m => st.x + 80 > m.position.x && st.x < m.position.x + m.size.width - 80 && st.y + 20 > m.position.y && st.y < m.position.y + m.size.height - 60);
+          if (on) await W.setPosition(new D.PhysicalPosition(Math.round(st.x), Math.round(st.y)));
+        }
+      } catch { /* centred */ }
+      if (st.max) { try { await W.maximize(); } catch { /* not maximized */ } }
+    },
+    keep: () => {
+      if (!W || !W.onResized) return;
+      let t = 0;
+      const save = () => { clearTimeout(t); t = setTimeout(async () => {
+        try {
+          const [max, min] = await Promise.all([W.isMaximized(), W.isMinimized ? W.isMinimized() : false]); if (min) return;
+          let st = {}; try { st = JSON.parse(localStorage.getItem('sr.win') || '{}') || {}; } catch { st = {}; }
+          st.max = max;
+          if (!max) { const [pos, size, f] = await Promise.all([W.outerPosition(), W.innerSize(), W.scaleFactor()]); Object.assign(st, { x: pos.x, y: pos.y, w: size.width / f, h: size.height / f }); }
+          localStorage.setItem('sr.win', JSON.stringify(st));
+        } catch { /* kept next time */ }
+      }, 350); };
+      W.onResized(save); W.onMoved(save);
+    },
     /* a document with changes asks before the window closes (the X, Alt F4, the taskbar) */
     guard: ask => W && W.onCloseRequested && W.onCloseRequested(e => { if (ask()) e.preventDefault(); }),
   },

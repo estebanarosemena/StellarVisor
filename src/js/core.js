@@ -3,7 +3,7 @@
 'use strict';
 (() => {
 const R = window.R = window.R || {};
-R.VERSION = '1.12.8';
+R.VERSION = '1.13.0';
 R.$ = (s, r = document) => r.querySelector(s);
 R.$$ = (s, r = document) => Array.from(r.querySelectorAll(s));
 R.esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -74,6 +74,9 @@ R.ICONS = {
   collapse: '<path d="M9 4.5V9H4.5M19.5 9H15V4.5M15 19.5V15h4.5M4.5 15H9v4.5"/>',
   menu: '<path d="M4.5 7h15M4.5 12h15M4.5 17h9"/>',
   side: '<rect x="3.5" y="4.5" width="17" height="15" rx="2.5"/><path d="M15 4.5v15"/>',
+  panel: '<rect x="3.5" y="4.5" width="17" height="15" rx="2.5"/><path d="M9.5 4.5v15"/>',
+  pin: '<path d="M14.5 4.5 19.5 9.5l-3 1-3.5 3.5.5 4-1.5 1.5-3.5-3.5L5 19.5M8.5 12.5 5 9l1.5-1.5 4 .5L14 4.5z"/>',
+  fold: '<path d="m8 4.5 4 4 4-4M8 19.5l4-4 4 4"/>',
   apps: '<path d="M12 3.5 20 8v8l-8 4.5L4 16V8z"/><path d="m4 8 8 4.5L20 8M12 12.5v8"/>',
   minus: '<path d="M5.5 12h13"/>',
   save: '<path d="M5.5 4.5h10l3.5 3.5v10.5a1.5 1.5 0 0 1-1.5 1.5h-12A1.5 1.5 0 0 1 4 18.5V6a1.5 1.5 0 0 1 1.5-1.5z"/><path d="M8 4.5v4h7v-4M8 20v-5.5h8V20"/>',
@@ -277,6 +280,8 @@ R.toast = (msg, o = {}) => {
 };
 R.placeToasts = () => {
   const box = R.$('#toasts'), dock = R.$('#dock'); if (!box || !dock) return;
+  /* the dock lives in the left panel: the toasts have the bottom right corner to themselves */
+  if (dock.closest('#side')) { box.removeAttribute('data-at'); box.style.setProperty('--tw', `${Math.min(400, innerWidth - 80)}px`); box.style.setProperty('--tb', '22px'); return; }
   const lane = (innerWidth - dock.offsetWidth) / 2 - 36;
   if (lane >= 300) { box.removeAttribute('data-at'); box.style.setProperty('--tw', `${Math.min(400, lane)}px`); box.style.setProperty('--tb', '22px'); }
   else { box.dataset.at = 'above'; box.style.setProperty('--tw', 'min(440px,calc(100vw - 32px))'); box.style.setProperty('--tb', '104px'); }

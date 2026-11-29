@@ -194,9 +194,11 @@ Un lector y editor **muy ligero** para tus archivos. Todo empieza en modo lectur
 
 ## Cómo funciona
 
-1. Abre un archivo desde el explorador del inicio, arrástralo a la ventana o usa \`Ctrl O\`.
-2. Con clic derecho en Windows, *Abrir con › StellarReader* lo abre en modo enfoque: solo la hoja.
+1. Abre un archivo desde el inicio, arrástralo a la ventana o usa \`Ctrl O\`. Un doble clic en Windows también lo abre aquí.
+2. A la izquierda tienes su carpeta, como un árbol: muévete con las flechas y abre con Enter. Debajo, lo que tienes abierto.
 3. Lee, edita y guarda. Nada sale de tu equipo.
+
+El panel de la izquierda se estrecha arrastrando su borde y se oculta con \`Ctrl B\`. El botón de pantalla completa de la hoja deja solo el documento.
 
 ## Lo que abre
 
@@ -248,6 +250,7 @@ Las casillas se marcan desde la propia vista:
 - \`Ctrl P\` imprime o guarda como PDF
 - \`Ctrl +\` y \`Ctrl −\` acercan y alejan la hoja
 - \`Ctrl ,\` abre los ajustes (modo claro, sonidos, la hoja)
+- \`Ctrl B\` oculta o muestra el panel de la izquierda
 
 ---
 

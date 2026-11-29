@@ -1,7 +1,7 @@
 {
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "default",
-  "description": "What every StellarReader window may do: its own window buttons, the system's open dialog, opening web and mail links. Reading, writing and the save and folder dialogs go through StellarReader's own commands (src/main.rs), which only write where the person chose or what they opened.",
+  "description": "What every StellarReader window may do: its own window buttons, its size and place (kept from the last time), the system's open dialog, opening web and mail links. Reading, writing and the save and folder dialogs go through StellarReader's own commands (src/main.rs), which only write where the person chose or what they opened.",
   "windows": [
     "*"
   ],
@@ -16,6 +16,9 @@
     "core:window:allow-set-title",
     "core:window:allow-start-dragging",
     "core:window:allow-is-maximized",
+    "core:window:allow-set-size",
+    "core:window:allow-set-position",
+    "core:window:allow-maximize",
     "dialog:allow-open",
     {
       "identifier": "opener:allow-open-url",

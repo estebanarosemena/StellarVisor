@@ -42,9 +42,13 @@ html[data-mode=light] #boot .bar{background:rgba(14,22,38,.09)}
 <canvas id="stars"></canvas>
 
 <header class="top">
-  <div class="brand" id="brand" title="Ir al inicio">
+  <div class="top-l">
+    <div class="brand" id="brand" title="Ir al inicio">
     <svg viewBox="0 0 24 24" fill="none"><defs><radialGradient id="brandShade" cx="10" cy="10.2" r="7.8" gradientUnits="userSpaceOnUse"><stop offset=".35" stop-opacity="0"/><stop offset="1" stop-opacity=".32"/></radialGradient><mask id="brandGap"><rect width="24" height="24" fill="#fff"/><path d="M22.2 12.6A10.2 3 0 0 1 1.8 12.6" transform="rotate(-20 12 12.6)" fill="none" stroke="#000" stroke-width="2.5"/></mask></defs><path d="M1.8 12.6A10.2 3 0 0 1 22.2 12.6" transform="rotate(-20 12 12.6)" style="stroke:var(--brand2)" stroke-opacity=".55" stroke-width="1.6"/><g mask="url(#brandGap)"><circle cx="12" cy="12.6" r="5.2" style="fill:var(--brand)"/><circle cx="12" cy="12.6" r="5.2" fill="url(#brandShade)"/></g><path d="M22.2 12.6A10.2 3 0 0 1 1.8 12.6" transform="rotate(-20 12 12.6)" style="stroke:var(--brand2)" stroke-width="1.6"/><circle cx="19.6" cy="4.4" r="1.5" style="fill:var(--brand2)"/></svg>
-    StellarReader
+      StellarReader
+    </div>
+    <button class="iconbtn" id="sideBtn" aria-label="Ocultar el panel" title="Ocultar el panel (Ctrl B)"></button>
+    <nav class="top-nav" id="topNav" aria-label="Secciones"></nav>
   </div>
   <button class="search" id="searchBtn" aria-label="Buscar">
     <svg class="i" viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="m20 20-4.2-4.2"/></svg>
@@ -64,48 +68,73 @@ html[data-mode=light] #boot .bar{background:rgba(14,22,38,.09)}
   </div>
 </header>
 
-<!-- the left panel: the same frame on every screen; its content follows the view (files, or the store's sections) -->
-<aside class="pan side" id="side">
-  <div class="side-pane" id="sideFiles">
+<!-- the left panel: its top part follows the view (Home: pinned and places; a document: its folder; the store: its
+     sections); what is open and the three sections stay below on every screen -->
+<aside class="side" id="side">
+  <div class="side-pane" id="sideHome">
     <div class="sp-sec">
-      <h5>Recientes <button class="sp-more" data-act="palette">Ver todo</button></h5>
-      <div class="sp-list" id="recents"></div>
+      <h5>Fijados <button class="sp-add" id="pinAdd" aria-label="Fijar una carpeta" title="Fijar una carpeta"></button></h5>
+      <div class="sp-list" id="pins"></div>
     </div>
     <div class="sp-sec">
       <h5>Lugares</h5>
       <div class="sp-list" id="places"></div>
     </div>
-    <div class="sp-sec">
+    <div class="sp-sec sp-drives">
       <h5>Discos</h5>
       <div class="sp-list" id="drives"></div>
     </div>
   </div>
+  <div class="side-pane" id="sideTree" hidden>
+    <h5 class="tr-head"><span id="trTitle">Carpeta</span><span class="tr-acts">
+      <button class="sp-add" data-tr="new" aria-label="Nuevo documento" title="Nuevo documento (Ctrl N)"></button>
+      <button class="sp-add" data-tr="pick" aria-label="Abrir otra carpeta" title="Abrir otra carpeta"></button>
+      <button class="sp-add" data-tr="up" aria-label="Carpeta superior" title="Carpeta superior"></button>
+      <button class="sp-add" data-tr="fold" aria-label="Plegar todo" title="Plegar todo"></button>
+    </span></h5>
+    <div class="tree sf" id="tree" role="tree" tabindex="0" aria-label="Carpeta"></div>
+  </div>
   <div class="side-pane" id="sideStore" hidden>
-    <div class="sp-head"><h3>Módulos</h3><label class="field"><input id="stQ" placeholder="Buscar módulos" spellcheck="false" autocomplete="off"></label></div>
+    <div class="sp-head"><label class="field"><input id="stQ" placeholder="Buscar módulos" spellcheck="false" autocomplete="off"></label></div>
     <div class="snav" id="snav"><i class="ind"></i></div>
     <div class="sp-foot" id="stFoot"></div>
   </div>
+  <div class="side-open" id="sideOpen">
+    <h5>Abiertos <span id="openN"></span></h5>
+    <div class="sp-list" id="openList"></div>
+  </div>
+  <p class="side-hint" id="sideHint" hidden>↑ ↓ moverte · ← → plegar · Enter abrir</p>
+  <nav class="dock" id="dock" aria-label="Secciones"></nav>
+  <div class="side-grip" id="sideGrip" role="separator" aria-orientation="vertical" aria-label="Ancho del panel" title="Arrastra para cambiar el ancho · doble clic para volver al normal"></div>
 </aside>
 
 <main id="views">
   <!-- Inicio: el explorador propio -->
   <section class="view is-on" data-view="home" id="v-home">
     <div class="r-home">
-      <div class="hero" data-asm>
-        <div class="hello">
-          <div class="eyebrow"><i></i><span id="hello">Hola</span></div>
-          <h1>¿Qué abrimos hoy?</h1>
-          <p class="sub">Elige un archivo, arrástralo aquí o <button class="lnk" data-act="picker">usa el selector</button>.</p>
-        </div>
-        <div class="h-right">
-          <div class="h-acts">
-            <button class="btn sec" data-act="picker" id="openBtn"></button>
-            <button class="btn pri" data-act="new" id="newBtn"></button>
+      <div class="hm-dash sf" id="hmDash">
+        <div class="hero" data-asm>
+          <div class="hello">
+            <h1 id="hello">Hola</h1>
+            <p class="sub">Abre algo para leer, o sigue donde lo dejaste.</p>
           </div>
-          <div class="caps" id="caps"></div>
+          <div class="h-acts">
+            <button class="btn sec" data-act="new" id="newBtn"></button>
+            <button class="btn sec" data-act="folder" id="folderBtn"></button>
+            <button class="btn pri" data-act="picker" id="openBtn"></button>
+          </div>
         </div>
+        <div class="hm-row" data-asm>
+          <div class="hm-cont" id="hmCont"></div>
+          <button class="hm-drop" data-act="picker" id="hmDrop"></button>
+        </div>
+        <section class="hm-rec" data-asm>
+          <div class="hm-h"><h2>Recientes</h2><button class="lnk" data-act="palette">Ver todo</button></div>
+          <div class="hm-grid" id="recents"></div>
+        </section>
+        <div class="hm-strip" id="caps" data-asm></div>
       </div>
-      <div class="pan ex" data-asm>
+      <div class="pan ex" id="hmEx" hidden>
         <div class="ex-bar">
           <button class="nb" id="exBack" aria-label="Atrás" title="Atrás (Alt ←)"></button>
           <button class="nb" id="exFwd" aria-label="Adelante" title="Adelante (Alt →)"></button>
@@ -132,16 +161,16 @@ html[data-mode=light] #boot .bar{background:rgba(14,22,38,.09)}
     <div class="pan md-doc" id="mdDoc" data-asm>
       <div class="md-bar">
         <span class="md-ic" id="mdIc"></span>
-        <div class="nm"><b id="mdName"></b><span id="mdPath"></span></div>
-        <span class="md-meta" id="mdMeta"></span>
-        <span class="chip warn" id="mdDirty" hidden>Sin guardar</span>
+        <div class="nm"><b id="mdName"></b><span><span id="mdPath"></span><span class="md-meta" id="mdMeta"></span></span></div>
+        <span class="md-state" id="mdSaved" hidden><i></i>Guardado</span>
+        <span class="md-state warn" id="mdDirty" hidden><i></i>Sin guardar</span>
+        <div class="dtools" id="dtools"></div>
         <button class="iconbtn" data-act="focus" id="mdFocusBtn" aria-label="Modo enfoque" title="Modo enfoque: solo el documento"></button>
         <button class="iconbtn" data-act="closeDoc" id="mdClose" aria-label="Cerrar documento" title="Cerrar documento"></button>
         <i class="md-prog" id="mdProg"></i>
       </div>
       <div class="md-main">
         <div class="md-read">
-          <div class="dtools" id="dtools"></div>
           <div class="findbar" id="findbar" hidden><svg class="i" viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="m20 20-4.2-4.2"/></svg><input id="findQ" placeholder="Buscar en el documento" spellcheck="false" autocomplete="off" aria-label="Buscar en el documento"><span id="findN"></span>
             <button class="tb" data-find="prev" aria-label="Anterior" title="Anterior (Mayús Enter)"><svg class="i" viewBox="0 0 24 24"><path d="M12 19V5M6.5 10.5 12 5l5.5 5.5"/></svg></button><button class="tb" data-find="next" aria-label="Siguiente" title="Siguiente (Enter)"><svg class="i" viewBox="0 0 24 24"><path d="M12 5v14M6.5 13.5 12 19l5.5-5.5"/></svg></button><button class="tb" data-find="close" aria-label="Cerrar" title="Cerrar (Esc)"><svg class="i" viewBox="0 0 24 24"><path d="M7 7l10 10M17 7 7 17"/></svg></button></div>
           <div class="md-scroll" id="mdScroll">
@@ -156,8 +185,6 @@ html[data-mode=light] #boot .bar{background:rgba(14,22,38,.09)}
     </div>
   </section>
 </main>
-
-<nav class="dock" id="dock" aria-label="Navegación"></nav>
 
 <!-- modo enfoque: lo que se ve al abrir un archivo con clic derecho > Abrir con StellarReader -->
 <div id="fdrag"></div>
@@ -184,7 +211,6 @@ html[data-mode=light] #boot .bar{background:rgba(14,22,38,.09)}
 <div class="ctx" id="ctx" role="menu" hidden></div>
 <div class="drop-o" id="dropO"><div class="ring"><div><div class="ring-ic" id="dropIc"></div><b>Suelta para abrir</b><span>StellarReader elige el módulo adecuado</span></div></div></div>
 <div class="toasts" id="toasts"></div>
-<div class="ver-tag"><span class="ver-t">StellarReader</span></div>
 <input type="file" id="picker" hidden>
 
 <script src="icons/map.js"></script>

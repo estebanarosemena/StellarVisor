@@ -56,7 +56,7 @@ const seg = (k, opts, v) => `<div class="seg" data-seg="${k}"><i class="ind"></i
 const row = (label, sub, ctl) => `<div class="set inline"><div class="lbl"><div>${label}${sub ? `<span>${sub}</span>` : ''}</div></div>${ctl}</div>`;
 const block = (label, sub, ctl) => `<div class="set"><div class="lbl"><div>${label}${sub ? `<span>${sub}</span>` : ''}</div></div>${ctl}</div>`;
 function page(id) {
-  const rd = R.reader ? R.reader.get() : { paper: 'night', paged: false, out: true };
+  const rd = R.reader ? R.reader.get() : { paper: 'paper', paged: false, out: false };
   if (id === 'general') return `<div class="sec"><h3>General</h3><p>Cómo suena y cómo abre StellarReader.</p>
     ${row('Sonidos', 'Los de StellarHub: un clic, el paso entre vistas, los avisos.', tog('sounds', S.sounds))}
     ${block('Volumen', '', `<input class="rng" type="range" min="0" max="1" step=".05" value="${S.volume}" data-rng="volume" style="--p:${S.volume * 100}%">`)}
@@ -133,7 +133,7 @@ O.addEventListener('click', e => {
   if (t.dataset.set === 'recent') { R.save('sr.recent', []); if (R.onSetting) R.onSetting('recent'); toast('Recientes vaciados', { sound: 'delete' }); return; }
   if (t.dataset.set === 'reset') {
     Object.assign(S, DEF); R.saveSettings(); apply(); if (R.onSetting) R.onSetting('reset');
-    ['sr.paper', 'sr.paged', 'sr.out', 'sr.zoom', 'sr.exView', 'sr.sort'].forEach(k => { try { localStorage.removeItem(k); } catch {} });
+    ['sr.sheet', 'sr.paged', 'sr.out2', 'sr.zoom', 'sr.exView', 'sr.sort', 'sr.sidew', 'sr.sideOff'].forEach(k => { try { localStorage.removeItem(k); } catch {} });
     if (R.reader) R.reader.reset();
     show(sec, true); toast('Ajustes restablecidos', { sound: 'undo' }); return;
   }

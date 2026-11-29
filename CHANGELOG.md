@@ -3,6 +3,28 @@
 All notable changes to StellarReader. Versions follow [Semantic Versioning](https://semver.org): small fixes are
 patches (1.0.x), new things and medium changes are minor versions (1.x.0).
 
+## [1.13.0] - 2026-11-29
+
+### Changed
+- A new layout. The panel on the left changes with the screen: on Home your pinned folders and files, your places and
+  drives; in the reader the document's folder as a tree (arrows to move, Enter to open, folders that unfold); in the
+  store its sections. What you have open stays below it on every screen, each with its own button to close it, and
+  the three sections (Home, Modules, Document) sit at its foot. Its width is yours (drag its edge, up to the width it
+  has by default) and `Ctrl B` hides it.
+- The document is a real sheet: white paper by default, on a light desk, with one bar on top for the file, whether it
+  is saved, and its tools. The outline opens from the bar when you want it.
+- Home is a start page: where you left off (with how far you read), a place to drop files, your recent files with a
+  small picture of each, and your modules. Folders open in the explorer, from the panel or with Abrir carpeta.
+- The store opens on Installed, every module in a card with what it does, and Official / Community at the foot of its
+  panel (Community is coming).
+- Opening a file from Windows shows it in the reader with its folder beside it, without the start sound; the app keeps
+  its sound for when you open it yourself.
+- Every window opens the size and in the place you left the last one, maximized if it was.
+- Documents open where you stopped reading them.
+
+### Fixed
+- A short last section in the outline can be chosen: it stays marked even when the page cannot scroll up to it.
+
 ## [1.12.8] - 2026-11-29
 
 ### Fixed
