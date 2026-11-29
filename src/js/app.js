@@ -703,7 +703,7 @@ async function openDoc(n, kind, o = {}) {
     } catch (e) {
       const big = errText(e) === 'too_big';
       if (/os error [23]/.test(errText(e))) dropRecent(n.path);
-      if (tok === openTok) toast(big ? 'El archivo es demasiado grande' : 'No se pudo abrir el archivo', { sub: big ? 'StellarReader abre textos de hasta 64 MB e imágenes de hasta 256 MB.' : `${n.name}: ${kind === 'docx' ? docxErr(e) : errText(e)}`, sound: 'error' });
+      if (tok === openTok) toast(big ? 'El archivo es demasiado grande' : 'No se pudo abrir el archivo', { sub: big ? 'StellarReader abre textos de hasta 64 MB e imágenes de hasta 256 MB.' : `${n.name}: ${kind === 'font' ? fontErr(e) : /^(docx|zip|epub)$/.test(kind) ? docxErr(e) : errText(e)}`, sound: 'error' });
       return;
     }
     if (tok !== openTok) { if (url) URL.revokeObjectURL(url); [docx, book, mail].forEach(x => x && x.urls.forEach(u => URL.revokeObjectURL(u))); return; }
@@ -740,7 +740,7 @@ function openMd(doc, o = {}) {
     if (!left.node || !left.node.real) toast(`“${left.name}” tiene cambios sin guardar`, { sub: 'Lo encuentras en la búsqueda (Ctrl K), en Sin guardar.', sound: false, action: 'Volver', onAction: () => reopenDraft(docKey(left)) });
   }
   if (md.doc && md.doc.url && md.doc !== doc) URL.revokeObjectURL(md.doc.url);
-  if (md.doc && md.doc !== doc && !drafts.has(docKey(md.doc)) && !md.doc.inMail && !(doc.inMail && doc.inMail.doc === md.doc) && !(doc.inZip && doc.inZip.doc === md.doc)) [md.doc.docx, md.doc.book, md.doc.mail].forEach(x => x && x.urls.forEach(u => URL.revokeObjectURL(u)));
+  if (md.doc && md.doc !== doc && !md.dirty && !inUse(md.doc) && !(doc.inMail && doc.inMail.doc === md.doc) && !(doc.inZip && doc.inZip.doc === md.doc)) freeDoc(md.doc);
   if (md.doc && md.doc.book) saveBookPos();
   md.doc = doc; md.dirty = !!doc.dirty; md.mode = 'read'; md.table = null;
   if (doc.dirty) drafts.delete(docKey(doc));
@@ -1032,7 +1032,9 @@ async function fillFromBytes(doc, data) {
     return true;
   } catch (e) { toast('No se pudo leer', { sub: `${base}: ${kind === 'font' ? fontErr(e) : docxErr(e)}`, sound: 'error' }); return false; }
 }
-const freeDoc = d => { if (d.url) URL.revokeObjectURL(d.url); [d.docx, d.book, d.mail].forEach(x => x && x.urls.forEach(u => URL.revokeObjectURL(u))); };
+const freeDoc = d => { if (d.url) URL.revokeObjectURL(d.url); [d.docx, d.book, d.mail].forEach(x => x && x.urls.forEach(u => URL.revokeObjectURL(u))); if (d.font && d.font.face) document.fonts.delete(d.font.face); };
+/* a document something can still come back to: a draft, or a draft opened from it (its Back button returns to it) */
+const inUse = d => [...drafts.values()].some(x => x.doc === d || (x.doc.inMail && x.doc.inMail.doc === d) || (x.doc.inZip && x.doc.inZip.doc === d));
 async function openInZip(name, zd = md.doc) {
   const key = `zip:${docKey(zd)}:${zipPath(null, name)}`;
   if (drafts.has(key)) { reopenDraft(key); return; }
@@ -1108,8 +1110,10 @@ async function openAttachment(i) {
   if (!kind) { const m = R.modFor(f.name); toast(m ? `${m.later || m.name}, pronto` : `StellarReader todavía no abre archivos .${R.ext(f.name) || '?'}`, { sub: NATIVE ? 'Puedes guardarlo con su botón.' : f.name, sound: 'unavailable' }); return; }
   const key = `mail:${docKey(md0)}:${i}`;
   if (drafts.has(key)) { reopenDraft(key); return; }
+  const tok = ++openTok;
   const doc = { name: f.name, node: null, kind, key, inMail: { doc: md0, index: i }, size: R.bytes(f.data.length) };
   if (!await fillFromBytes(doc, f.data)) return;
+  if (tok !== openTok || md.doc !== md0) { freeDoc(doc); return; }
   openMd(doc, { focus });
 }
 async function saveAttachment(i) {
@@ -1124,7 +1128,7 @@ mdBody.addEventListener('click', e => {
   const r = e.target.closest('[data-mf]'); if (r) openAttachment(+r.dataset.mf);
 });
 /* fonts: the font itself on the sheet, with your text at several sizes, its characters, its weights and its names */
-const fontErr = e => /font|decode|load/i.test(errText(e)) || (e && e.name === 'SyntaxError') ? 'No es una fuente válida o está dañada.' : errText(e);
+const fontErr = e => /font|decode|load|network|bounds|offset/i.test(errText(e)) || (e && /SyntaxError|NetworkError|RangeError/.test(e.name)) ? 'No es una fuente válida o está dañada.' : errText(e);
 const FONT_SAMPLE = 'El veloz murciélago hindú comía feliz cardillo y kiwi.';
 const FONT_CHARS = 'ABCDEFGHIJKLMNÑOPQRSTUVWXYZabcdefghijklmnñopqrstuvwxyz0123456789ÁÉÍÓÚÜáéíóúü¿?¡!.,;:«»“”‘’"\'()[]{}@#$€%&*+-=/\\<>~_|';
 function renderFont() {

@@ -31,9 +31,9 @@ function parts(raw, out = [], depth = 0) {
   const { h, body } = split(raw), ct = h['content-type'] || 'text/plain', type = ct.split(';')[0].trim().toLowerCase();
   if (type.startsWith('multipart/') && depth < 12) {
     const b = param(ct, 'boundary');
-    if (b) { const pieces = body.split(new RegExp(`\\r?\\n?--${b.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?:--)?[ \\t]*\\r?\\n?`)); for (const p of pieces.slice(1)) if (p.trim()) parts(p, out, depth + 1); return out; }
+    if (b) { const pieces = body.split(new RegExp(`^--${b.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?:--)?[ \\t]*\\r?$`, 'm')); for (const p of pieces.slice(1)) { const q = p.replace(/^\r?\n/, ''); if (q.trim()) parts(q, out, depth + 1); } return out; }
   }
-  if (type === 'message/rfc822' && depth < 12) { out.push({ type, h, data: bytesOf(body), name: 'Mensaje adjunto.eml' }); return out; }
+  if (type === 'message/rfc822' && depth < 12) { const e = (h['content-transfer-encoding'] || '').toLowerCase(); out.push({ type, h, data: e === 'base64' ? b64(body) : e === 'quoted-printable' ? qp(body) : bytesOf(body), name: 'Mensaje adjunto.eml', attach: true }); return out; }
   const enc = (h['content-transfer-encoding'] || '').toLowerCase();
   const data = enc === 'base64' ? b64(body) : enc === 'quoted-printable' ? qp(body) : bytesOf(body);
   const disp = h['content-disposition'] || '';
@@ -86,6 +86,7 @@ function plain(text) {
   return text.replace(/\r\n?/g, '\n').split(/\n{2,}/).map(p => /^>/.test(p) ? `<blockquote><p>${p.split('\n').map(l => link(l.replace(/^>\s?/, ''))).join('<br>')}</p></blockquote>` : `<p>${p.split('\n').map(link).join('<br>')}</p>`).join('');
 }
 
+const safeName = n => String(n || '').split(/[\\/]/).pop().replace(/[\u0000-\u001f\u202a-\u202e\u2066-\u2069\u200e\u200f<>:"|?*]/g, '').replace(/[. ]+$/, '').replace(/^(con|prn|aux|nul|com\d|lpt\d)(\.|$)/i, '_$1$2').slice(0, 180);
 function open(buf) {
   const raw = latin1(new Uint8Array(buf));
   const { h } = split(raw), all = parts(raw), urls = [];
@@ -93,12 +94,13 @@ function open(buf) {
   const byCid = new Map(all.filter(p => p.cid).map(p => [p.cid, p]));
   const usedCid = new Set();
   const cidUrl = id => { const p = byCid.get(id); if (!p || !/^image\//.test(p.type)) return null; usedCid.add(p); return blob(p); };
-  const html = all.find(p => p.type === 'text/html' && !p.attach), text = all.find(p => p.type === 'text/plain' && !p.attach);
+  const htmls = all.filter(p => p.type === 'text/html' && !p.attach && !p.name), texts = all.filter(p => p.type === 'text/plain' && !p.attach && !p.name);
   let body = '', blocked = 0;
-  if (html) { const c = clean(decodeText(html.data, html.charset), cidUrl); body = c.html; blocked = c.blocked; }
-  else if (text) body = plain(decodeText(text.data, text.charset));
-  const files = all.filter(p => p !== html && p !== text && !usedCid.has(p) && (p.attach || p.name || !/^text\/(plain|html)$/.test(p.type)))
-    .map((p, i) => ({ name: p.name || `adjunto-${i + 1}.${(p.type.split('/')[1] || 'bin').replace(/[^\w]/g, '')}`, type: p.type, data: p.data }));
+  if (htmls.length) for (const p of htmls) { const c = clean(decodeText(p.data, p.charset), cidUrl); body += c.html; blocked += c.blocked; }
+  else body = texts.map(p => plain(decodeText(p.data, p.charset))).join('');
+  const used = new Set(htmls.length ? htmls : texts);
+  const files = all.filter(p => !used.has(p) && !(htmls.length && texts.includes(p)) && !usedCid.has(p) && (p.attach || p.name || !/^text\/(plain|html)$/.test(p.type)))
+    .map((p, i) => ({ name: safeName(p.name) || `adjunto-${i + 1}.${(p.type.split('/')[1] || 'bin').replace(/[^\w]/g, '')}`, type: p.type, data: p.data }));
   const date = h.date ? new Date(h.date) : null;
   return {
     subject: words(h.subject) || '(Sin asunto)', from: words(h.from), to: words(h.to), cc: words(h.cc), date: date && !isNaN(date) ? date : null,

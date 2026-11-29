@@ -13,6 +13,14 @@ patches (1.0.x), new things and medium changes are minor versions (1.x.0).
 
 ### Fixed
 - Narrow windows: the outline column only opens for the kinds that have one.
+- E-mails: a message's pictures stay while something can come back to it; an attachment opens only if it is still
+  the last thing you asked for; attachment names are cleaned (no folders, no characters that flip how a name reads,
+  no device names); parts are split only on their own boundary line; several text pieces (as Apple Mail sends them)
+  are all shown; an attached message in base64 is read.
+- Fonts: a damaged table only loses its part and the font still shows; a file that is not a font says so; fonts and
+  pictures are let go when you move on.
+- Store: captions say what each module does today, the carousel shows the new modules, and a module's page counts
+  only the formats it opens now.
 
 ## [1.7.0] - 2026-11-29
 
