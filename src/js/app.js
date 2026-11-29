@@ -311,6 +311,9 @@ function renderEx(animate, keepScroll) {
   $('#crumbs').innerHTML = ex.q ? `<span class="crumb q">${ex.searching ? 'Buscando…' : `${all.length} ${all.length === 1 ? 'resultado' : 'resultados'}`}</span>`
     : path.map((n, i) => `${i ? ic('chev', 'sepc') : ''}<button class="crumb" data-id="${esc(n.id)}">${!i ? ic(NATIVE ? 'drive' : 'desk') : iconOf(n)}${esc(dispName(n))}</button>`).join('');
   const cr = $('#crumbs'); cr.scrollLeft = cr.scrollWidth;
+  /* the status line: what is in the folder (or the search) */
+  const dirs = all.filter(n => n.dir).length, files = all.length - dirs, bytes = all.reduce((s, n) => s + (n.dir ? 0 : n.bytes || 0), 0);
+  $('#exFoot').innerHTML = `<span>${all.length.toLocaleString('es')} ${all.length === 1 ? 'elemento' : 'elementos'}${dirs ? ` · ${dirs} ${dirs === 1 ? 'carpeta' : 'carpetas'}` : ''}${files ? ` · ${files} ${files === 1 ? 'archivo' : 'archivos'}` : ''}${bytes ? ` · ${R.bytes(bytes)}` : ''}</span><span class="ef-hint">${ex.q ? 'En tu carpeta personal y sus carpetas' : 'Clic derecho en un archivo para más opciones · arrastra uno aquí para abrirlo'}</span>`;
   sideOn();
   $$(':scope > button', $('#exView')).forEach(b => b.classList.toggle('on', b.dataset.v === ex.view));
   placeInd($('#exView'), !animate);
@@ -517,7 +520,7 @@ function storeShow(page, o = {}) {
   st.page = page;
   const html = page === 'discover' ? pgDiscover() : page.startsWith('cat:') ? pgCat(page.slice(4)) : page === 'mine' ? pgMine()
     : page === 'updates' ? pgUpdates() : page === 'search' ? pgSearch() : pgDetail(st.mod);
-  const fill = () => { stPage.innerHTML = html; if (!o.keepScroll) stScroll.scrollTop = 0; heroTimer(); };
+  const fill = () => { stPage.innerHTML = html; if (!o.keepScroll) stScroll.scrollTop = 0; heroTimer(); requestAnimationFrame(shelfArrows); };
   markSnav();
   if (o.instant) { fill(); return; }
   if (view !== 'store') { fill(); go('store'); return; }
@@ -538,6 +541,9 @@ function storeBack() {
   if (b === 'home' || b === 'md') { go(b); setTimeout(() => storeShow(st.nav, { instant: true }), 400); return; }
   storeShow(b === 'search' && st.q ? 'search' : b === 'detail' ? st.nav : b);
 }
+/* a shelf shows its arrows only when it has more than fits */
+function shelfArrows() { $$('.shelf', stPage).forEach(s => { const nav = s.closest('section') && s.closest('section').querySelector('.s-nav'); if (nav) nav.hidden = s.scrollWidth <= s.clientWidth + 4; }); }
+addEventListener('resize', () => { if (view === 'store') shelfArrows(); });
 /* the hero carousel turns every 7 s while it is on screen, and waits while the pointer is on it */
 let heroT = 0, heroHover = false;
 function setSlide(i) { st.slide = i; $$('.hs', stPage).forEach((s, k) => s.classList.toggle('on', k === i)); $$('.hc-dots button', stPage).forEach((b, k) => b.classList.toggle('on', k === i)); }

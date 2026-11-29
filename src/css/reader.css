@@ -139,7 +139,7 @@
 
 /* ================= the store ================= */
 .st-scroll{position:absolute;inset:8px 18px var(--dockspace) 0;overflow-y:auto;overflow-x:hidden;padding-right:12px;scrollbar-gutter:stable}
-.st-page{max-width:1200px;margin:0 auto;padding:0 2px 34px}
+.st-page{max-width:1440px;margin:0;padding:0 2px 34px}
 .st-head{display:flex;align-items:flex-end;justify-content:space-between;gap:20px;margin:4px 0 18px}
 .st-head h1{font:500 var(--fs-h1)/1.1 var(--display);letter-spacing:-.03em}
 .st-head p{color:var(--mute);margin-top:7px;max-width:62ch}
@@ -821,3 +821,17 @@ mark.hit.cur{background:var(--accent);color:var(--on-accent);box-shadow:0 0 0 2p
   body.printing .md-body pre{white-space:pre-wrap;break-inside:avoid}
   body.printing .md-body h1,body.printing .md-body h2,body.printing .md-body h3{break-after:avoid}
 }
+/* the explorer's status line */
+.ex-foot{flex:none;display:flex;align-items:center;justify-content:space-between;gap:16px;padding:8px 16px;border-top:1px solid var(--line);font-size:var(--fs-cap);color:var(--faint);white-space:nowrap}
+.ex-foot span:first-child{color:var(--mute);font-variant-numeric:tabular-nums}
+.ef-hint{overflow:hidden;text-overflow:ellipsis}
+@media (min-width:1600px){
+  .ex-grid:not(.list){grid-template-columns:repeat(auto-fill,minmax(136px,1fr));gap:6px}
+  .ex-grid:not(.list) .fi .fic.xl{width:56px;height:56px}
+  .ex-grid:not(.list) .fi .tw{width:72px;height:60px}
+  .ex-grid:not(.list) .fi .thumb{width:76px;height:56px}
+}
+@media (max-width:1180px){.ef-hint{display:none}}
+/* shelves: the cards share the row when there is room */
+.acard{flex:1 0 168px;max-width:236px}
+.s-nav[hidden]{display:none}
