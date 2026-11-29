@@ -141,12 +141,13 @@ R.tickers = new Set();
 let last = performance.now();
 /* nothing touched for a while and nothing moving (R.animating, set by the sky while a shooting star crosses): the loop
    sleeps, waking four times a second, and at once on any input */
-let sleepT = 0;
+let sleepT = 0, wasIdle = false;
 const frame = t => {
   sleepT = 0;
   const dt = Math.min(.05, Math.max(0, (t - last) / 1000)); last = t;
   for (const f of R.tickers) { try { f(dt, t); } catch (e) { console.error(e); } }
-  if (R.isIdle() && !R.animating) sleepT = setTimeout(() => requestAnimationFrame(frame), 250);
+  const idle = R.isIdle(); if (idle !== wasIdle) { wasIdle = idle; document.documentElement.classList.toggle('idle', idle); }
+  if (idle && !R.animating) sleepT = setTimeout(() => requestAnimationFrame(frame), 250);
   else requestAnimationFrame(frame);
 };
 requestAnimationFrame(frame);

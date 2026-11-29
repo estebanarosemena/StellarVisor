@@ -1042,3 +1042,6 @@ body.focus .md-doc[data-kind=pdf] .desk{padding-bottom:16px}
 .md-body sup.fn a{text-decoration:none;font-weight:650;color:var(--accent2);padding:0 1px}
 .md-body ol.footnotes{margin-top:2.2em;padding-top:1em;border-top:1px solid var(--line);font-size:.88em;color:var(--mute)}
 .md-body .fn-back{text-decoration:none;color:var(--accent2)}
+/* rest: nothing animates in a view that is not on screen, and the store's decorative icons stop while idle */
+.view:not(.is-on) *,.view:not(.is-on) *::after{animation-play-state:paused!important}
+html.idle .lgi{animation-play-state:paused}
