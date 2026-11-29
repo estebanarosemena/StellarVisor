@@ -163,7 +163,10 @@ async function toHtml(buf) {
     if (on(pr, 'w:strike') || on(pr, 'w:dstrike')) out = `<s>${out}</s>`;
     const va = val(pr, 'w:vertAlign'); if (va === 'superscript') out = `<sup>${out}</sup>`; else if (va === 'subscript') out = `<sub>${out}</sub>`;
     if (on(pr, 'w:caps')) css.push('text-transform:uppercase'); else if (on(pr, 'w:smallCaps')) css.push('font-variant:small-caps');
-    const font = val(pr, 'w:rFonts', 'w:ascii'); if (font && /mono|courier|consolas|menlo/i.test(font)) out = `<code>${out}</code>`;
+    const font = val(pr, 'w:rFonts', 'w:ascii') || val(pr, 'w:rFonts', 'w:hAnsi');
+    if (font && /mono|courier|consolas|menlo/i.test(font)) out = `<code>${out}</code>`;
+    /* a font chosen on purpose shows (Word's usual body fonts are left to the sheet's own type); only a plain name gets in */
+    else if (font && /^[\w .-]{2,40}$/.test(font) && !/^(calibri|aptos|cambria|calibri light)$/i.test(font)) css.push(`font-family:'${font}'`);
     if (bg) out = `<mark style="--hl:${bg}">${out}</mark>`;
     return css.length || cls.length ? `<span${cls.length ? ` class="${cls.join(' ')}"` : ''}${css.length ? ` style="${css.join(';')}"` : ''}>${out}</span>` : out;
   };

@@ -7,12 +7,13 @@ patches (1.0.x), new things and medium changes are minor versions (1.x.0).
 
 ### New
 - **Edit Word documents**, as asked from the start: *Editar* turns the sheet itself into the editor, with a Word-like
-  bar: bold, italic, underline (`Ctrl B` / `Ctrl I` / `Ctrl U`), size, colour, paragraph style (normal, two heading
+  bar: bold, italic, underline (`Ctrl B` / `Ctrl I` / `Ctrl U`), font, size, colour, paragraph style (normal, two heading
   levels, quote), alignment, bulleted and numbered lists, and page margins. Saving writes a **copy** (*name
   (editado).docx*) that Word and LibreOffice open with their own styles; the original is never replaced, because a
   document can hold things this editor does not keep (headers, comments, complex layouts).
 - **New Word document** in the search (`Ctrl K`).
 - Changes to a Word document you leave stay as a draft under *Sin guardar*.
+- Word documents show the fonts they choose (Georgia, Times New Roman, Arial...) when reading.
 - Pasting into a Word document brings the text, without pictures from the internet or foreign markup; find works on
   the sheet being edited; links open with `Ctrl` + click while editing.
 

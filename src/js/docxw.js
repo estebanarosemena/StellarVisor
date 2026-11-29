@@ -19,7 +19,8 @@ async function fromHtml(root, o = {}) {
   /* a run of text with the formatting gathered on the way down */
   const run = (text, f) => {
     if (!text) return '';
-    const pr = [f.code && '<w:rFonts w:ascii="Consolas" w:hAnsi="Consolas"/>', f.b && '<w:b/>', f.i && '<w:i/>', f.s && '<w:strike/>', f.color && `<w:color w:val="${f.color}"/>`, f.size && `<w:sz w:val="${f.size}"/><w:szCs w:val="${f.size}"/>`, f.u && '<w:u w:val="single"/>', f.hl && `<w:shd w:val="clear" w:color="auto" w:fill="${f.hl}"/>`, (f.sup || f.sub) && `<w:vertAlign w:val="${f.sup ? 'superscript' : 'subscript'}"/>`].filter(Boolean).join('');
+    const fam = f.code ? 'Consolas' : f.font;
+    const pr = [fam && `<w:rFonts w:ascii="${x(fam)}" w:hAnsi="${x(fam)}" w:cs="${x(fam)}"/>`, f.b && '<w:b/>', f.i && '<w:i/>', f.s && '<w:strike/>', f.color && `<w:color w:val="${f.color}"/>`, f.size && `<w:sz w:val="${f.size}"/><w:szCs w:val="${f.size}"/>`, f.u && '<w:u w:val="single"/>', f.hl && `<w:shd w:val="clear" w:color="auto" w:fill="${f.hl}"/>`, (f.sup || f.sub) && `<w:vertAlign w:val="${f.sup ? 'superscript' : 'subscript'}"/>`].filter(Boolean).join('');
     return text.split('\n').map((t, i) => `${i ? '<w:r><w:br/></w:r>' : ''}<w:r>${pr ? `<w:rPr>${pr}</w:rPr>` : ''}<w:t xml:space="preserve">${x(t)}</w:t></w:r>`).join('');
   };
   const picture = async img => {
@@ -55,6 +56,7 @@ async function fromHtml(root, o = {}) {
       if (t === 'u' || /underline/.test(st.textDecoration || st.textDecorationLine || '')) g.u = true;
       if (t === 's' || t === 'strike' || t === 'del' || /line-through/.test(st.textDecoration || st.textDecorationLine || '')) g.s = true;
       if (t === 'code') g.code = true;
+      const ff = (st.fontFamily || (n.getAttribute && n.getAttribute('face')) || '').split(',')[0].replace(/["']/g, '').trim(); if (ff && /^[\w .-]{2,40}$/.test(ff) && !/^(var|inherit|initial)/.test(ff)) g.font = ff;
       if (t === 'sup') g.sup = true; if (t === 'sub') g.sub = true;
       const col = hex(st.color) || hex(n.getAttribute && n.getAttribute('color')) || (n.style && hex(n.style.getPropertyValue('--c')));
       if (col) g.color = col;

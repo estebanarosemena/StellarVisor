@@ -636,7 +636,7 @@ dtools.innerHTML = `<div class="seg" id="modeSeg" data-k="md code json table doc
   <span class="fmt-tools" data-k="md">${[['bold', 'Negrita (Ctrl B)', '<b>B</b>'], ['italic', 'Cursiva (Ctrl I)', '<i>I</i>'], ['h', 'Título', 'H'], ['ul', 'Lista', ic('list')], ['task', 'Tarea', ic('check')], ['link', 'Enlace', ic('share')], ['code', 'Código', ic('code')], ['quote', 'Cita', '<b>“</b>']]
     .map(([k, t, g]) => `<button class="tb ft" data-fmt="${k}" title="${t}" aria-label="${t}">${g}</button>`).join('')}</span>
   <span class="fmt-tools wfmt" data-k="docx">${[['bold', 'Negrita (Ctrl B)', '<b>B</b>'], ['italic', 'Cursiva (Ctrl I)', '<i>I</i>'], ['underline', 'Subrayado (Ctrl U)', '<u>U</u>']]
-    .map(([k, t, g]) => `<button class="tb ft" data-w="${k}" title="${t}" aria-label="${t}">${g}</button>`).join('')}<select class="wsel" data-wsel="size" title="Tamaño de letra" aria-label="Tamaño de letra"><option value="">Tam.</option>${[9, 10, 11, 12, 14, 16, 18, 20, 24, 28, 36].map(p => `<option value="${p}">${p}</option>`).join('')}</select>
+    .map(([k, t, g]) => `<button class="tb ft" data-w="${k}" title="${t}" aria-label="${t}">${g}</button>`).join('')}<select class="wsel" data-wsel="font" title="Fuente" aria-label="Fuente"><option value="">Fuente</option>${['Calibri', 'Arial', 'Times New Roman', 'Georgia', 'Verdana', 'Courier New'].map(f => `<option value="${f}" style="font-family:'${f}'">${f}</option>`).join('')}</select><select class="wsel" data-wsel="size" title="Tamaño de letra" aria-label="Tamaño de letra"><option value="">Tam.</option>${[9, 10, 11, 12, 14, 16, 18, 20, 24, 28, 36].map(p => `<option value="${p}">${p}</option>`).join('')}</select>
     <span class="wcols">${['#C0392B', '#E67E22', '#1E6FD9', '#1E8E5A', '#7D3C98', '#7F8C8D'].map(c => `<button class="wcol" data-w="color:${c}" style="--s:${c}" title="Color del texto" aria-label="Color ${c}"></button>`).join('')}</span>
     <select class="wsel" data-wsel="block" title="Estilo del párrafo" aria-label="Estilo del párrafo"><option value="">Estilo</option><option value="p">Normal</option><option value="h2">Título 1</option><option value="h3">Título 2</option><option value="h4">Título 3</option><option value="blockquote">Cita</option></select>
     ${[['justifyLeft', 'Alinear a la izquierda', 'al'], ['justifyCenter', 'Centrar', 'ac'], ['justifyRight', 'Alinear a la derecha', 'ar'], ['justifyFull', 'Justificar', 'aj'], ['insertUnorderedList', 'Lista', 'ul'], ['insertOrderedList', 'Lista numerada', 'ol']]
@@ -1362,6 +1362,7 @@ function wsel(kind, v) {
   if (kind === 'margins') { md.doc.docx.margins = v; mdBody.classList.remove('m-narrow', 'm-wide'); if (v !== 'normal') mdBody.classList.add(`m-${v}`); markDirty(); return; }
   pg.focus({ preventScroll: true });
   if (kind === 'block') document.execCommand('formatBlock', false, v);
+  else if (kind === 'font') { document.execCommand('styleWithCSS', false, true); document.execCommand('fontName', false, v); }
   else if (kind === 'size') {
     /* the browser's own sizes are 1 to 7: mark with 7, then give those pieces the size in points */
     pg.dataset.size = v; document.execCommand('styleWithCSS', false, false); document.execCommand('fontSize', false, '7');
