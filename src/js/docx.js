@@ -1,0 +1,246 @@
+/* StellarReader · Word documents (.docx) as HTML for the sheet.
+   A .docx is a ZIP of XML: word/document.xml holds the text, styles.xml the headings, numbering.xml the lists and
+   document.xml.rels the images and links. Everything is read here, in the app; nothing leaves the PC. The HTML is built
+   from the XML with every text escaped, so nothing in a document can run. */
+(() => {
+const R = window.R = window.R || {};
+const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+
+/* ---------- ZIP ---------- */
+async function unzip(buf) {
+  const b = new Uint8Array(buf), dv = new DataView(b.buffer, b.byteOffset, b.byteLength);
+  let e = b.length - 22;
+  while (e >= 0 && dv.getUint32(e, true) !== 0x06054b50) e--;
+  if (e < 0) throw new Error('not_zip');
+  const count = dv.getUint16(e + 10, true), files = new Map();
+  let p = dv.getUint32(e + 16, true);
+  for (let i = 0; i < count && p + 46 <= b.length; i++) {
+    if (dv.getUint32(p, true) !== 0x02014b50) break;
+    const method = dv.getUint16(p + 10, true), size = dv.getUint32(p + 20, true), nlen = dv.getUint16(p + 28, true);
+    const xlen = dv.getUint16(p + 30, true), clen = dv.getUint16(p + 32, true), off = dv.getUint32(p + 42, true);
+    files.set(new TextDecoder().decode(b.subarray(p + 46, p + 46 + nlen)), { method, size, off });
+    p += 46 + nlen + xlen + clen;
+  }
+  const read = async name => {
+    const f = files.get(name); if (!f) return null;
+    const start = f.off + 30 + dv.getUint16(f.off + 26, true) + dv.getUint16(f.off + 28, true), data = b.subarray(start, start + f.size);
+    if (f.method === 0) return data;
+    if (f.method !== 8) throw new Error('zip_method');
+    return new Uint8Array(await new Response(new Blob([data]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).arrayBuffer());
+  };
+  const text = async name => { const d = await read(name); return d ? new TextDecoder().decode(d) : null; };
+  return { files, read, text };
+}
+const xml = s => s ? new DOMParser().parseFromString(s, 'application/xml') : null;
+const kids = (el, name) => el ? [...el.children].filter(c => !name || c.tagName === name) : [];
+const kid = (el, name) => el ? [...el.children].find(c => c.tagName === name) || null : null;
+const val = (el, name, attr = 'w:val') => { const k = kid(el, name); return k ? k.getAttribute(attr) : null; };
+const on = (el, name) => { const k = kid(el, name); if (!k) return false; const v = k.getAttribute('w:val'); return v == null || !/^(0|false|none)$/i.test(v); };
+
+/* ---------- colours: a document's own colours, but never one that disappears on the Night sheet ---------- */
+const HL = { yellow: '#FFF176', green: '#B9F6CA', cyan: '#B2EBF2', magenta: '#F8BBD0', blue: '#BBDEFB', red: '#FFCDD2', darkYellow: '#E6D27A', lightGray: '#E0E0E0', darkGray: '#9E9E9E', darkBlue: '#90A4C8', darkRed: '#E0A0A0', darkGreen: '#A5D6A7', darkCyan: '#80CBC4', darkMagenta: '#CE93D8', black: '#BDBDBD', white: '#FFFFFF' };
+const lum = hex => { const n = parseInt(hex, 16); return (.299 * (n >> 16) + .587 * ((n >> 8) & 255) + .114 * (n & 255)) / 255; };
+
+const EMU = 9525; /* EMU per CSS pixel */
+const MIME = { png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', gif: 'image/gif', bmp: 'image/bmp', webp: 'image/webp', svg: 'image/svg+xml', tif: 'image/tiff', tiff: 'image/tiff' };
+
+async function toHtml(buf) {
+  const z = await unzip(buf);
+  const main = [...z.files.keys()].find(n => /^word\/document\d*\.xml$/.test(n)) || 'word/document.xml';
+  const doc = xml(await z.text(main));
+  if (!doc || doc.getElementsByTagName('parsererror').length) throw new Error('bad_docx');
+  const styles = xml(await z.text('word/styles.xml')), numbering = xml(await z.text('word/numbering.xml'));
+  const rels = xml(await z.text(main.replace('word/', 'word/_rels/') + '.rels'));
+  const urls = [], toc = [], ids = {};
+  let words = 0;
+
+  /* styles: which paragraph style is a heading (by its name or its outline level), and the bold/italic it carries */
+  const style = {};
+  if (styles) for (const s of styles.getElementsByTagName('w:style')) {
+    const id = s.getAttribute('w:styleId'), name = (val(s, 'w:name') || '').toLowerCase(), ppr = kid(s, 'w:pPr');
+    let lv = 0; const m = /^heading\s*(\d)/.exec(name);
+    if (m) lv = +m[1]; else if (name === 'title') lv = 1; else { const o = val(ppr, 'w:outlineLvl'); if (o != null && +o < 6) lv = +o + 1; }
+    const snum = kid(ppr, 'w:numPr');
+    style[id] = { num: snum ? { id: val(snum, 'w:numId'), lvl: val(snum, 'w:ilvl') } : null, lv, title: name === 'title', subtitle: name === 'subtitle', quote: /quote/.test(name), code: /^(html preformatted|code|source)/.test(name), based: val(s, 'w:basedOn') };
+  }
+  const styleOf = id => { let s = style[id], n = 0; while (s && !s.lv && s.based && n++ < 8) { const b = style[s.based]; if (!b) break; if (b.lv) return { ...s, lv: b.lv }; s = { ...s, based: b.based }; } return style[id] || {}; };
+
+  /* lists: numId -> abstract list -> each level's format (bullet or a number) */
+  const nums = {};
+  if (numbering) {
+    const abs = {};
+    for (const a of numbering.getElementsByTagName('w:abstractNum')) abs[a.getAttribute('w:abstractNumId')] = Object.fromEntries(kids(a, 'w:lvl').map(l => [l.getAttribute('w:ilvl'), val(l, 'w:numFmt') || 'bullet']));
+    for (const n of numbering.getElementsByTagName('w:num')) nums[n.getAttribute('w:numId')] = abs[val(n, 'w:abstractNumId')] || {};
+  }
+  const relOf = {};
+  if (rels) for (const r of rels.getElementsByTagName('Relationship')) relOf[r.getAttribute('Id')] = { target: r.getAttribute('Target'), external: r.getAttribute('TargetMode') === 'External' };
+
+  const image = async (el) => {
+    const blip = el.getElementsByTagName('a:blip')[0], ext = el.getElementsByTagName('wp:extent')[0];
+    const rid = blip && (blip.getAttribute('r:embed') || blip.getAttribute('r:link')), rel = rid && relOf[rid];
+    const w = ext ? Math.round(+ext.getAttribute('cx') / EMU) : 0, h = ext ? Math.round(+ext.getAttribute('cy') / EMU) : 0;
+    const descr = (el.getElementsByTagName('wp:docPr')[0] || { getAttribute: () => '' }).getAttribute('descr') || '';
+    if (!rel || rel.external) return `<span class="img-off" title="${esc(descr || 'Imagen')}"><span>${esc(descr || 'Imagen enlazada')}</span></span>`;
+    const path = rel.target.startsWith('/') ? rel.target.slice(1) : `word/${rel.target}`.replace(/[^/]+\/\.\.\//g, '');
+    const data = await z.read(path);
+    if (!data) return '';
+    const e = (path.split('.').pop() || '').toLowerCase();
+    if (!MIME[e]) return `<span class="img-off" title="${esc(path)}"><span>${esc(descr || 'Imagen')}</span></span>`;
+    const url = URL.createObjectURL(new Blob([data], { type: MIME[e] })); urls.push(url);
+    return `<img src="${url}" alt="${esc(descr)}"${w && h ? ` width="${w}" height="${h}" style="aspect-ratio:${w}/${h}"` : ''}>`;
+  };
+
+  /* a run of text with its look */
+  const run = async (r, link) => {
+    const pr = kid(r, 'w:rPr');
+    let out = '';
+    for (const c of r.children) {
+      const t = c.tagName;
+      if (t === 'w:t') { out += esc(c.textContent); words += (c.textContent.match(/[\p{L}\p{N}]+/gu) || []).length; }
+      else if (t === 'w:tab') out += '<span class="dx-tab"></span>';
+      else if (t === 'w:br' || t === 'w:cr') out += c.getAttribute('w:type') === 'page' ? '\u0000PB\u0000' : '<br>';
+      else if (t === 'w:drawing' || t === 'w:pict' || t === 'mc:AlternateContent') { const im = await image(c); out += im; }
+      else if (t === 'w:sym') { const ch = parseInt(c.getAttribute('w:char') || '', 16); out += ch >= 0xF000 ? '•' : ch ? esc(String.fromCharCode(ch)) : ''; }
+      else if (t === 'w:noBreakHyphen') out += '‑';
+    }
+    if (!out || !pr) return out;
+    const css = [], cls = [];
+    const sz = val(pr, 'w:sz'); if (sz && +sz && +sz !== 22 && +sz !== 24) css.push(`font-size:${(+sz / 24).toFixed(3)}em`);
+    const color = val(pr, 'w:color');
+    if (!link && color && /^[0-9a-f]{6}$/i.test(color)) { const l = lum(color); if (l > .08 && l < .92) { css.push(`--c:#${color}`); cls.push('dx-c'); if (l < .42) cls.push('dx-dk'); } }
+    const hl = val(pr, 'w:highlight'), shd = kid(pr, 'w:shd'), fill = shd && shd.getAttribute('w:fill');
+    const bg = hl && hl !== 'none' ? HL[hl] : fill && /^[0-9a-f]{6}$/i.test(fill) && fill.toUpperCase() !== 'FFFFFF' ? `#${fill}` : null;
+    if (on(pr, 'w:b')) out = `<b>${out}</b>`;
+    if (on(pr, 'w:i')) out = `<i>${out}</i>`;
+    const u = val(pr, 'w:u'); if (u && u !== 'none' && !link) out = `<u>${out}</u>`;
+    if (on(pr, 'w:strike') || on(pr, 'w:dstrike')) out = `<s>${out}</s>`;
+    const va = val(pr, 'w:vertAlign'); if (va === 'superscript') out = `<sup>${out}</sup>`; else if (va === 'subscript') out = `<sub>${out}</sub>`;
+    if (on(pr, 'w:caps')) css.push('text-transform:uppercase'); else if (on(pr, 'w:smallCaps')) css.push('font-variant:small-caps');
+    const font = val(pr, 'w:rFonts', 'w:ascii'); if (font && /mono|courier|consolas|menlo/i.test(font)) out = `<code>${out}</code>`;
+    if (bg) out = `<mark style="--hl:${bg}">${out}</mark>`;
+    return css.length || cls.length ? `<span${cls.length ? ` class="${cls.join(' ')}"` : ''}${css.length ? ` style="${css.join(';')}"` : ''}>${out}</span>` : out;
+  };
+  /* what is inside a paragraph: runs, links, tracked insertions, fields */
+  const inline = async (el, link) => {
+    let out = '';
+    for (const c of el.children) {
+      const t = c.tagName;
+      if (t === 'w:r') out += await run(c, link);
+      else if (t === 'w:hyperlink') {
+        const rel = relOf[c.getAttribute('r:id')], href = rel && rel.external ? rel.target : '';
+        const ok = /^(https?:|mailto:)/i.test(href);
+        const inner = await inline(c, true);
+        out += ok ? `<a href="${esc(href)}" target="_blank" rel="noopener">${inner}</a>` : `<span class="dx-link">${inner}</span>`;
+      }
+      else if (t === 'w:ins' || t === 'w:smartTag' || t === 'w:fldSimple' || t === 'w:customXml' || t === 'w:bdo' || t === 'w:dir') out += await inline(c, link);
+      else if (t === 'w:sdt') out += await inline(kid(c, 'w:sdtContent') || c, link);
+      else if (t === 'mc:AlternateContent') out += await inline(kid(c, 'mc:Fallback') || kid(c, 'mc:Choice') || c, link);
+    }
+    return out;
+  };
+  const uid = t => { const b = `h-${R.md ? R.md.slug(t) : 'seccion'}`; let id = b, n = 2; while (ids[id]) id = `${b}-${n++}`; ids[id] = 1; return id; };
+
+  /* the body: paragraphs (headings, list items) and tables, in order */
+  const blocks = async (parent, inCell) => {
+    let out = '', list = [];
+    const closeLists = (to = 0) => { while (list.length > to) out += list.pop() === 'ol' ? '</li></ol>' : '</li></ul>'; };
+    for (const c of parent.children) {
+      const t = c.tagName;
+      if (t === 'w:sdt') { closeLists(); out += await blocks(kid(c, 'w:sdtContent') || c, inCell); continue; }
+      if (t === 'w:tbl') { closeLists(); out += await table(c); continue; }
+      if (t !== 'w:p') continue;
+      const pr = kid(c, 'w:pPr'), st = styleOf(val(pr, 'w:pStyle')), body = await inline(c);
+      const brk = body.includes('\u0000PB\u0000') || on(pr, 'w:pageBreakBefore');
+      const html = body.split('\u0000PB\u0000').join('');
+      const jc = val(pr, 'w:jc'), align = jc === 'center' ? 'center' : jc === 'right' || jc === 'end' ? 'right' : jc === 'both' || jc === 'distribute' ? 'justify' : '';
+      const at = align ? ` style="text-align:${align}"` : '';
+      const numPr = kid(pr, 'w:numPr'), sn = st.num || (style[val(pr, 'w:pStyle')] || {}).num, numId = val(numPr, 'w:numId') || (sn && sn.id);
+      if (brk && on(pr, 'w:pageBreakBefore') && !inCell) { closeLists(); out += '<hr class="pbreak">'; }
+      if (numId && numId !== '0' && !st.lv) {
+        const lvl = +(val(numPr, 'w:ilvl') || (sn && sn.lvl) || 0), fmt = (nums[numId] || {})[String(lvl)] || 'bullet', tag = fmt === 'bullet' || fmt === 'none' ? 'ul' : 'ol';
+        if (list.length > lvl + 1) closeLists(lvl + 1);
+        if (list.length === lvl + 1 && list[lvl] !== tag) closeLists(lvl);
+        if (list.length === lvl + 1) out += '</li>';
+        while (list.length < lvl + 1) { out += `<${tag}${fmt === 'lowerLetter' ? ' type="a"' : fmt === 'upperLetter' ? ' type="A"' : fmt === 'lowerRoman' ? ' type="i"' : fmt === 'upperRoman' ? ' type="I"' : ''}>`; list.push(tag); if (list.length < lvl + 1) out += '<li class="dx-nest">'; }
+        out += `<li${at}>${html || '<br>'}`;
+      } else {
+        closeLists();
+        const text = html.replace(/<[^>]+>/g, '').trim();
+        if (st.lv && text && !inCell) {
+          const lv = st.title ? 1 : Math.min(6, st.lv + 1), id = uid(text.replace(/&[a-z#0-9]+;/gi, ' '));
+          toc.push({ id, lv, text: text.replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#39;/g, "'") });
+          out += `<h${lv} id="${id}"${at}${st.title ? ' class="dx-title"' : ''}>${html}</h${lv}>`;
+        } else if (st.subtitle) out += `<p class="dx-sub"${at}>${html}</p>`;
+        else if (st.quote) out += `<blockquote><p${at}>${html || '<br>'}</p></blockquote>`;
+        else if (st.code) out += `<pre><code>${html.replace(/<(?!\/?(b|i|u|s|span)\b)[^>]+>/g, '')}</code></pre>`;
+        else out += html ? `<p${at}>${html}</p>` : '<p class="dx-empty"><br></p>';
+      }
+      if (brk && !on(pr, 'w:pageBreakBefore') && !inCell) { closeLists(); out += '<hr class="pbreak">'; }
+    }
+    closeLists();
+    return out;
+  };
+  const table = async tbl => {
+    let rows = '';
+    for (const tr of kids(tbl, 'w:tr')) {
+      let cells = '';
+      const head = on(kid(tr, 'w:trPr'), 'w:tblHeader');
+      for (const tc of kids(tr, 'w:tc')) {
+        const pr = kid(tc, 'w:tcPr'), span = +(val(pr, 'w:gridSpan') || 1), vm = kid(pr, 'w:vMerge');
+        if (vm && vm.getAttribute('w:val') !== 'restart') { cells += `<td${span > 1 ? ` colspan="${span}"` : ''} class="dx-merged"></td>`; continue; }
+        const shd = kid(pr, 'w:shd'), fill = shd && shd.getAttribute('w:fill');
+        const bg = fill && /^[0-9a-f]{6}$/i.test(fill) && fill.toUpperCase() !== 'FFFFFF' ? ` style="--hl:#${fill}"` : '';
+        const tag = head ? 'th' : 'td';
+        cells += `<${tag}${span > 1 ? ` colspan="${span}"` : ''}${bg ? ` class="dx-fill"${bg}` : ''}>${await blocks(tc, true)}</${tag}>`;
+      }
+      rows += `<tr>${cells}</tr>`;
+    }
+    return `<div class="tbl"><table class="dx-tbl">${rows}</table></div>`;
+  };
+  const body = doc.getElementsByTagName('w:body')[0];
+  const html = body ? await blocks(body) : '';
+  return { html, toc, words, urls };
+}
+
+/* the preview's sample: a small .docx written on the spot (stored, not compressed), read back by the reader above */
+function sampleDocx(name) {
+  const crcT = new Uint32Array(256).map((_, n) => { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320 ^ (c >>> 1) : c >>> 1; return c >>> 0; });
+  const crc = b => { let c = 0xFFFFFFFF; for (const x of b) c = crcT[(c ^ x) & 255] ^ (c >>> 8); return (c ^ 0xFFFFFFFF) >>> 0; };
+  const W = 'xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"';
+  const p = (t, o = {}) => `<w:p><w:pPr>${o.style ? `<w:pStyle w:val="${o.style}"/>` : ''}${o.num ? `<w:numPr><w:ilvl w:val="0"/><w:numId w:val="${o.num}"/></w:numPr>` : ''}${o.jc ? `<w:jc w:val="${o.jc}"/>` : ''}</w:pPr>${(Array.isArray(t) ? t : [[t]]).map(([s, pr = '']) => `<w:r>${pr ? `<w:rPr>${pr}</w:rPr>` : ''}<w:t xml:space="preserve">${esc(s)}</w:t></w:r>`).join('')}</w:p>`;
+  const title = name.replace(/\.docx$/i, '');
+  const cells = r => `<w:tr>${r.map(c => `<w:tc>${p(c)}</w:tc>`).join('')}</w:tr>`;
+  const docXml = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:document ${W}><w:body>
+${p(title, { style: 'Title' })}
+${p('Un documento de Word de ejemplo, leído por StellarReader en páginas A4.', { style: 'Subtitle' })}
+${p('Primera. Las partes', { style: 'Heading1' })}
+${p([['De una parte, '], ['la arrendadora', '<w:b/>'], [', y de otra, '], ['la arrendataria', '<w:b/>'], [', acuerdan el alquiler de la vivienda descrita en este contrato, con las condiciones que siguen.']], { jc: 'both' })}
+${p('Segunda. Duración y renta', { style: 'Heading1' })}
+${p([['El contrato dura '], ['un año', '<w:i/>'], [' y se renueva por años si nadie lo deja. La renta se paga '], ['los cinco primeros días de cada mes', '<w:highlight w:val="yellow"/>'], ['.']], { jc: 'both' })}
+${p('Incluye el agua y la comunidad.', { num: 1 })}
+${p('La luz y el gas van aparte.', { num: 1 })}
+${p('La fianza es de dos mensualidades.', { num: 1 })}
+${p('Tercera. Pagos', { style: 'Heading1' })}
+<w:tbl><w:tr><w:trPr><w:tblHeader/></w:trPr><w:tc>${p('Concepto')}</w:tc><w:tc>${p('Importe')}</w:tc><w:tc>${p('Cuándo')}</w:tc></w:tr>
+${cells(['Renta mensual', '850 €', 'Días 1 a 5'])}${cells(['Fianza', '1 700 €', 'Al firmar'])}${cells(['Comunidad', 'Incluida', '—'])}</w:tbl>
+${p('Cuarta. Firma', { style: 'Heading1' })}
+${p([['Y en prueba de conformidad, ambas partes firman este documento '], ['en el lugar y la fecha indicados', '<w:color w:val="2F5496"/>'], ['.']], { jc: 'both' })}
+</w:body></w:document>`;
+  const stylesXml = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:styles ${W}>${[['Title', 'Title'], ['Subtitle', 'Subtitle'], ['Heading1', 'heading 1'], ['Heading2', 'heading 2']].map(([id, n]) => `<w:style w:type="paragraph" w:styleId="${id}"><w:name w:val="${n}"/></w:style>`).join('')}</w:styles>`;
+  const numXml = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:numbering ${W}><w:abstractNum w:abstractNumId="0"><w:lvl w:ilvl="0"><w:numFmt w:val="bullet"/></w:lvl></w:abstractNum><w:num w:numId="1"><w:abstractNumId w:val="0"/></w:num></w:numbering>`;
+  const files = [['word/document.xml', docXml], ['word/styles.xml', stylesXml], ['word/numbering.xml', numXml]].map(([n, s]) => [new TextEncoder().encode(n), new TextEncoder().encode(s)]);
+  const parts = [], central = []; let off = 0;
+  const u16 = v => [v & 255, (v >> 8) & 255], u32 = v => [v & 255, (v >> 8) & 255, (v >> 16) & 255, (v >>> 24) & 255];
+  for (const [n, d] of files) {
+    const c = crc(d), head = [...u32(0x04034b50), ...u16(20), ...u16(0), ...u16(0), ...u16(0), ...u16(0), ...u32(c), ...u32(d.length), ...u32(d.length), ...u16(n.length), ...u16(0)];
+    parts.push(new Uint8Array(head), n, d);
+    central.push(new Uint8Array([...u32(0x02014b50), ...u16(20), ...u16(20), ...u16(0), ...u16(0), ...u16(0), ...u16(0), ...u32(c), ...u32(d.length), ...u32(d.length), ...u16(n.length), ...u16(0), ...u16(0), ...u16(0), ...u16(0), ...u32(0), ...u32(off)]), n);
+    off += head.length + n.length + d.length;
+  }
+  const cdSize = central.reduce((s, a) => s + a.length, 0);
+  const end = new Uint8Array([...u32(0x06054b50), ...u16(0), ...u16(0), ...u16(files.length), ...u16(files.length), ...u32(cdSize), ...u32(off), ...u16(0)]);
+  return new Blob([...parts, ...central, end]).arrayBuffer();
+}
+
+R.docx = { toHtml, sample: sampleDocx };
+})();

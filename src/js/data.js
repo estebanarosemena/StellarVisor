@@ -20,10 +20,10 @@ R.MODS = [
     blurb: 'Lee cualquier PDF al instante.',
     long: 'Abre PDF al instante con el visor que ya trae el sistema, sin descargar nada: páginas, zoom, buscar, girar e imprimir, incluso con cientos de páginas. Subrayar, firmar y unir PDFs llegarán en una próxima versión.',
     feats: ['Abre al instante, sin programas extra', 'Zoom, buscar y girar páginas', 'Imprimir o guardar una copia', 'Subrayar y firmar, más adelante'] },
-  { id: 'doc', name: 'Documentos', ic: 'doc', tone: 'steel', cat: 'docs', size: 3.1, ver: '1.1.0', soon: true, ext: ['docx', 'doc', 'odt', 'rtf'], kind: 'Documento de Word',
-    blurb: 'Word sin Word: lo básico, rápido.',
-    long: 'Edita documentos de Word y LibreOffice con las herramientas que de verdad se usan: fuente, tamaño, color, estilos, márgenes y tamaño de página. Lo que no entiende lo guarda tal cual, así el archivo no se rompe.',
-    feats: ['Fuente, tamaño, color y estilos', 'Márgenes y tamaño de página', 'Imágenes y tablas', 'Guarda sin romper el formato original'] },
+  { id: 'doc', name: 'Documentos', ic: 'doc', tone: 'steel', cat: 'docs', size: .1, ver: '1.4.0', builtin: true, ext: ['docx', 'doc', 'odt', 'rtf'], later: 'Word antiguo, .odt y .rtf', kind: 'Documento de Word', hot: 'Nuevo',
+    blurb: 'Word sin Word: léelo en páginas A4.',
+    long: 'Lee documentos de Word (.docx) en páginas A4, con sus títulos, listas, tablas, imágenes, enlaces y formato, y un índice que sigue tu lectura. Editar con las herramientas de Word (fuente, tamaño, color, márgenes) y abrir .doc, .odt y .rtf llegarán en una próxima versión.',
+    feats: ['Páginas A4, en Noche, Papel o Sepia', 'Títulos, listas, tablas e imágenes', 'Índice que sigue tu lectura', 'Buscar en el documento (Ctrl F)'] },
   { id: 'img', name: 'Imágenes', ic: 'img', tone: 'mint', cat: 'media', size: .2, ver: '1.0.0', builtin: true, ext: ['png', 'jpg', 'jpeg', 'webp', 'gif', 'svg', 'avif', 'bmp', 'ico'], kind: 'Imagen',
     blurb: 'Visor instantáneo, con las flechas.',
     long: 'Abre fotos al instante y pasa de una a otra de la misma carpeta con las flechas. Ajústala a la ventana o mírala a tamaño real, con sus medidas y su peso.',
@@ -103,8 +103,8 @@ R.HERO = [
   { mod: 'img', eyebrow: 'Incluido', title: 'Tus fotos, al instante', sub: 'PNG, JPG, WebP, AVIF y SVG. Pasa de una a otra con las flechas.', shot: 'photo' },
 ];
 R.SHELVES = [
-  { t: 'Incluidos', p: 'Vienen con StellarReader, listos para abrir', ids: ['md', 'pdf', 'code', 'json', 'sheet', 'img'] },
-  { t: 'Muy pronto', p: 'Los siguientes módulos en llegar', ids: ['doc', 'zip', 'book', 'mail', 'sqlite', 'log'] },
+  { t: 'Incluidos', p: 'Vienen con StellarReader, listos para abrir', ids: ['md', 'pdf', 'doc', 'code', 'json', 'sheet', 'img'] },
+  { t: 'Muy pronto', p: 'Los siguientes módulos en llegar', ids: ['zip', 'book', 'mail', 'sqlite', 'log', '3d'] },
   { t: 'Imágenes y medios', p: 'Mira antes de abrir otro programa', ids: ['img', '3d', 'font', 'book', 'mail'] },
 ];
 R.TOP = ['md', 'code', 'json', 'sheet', 'img', 'pdf', 'doc', 'zip', 'mail'];
@@ -117,6 +117,7 @@ R.kindFor = name => {
   if (m.id === 'md') return 'md';
   if (m.id === 'img') return 'image';
   if (m.id === 'pdf') return 'pdf';
+  if (m.id === 'doc') return e === 'docx' ? 'docx' : null;
   if (m.id === 'sheet') return ['csv', 'tsv'].includes(e) ? 'table' : null;
   if (m.id === 'json') return e === 'json' || e === 'jsonc' ? 'json' : 'code';
   return 'code';
@@ -178,7 +179,7 @@ R.DOCS = {
 
 Un lector y editor **muy ligero** para tus archivos. Todo empieza en modo lectura; cuando quieras cambiar algo, pulsa **Editar** o \`Ctrl E\`, y guarda con \`Ctrl S\`.
 
-> Cada formato es un módulo. Seis vienen incluidos y el resto está en camino. Todo funciona sin conexión.
+> Cada formato es un módulo. Siete vienen incluidos y el resto está en camino. Todo funciona sin conexión.
 
 ## Cómo funciona
 
@@ -196,7 +197,8 @@ Un lector y editor **muy ligero** para tus archivos. Todo empieza en modo lectur
 | Tablas | .csv, .tsv | Incluido |
 | Imágenes | .png, .jpg, .webp, .svg | Incluido |
 | PDF | .pdf | Incluido, para leer |
-| Word, comprimidos, libros | .docx, .zip, .epub | Pronto |
+| Word | .docx | Incluido, para leer |
+| Comprimidos, libros, correos | .zip, .epub, .msg | Pronto |
 
 ## Código con colores
 

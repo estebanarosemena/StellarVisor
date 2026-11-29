@@ -588,7 +588,7 @@ body.focus .fmenu-o.on{display:block}
     background:var(--sheen),color-mix(in oklab,var(--deep) 94%,transparent);border:1px solid var(--line2);box-shadow:var(--rim),var(--lift-hi)}
   body.focus .md-out-in{max-height:calc(100vh - 140px)}
   /* the outline open beside the sheet: the sheet moves over instead of being covered */
-  body.focus .md-doc.out-on:is([data-kind=md],[data-kind=json]) .desk{padding-left:318px}
+  body.focus .md-doc.out-on:is([data-kind=md],[data-kind=json],[data-kind=docx]) .desk{padding-left:318px}
 }
 .rail{position:fixed;z-index:50;left:12px;top:50%;transform:translateY(-50%);flex-direction:column;align-items:center;gap:4px;padding:6px;border-radius:var(--r-pill);
   background:color-mix(in oklab,var(--deep) 82%,transparent);border:1px solid var(--line);box-shadow:var(--rim),var(--lift);opacity:.32;transition:opacity calc(320ms*var(--f))}
@@ -753,7 +753,7 @@ body.focus #fdrag{display:block}
 .md-doc:is([data-kind=code],[data-kind=table],[data-kind=image],[data-kind=pdf]) .md-main{grid-template-columns:minmax(0,1fr) 0px}
 .md-doc:is([data-kind=code],[data-kind=table],[data-kind=image],[data-kind=pdf]) .md-out{border-left-color:transparent}
 .md-meta{font-size:var(--fs-cap);color:var(--faint);white-space:nowrap;margin-right:6px}
-.md-doc:is([data-kind=md],[data-kind=json]).out-on .md-meta{display:none}
+.md-doc:is([data-kind=md],[data-kind=json],[data-kind=docx]).out-on .md-meta{display:none}
 body.focus .md-doc:is([data-kind=code],[data-kind=table],[data-kind=image],[data-kind=pdf]) .md-out{display:none}
 /* narrow windows: the sheet follows the width (A4's at most) instead of shrinking; wide sheets scroll sideways */
 .pg{max-width:var(--avail,none)}
@@ -855,3 +855,19 @@ body.focus .md-doc[data-kind=pdf] .desk{padding-bottom:16px}
 .pdf-note{display:flex;align-items:center;gap:8px;padding:0 10px;color:var(--mute);font-size:12.5px;white-space:nowrap}
 .pdf-note svg{width:15px;height:15px;color:var(--accent)}
 .pdf-note[hidden]{display:none}
+
+/* Word documents on the sheet: their own colours (a dark one gives way on the Night sheet), highlights, tabs, tables */
+.docx .dx-c{color:var(--c)}
+.desk[data-paper=night] .docx .dx-c.dx-dk{color:inherit}
+.docx mark{background:color-mix(in oklab,var(--hl) 55%,transparent);color:inherit;border-radius:2px;padding:0 1px}
+.docx .dx-tab{display:inline-block;width:2.2em}
+.docx .dx-title{font-size:2.3em;margin-bottom:.2em}
+.docx .dx-sub{color:var(--mute);font-size:1.12em;margin-top:0}
+.docx .dx-empty{margin:0;line-height:1.1}
+.docx li.dx-nest{list-style:none}
+.docx .dx-link{text-decoration:underline;text-underline-offset:2px}
+.docx img{max-width:100%;height:auto;border-radius:2px}
+.docx .dx-tbl td,.docx .dx-tbl th{vertical-align:top}
+.docx .dx-tbl :is(td,th)>p{margin:0}
+.docx .dx-fill{background:color-mix(in oklab,var(--hl) 30%,transparent)}
+.docx .dx-merged{border-top-color:transparent}

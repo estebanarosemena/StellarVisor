@@ -238,7 +238,7 @@ function pumpThumbs() {
 }
 function watchThumbs(box) { if (!NATIVE || !thumbIO) return; $$('.thumb.lazy', box).forEach(t => thumbIO.observe(t)); }
 /* the kinds read as bytes and shown, never edited as text */
-const BIN = k => k === 'image' || k === 'pdf';
+const BIN = k => k === 'image' || k === 'pdf' || k === 'docx';
 const mimeOf = name => ({ pdf: 'application/pdf', png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', webp: 'image/webp', gif: 'image/gif', avif: 'image/avif', bmp: 'image/bmp', svg: 'image/svg+xml', ico: 'image/x-icon' })[R.ext(name)] || 'application/octet-stream';
 
 /* ================= the left panel: files ================= */
@@ -618,17 +618,17 @@ desk.dataset.paper = md.paper;
 dtools.innerHTML = `<div class="seg" id="modeSeg" data-k="md code json table"><i class="ind"></i><button data-mode="read" class="on">${ic('eye')}Leer</button><button data-mode="edit">${ic('edit')}Editar</button></div>
   <button class="tb" data-t="prev" data-k="image" title="Anterior (←)" aria-label="Imagen anterior">${ic('back')}</button><button class="tb" data-t="next" data-k="image" title="Siguiente (→)" aria-label="Imagen siguiente">${ic('fwd')}</button>
   <span class="dt-sep" data-k="image"></span>
-  <span class="zoom" data-k="md code json table image"><button class="tb" data-t="zout" title="Alejar (Ctrl −)" aria-label="Alejar">${ic('minus')}</button><button class="tb zv" data-t="zreset" title="Tamaño normal (Ctrl 0)" id="zv">100 %</button><button class="tb" data-t="zin" title="Acercar (Ctrl +)" aria-label="Acercar">${ic('plus')}</button></span>
+  <span class="zoom" data-k="md code json table image docx"><button class="tb" data-t="zout" title="Alejar (Ctrl −)" aria-label="Alejar">${ic('minus')}</button><button class="tb zv" data-t="zreset" title="Tamaño normal (Ctrl 0)" id="zv">100 %</button><button class="tb" data-t="zin" title="Acercar (Ctrl +)" aria-label="Acercar">${ic('plus')}</button></span>
   <span class="pdf-note" data-k="pdf">${ic('pdf')}<span>Zoom, buscar e imprimir en la barra del PDF</span></span>
   <span class="dt-sep" data-k="pdf"></span>
   <button class="tb" data-t="fit" data-k="image" id="tbFit" title="Ajustar a la ventana" aria-label="Ajustar a la ventana">${ic('expand')}</button>
-  <span class="dt-sep" data-k="md code json table"></span>
-  <span class="papers" data-k="md code json table">${[['night', 'Noche (clara en el modo claro)'], ['paper', 'Papel'], ['sepia', 'Sepia']].map(([k, t]) => `<button class="pp ${k}" data-paper="${k}" title="Hoja: ${t}" aria-label="Hoja ${t}"></button>`).join('')}</span>
+  <span class="dt-sep" data-k="md code json table docx"></span>
+  <span class="papers" data-k="md code json table docx">${[['night', 'Noche (clara en el modo claro)'], ['paper', 'Papel'], ['sepia', 'Sepia']].map(([k, t]) => `<button class="pp ${k}" data-paper="${k}" title="Hoja: ${t}" aria-label="Hoja ${t}"></button>`).join('')}</span>
   <button class="tb" data-t="pages" data-k="md" id="tbPages"></button>
   <span class="fmt-tools" data-k="md">${[['bold', 'Negrita (Ctrl B)', '<b>B</b>'], ['italic', 'Cursiva (Ctrl I)', '<i>I</i>'], ['h', 'Título', 'H'], ['ul', 'Lista', ic('list')], ['task', 'Tarea', ic('check')], ['link', 'Enlace', ic('share')], ['code', 'Código', ic('code')], ['quote', 'Cita', '<b>“</b>']]
     .map(([k, t, g]) => `<button class="tb ft" data-fmt="${k}" title="${t}" aria-label="${t}">${g}</button>`).join('')}</span>
-  <span class="dt-sep" data-k="md code json table"></span>
-  <button class="tb" data-t="toc" data-k="md json" id="tbToc" title="Índice" aria-label="Índice">${ic('toc')}</button>
+  <span class="dt-sep" data-k="md code json table docx"></span>
+  <button class="tb" data-t="toc" data-k="md json docx" id="tbToc" title="Índice" aria-label="Índice">${ic('toc')}</button>
   <button class="tb" data-t="reveal" id="tbReveal" title="Mostrar en la carpeta" aria-label="Mostrar en la carpeta">${ic('folder')}</button>
   <button class="tb save" data-t="save" data-k="md code json table" id="tbSave" title="Guardar (Ctrl S)" aria-label="Guardar">${ic('save')}<i></i></button>
   <button class="tb" data-t="export" data-k="md" title="Exportar" aria-label="Exportar">${ic('share')}</button>`;
@@ -675,31 +675,34 @@ async function openDoc(n, kind, o = {}) {
   /* the document already open, with changes: shown as it is, never read again over them */
   if (md.doc && md.doc.node === n && md.dirty) { if (o.focus && !focus) setFocus(true, o); else if (view !== 'md') go('md'); return; }
   const tok = ++openTok;
-  let src = null, url = null, enc = null, pages = 0;
+  let src = null, url = null, enc = null, pages = 0, docx = null;
   const draft = drafts.get(n.id);
   if (n.real) {
     try {
-      if (BIN(kind)) { const buf = await N.bytes(n.path); url = URL.createObjectURL(new Blob([buf], { type: mimeOf(n.name) })); if (kind === 'pdf') pages = pdfPages(buf); }
+      if (kind === 'docx') docx = await R.docx.toHtml(await N.bytes(n.path));
+      else if (BIN(kind)) { const buf = await N.bytes(n.path); url = URL.createObjectURL(new Blob([buf], { type: mimeOf(n.name) })); if (kind === 'pdf') pages = pdfPages(buf); }
       else if (draft) { src = draft.src; enc = draft.doc.enc; }
       else { const r = await N.read(n.path); src = r.text; enc = { lossy: r.lossy, bom: r.bom, crlf: r.crlf }; }
     } catch (e) {
       const big = errText(e) === 'too_big';
       if (/os error [23]/.test(errText(e))) dropRecent(n.path);
-      if (tok === openTok) toast(big ? 'El archivo es demasiado grande' : 'No se pudo abrir el archivo', { sub: big ? 'StellarReader abre textos de hasta 64 MB e imágenes de hasta 256 MB.' : `${n.name}: ${errText(e)}`, sound: 'error' });
+      if (tok === openTok) toast(big ? 'El archivo es demasiado grande' : 'No se pudo abrir el archivo', { sub: big ? 'StellarReader abre textos de hasta 64 MB e imágenes de hasta 256 MB.' : `${n.name}: ${kind === 'docx' ? docxErr(e) : errText(e)}`, sound: 'error' });
       return;
     }
-    if (tok !== openTok) { if (url) URL.revokeObjectURL(url); return; }
+    if (tok !== openTok) { if (url) URL.revokeObjectURL(url); if (docx) docx.urls.forEach(u => URL.revokeObjectURL(u)); return; }
     addRecent(n);
-  } else if (kind === 'pdf') { const buf = samplePdf(n.name); url = URL.createObjectURL(new Blob([buf], { type: 'application/pdf' })); pages = 1; }
+  } else if (kind === 'docx') { try { docx = await R.docx.toHtml(await R.docx.sample(n.name)); } catch (e) { toast('No se pudo leer el documento', { sub: errText(e), sound: 'error' }); return; } if (tok !== openTok) return; }
+  else if (kind === 'pdf') { const buf = samplePdf(n.name); url = URL.createObjectURL(new Blob([buf], { type: 'application/pdf' })); pages = 1; }
   else if (kind !== 'image') src = draft ? draft.src : n.src ?? R.docFor(n.name);
-  openMd({ name: n.name, node: n, kind, src, url, enc, pages, dirty: !!draft }, o);
+  openMd({ name: n.name, node: n, kind, src, url, enc, pages, docx, dirty: !!draft }, o);
   if (enc && enc.lossy) toast('Este archivo no está en UTF-8', { sub: 'Se muestra lo mejor posible; al guardarlo, StellarReader te preguntará antes de cambiar sus caracteres.', sound: 'warning' });
 }
 async function openBrowserFile(file, o = {}) {
   const kind = R.kindFor(file.name);
   if (!kind) { const m = R.modFor(file.name); if (m) return openDetail(m, { file: { name: file.name } }); toast(`StellarReader todavía no abre archivos .${R.ext(file.name) || '?'}`, { sub: file.name, sound: 'unavailable' }); return; }
   const doc = { name: file.name, node: null, kind, real: true, key: `file:${file.name}` };
-  if (BIN(kind)) { doc.url = URL.createObjectURL(file); if (kind === 'pdf') doc.pages = pdfPages(await file.arrayBuffer()); } else doc.src = await file.text();
+  if (kind === 'docx') { try { doc.docx = await R.docx.toHtml(await file.arrayBuffer()); } catch (e) { toast('No se pudo leer el documento', { sub: `${file.name}: ${docxErr(e)}`, sound: 'error' }); return; } }
+  else if (BIN(kind)) { doc.url = URL.createObjectURL(file); if (kind === 'pdf') doc.pages = pdfPages(await file.arrayBuffer()); } else doc.src = await file.text();
   openMd(doc, o);
 }
 function openMd(doc, o = {}) {
@@ -711,6 +714,7 @@ function openMd(doc, o = {}) {
     if (!left.node || !left.node.real) toast(`“${left.name}” tiene cambios sin guardar`, { sub: 'Lo encuentras en la búsqueda (Ctrl K), en Sin guardar.', sound: false, action: 'Volver', onAction: () => reopenDraft(docKey(left)) });
   }
   if (md.doc && md.doc.url && md.doc !== doc) URL.revokeObjectURL(md.doc.url);
+  if (md.doc && md.doc !== doc && md.doc.docx && !drafts.has(docKey(md.doc))) md.doc.docx.urls.forEach(u => URL.revokeObjectURL(u));
   md.doc = doc; md.dirty = !!doc.dirty; md.mode = 'read'; md.table = null;
   if (doc.dirty) drafts.delete(docKey(doc));
   if (view !== 'md') go('md', o.focus || focus ? { instant: true, silent: true } : {});
@@ -747,22 +751,25 @@ function renderDoc(animate) {
   else if (k === 'table') renderTable(d.src);
   else if (k === 'image') renderImage();
   else if (k === 'pdf') renderPdf();
+  else if (k === 'docx') renderDocx();
   paintToc(); paintStats(); paintInfo();
   if (!fb.hidden && fq.value) requestAnimationFrame(() => runFind(true));
   if (animate) assemble(mdBody, 160, 26, '.pg:first-child .pg-in > *, .pg.cont > *, .pg.wide, .imgv, .pdfv');
   requestAnimationFrame(spy);
 }
 /* pages: lay the blocks out in one page, then deal them into A4 pages (a heading never stays alone at a page's foot) */
-function layoutPages(html) {
-  mdBody.className = `pages${md.paged ? ' paged' : ''}`;
-  if (!md.paged) { mdBody.innerHTML = `<div class="pg md-body cont">${html}</div>`; return; }
+function layoutPages(html, paged = md.paged) {
+  mdBody.className = `pages${paged ? ' paged' : ''}`;
+  if (!paged) { mdBody.innerHTML = `<div class="pg md-body cont">${html}</div>`; return; }
   mdBody.innerHTML = `<div class="pg md-body"><div class="pg-in">${html}</div></div>`;
   const inner = $('.pg-in', mdBody), box = inner.getBoundingClientRect(), avail = box.height;
   if (!avail) return;
-  const pages = [[]]; let start = 0;
+  const pages = [[]]; let start = 0, brk = false;
   for (const k of [...inner.children]) {
+    if (k.classList.contains('pbreak')) { brk = true; continue; }
     const r = k.getBoundingClientRect(), top = r.top - box.top, bot = r.bottom - box.top, cur = pages[pages.length - 1];
-    if (cur.length && (bot - start > avail || (/^H[1-6]$/.test(k.tagName) && top - start > avail * .86))) { pages.push([]); start = top; }
+    if (cur.length && (brk || bot - start > avail || (/^H[1-6]$/.test(k.tagName) && top - start > avail * .86))) { pages.push([]); start = top; }
+    brk = false;
     pages[pages.length - 1].push(k);
   }
   mdBody.innerHTML = '';
@@ -903,6 +910,15 @@ function renderImage() {
   if (img) img.addEventListener('load', () => { md.stats[0] = [`${img.naturalWidth} × ${img.naturalHeight}`, 'píxeles']; paintStats(); paintInfo(); }, { once: true });
   else md.stats[0] = ['1920 × 1280', 'píxeles'];
 }
+/* Word: the document turned into HTML when it opened, laid out on A4 pages (Word documents are always paged) */
+function renderDocx() {
+  const x = md.doc.docx;
+  layoutPages(x.html, true); mdBody.classList.add('docx');
+  md.toc = x.toc; md.words = x.words;
+  const pages = $$('.pg', mdBody).length;
+  md.stats = [[x.words.toLocaleString('es'), 'palabras'], [pages, pages === 1 ? 'página' : 'páginas'], [x.toc.length, 'secciones']];
+}
+const docxErr = e => ({ not_zip: 'No es un documento .docx válido (quizá es un .doc antiguo con otro nombre).', bad_docx: 'El documento está dañado.', zip_method: 'El documento usa una compresión que StellarReader no lee.' })[e && e.message] || errText(e);
 /* PDF: the system's own viewer (WebView2's on Windows) inside the desk; it brings pages, zoom, find, rotate and print */
 function renderPdf() {
   const d = md.doc;
@@ -955,7 +971,7 @@ function paintInfo() {
     <div class="fi-stats">${md.stats.map(([v, l]) => `<div><b>${esc(v)}</b><span>${esc(l)}</span></div>`).join('')}<div><b id="fPct">0 %</b><span>${BIN(d.kind) ? 'recorrido' : 'leído'}</span></div></div>
     <i class="bar fi-bar"><span id="fBar"></span></i>
     ${editable ? `<div class="fi-state${md.dirty ? ' dirty' : ''}">${md.dirty ? `${ic('edit')}<span>Cambios sin guardar</span><button class="btn sm pri" data-t="save">Guardar</button>` : `${ic('check')}<span>${d.node ? 'Todo guardado' : 'Sin cambios'}</span>`}</div>` : ''}
-    <div class="fi-keys">${d.kind === 'image' ? '<span><kbd>← →</kbd>Otra imagen</span>' : d.kind === 'pdf' ? '<span><kbd>Ctrl F</kbd>Buscar en el PDF</span>' : '<span><kbd>Ctrl E</kbd>Editar</span>'}<span><kbd>Ctrl K</kbd>Buscar</span><span><kbd>Ctrl +</kbd>Acercar</span></div>`;
+    <div class="fi-keys">${d.kind === 'image' ? '<span><kbd>← →</kbd>Otra imagen</span>' : d.kind === 'docx' ? '<span><kbd>Ctrl F</kbd>Buscar</span>' : d.kind === 'pdf' ? '<span><kbd>Ctrl F</kbd>Buscar en el PDF</span>' : '<span><kbd>Ctrl E</kbd>Editar</span>'}<span><kbd>Ctrl K</kbd>Buscar</span><span><kbd>Ctrl +</kbd>Acercar</span></div>`;
   spy();
 }
 /* the outline follows the reading position; the bar at the top shows how far you are */
