@@ -51,7 +51,10 @@ const HOSTS: [&str; 3] = ["github.com", "objects.githubusercontent.com", "releas
 /// Public keys (hex, 32 bytes) whose signature makes a release acceptable. The owner's key comes from
 /// `node tools/release-sign.mjs keygen`. To rotate: add the new key HERE, release it signed with the old one, and only
 /// later drop the old key. Empty: no release is installed automatically (each is offered as its page).
-pub const TRUSTED_KEYS: &[&str] = &[];
+pub const TRUSTED_KEYS: &[&str] = &[
+    /* the maintainer's release key (2026-11-29), kept on his PC like StellarHub's, never in CI */
+    "ebf1e9ace32966758399b92b1d8ff0d338b103aed4926c80d076ce55741d21de",
+];
 /// the installer's AppId (packaging/StellarVisor.iss): its uninstall entry says where it installed StellarVisor
 #[cfg(windows)]
 const APP_ID: &str = "{81BB5647-76D2-4FC8-A53A-9535CEA9F03E}_is1";

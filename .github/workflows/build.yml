@@ -112,7 +112,7 @@ jobs:
         run: |
           v=$(node -p "require('./src-tauri/tauri.conf.json').version")
           if [ -z "$STELLARVISOR_RELEASE_KEY" ]; then
-            echo "::warning::No STELLARVISOR_RELEASE_KEY secret: this release is not signed, so StellarVisor offers it as a page and never installs it by itself"
+            echo "::notice::Not signed here: the maintainer signs the release on his PC (node tools/release-sign.mjs sign ... --key ~/.stellarvisor-release/release-key.pem) and uploads the .sig files, as StellarHub does"
           else
             node tools/release-sign.mjs sign "dist/StellarVisor_${v}_x64-setup.exe" "dist/StellarVisor_${v}_x64-portable.exe" --version "$v"
           fi
