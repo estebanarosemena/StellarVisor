@@ -10,7 +10,7 @@ use rodio::buffer::SamplesBuffer;
 use rodio::{Decoder, OutputStream, Source};
 use std::collections::HashMap;
 use std::io::Cursor;
-use std::sync::mpsc::{channel, Sender};
+use std::sync::mpsc::{channel, Receiver, Sender};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 use tauri::{AppHandle, Manager, State};
@@ -30,6 +30,8 @@ pub struct Sounds {
     clips: Mutex<HashMap<String, Arc<Clip>>>,
     /// when the last sound asked for ends: the app waits for it before the process exits (the closing sound)
     busy: Mutex<Instant>,
+    /// the audio device's answer, read by the first sound (the window is not held up waiting for the device)
+    ready: Mutex<Option<Receiver<bool>>>,
 }
 
 impl Sounds {
@@ -59,8 +61,18 @@ impl Sounds {
                 }
             }
         });
-        let ok = ok_rx.recv_timeout(Duration::from_secs(3)).unwrap_or(false);
-        Sounds { tx: Mutex::new(if ok { Some(tx) } else { None }), clips: Mutex::new(HashMap::new()), busy: Mutex::new(Instant::now()) }
+        Sounds { tx: Mutex::new(Some(tx)), clips: Mutex::new(HashMap::new()), busy: Mutex::new(Instant::now()), ready: Mutex::new(Some(ok_rx)) }
+    }
+
+    /// the audio thread's sender, once the device answered (the first call waits for it, up to 3 s, off the main thread);
+    /// None without an output device
+    fn output(&self) -> Result<Option<Sender<Msg>>, String> {
+        if let Some(rx) = self.ready.lock().map_err(|_| "busy")?.take() {
+            if !rx.recv_timeout(Duration::from_secs(3)).unwrap_or(false) {
+                *self.tx.lock().map_err(|_| "busy")? = None;
+            }
+        }
+        Ok(self.tx.lock().map_err(|_| "busy")?.clone())
     }
 
     /// at exit: waits (up to `cap`) for what is playing to end, so the closing sound is heard whole after the window is gone
@@ -99,7 +111,7 @@ pub async fn play_sound(app: AppHandle, sounds: State<'_, Sounds>, name: String,
     if !valid(&name) {
         return Err("bad_name".into());
     }
-    let tx = sounds.tx.lock().map_err(|_| "busy")?.clone().ok_or("no_output")?;
+    let tx = sounds.output()?.ok_or("no_output")?;
     /* busy at once, before the decoding: an exit that comes meanwhile still waits for this sound */
     let soon = Instant::now() + Duration::from_millis(400);
     if let Ok(mut b) = sounds.busy.lock() { if soon > *b { *b = soon; } }
@@ -113,7 +125,7 @@ pub async fn play_sound(app: AppHandle, sounds: State<'_, Sounds>, name: String,
 /// decodes the sounds the interface will need first, so the first click is not late
 #[tauri::command]
 pub async fn preload_sounds(app: AppHandle, sounds: State<'_, Sounds>, names: Vec<String>) -> Result<bool, String> {
-    if sounds.tx.lock().map_err(|_| "busy")?.is_none() {
+    if sounds.output()?.is_none() {
         return Ok(false);
     }
     for n in names.iter().filter(|n| valid(n)).take(64) {

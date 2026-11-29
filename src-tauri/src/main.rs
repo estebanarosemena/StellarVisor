@@ -198,7 +198,8 @@ fn read_text(path: String, allowed: State<'_, Allowed>) -> Result<Text, String> 
         String::from_utf16_lossy(&units)
     };
     let (text, lossy, bom) = if bytes.starts_with(&[0xEF, 0xBB, 0xBF]) {
-        match String::from_utf8(bytes[3..].to_vec()) { Ok(t) => (t, false, true), Err(e) => (String::from_utf8_lossy(e.as_bytes()).into_owned(), true, true) }
+        let mut b = bytes; b.drain(..3);  /* no second copy of a big file */
+        match String::from_utf8(b) { Ok(t) => (t, false, true), Err(e) => (String::from_utf8_lossy(e.as_bytes()).into_owned(), true, true) }
     } else if bytes.starts_with(&[0xFF, 0xFE]) {
         (utf16(&bytes[2..], true), true, false)
     } else if bytes.starts_with(&[0xFE, 0xFF]) {

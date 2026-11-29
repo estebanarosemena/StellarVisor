@@ -238,8 +238,23 @@ function iconOf(n, cls = '') {
 }
 const appIcon = (m, size = 'md') => `<span class="appic a-${size}" style="--tone:${R.TONE[m.tone]}">${ic(m.ic)}</span>`;
 const needs = n => { if (!n || n.dir) return null; const m = R.modFor(n.name); return m && !R.kindFor(n.name) ? m : null; };
-/* thumbnails of real photos: read when they come into view, at most 4 at a time; the blobs go with the listing */
-let thumbUrls = [];
+/* thumbnails of real photos: read when they come into view, at most 4 at a time, made small (a 24 MP photo is not kept
+   whole for a 66 px tile) and kept for the next listing (the recents repaint often): at most 120, the oldest let go */
+const thumbCache = new Map();
+const thumbKeep = (path, url) => {
+  thumbCache.set(path, url);
+  while (thumbCache.size > 120) { const [k, u] = thumbCache.entries().next().value; thumbCache.delete(k); URL.revokeObjectURL(u); }
+};
+async function thumbOf(path) {
+  const blob = new Blob([await N.bytes(path)], { type: mimeOf(path) });
+  /* a GIF stays as it is (it may move), an SVG too (it draws at any size) */
+  if (/\.(gif|svg)$/i.test(path) || !window.createImageBitmap || !window.OffscreenCanvas) return URL.createObjectURL(blob);
+  try {
+    const bmp = await createImageBitmap(blob, { resizeWidth: 320, resizeQuality: 'medium' });
+    const cv = new OffscreenCanvas(bmp.width, bmp.height); cv.getContext('2d').drawImage(bmp, 0, 0); bmp.close();
+    return URL.createObjectURL(await cv.convertToBlob({ type: 'image/webp', quality: .85 }));
+  } catch { return URL.createObjectURL(blob); }
+}
 const thumbQ = [];
 let thumbBusy = 0;
 const thumbIO = 'IntersectionObserver' in window ? new IntersectionObserver(es => es.forEach(e => {
@@ -248,9 +263,11 @@ const thumbIO = 'IntersectionObserver' in window ? new IntersectionObserver(es =
 function pumpThumbs() {
   while (thumbBusy < 4 && thumbQ.length) {
     const el = thumbQ.shift(), path = el.dataset.thumb; if (!el.isConnected) continue;
+    const had = thumbCache.get(path);
+    if (had) { thumbCache.delete(path); thumbCache.set(path, had); el.style.setProperty('--g', `center / cover no-repeat url("${had}")`); el.classList.add('ok'); continue; }
     thumbBusy++;
-    N.bytes(path).then(buf => {
-      const url = URL.createObjectURL(new Blob([buf], { type: mimeOf(path) })); thumbUrls.push(url);
+    thumbOf(path).then(url => {
+      thumbKeep(path, url);
       el.style.setProperty('--g', `center / cover no-repeat url("${url}")`); el.classList.add('ok');
     }, () => {}).finally(() => { thumbBusy--; pumpThumbs(); });
   }
@@ -573,7 +590,7 @@ const GRID_MAX = 600;
 function renderEx(animate, keepScroll) {
   if (!ex.cur) return;
   const y = grid.scrollTop;
-  thumbUrls.forEach(u => URL.revokeObjectURL(u)); thumbUrls = []; thumbQ.length = 0;
+  thumbQ.length = 0;
   const all = exItems(), items = all.slice(0, GRID_MAX);
   grid.classList.toggle('list', ex.view === 'list');
   grid.innerHTML = items.length ? items.map(card).join('') + (all.length > GRID_MAX ? `<p class="ex-more">${t('And {n} more items. Use search to find them.', { n: R.num(all.length - GRID_MAX) })}</p>` : '')
@@ -1978,7 +1995,7 @@ mdSrc.addEventListener('input', () => {
   if (md.doc.kind !== 'md') return;
   clearTimeout(edT); edT = setTimeout(() => { const r = R.md.render(md.doc.src); md.toc = r.toc; md.words = r.words;
     md.stats = [[R.num(r.words || 0), t('words')], [`${Math.max(1, Math.round(r.words / 200))} min`, t('to read')], [r.toc.length, t('sections')]];
-    paintToc(); paintStats(); paintInfo(); }, 220);
+    paintToc(); paintStats(); paintInfo(); }, 220 + Math.min(1500, md.doc.src.length / 1024));  /* a big file waits longer: its outline costs more */
 });
 /* typing into the source through the browser's own editing, so Ctrl Z undoes it */
 function insertSrc(text, s = mdSrc.selectionStart, e = mdSrc.selectionEnd, selFrom, selTo) {
@@ -2511,12 +2528,12 @@ addEventListener('mouseup', e => { if (view === 'home' && e.button === 3) exBack
 /* ================= boot ================= */
 async function boot() {
   if (NATIVE) { await N.win.restore(); N.win.show(); N.win.keep(); }  /* the window appears where you left it, with the start screen already painted */
-  await commInstalled();
-  try { await initPlaces(); } catch (e) { toast(t("Couldn't read your folders"), { sub: errText(e), sound: 'error' }); }
+  const t0 = performance.now();  /* the start screen shows at least half a second, counted from here (not on top of the loading) */
+  /* the installed viewers and your folders are read together, then every folder needed at the start at once */
+  await Promise.all([commInstalled(), initPlaces().catch(e => toast(t("Couldn't read your folders"), { sub: errText(e), sound: 'error' }))]);
   const startDir = NATIVE ? (PLACES.find(p => p.key === 'documents') || PLACES.find(p => p.key === 'home') || { n: DRIVES[0] && DRIVES[0].n }).n : R.nodeByName('Documents');
-  if (startDir) { try { await loadDir(startDir); } catch { /* listed when visited */ } ex.cur = startDir; }
-  else ex.cur = fsNode({ path: '/', dir: true });
-  if (NATIVE) await Promise.all(PLACES.map(p => loadDir(p.n).catch(() => {})));
+  await Promise.all([...new Set([startDir, ...(NATIVE ? PLACES.map(p => p.n) : [])].filter(Boolean))].map(n => loadDir(n).catch(() => { /* listed when visited */ })));
+  ex.cur = startDir || fsNode({ path: '/', dir: true });
   paintRecents(); paintPlaces(); paintPins(); paintOpen(); paintTree(); paintCaps(); renderEx(false); paintSnav(); paintStFoot(); buildDock(); paintRail(); syncTools();
   storeShow('mine', { instant: true });
   /* started with a file (a double click, Open with, or ?abrir=name in the preview): it opens in focus mode, only the
@@ -2527,7 +2544,6 @@ async function boot() {
   /* Settings > General > When the app opens: Where I left off (the last document you had, if it is still there) */
   else if (R.settings.startView === 'last') { const last = recents().find(r => r.n && !r.n.dir && R.kindFor(r.n.name)); if (last) await openNode(last.n, { instant: true }); }
   else if (!NATIVE) { const s = new URLSearchParams(location.search).get('abrir'), sn = s && R.nodeByName(s); if (sn) { file = s; openNode(sn, { focus: true, instant: true }); } }
-  const t0 = performance.now();
   await Promise.race([document.fonts.ready, new Promise(r => setTimeout(r, 1500))]);
   if (md.doc && md.mode === 'read' && (md.doc.kind === 'docx' || (md.paged && md.doc.kind === 'md'))) renderDoc(false);  /* pages are measured with the real fonts */
   setTimeout(() => {
