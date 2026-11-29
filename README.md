@@ -68,12 +68,13 @@ moment.
 | **E-mails** | `.eml` | The message without trackers, and its attachments opened or saved |
 | **3D models** | `.stl` `.obj` | Turn it, come closer, see its wire, its size, and save a picture |
 | **Fonts** | `.ttf` `.otf` `.woff` `.woff2` | Your text at several sizes, the characters, the weights and what the font says about itself |
+| **Logs** | `.log` | Each line in its level's colour, filters by level and text |
 | **SQLite** | `.sqlite` `.db` | Its tables and rows, sortable, read only |
 | **Archives** | `.zip` | Walk through it like a folder, open what is inside, save one file or extract everything |
 | **Images** | `.png` `.jpg` `.webp` `.gif` `.svg` `.avif` `.bmp` | Fit, zoom, the next and previous picture in the folder |
 
-The **Modules** screen shows them all, and the ones that are coming next (editing Word documents, archives, books,
-e-mail, SQLite, 3D models, fonts).
+The **Modules** screen shows all fourteen, each with what it does today and what comes next for it (editing Word
+documents, 7z and RAR, Outlook `.msg`, SQL queries, glTF, logs of several GB).
 
 ## 🪟 Two windows
 

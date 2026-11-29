@@ -9,6 +9,10 @@ patches (1.0.x), new things and medium changes are minor versions (1.x.0).
 - **SQLite databases** (`.sqlite`, `.db`) are a built-in module, read only: every table as a tab, its first 5000 rows
   as a table you can sort by any column, and how each table is made. StellarReader reads the file's own pages (long
   values on overflow pages too); no SQL runs and the file is never changed. Queries come later.
+- **Logs** (`.log`) are a built-in module: each line in its level's colour (errors, warnings, information,
+  debugging), lines that follow an error (a stack trace) go with it, filters by level and by text at once, and a jump
+  to the end. Files of several GB and following a log live come later.
+- Every module in the store is now included: fourteen, with nothing to download.
 
 ## [1.9.0] - 2026-11-29
 

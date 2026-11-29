@@ -750,11 +750,11 @@ body.focus .imgv.fit img{max-height:calc(100vh - 150px)}
 #fdrag{display:none;position:fixed;z-index:44;top:0;left:0;right:0;height:14px}
 body.focus #fdrag{display:block}
 /* the outline is for documents with sections (Markdown, JSON); the rest show their facts in the bar */
-.md-doc:is([data-kind=code],[data-kind=table],[data-kind=image],[data-kind=pdf],[data-kind=zip],[data-kind=font],[data-kind=mail],[data-kind=model],[data-kind=db]) .md-main{grid-template-columns:minmax(0,1fr) 0px}
-.md-doc:is([data-kind=code],[data-kind=table],[data-kind=image],[data-kind=pdf],[data-kind=zip],[data-kind=font],[data-kind=mail],[data-kind=model],[data-kind=db]) .md-out{border-left-color:transparent}
+.md-doc:is([data-kind=code],[data-kind=table],[data-kind=image],[data-kind=pdf],[data-kind=zip],[data-kind=font],[data-kind=mail],[data-kind=model],[data-kind=db],[data-kind=log]) .md-main{grid-template-columns:minmax(0,1fr) 0px}
+.md-doc:is([data-kind=code],[data-kind=table],[data-kind=image],[data-kind=pdf],[data-kind=zip],[data-kind=font],[data-kind=mail],[data-kind=model],[data-kind=db],[data-kind=log]) .md-out{border-left-color:transparent}
 .md-meta{font-size:var(--fs-cap);color:var(--faint);white-space:nowrap;margin-right:6px}
 .md-doc:is([data-kind=md],[data-kind=json],[data-kind=docx],[data-kind=epub]).out-on .md-meta{display:none}
-body.focus .md-doc:is([data-kind=code],[data-kind=table],[data-kind=image],[data-kind=pdf],[data-kind=zip],[data-kind=font],[data-kind=mail],[data-kind=model],[data-kind=db]) .md-out{display:none}
+body.focus .md-doc:is([data-kind=code],[data-kind=table],[data-kind=image],[data-kind=pdf],[data-kind=zip],[data-kind=font],[data-kind=mail],[data-kind=model],[data-kind=db],[data-kind=log]) .md-out{display:none}
 /* narrow windows: the sheet follows the width (A4's at most) instead of shrinking; wide sheets scroll sideways */
 .pg{max-width:var(--avail,none)}
 .pg.wide{max-width:none}
@@ -984,3 +984,25 @@ body.focus .md-doc[data-kind=pdf] .desk{padding-bottom:16px}
 .db-sql summary{cursor:pointer;padding:6px 2px}
 .db-sql pre{margin:8px 0 0;padding:14px 16px;border-radius:var(--r-m);border:1px solid var(--line);background:color-mix(in oklab,var(--void) 66%,var(--deep));overflow:auto;white-space:pre-wrap}
 .db-sql code{font:400 12.5px 'Cascadia Mono',Consolas,monospace;color:var(--ink)}
+
+/* logs: a line per row, its level's colour on the left and in its text */
+.pg.log-pg{width:min(var(--avail,1100px),1240px);padding:0 0 18px}
+.lg-bar{position:sticky;top:64px;z-index:2;display:flex;flex-wrap:wrap;align-items:center;gap:6px;padding:12px 14px;border-bottom:1px solid var(--line);background:color-mix(in oklab,var(--deep) 92%,transparent);backdrop-filter:blur(10px)}
+.lg-f{display:flex;align-items:center;gap:7px;height:30px;padding:0 11px;border-radius:var(--r-pill);border:1px solid var(--line);font:500 12.5px var(--text);color:var(--faint);transition:color calc(140ms*var(--f)),background-color calc(140ms*var(--f)),opacity calc(140ms*var(--f))}
+.lg-f i{width:8px;height:8px;border-radius:50%;background:var(--lc)}
+.lg-f em{font-style:normal;color:var(--faint);font-variant-numeric:tabular-nums}
+.lg-f.on{color:var(--ink);background:var(--raise2)}
+.lg-f:not(.on){opacity:.55}
+.lg-q{display:flex;align-items:center;gap:8px;margin-left:auto;height:30px;padding:0 10px;border-radius:var(--r-pill);border:1px solid var(--line);background:var(--raise);color:var(--mute)}
+.lg-q svg{width:14px;height:14px}
+.lg-q input{width:170px;border:0;background:none;outline:none;font:400 13px var(--text);color:var(--ink)}
+.lgv{font:400 12.5px/1.6 'Cascadia Mono',Consolas,monospace;padding-top:6px}
+.lg-l{display:grid;grid-template-columns:62px minmax(0,1fr);border-left:3px solid var(--lc,transparent)}
+.lg-l i{font-style:normal;text-align:right;padding-right:12px;color:var(--faint);user-select:none;font-variant-numeric:tabular-nums}
+.lg-l span{white-space:pre-wrap;overflow-wrap:anywhere;padding-right:14px}
+.lv-e{--lc:var(--bad)}.lv-w{--lc:var(--warn)}.lv-i{--lc:var(--accent2)}.lv-d{--lc:var(--faint)}.lv-n{--lc:transparent}
+.lg-f.lv-n i{background:var(--line)}
+.lg-l.lv-e span{color:color-mix(in oklab,var(--bad) 70%,var(--ink))}
+.lg-l.lv-w span{color:color-mix(in oklab,var(--warn) 60%,var(--ink))}
+.lg-l.lv-d span{color:var(--mute)}
+.lg-l.lv-e{background:color-mix(in oklab,var(--bad) 7%,transparent)}

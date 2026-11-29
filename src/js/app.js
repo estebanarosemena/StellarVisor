@@ -465,7 +465,7 @@ function markSnav(instant) {
 }
 function paintStFoot() {
   const soon = R.MODS.length - inst.size;
-  $('#stFoot').innerHTML = `<b>${inst.size} módulos incluidos · ${R.mb(includedMB())}</b><i class="bar"><span style="--v:${(inst.size / R.MODS.length).toFixed(3)}"></span></i><span>${soon} más en camino. Todo funciona sin conexión.</span>`;
+  $('#stFoot').innerHTML = `<b>${inst.size} módulos incluidos · ${R.mb(includedMB())}</b><i class="bar"><span style="--v:${(inst.size / R.MODS.length).toFixed(3)}"></span></i><span>${soon ? `${soon} más en camino. ` : 'Todos, sin descargas. '}Todo funciona sin conexión.</span>`;
 }
 snav.addEventListener('click', e => { const b = e.target.closest('button[data-sp]'); if (!b) return; $('#stQ').value = ''; st.q = ''; storeShow(b.dataset.sp); });
 let sqT = 0;
@@ -489,18 +489,18 @@ function pgDiscover() {
       <div class="hs-app">${appIcon(m, 'sm')}<span><b>${m.name}</b><small>${R.CAT[m.cat].t}</small></span>${gb(m)}<button class="lnk" data-detail="${m.id}">Ver más</button></div></div>
       <div class="hs-art">${winMock(h.shot)}</div></div>`; }).join('')}
     <div class="hc-dots">${R.HERO.map((_, i) => `<button data-slide="${i}" class="${i === st.slide ? 'on' : ''}" aria-label="Destacado ${i + 1}"><i></i></button>`).join('')}</div></div>`;
-  const chart = `<section data-asm><div class="s-head"><div><h2>Todos los módulos</h2><p>Lo que abre hoy y lo que viene</p></div></div>
+  const chart = `<section data-asm><div class="s-head"><div><h2>Todos los módulos</h2><p>Los catorce, de un vistazo</p></div></div>
     <div class="chart">${R.TOP.map((id, i) => { const m = R.modById(id); return `<div class="crow" data-detail="${id}" role="button" tabindex="0"><span class="rk">${i + 1}</span>${appIcon(m, 'sm')}<span class="cr-t"><b>${m.name}</b><small>${m.blurb}</small></span>${gb(m)}</div>`; }).join('')}</div></section>`;
   const editorial = `<section class="edit-card" data-asm data-detail="code"><div><span class="chip acc">${ic('code')}Para quien programa</span><h2>16 lenguajes, un solo lector</h2>
     <p>Python, Rust, TypeScript, Go, C#, SQL y más, cada uno con sus colores y sus números de línea. Pasa a editar con un clic y guarda con Ctrl S.</p><button class="btn pri" data-detail="code">Ver Código y texto</button></div>
     <div class="ec-art">${R.LANGS.slice(0, 12).map((l, i) => `<span class="lgi" style="--i:${i}" title="${esc(l[1])}">${fic(R.fileIcon('x.' + l[4][0]))}</span>`).join('')}</div></section>`;
   return `<div class="st-head" data-asm><div><div class="eyebrow"><i></i>${today[0].toUpperCase() + today.slice(1)}</div><h1>Descubrir</h1></div></div>
-    ${hero}${shelf(R.SHELVES[0])}${chart}${editorial}${shelf(R.SHELVES[1])}${shelf(R.SHELVES[2])}`;
+    ${hero}${shelf(R.SHELVES[0])}${chart}${editorial}${R.SHELVES.slice(1).map(shelf).join('')}`;
 }
 function pgCat(c) {
   const C = R.CAT[c], list = R.MODS.filter(m => m.cat === c).sort((a, b) => inst.has(b.id) - inst.has(a.id));
   const n = list.filter(m => inst.has(m.id)).length;
-  return `<div class="st-head" data-asm><div><div class="eyebrow"><i></i>${n ? `${n} incluido${n > 1 ? 's' : ''}, ` : ''}${list.length - n} en camino</div><h1>${C.t}</h1><p>${C.p}</p></div></div><div class="rows2">${list.map(m => appRow(m)).join('')}</div>`;
+  return `<div class="st-head" data-asm><div><div class="eyebrow"><i></i>${n ? `${n} incluido${n > 1 ? 's' : ''}` : ''}${list.length - n ? `${n ? ', ' : ''}${list.length - n} en camino` : ''}</div><h1>${C.t}</h1><p>${C.p}</p></div></div><div class="rows2">${list.map(m => appRow(m)).join('')}</div>`;
 }
 function pgMine() {
   const list = R.MODS.filter(m => inst.has(m.id));
@@ -509,7 +509,7 @@ function pgMine() {
 }
 function pgUpdates() {
   const list = R.MODS.filter(m => inst.has(m.id));
-  return `<div class="st-head" data-asm><div><h1>Novedades</h1><p>Los módulos incluidos llegan con cada versión de StellarReader; los que están en camino aparecerán aquí.</p></div></div>
+  return `<div class="st-head" data-asm><div><h1>Novedades</h1><p>Los módulos llegan y crecen con cada versión de StellarReader.</p></div></div>
     <div class="upd-ok" data-asm><span class="uo-ic">${ic('check')}</span><span><b>StellarReader ${R.VERSION}</b><small>${list.length} módulos incluidos, al día.</small></span></div>
     <div class="s-head" data-asm><div><h2>En esta versión</h2></div></div><div class="rows2 one">${list.map(m => `<div class="arow" data-asm data-detail="${m.id}" role="button" tabindex="0">${appIcon(m, 'sm')}<span class="ar-t"><b>${m.name} ${m.ver}</b><small>${m.feats.slice(0, 3).join(' · ')}</small></span></div>`).join('')}</div>`;
 }
@@ -620,14 +620,14 @@ desk.dataset.paper = md.paper;
 dtools.innerHTML = `<div class="seg" id="modeSeg" data-k="md code json table"><i class="ind"></i><button data-mode="read" class="on">${ic('eye')}Leer</button><button data-mode="edit">${ic('edit')}Editar</button></div>
   <button class="tb" data-t="prev" data-k="image" title="Anterior (←)" aria-label="Imagen anterior">${ic('back')}</button><button class="tb" data-t="next" data-k="image" title="Siguiente (→)" aria-label="Imagen siguiente">${ic('fwd')}</button>
   <span class="dt-sep" data-k="image"></span>
-  <span class="zoom" data-k="md code json table image docx epub font mail db"><button class="tb" data-t="zout" title="Alejar (Ctrl −)" aria-label="Alejar">${ic('minus')}</button><button class="tb zv" data-t="zreset" title="Tamaño normal (Ctrl 0)" id="zv">100 %</button><button class="tb" data-t="zin" title="Acercar (Ctrl +)" aria-label="Acercar">${ic('plus')}</button></span>
+  <span class="zoom" data-k="md code json table image docx epub font mail db log"><button class="tb" data-t="zout" title="Alejar (Ctrl −)" aria-label="Alejar">${ic('minus')}</button><button class="tb zv" data-t="zreset" title="Tamaño normal (Ctrl 0)" id="zv">100 %</button><button class="tb" data-t="zin" title="Acercar (Ctrl +)" aria-label="Acercar">${ic('plus')}</button></span>
   <button class="tb" data-t="zipall" data-k="zip" title="Extraer todo en una carpeta" aria-label="Extraer todo">${ic('down')}<span class="tb-l">Extraer todo</span></button>
   <button class="tb" data-t="wire" data-k="model" id="tbWire" title="Alambre" aria-label="Ver en alambre">${ic('grid')}</button><button class="tb" data-t="view0" data-k="model" title="Empezar de nuevo (doble clic)" aria-label="Empezar de nuevo">${ic('refresh')}</button><button class="tb" data-t="png" data-k="model" title="Guardar una imagen" aria-label="Guardar una imagen">${ic('img')}</button>
   <span class="pdf-note" data-k="pdf">${ic('pdf')}<span>Zoom, buscar e imprimir en la barra del PDF</span></span>
   <span class="dt-sep" data-k="pdf"></span>
   <button class="tb" data-t="fit" data-k="image" id="tbFit" title="Ajustar a la ventana" aria-label="Ajustar a la ventana">${ic('expand')}</button>
-  <span class="dt-sep" data-k="md code json table docx epub font mail db"></span>
-  <span class="papers" data-k="md code json table docx epub font mail db">${[['night', 'Noche (clara en el modo claro)'], ['paper', 'Papel'], ['sepia', 'Sepia']].map(([k, t]) => `<button class="pp ${k}" data-paper="${k}" title="Hoja: ${t}" aria-label="Hoja ${t}"></button>`).join('')}</span>
+  <span class="dt-sep" data-k="md code json table docx epub font mail db log"></span>
+  <span class="papers" data-k="md code json table docx epub font mail db log">${[['night', 'Noche (clara en el modo claro)'], ['paper', 'Papel'], ['sepia', 'Sepia']].map(([k, t]) => `<button class="pp ${k}" data-paper="${k}" title="Hoja: ${t}" aria-label="Hoja ${t}"></button>`).join('')}</span>
   <button class="tb" data-t="pages" data-k="md" id="tbPages"></button>
   <span class="fmt-tools" data-k="md">${[['bold', 'Negrita (Ctrl B)', '<b>B</b>'], ['italic', 'Cursiva (Ctrl I)', '<i>I</i>'], ['h', 'Título', 'H'], ['ul', 'Lista', ic('list')], ['task', 'Tarea', ic('check')], ['link', 'Enlace', ic('share')], ['code', 'Código', ic('code')], ['quote', 'Cita', '<b>“</b>']]
     .map(([k, t, g]) => `<button class="tb ft" data-fmt="${k}" title="${t}" aria-label="${t}">${g}</button>`).join('')}</span>
@@ -793,6 +793,7 @@ function renderDoc(animate) {
   else if (k === 'mail') renderMail();
   else if (k === 'model') renderModel();
   else if (k === 'db') renderDb();
+  else if (k === 'log') renderLog();
   paintToc(); paintStats(); paintInfo();
   if (!fb.hidden && fq.value) requestAnimationFrame(() => runFind(true));
   if (animate) assemble(mdBody, 160, 26, '.pg:first-child .pg-in > *, .pg.cont > *, .pg.wide, .imgv, .pdfv');
@@ -1099,6 +1100,51 @@ mdBody.addEventListener('click', e => {
   const s = e.target.closest('[data-zsave]'); if (s) { e.stopPropagation(); saveFromZip(s.dataset.zsave); return; }
   const dbtn = e.target.closest('[data-zd]'); if (dbtn) { md.doc.zip.cwd = dbtn.dataset.zd; sound('tab_switch'); renderZip(); mdScroll.scrollTop = 0; assemble(mdBody, 0, 18, '.zp-row'); return; }
   const r = e.target.closest('[data-zp]'); if (r) openInZip(r.dataset.zp);
+});
+/* logs: each line in its level's colour (lines without a level, like a stack trace, go with the one before), and
+   filters by level and by text; the first 20 000 lines that pass are shown */
+const LOG_LV = [['e', 'Errores', /\b(FATAL|CRIT(ICAL)?|ERROR|ERR|SEVERE|PANIC|EXCEPTION)\b|^\s*\[?E\]|Traceback|Exception\b/i], ['w', 'Avisos', /\b(WARN(ING)?|WRN)\b|^\s*\[?W\]/i], ['i', 'Información', /\b(INFO|INF|NOTICE)\b|^\s*\[?I\]/i], ['d', 'Depuración', /\b(DEBUG|DBG|TRACE|VERBOSE)\b|^\s*\[?D\]/i]];
+const LOG_MAX = 20000;
+function logParse(src) {
+  const lines = src.split('\n'); if (lines.length && lines[lines.length - 1] === '') lines.pop();
+  const lv = new Uint8Array(lines.length), counts = [0, 0, 0, 0, 0];
+  let prev = 4;
+  for (let i = 0; i < lines.length; i++) {
+    const l = lines[i].slice(0, 400); let k = 4;
+    for (let j = 0; j < 4; j++) if (LOG_LV[j][2].test(l)) { k = j; break; }
+    if (k === 4 && prev !== 4 && /^\s+(at |\.\.\.|File |Caused by|\S)|^\s*$/.test(lines[i]) && /^\s/.test(lines[i])) k = prev;
+    lv[i] = k; counts[k]++; prev = k === 4 ? prev : k;
+  }
+  return { lines, lv, counts };
+}
+function renderLog() {
+  const d = md.doc, L = d.log && d.log.src === d.src ? d.log : (d.log = Object.assign(logParse(d.src), { src: d.src, on: [1, 1, 1, 1, 1], q: '' }));
+  mdBody.className = 'pages';
+  mdBody.innerHTML = `<div class="pg md-body wide log-pg">
+    <div class="lg-bar">${LOG_LV.map(([k, t], j) => L.counts[j] ? `<button class="lg-f lv-${k}${L.on[j] ? ' on' : ''}" data-lv="${j}"><i></i>${t}<em>${L.counts[j].toLocaleString('es')}</em></button>` : '').join('')}${L.counts[4] ? `<button class="lg-f lv-n${L.on[4] ? ' on' : ''}" data-lv="4"><i></i>Sin nivel<em>${L.counts[4].toLocaleString('es')}</em></button>` : ''}
+      <label class="lg-q">${ic('search')}<input type="search" placeholder="Filtrar líneas" value="${esc(L.q)}" spellcheck="false"></label><button class="tb" data-lgend title="Ir al final" aria-label="Ir al final">${ic('down')}</button></div>
+    <div class="lgv"></div></div>`;
+  paintLog();
+  const q = $('.lg-q input', mdBody); let t = 0;
+  q.addEventListener('input', () => { clearTimeout(t); t = setTimeout(() => { L.q = q.value; paintLog(); }, 140); });
+  md.stats = [[L.lines.length.toLocaleString('es'), 'líneas'], [L.counts[0].toLocaleString('es'), L.counts[0] === 1 ? 'error' : 'errores'], [L.counts[1].toLocaleString('es'), L.counts[1] === 1 ? 'aviso' : 'avisos']];
+}
+function paintLog() {
+  const L = md.doc.log, q = fold1(L.q.trim()), box = $('.lgv', mdBody); if (!box) return;
+  let out = '', n = 0, shown = 0;
+  for (let i = 0; i < L.lines.length && shown < LOG_MAX; i++) {
+    if (!L.on[L.lv[i]]) continue;
+    if (q && !fold1(L.lines[i]).includes(q)) continue;
+    out += `<div class="lg-l lv-${['e', 'w', 'i', 'd', 'n'][L.lv[i]]}"><i>${i + 1}</i><span>${esc(L.lines[i]) || ' '}</span></div>`; shown++;
+  }
+  for (let i = 0; i < L.lines.length; i++) if (L.on[L.lv[i]] && (!q || fold1(L.lines[i]).includes(q))) n++;
+  box.innerHTML = out || '<div class="es es-sm"><b>Ninguna línea</b><p>Ninguna línea cumple el filtro.</p></div>';
+  if (n > shown) box.insertAdjacentHTML('beforeend', `<p class="cv-cut">Se muestran las primeras ${shown.toLocaleString('es')} líneas de ${n.toLocaleString('es')} que cumplen el filtro.</p>`);
+}
+mdBody.addEventListener('click', e => {
+  if (!md.doc || md.doc.kind !== 'log') return;
+  const f = e.target.closest('[data-lv]'); if (f) { const L = md.doc.log, j = +f.dataset.lv; L.on[j] = L.on[j] ? 0 : 1; if (!L.on.some(Boolean)) L.on[j] = 1; f.classList.toggle('on', !!L.on[j]); sound('tab_switch'); paintLog(); return; }
+  if (e.target.closest('[data-lgend]')) mdScroll.scrollTo({ top: mdScroll.scrollHeight, behavior: 'smooth' });
 });
 /* SQLite: the tables as tabs, the chosen one as a table you can sort (its first rows), and how it is made */
 const dbCell = v => v == null ? '' : typeof v === 'object' && 'blob' in v ? `[BLOB · ${R.bytes(v.blob)}]` : String(v);

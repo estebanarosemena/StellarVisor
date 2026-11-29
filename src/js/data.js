@@ -38,7 +38,7 @@ R.MODS = [
     feats: ['JSON como árbol plegable', 'Avisa si el JSON no es válido', 'YAML, TOML y XML con colores', 'Edita y guarda'] },
   { id: 'code', short: 'Código', name: 'Código y texto', ic: 'code', tone: 'coral', cat: 'code', size: .3, ver: '1.0.0', builtin: true, langs: true, kind: 'Código o texto',
     ext: ['rs', 'py', 'js', 'mjs', 'cjs', 'jsx', 'ts', 'tsx', 'c', 'cpp', 'cc', 'h', 'hpp', 'cs', 'java', 'go', 'html', 'htm', 'css', 'scss', 'sql', 'sh', 'bash', 'zsh', 'ps1', 'bat', 'cmd',
-      'lua', 'php', 'kt', 'kts', 'swift', 'rb', 'txt', 'log', 'ini', 'cfg', 'conf', 'env', 'gitignore'],
+      'lua', 'php', 'kt', 'kts', 'swift', 'rb', 'txt', 'ini', 'cfg', 'conf', 'env', 'gitignore'],
     blurb: 'Código y texto, con colores y líneas.',
     long: 'Abre código y texto con los colores de su lenguaje y los números de línea: 16 lenguajes, además de texto plano, registros y configuración. Pasa a editar con un clic y guarda con Ctrl S.',
     feats: ['16 lenguajes con sus colores', 'Números de línea', 'Texto plano, registros y configuración', 'Edita y guarda'] },
@@ -54,10 +54,10 @@ R.MODS = [
     blurb: 'Lee un correo guardado, con sus adjuntos.',
     long: 'Abre correos guardados (.eml) de cualquier programa: asunto, remitente, destinatarios y fecha, el mensaje limpio de rastreadores (las imágenes de internet no se cargan) y sus adjuntos, que se abren con los demás módulos o se guardan. Los .msg de Outlook llegarán en una próxima versión.',
     feats: ['Correos .eml de cualquier programa', 'Adjuntos que se abren o se guardan', 'Sin rastreadores ni imágenes de internet', 'Sin cuenta ni conexión'] },
-  { id: 'log', name: 'Registros', ic: 'log', tone: 'steel', cat: 'code', size: .3, ver: '1.1.0', soon: true, ext: ['log'], kind: 'Registro',
-    blurb: 'Archivos de varios GB, filtrados al vuelo.',
-    long: 'Abre registros enormes sin cargarlos enteros, filtra por texto o nivel y sigue en vivo lo que se va escribiendo.',
-    feats: ['Archivos de varios GB', 'Filtros por texto y nivel', 'Seguir en vivo', 'Colores por nivel'] },
+  { id: 'log', name: 'Registros', short: 'Registros', ic: 'log', tone: 'steel', cat: 'code', size: .1, ver: '1.10.0', builtin: true, hot: 'Nuevo', ext: ['log'], kind: 'Registro',
+    blurb: 'Cada nivel en su color, y filtros al vuelo.',
+    long: 'Abre registros de hasta 64 MB con cada línea en el color de su nivel (errores, avisos, información, depuración); las líneas de un error que siguen, como una traza, van con él. Filtra por nivel o por texto al instante y salta al final. Los archivos de varios GB y seguir en vivo llegarán en una próxima versión.',
+    feats: ['Colores por nivel', 'Filtros por nivel y por texto', 'Las trazas van con su error', 'Salta al final'] },
   { id: 'sqlite', name: 'Bases de datos', short: 'SQLite', ic: 'db', tone: 'steel', cat: 'data', size: .1, ver: '1.10.0', builtin: true, hot: 'Nuevo', ext: ['sqlite', 'sqlite3', 'db', 'db3'], kind: 'Base de datos',
     blurb: 'Mira lo que hay en una base SQLite.',
     long: 'Abre bases de datos SQLite sin instalar nada: sus tablas, sus filas (las primeras 5000, ordenables por cualquier columna) y cómo está hecha cada tabla. Solo lectura: no se ejecuta nada ni se cambia el archivo. Las consultas SQL llegarán en una próxima versión.',
@@ -84,7 +84,7 @@ const SHOTS = {
   zip: [['Mira dentro', 'files'], ['Abre lo de dentro', 'filesPreview'], ['Guarda solo lo que eliges', 'filesSel']],
   book: [['Lectura cómoda', 'book'], ['En Noche, Papel o Sepia', 'bookNight']],
   mail: [['Correos .eml', 'mail'], ['Con sus adjuntos', 'mailAtt']],
-  log: [['Archivos gigantes', 'log'], ['Filtra por nivel', 'logFilter'], ['Sigue en vivo', 'logLive']],
+  log: [['Colores por nivel', 'log'], ['Filtra por nivel', 'logFilter']],
   sqlite: [['Tus tablas', 'table'], ['Cómo está hecha', 'sql']],
   '3d': [['Gira y acerca', 'model'], ['Modo alambre', 'modelWire'], ['Sus medidas', 'modelMeasure']],
   font: [['Sus caracteres', 'font'], ['Tu propio texto', 'fontText'], ['Los pesos de una variable', 'fontWeights']],
@@ -106,11 +106,12 @@ R.HERO = [
   { mod: 'img', eyebrow: 'Incluido', title: 'Tus fotos, al instante', sub: 'PNG, JPG, WebP, AVIF y SVG. Pasa de una a otra con las flechas.', shot: 'photo' },
 ];
 R.SHELVES = [
-  { t: 'Incluidos', p: 'Vienen con StellarReader, listos para abrir', ids: ['md', 'pdf', 'doc', 'book', 'mail', 'code', 'json', 'sheet', 'sqlite', 'img', 'zip', 'font', '3d'] },
-  { t: 'Muy pronto', p: 'Los siguientes módulos en llegar', ids: ['log'] },
-  { t: 'Imágenes y medios', p: 'Mira antes de abrir otro programa', ids: ['img', '3d', 'font', 'book', 'mail'] },
+  { t: 'Incluidos', p: 'Vienen con StellarReader, listos para abrir', ids: ['md', 'pdf', 'doc', 'book', 'mail', 'code', 'log', 'json', 'sheet', 'sqlite', 'img', 'zip', 'font', '3d'] },
+  { t: 'Para leer', p: 'Documentos, libros y correos, en una hoja de verdad', ids: ['md', 'doc', 'pdf', 'book', 'mail'] },
+  { t: 'Datos y código', p: 'Para quien trabaja con archivos de texto, tablas y bases de datos', ids: ['code', 'log', 'json', 'sheet', 'sqlite', 'zip'] },
+  { t: 'Imágenes y medios', p: 'Mira antes de abrir otro programa', ids: ['img', '3d', 'font'] },
 ];
-R.TOP = ['md', 'code', 'json', 'sheet', 'img', 'pdf', 'doc', 'zip', 'mail'];
+R.TOP = ['md', 'pdf', 'doc', 'code', 'img', 'json', 'sheet', 'zip', 'book', 'mail', 'log', 'sqlite', 'font', '3d'];
 R.modById = id => R.MODS.find(m => m.id === id);
 R.modFor = name => { const e = R.ext(name), n = String(name).toLowerCase(); return R.MODS.find(m => m.ext.includes(e)) || (n.startsWith('.') ? R.MODS.find(m => m.ext.includes(n.slice(1))) : null) || null; };
 R.BUILTIN = new Set(R.MODS.filter(m => m.builtin).map(m => m.id));
@@ -127,6 +128,7 @@ R.kindFor = name => {
   if (m.id === 'mail') return e === 'eml' ? 'mail' : null;
   if (m.id === '3d') return e === 'stl' || e === 'obj' ? 'model' : null;
   if (m.id === 'sqlite') return 'db';
+  if (m.id === 'log') return 'log';
   if (m.id === 'sheet') return ['csv', 'tsv'].includes(e) ? 'table' : null;
   if (m.id === 'json') return e === 'json' || e === 'jsonc' ? 'json' : 'code';
   return 'code';
@@ -188,7 +190,7 @@ R.DOCS = {
 
 Un lector y editor **muy ligero** para tus archivos. Todo empieza en modo lectura; cuando quieras cambiar algo, pulsa **Editar** o \`Ctrl E\`, y guarda con \`Ctrl S\`.
 
-> Cada formato es un módulo. Trece vienen incluidos y el resto está en camino. Todo funciona sin conexión.
+> Cada formato es un módulo. Los catorce vienen incluidos, y cada uno irá creciendo. Todo funciona sin conexión.
 
 ## Cómo funciona
 
@@ -213,7 +215,7 @@ Un lector y editor **muy ligero** para tus archivos. Todo empieza en modo lectur
 | Correos | .eml | Incluido: con sus adjuntos |
 | Modelos 3D | .stl, .obj | Incluido: gíralos y mídelos |
 | Bases de datos | .sqlite, .db | Incluido: solo lectura |
-| Registros enormes | .log | Pronto |
+| Registros | .log | Incluido: colores y filtros por nivel |
 
 ## Código con colores
 
