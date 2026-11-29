@@ -103,6 +103,7 @@
           <button class="nb" id="exBack" aria-label="Atrás" title="Atrás (Alt ←)"></button>
           <button class="nb" id="exFwd" aria-label="Adelante" title="Adelante (Alt →)"></button>
           <button class="nb" id="exUp" aria-label="Subir" title="Carpeta superior"></button>
+          <button class="nb" id="exRe" aria-label="Actualizar" title="Actualizar (F5)"></button>
           <div class="crumbs" id="crumbs"></div>
           <label class="field" id="exFind"><input id="exQ" placeholder="Buscar en todo el equipo" spellcheck="false"></label>
           <div class="seg" id="exView"><i class="ind"></i></div>
@@ -123,6 +124,7 @@
       <div class="md-bar">
         <span class="md-ic" id="mdIc"></span>
         <div class="nm"><b id="mdName"></b><span id="mdPath"></span></div>
+        <span class="md-meta" id="mdMeta"></span>
         <span class="chip warn" id="mdDirty" hidden>Sin guardar</span>
         <button class="iconbtn" data-act="focus" id="mdFocusBtn" aria-label="Modo enfoque" title="Modo enfoque: solo el documento"></button>
         <button class="iconbtn" data-act="closeDoc" id="mdClose" aria-label="Cerrar documento" title="Cerrar documento"></button>
@@ -147,6 +149,7 @@
 <nav class="dock" id="dock" aria-label="Navegación"></nav>
 
 <!-- modo enfoque: lo que se ve al abrir un archivo con clic derecho > Abrir con StellarReader -->
+<div id="fdrag"></div>
 <div class="fhot" id="fhot">
   <div class="fwin">
     <button class="wc" data-win="min" aria-label="Minimizar"><svg class="i" viewBox="0 0 24 24"><path d="M6 12.5h12"/></svg></button>
@@ -175,6 +178,7 @@
 
 <script src="icons/map.js"></script>
 <script src="js/core.js"></script>
+<script src="js/native.js"></script>
 <script src="js/stars.js"></script>
 <script src="js/markdown.js"></script>
 <script src="js/data.js"></script>

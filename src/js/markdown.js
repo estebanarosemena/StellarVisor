@@ -53,7 +53,7 @@ function render(src, off = 0, ids = {}) {
       const fence = m[1], lang = m[2].toLowerCase(), buf = []; i++;
       while (i < lines.length && !lines[i].startsWith(fence)) buf.push(lines[i++]);
       i++;
-      out.push(`<pre><span class="cb-lang">${esc(LANG_NAME[lang] || lang || 'Texto')}</span><code>${highlight(buf.join('\n'), lang)}</code></pre>`);
+      out.push(`<pre><span class="cb-lang">${esc(langName(lang) || lang || 'Texto')}</span><code>${highlight(buf.join('\n'), lang)}</code></pre>`);
       continue;
     }
     if ((m = /^(#{1,6})\s+(.*?)\s*#*\s*$/.exec(l))) {
@@ -91,28 +91,56 @@ function render(src, off = 0, ids = {}) {
   return { html: out.join('\n'), toc, words };
 }
 
-/* ---------- the highlighter: comments, strings, numbers, keywords, calls and types ---------- */
-const KW = {
-  rust: 'as async await break const continue crate dyn else enum extern false fn for if impl in let loop match mod move mut pub ref return self Self static struct super trait true type unsafe use where while',
-  js: 'async await break case catch class const continue default delete do else export extends false finally for from function if import in instanceof let new null of return static super switch this throw true try typeof undefined var void while yield interface type',
-  py: 'and as assert async await break class continue def del elif else except False finally for from global if import in is lambda None nonlocal not or pass raise return True try while with yield self',
-  toml: 'true false', json: 'true false null',
-  sh: 'if then else fi for do done while case esac function in echo export local return cd',
-  css: 'important',
+/* ---------- the highlighter: comments, strings, numbers, keywords, calls and types ----------
+   One small tokenizer for every language: what changes is the keywords and how a comment starts. Markup (HTML, XML,
+   SVG) has its own: tags, attributes, strings and comments. */
+const LANGS = {
+  rust: ['slash', 'as async await break const continue crate dyn else enum extern false fn for if impl in let loop match mod move mut pub ref return self Self static struct super trait true type unsafe use where while'],
+  js: ['slash', 'async await break case catch class const continue debugger default delete do else export extends false finally for from function get if import in instanceof let new null of return set static super switch this throw true try typeof undefined var void while yield interface type enum implements declare readonly as'],
+  py: ['hash', 'and as assert async await break class continue def del elif else except False finally for from global if import in is lambda None nonlocal not or pass raise return True try while with yield self print'],
+  toml: ['hash', 'true false null yes no on off'],
+  json: ['slash', 'true false null'],
+  sh: ['hash', 'if then else elif fi for do done while until case esac function in echo export local return cd exit set unset read source alias param foreach'],
+  css: ['slash', 'important inherit initial unset none auto'],
+  c: ['slash', 'auto break case char const continue default do double else enum extern float for goto if inline int long register return short signed sizeof static struct switch typedef union unsigned void volatile while bool true false nullptr NULL class namespace template typename public private protected virtual override new delete this using constexpr std'],
+  cs: ['slash', 'abstract as async await base bool break byte case catch char class const continue decimal default delegate do double else enum event false finally float for foreach get if in int interface internal is lock long namespace new null object out override params private protected public readonly record ref return sealed set short static string struct switch this throw true try typeof uint using var virtual void while'],
+  java: ['slash', 'abstract boolean break byte case catch char class const continue default do double else enum extends final finally float for if implements import instanceof int interface long new null package private protected public record return short static super switch this throw throws true false try var void while'],
+  go: ['slash', 'break case chan const continue default defer else fallthrough for func go goto if import interface map package range return select struct switch type var true false nil string int int64 float64 bool error byte rune'],
+  sql: ['dash', 'select from where and or not insert into values update set delete create table drop alter add index view join left right inner outer full on group by order having limit offset as distinct null is in like between union all case when then else end primary key foreign references default unique constraint asc desc count sum avg min max exists'],
+  lua: ['dash', 'and break do else elseif end false for function goto if in local nil not or repeat return then true until while'],
+  php: ['both', 'abstract and array as break case catch class const continue declare default do echo else elseif empty extends false final finally fn for foreach function global if implements include interface isset match namespace new null or private protected public require return static switch throw true try use var while'],
+  kt: ['slash', 'as break class companion continue data do else enum false for fun if import in interface internal is null object override package private public return sealed super this throw true try typealias val var when while'],
+  swift: ['slash', 'as break case catch class continue default defer do else enum extension false fileprivate for func guard if import in init inout internal let nil private protocol public repeat return self static struct super switch throw throws true try var where while'],
+  rb: ['hash', 'alias and begin break case class def defined do else elsif end ensure false for if in module next nil not or redo rescue retry return self super then true undef unless until when while yield require attr_accessor puts'],
 };
-const ALIAS = { rs: 'rust', javascript: 'js', ts: 'js', typescript: 'js', jsx: 'js', tsx: 'js', python: 'py', bash: 'sh', shell: 'sh', powershell: 'sh', ps1: 'sh', yaml: 'toml', yml: 'toml' };
-const LANG_NAME = { rust: 'Rust', rs: 'Rust', js: 'JavaScript', javascript: 'JavaScript', ts: 'TypeScript', typescript: 'TypeScript', py: 'Python', python: 'Python',
-  toml: 'TOML', json: 'JSON', sh: 'Bash', bash: 'Bash', css: 'CSS', html: 'HTML', yaml: 'YAML', md: 'Markdown' };
-const RE_CACHE = {};
+const ALIAS = { rs: 'rust', javascript: 'js', ts: 'js', typescript: 'js', jsx: 'js', tsx: 'js', mjs: 'js', cjs: 'js', python: 'py', bash: 'sh', shell: 'sh', zsh: 'sh',
+  powershell: 'sh', ps1: 'sh', bat: 'sh', cmd: 'sh', yaml: 'toml', yml: 'toml', ini: 'toml', cfg: 'toml', conf: 'toml', env: 'toml', gitignore: 'toml', jsonc: 'json',
+  cpp: 'c', cc: 'c', h: 'c', hpp: 'c', csharp: 'cs', kts: 'kt', kotlin: 'kt', ruby: 'rb', scss: 'css', less: 'css', htm: 'html', xml: 'html', svg: 'html', vue: 'html', golang: 'go' };
+const LANG_NAME = { rust: 'Rust', js: 'JavaScript', py: 'Python', toml: 'TOML', json: 'JSON', sh: 'Shell', css: 'CSS', c: 'C y C++', cs: 'C#', java: 'Java',
+  go: 'Go', sql: 'SQL', lua: 'Lua', php: 'PHP', kt: 'Kotlin', swift: 'Swift', rb: 'Ruby', html: 'HTML', md: 'Markdown', ts: 'TypeScript', yaml: 'YAML', xml: 'XML' };
+const COMMENT = { slash: '\\/\\/.*|\\/\\*[\\s\\S]*?\\*\\/', hash: '#.*', dash: '--.*', both: '\\/\\/.*|#.*|\\/\\*[\\s\\S]*?\\*\\/' };
+const RE_CACHE = {}, KW_CACHE = {};
+function markup(code) {
+  const re = /(<!--[\s\S]*?-->)|(<\/?[\w:.-]+)|([\w:.-]+)(?=\s*=)|("[^"]*"|'[^']*')|(\/?>)/g;
+  let out = '', last = 0, m;
+  while ((m = re.exec(code))) {
+    out += esc(code.slice(last, m.index)); last = re.lastIndex;
+    const [t, c, tag, attr, s, end] = m;
+    out += c ? `<span class="tk-c">${esc(c)}</span>` : tag ? `<span class="tk-k">${esc(tag)}</span>` : attr ? `<span class="tk-f">${esc(attr)}</span>` : s ? `<span class="tk-s">${esc(s)}</span>` : `<span class="tk-k">${esc(end || t)}</span>`;
+  }
+  return out + esc(code.slice(last));
+}
 function highlight(code, lang) {
   lang = ALIAS[lang] || lang;
-  if (!lang || !(lang in KW)) return esc(code);
-  const kw = new Set(KW[lang].split(' ')), hash = ['py', 'sh', 'toml'].includes(lang);
+  if (lang === 'html') return markup(code);
+  const L = LANGS[lang]; if (!L) return esc(code);
+  const kw = KW_CACHE[lang] || (KW_CACHE[lang] = new Set(L[1].split(' '))), ci = lang === 'sql';
   const re = RE_CACHE[lang] || (RE_CACHE[lang] = new RegExp([
-    hash ? '(#.*)' : '(\\/\\/.*|\\/\\*[\\s\\S]*?\\*\\/)',
+    `(${COMMENT[L[0]]})`,
     '("(?:\\\\.|[^"\\\\\\n])*"|\'(?:\\\\.|[^\'\\\\\\n])*\'|`(?:\\\\.|[^`\\\\])*`)',
-    '(\\b\\d[\\d_.]*\\b)', '([A-Za-z_]\\w*)(?=\\s*!?\\()', '([A-Za-z_]\\w*)'].join('|'), 'g'));
+    '(\\b\\d[\\d_.]*\\b)', '([A-Za-z_]\\w*)(?=\\s*!?\\()', '([A-Za-z_$][\\w$]*)'].join('|'), 'g'));
   re.lastIndex = 0;
+  const isKw = w => kw.has(ci ? w.toLowerCase() : w);
   let out = '', last = 0, m;
   while ((m = re.exec(code))) {
     out += esc(code.slice(last, m.index)); last = re.lastIndex;
@@ -120,11 +148,28 @@ function highlight(code, lang) {
     if (c) out += `<span class="tk-c">${esc(c)}</span>`;
     else if (s) out += `<span class="tk-s">${esc(s)}</span>`;
     else if (n) out += `<span class="tk-n">${n}</span>`;
-    else if (f) out += kw.has(f) ? `<span class="tk-k">${f}</span>` : `<span class="tk-f">${f}</span>`;
-    else if (w) out += kw.has(w) ? `<span class="tk-k">${w}</span>` : /^[A-Z]/.test(w) ? `<span class="tk-t">${w}</span>` : w;
+    else if (f) out += isKw(f) ? `<span class="tk-k">${f}</span>` : `<span class="tk-f">${f}</span>`;
+    else if (w) out += isKw(w) ? `<span class="tk-k">${w}</span>` : /^[A-Z]/.test(w) && !ci ? `<span class="tk-t">${w}</span>` : w;
   }
   return out + esc(code.slice(last));
 }
+/* one highlighted line per entry: a span cut by a line break is closed at the end of the line and opened again at the
+   start of the next one (comments and strings over several lines) */
+function highlightLines(code, lang) {
+  const lines = highlight(code, lang).split('\n'), out = [];
+  let carry = '';
+  for (let l of lines) {
+    l = carry + l; carry = '';
+    const opens = [...l.matchAll(/<span class="([^"]+)">|<\/span>/g)];
+    let depth = 0, cls = '';
+    for (const o of opens) { if (o[1]) { depth++; cls = o[1]; } else depth--; }
+    if (depth > 0) { l += '</span>'; carry = `<span class="${cls}">`; }
+    out.push(l);
+  }
+  return out;
+}
+const langOf = name => { const e = R.ext(name), b = String(name).toLowerCase(); return ALIAS[e] || (LANGS[e] ? e : e === 'html' ? 'html' : b === 'dockerfile' || b === 'makefile' ? 'sh' : ''); };
+const langName = l => LANG_NAME[ALIAS[l] || l] || '';
 
-R.md = { render, highlight, slug };
+R.md = { render, highlight, highlightLines, langOf, langName, slug };
 })();

@@ -12,60 +12,61 @@ R.CATS = [
   { id: 'data', t: 'Datos' }, { id: 'code', t: 'Código' }, { id: 'mine', t: 'Instalados' },
 ];
 R.MODS = [
-  { id: 'md', name: 'Markdown', ic: 'md', tone: 'ice', cat: 'docs', size: .6, ver: '0.1.0', ext: ['md', 'markdown', 'txt'], kind: 'Documento Markdown',
-    blurb: 'Lee con formato y edita con un clic.',
-    long: 'Abre cualquier archivo .md con títulos, tablas, código con colores y listas de tareas. Empieza en modo lectura; pulsa Editar (Ctrl E) cuando quieras cambiar algo.',
-    feats: ['Vista con formato e índice automático', 'Edición con un clic, sin cambiar de ventana', 'Listas de tareas que se marcan desde la vista', 'Bloques de código con colores'] },
-  { id: 'pdf', name: 'PDF', ic: 'pdf', tone: 'coral', cat: 'docs', size: 2.4, ver: '0.1.0', ext: ['pdf'], kind: 'Documento PDF', hot: 'El más usado',
+  { id: 'md', name: 'Markdown', ic: 'md', tone: 'ice', cat: 'docs', size: .6, ver: '1.0.0', builtin: true, ext: ['md', 'markdown', 'mdown', 'mkd'], kind: 'Documento Markdown',
+    blurb: 'Tus notas en una hoja de verdad.',
+    long: 'Abre cualquier archivo .md en una hoja: continua o por páginas A4, en Noche, Papel o Sepia, con títulos, tablas, código con colores y listas de tareas. Empieza en modo lectura; pulsa Editar (Ctrl E) cuando quieras cambiar algo y guarda con Ctrl S.',
+    feats: ['Hoja continua o páginas A4', 'Noche, Papel o Sepia', 'Edición con un clic (Ctrl E)', 'Tareas que se marcan desde la vista', 'Índice que sigue tu lectura', 'Guarda sin romper el archivo'] },
+  { id: 'pdf', name: 'PDF', ic: 'pdf', tone: 'coral', cat: 'docs', size: 2.4, ver: '1.1.0', soon: true, ext: ['pdf'], kind: 'Documento PDF', hot: 'El siguiente',
     blurb: 'Lee, subraya, firma y une PDFs.',
     long: 'Un lector de PDF que abre al instante incluso archivos de cientos de páginas. Subraya, anota, rellena formularios y firma; une, divide y reordena páginas sin subir nada a internet.',
     feats: ['Resaltar, anotar y comentar', 'Rellenar formularios y firmar', 'Unir, dividir y reordenar páginas', 'Comprimir para enviar por correo'] },
-  { id: 'doc', name: 'Documentos', ic: 'doc', tone: 'steel', cat: 'docs', size: 3.1, ver: '0.1.0', ext: ['docx', 'doc', 'odt', 'rtf'], kind: 'Documento de Word',
+  { id: 'doc', name: 'Documentos', ic: 'doc', tone: 'steel', cat: 'docs', size: 3.1, ver: '1.1.0', soon: true, ext: ['docx', 'doc', 'odt', 'rtf'], kind: 'Documento de Word',
     blurb: 'Word sin Word: lo básico, rápido.',
     long: 'Edita documentos de Word y LibreOffice con las herramientas que de verdad se usan: fuente, tamaño, color, estilos, márgenes y tamaño de página. Lo que no entiende lo guarda tal cual, así el archivo no se rompe.',
     feats: ['Fuente, tamaño, color y estilos', 'Márgenes y tamaño de página', 'Imágenes y tablas', 'Guarda sin romper el formato original'] },
-  { id: 'img', name: 'Imágenes', ic: 'img', tone: 'mint', cat: 'media', size: 1.8, ver: '0.1.0', ext: ['png', 'jpg', 'jpeg', 'webp', 'heic', 'avif', 'gif', 'svg'], kind: 'Imagen',
-    blurb: 'Visor instantáneo para todos los formatos.',
-    long: 'Abre fotos al instante, incluso HEIC del iPhone, AVIF y RAW. Pasa de una a otra con las flechas, recorta, rota, cambia el tamaño o conviértelas a otro formato.',
-    feats: ['HEIC, AVIF, WebP, RAW y SVG', 'Recortar, rotar y redimensionar', 'Convertir entre formatos', 'Pasar fotos con las flechas'] },
-  { id: 'sheet', name: 'Hojas y CSV', ic: 'sheet', tone: 'sun', cat: 'data', size: 1.2, ver: '0.1.0', ext: ['csv', 'tsv', 'xlsx', 'xls', 'ods'], kind: 'Hoja de cálculo',
-    blurb: 'Millones de filas en un segundo.',
-    long: 'Abre CSV y hojas de Excel enormes sin esperar: solo se dibuja lo que ves. Ordena, filtra, busca y edita celdas.',
-    feats: ['Archivos de varios GB sin congelarse', 'Ordenar, filtrar y buscar', 'Editar celdas y guardar', 'Convertir CSV a Excel y al revés'] },
-  { id: 'json', name: 'JSON y datos', ic: 'json', tone: 'amber', cat: 'data', size: .4, ver: '0.1.0', ext: ['json', 'yaml', 'yml', 'xml', 'toml'], kind: 'Datos',
-    blurb: 'Árbol navegable, formato y validación.',
-    long: 'Muestra JSON, YAML, XML y TOML como un árbol que se pliega, con formato automático, validación y búsqueda por ruta.',
-    feats: ['Vista de árbol plegable', 'Formato y validación', 'Búsqueda por ruta', 'Archivos grandes sin esperar'] },
-  { id: 'code', name: 'Código', ic: 'code', tone: 'coral', cat: 'code', size: .9, ver: '0.1.0', langs: true, kind: 'Código fuente',
-    ext: ['rs', 'py', 'js', 'ts', 'c', 'cpp', 'h', 'cs', 'java', 'go', 'html', 'css', 'sql', 'sh', 'ps1', 'lua', 'php', 'kt', 'swift'],
-    blurb: 'Un editor ligero; cada lenguaje es un módulo.',
-    long: 'Un editor rápido con pestañas, buscar y reemplazar, varios cursores y minimapa. Los colores de cada lenguaje se instalan aparte: añade solo los que usas.',
-    feats: ['Pestañas, buscar y reemplazar', 'Varios cursores y minimapa', 'Colores exactos por lenguaje (tree-sitter)', 'Abrir carpetas completas'] },
-  { id: 'zip', name: 'Comprimidos', ic: 'zip', tone: 'sun', cat: 'data', size: .8, ver: '0.1.0', ext: ['zip', '7z', 'rar', 'tar', 'gz'], kind: 'Archivo comprimido',
+  { id: 'img', name: 'Imágenes', ic: 'img', tone: 'mint', cat: 'media', size: .2, ver: '1.0.0', builtin: true, ext: ['png', 'jpg', 'jpeg', 'webp', 'gif', 'svg', 'avif', 'bmp', 'ico'], kind: 'Imagen',
+    blurb: 'Visor instantáneo, con las flechas.',
+    long: 'Abre fotos al instante y pasa de una a otra de la misma carpeta con las flechas. Ajústala a la ventana o mírala a tamaño real, con sus medidas y su peso.',
+    feats: ['PNG, JPG, WebP, AVIF, GIF y SVG', 'Ajustar a la ventana o tamaño real', 'La anterior y la siguiente con las flechas', 'Medidas y peso de cada imagen'] },
+  { id: 'sheet', name: 'Tablas', ic: 'sheet', tone: 'sun', cat: 'data', size: .2, ver: '1.0.0', builtin: true, ext: ['csv', 'tsv', 'xlsx', 'xls', 'ods'], kind: 'Tabla',
+    blurb: 'CSV y TSV como una tabla de verdad.',
+    long: 'Abre CSV y TSV como una tabla con la cabecera fija; ordena por cualquier columna y edita el texto si hace falta. Excel y LibreOffice (.xlsx, .xls, .ods) llegan en una próxima versión.',
+    feats: ['Cabecera fija al desplazarte', 'Ordena por cualquier columna', 'Coma, punto y coma o tabulador', 'Edita el texto y guarda'] },
+  { id: 'json', name: 'JSON y datos', ic: 'json', tone: 'amber', cat: 'data', size: .2, ver: '1.0.0', builtin: true, ext: ['json', 'jsonc', 'yaml', 'yml', 'toml', 'xml'], kind: 'Datos',
+    blurb: 'JSON como un árbol que se pliega.',
+    long: 'Muestra un JSON como un árbol que se pliega, con cada tipo en su color, y avisa si no es válido y dónde. YAML, TOML y XML se abren con sus colores. Edita el texto y guarda cuando quieras.',
+    feats: ['JSON como árbol plegable', 'Avisa si el JSON no es válido', 'YAML, TOML y XML con colores', 'Edita y guarda'] },
+  { id: 'code', name: 'Código y texto', ic: 'code', tone: 'coral', cat: 'code', size: .3, ver: '1.0.0', builtin: true, langs: true, kind: 'Código o texto',
+    ext: ['rs', 'py', 'js', 'mjs', 'cjs', 'jsx', 'ts', 'tsx', 'c', 'cpp', 'cc', 'h', 'hpp', 'cs', 'java', 'go', 'html', 'htm', 'css', 'scss', 'sql', 'sh', 'bash', 'zsh', 'ps1', 'bat', 'cmd',
+      'lua', 'php', 'kt', 'kts', 'swift', 'rb', 'txt', 'log', 'ini', 'cfg', 'conf', 'env', 'gitignore'],
+    blurb: 'Código y texto, con colores y líneas.',
+    long: 'Abre código y texto con los colores de su lenguaje y los números de línea: 16 lenguajes, además de texto plano, registros y configuración. Pasa a editar con un clic y guarda con Ctrl S.',
+    feats: ['16 lenguajes con sus colores', 'Números de línea', 'Texto plano, registros y configuración', 'Edita y guarda'] },
+  { id: 'zip', name: 'Comprimidos', ic: 'zip', tone: 'sun', cat: 'data', size: .8, ver: '1.1.0', soon: true, ext: ['zip', '7z', 'rar', 'tar', 'gz'], kind: 'Archivo comprimido',
     blurb: 'Mira dentro sin descomprimir.',
     long: 'Navega por ZIP, 7z, RAR y TAR como si fueran carpetas y abre lo que hay dentro con los demás módulos, sin extraer nada.',
     feats: ['Navegar sin extraer', 'Vista previa con los otros módulos', 'Extraer solo lo que eliges', 'Crear ZIP arrastrando'] },
-  { id: 'book', name: 'Libros', ic: 'book', tone: 'rose', cat: 'docs', size: .7, ver: '0.1.0', ext: ['epub'], kind: 'Libro electrónico',
+  { id: 'book', name: 'Libros', ic: 'book', tone: 'rose', cat: 'docs', size: .7, ver: '1.1.0', soon: true, ext: ['epub'], kind: 'Libro electrónico',
     blurb: 'Lectura cómoda, con tu tipografía.',
     long: 'Lee libros EPUB con tipografía cuidada, modo nocturno, marcadores y el progreso guardado.',
     feats: ['Tipografía y márgenes a tu gusto', 'Marcadores y subrayados', 'Progreso guardado', 'Modo nocturno'] },
-  { id: 'mail', name: 'Correos', ic: 'mail', tone: 'ice', cat: 'docs', size: .5, ver: '0.1.0', ext: ['eml', 'msg'], kind: 'Correo',
+  { id: 'mail', name: 'Correos', ic: 'mail', tone: 'ice', cat: 'docs', size: .5, ver: '1.1.0', soon: true, ext: ['eml', 'msg'], kind: 'Correo',
     blurb: 'Abre ese .msg que nadie puede abrir.',
     long: 'Abre correos guardados de Outlook (.msg) y de cualquier programa (.eml), con sus adjuntos.',
     feats: ['.msg de Outlook y .eml', 'Adjuntos con vista previa', 'Copiar o guardar el texto', 'Sin cuenta ni conexión'] },
-  { id: 'log', name: 'Registros', ic: 'log', tone: 'steel', cat: 'code', size: .3, ver: '0.1.0', ext: ['log'], kind: 'Registro',
+  { id: 'log', name: 'Registros', ic: 'log', tone: 'steel', cat: 'code', size: .3, ver: '1.1.0', soon: true, ext: ['log'], kind: 'Registro',
     blurb: 'Archivos de varios GB, filtrados al vuelo.',
     long: 'Abre registros enormes sin cargarlos enteros, filtra por texto o nivel y sigue en vivo lo que se va escribiendo.',
     feats: ['Archivos de varios GB', 'Filtros por texto y nivel', 'Seguir en vivo', 'Colores por nivel'] },
-  { id: 'sqlite', name: 'SQLite', ic: 'db', tone: 'amber', cat: 'data', size: .9, ver: '0.1.0', ext: ['db', 'sqlite', 'sqlite3'], kind: 'Base de datos',
+  { id: 'sqlite', name: 'SQLite', ic: 'db', tone: 'amber', cat: 'data', size: .9, ver: '1.1.0', soon: true, ext: ['db', 'sqlite', 'sqlite3'], kind: 'Base de datos',
     blurb: 'Tablas y consultas, sin nada más.',
     long: 'Abre bases de datos SQLite, recorre sus tablas y ejecuta consultas.',
     feats: ['Ver tablas y esquemas', 'Consultas SQL', 'Exportar a CSV', 'Solo lectura por defecto'] },
-  { id: '3d', name: 'Modelos 3D', ic: 'cube', tone: 'ice', cat: 'media', size: 1.5, ver: '0.1.0', ext: ['stl', 'obj', 'glb', 'gltf'], kind: 'Modelo 3D',
+  { id: '3d', name: 'Modelos 3D', ic: 'cube', tone: 'ice', cat: 'media', size: 1.5, ver: '1.1.0', soon: true, ext: ['stl', 'obj', 'glb', 'gltf'], kind: 'Modelo 3D',
     blurb: 'Gira y mide modelos para imprimir.',
     long: 'Mira modelos STL, OBJ y glTF, gíralos, mide sus dimensiones y revisa que estén listos para imprimir.',
     feats: ['STL, OBJ y glTF', 'Girar, acercar y medir', 'Modo alambre', 'Captura en PNG'] },
-  { id: 'font', name: 'Fuentes', ic: 'font', tone: 'rose', cat: 'media', size: .4, ver: '0.1.0', ext: ['ttf', 'otf', 'woff', 'woff2'], kind: 'Fuente',
+  { id: 'font', name: 'Fuentes', ic: 'font', tone: 'rose', cat: 'media', size: .4, ver: '1.1.0', soon: true, ext: ['ttf', 'otf', 'woff', 'woff2'], kind: 'Fuente',
     blurb: 'Todos los glifos, y la instalas.',
     long: 'Mira cómo se ve una fuente con tu propio texto, todos sus glifos y pesos, e instálala con un clic.',
     feats: ['Vista previa con tu texto', 'Todos los glifos y pesos', 'Instalar con un clic', 'Comparar fuentes'] },
@@ -96,18 +97,29 @@ R.CAT = {
   code: { t: 'Código', ic: 'code', p: 'Un editor ligero y herramientas para quien programa.' },
 };
 R.HERO = [
-  { mod: 'code', eyebrow: 'Nuevo', title: 'Un editor para cada lenguaje', sub: 'Instala el editor y añade solo los lenguajes que usas. Cada uno pesa menos que una foto.', shot: 'codeLangs' },
-  { mod: 'pdf', eyebrow: 'El más usado', title: 'Tus PDF, sin programas pesados', sub: 'Lee, subraya, firma y une documentos en un módulo de 2,4 MB.', shot: 'pageHl' },
-  { mod: 'img', eyebrow: 'Destacado', title: 'Fotos HEIC y AVIF, al instante', sub: 'Abre las fotos del móvil sin convertir nada y pásalas con las flechas.', shot: 'photo' },
+  { mod: 'md', eyebrow: 'Incluido', title: 'Tus notas en una hoja de verdad', sub: 'Markdown en una hoja continua o por páginas A4, en Noche, Papel o Sepia. Edita con un clic.', shot: 'md' },
+  { mod: 'code', eyebrow: 'Incluido', title: 'Un editor para cada lenguaje', sub: '16 lenguajes con sus colores y números de línea, además de texto, registros y configuración.', shot: 'codeLangs' },
+  { mod: 'pdf', eyebrow: 'Muy pronto', title: 'Tus PDF, sin programas pesados', sub: 'Leer, subrayar, firmar y unir documentos, en un módulo de pocos megas.', shot: 'pageHl' },
+  { mod: 'img', eyebrow: 'Incluido', title: 'Tus fotos, al instante', sub: 'PNG, JPG, WebP, AVIF y SVG. Pasa de una a otra con las flechas.', shot: 'photo' },
 ];
 R.SHELVES = [
-  { t: 'Esenciales', p: 'Lo que casi todo el mundo usa', ids: ['pdf', 'img', 'doc', 'sheet', 'zip', 'md', 'book'] },
-  { t: 'Para tus datos', p: 'Tablas, árboles y consultas', ids: ['json', 'sheet', 'sqlite', 'log', 'zip'] },
+  { t: 'Incluidos', p: 'Vienen con StellarReader, listos para abrir', ids: ['md', 'code', 'json', 'sheet', 'img'] },
+  { t: 'Muy pronto', p: 'Los siguientes módulos en llegar', ids: ['pdf', 'doc', 'zip', 'book', 'mail', 'sqlite', 'log'] },
   { t: 'Imágenes y medios', p: 'Mira antes de abrir otro programa', ids: ['img', '3d', 'font', 'book', 'mail'] },
 ];
-R.TOP = ['pdf', 'img', 'doc', 'md', 'sheet', 'zip', 'code', 'json', 'mail'];
+R.TOP = ['md', 'code', 'json', 'sheet', 'img', 'pdf', 'doc', 'zip', 'mail'];
 R.modById = id => R.MODS.find(m => m.id === id);
-R.modFor = name => { const e = R.ext(name); return R.MODS.find(m => m.ext.includes(e)) || null; };
+R.modFor = name => { const e = R.ext(name), n = String(name).toLowerCase(); return R.MODS.find(m => m.ext.includes(e)) || (n.startsWith('.') ? R.MODS.find(m => m.ext.includes(n.slice(1))) : null) || null; };
+R.BUILTIN = new Set(R.MODS.filter(m => m.builtin).map(m => m.id));
+/* how a file is shown: md (the sheet), code (lines and colours), json (a tree), table, image; null: not yet */
+R.kindFor = name => {
+  const e = R.ext(name), m = R.modFor(name); if (!m || !m.builtin) return null;
+  if (m.id === 'md') return 'md';
+  if (m.id === 'img') return 'image';
+  if (m.id === 'sheet') return ['csv', 'tsv'].includes(e) ? 'table' : null;
+  if (m.id === 'json') return e === 'json' || e === 'jsonc' ? 'json' : 'code';
+  return 'code';
+};
 
 /* the Code module's languages: [id, name, badge, size in MB, extensions] */
 R.LANGS = [
@@ -329,5 +341,197 @@ Notas sueltas guardadas en el disco **D:**.
 - La vista previa solo dibuja lo que está en pantalla.
 `,
 };
-R.docFor = name => R.DOCS[name] || `# ${name.replace(/\.[^.]+$/, '')}\n\nUn archivo de ejemplo de la vista previa.\n`;
+/* sample files of the preview's disk, by name; anything else gets a small sample of its kind (R.docFor) */
+Object.assign(R.DOCS, {
+'config.json': `{
+  "nombre": "StellarReader",
+  "version": "1.0.0",
+  "ventana": { "ancho": 1320, "alto": 840, "marco": false },
+  "lector": {
+    "hoja": "noche",
+    "paginas": false,
+    "zoom": 1,
+    "indice": true
+  },
+  "modulos": ["markdown", "codigo", "json", "tablas", "imagenes"],
+  "proximos": [
+    { "id": "pdf", "estado": "en camino" },
+    { "id": "docx", "estado": "en camino" },
+    { "id": "zip", "estado": "en camino" }
+  ],
+  "sonidos": true,
+  "ultimaApertura": null
+}
+`,
+'tauri.conf.json': `{
+  "productName": "StellarReader",
+  "version": "1.0.0",
+  "identifier": "com.estebanarosemena.stellarreader",
+  "app": { "withGlobalTauri": true, "windows": [{ "width": 1320, "height": 840, "decorations": false }] },
+  "bundle": { "active": true, "targets": "all" }
+}
+`,
+'ventas-noviembre.csv': `Fecha,Región,Producto,Unidades,Precio,Total
+2026-11-01,Norte,Cuaderno A5,120,3.50,420.00
+2026-11-01,Sur,Bolígrafo azul,340,0.90,306.00
+2026-11-02,Centro,Agenda 2027,45,12.00,540.00
+2026-11-03,Norte,Bolígrafo azul,210,0.90,189.00
+2026-11-04,Este,Carpeta,80,2.40,192.00
+2026-11-05,Oeste,Cuaderno A4,95,4.80,456.00
+2026-11-06,Sur,Agenda 2027,60,12.00,720.00
+2026-11-07,Centro,Marcadores,150,1.75,262.50
+2026-11-08,Norte,Carpeta,70,2.40,168.00
+2026-11-09,Este,Cuaderno A5,130,3.50,455.00
+2026-11-10,Oeste,Bolígrafo negro,280,0.90,252.00
+2026-11-11,Sur,Marcadores,90,1.75,157.50
+2026-11-12,Centro,Cuaderno A4,110,4.80,528.00
+2026-11-13,Norte,Agenda 2027,38,12.00,456.00
+2026-11-14,Este,Bolígrafo azul,400,0.90,360.00
+2026-11-15,Oeste,Carpeta,65,2.40,156.00
+2026-11-16,Sur,Cuaderno A5,140,3.50,490.00
+2026-11-17,Centro,Agenda 2027,52,12.00,624.00
+2026-11-18,Norte,Marcadores,175,1.75,306.25
+2026-11-19,Este,Cuaderno A4,88,4.80,422.40
+2026-11-20,Oeste,Agenda 2027,41,12.00,492.00
+2026-11-21,Sur,Bolígrafo negro,260,0.90,234.00
+2026-11-22,Centro,Carpeta,95,2.40,228.00
+2026-11-23,Norte,Cuaderno A4,102,4.80,489.60
+2026-11-24,Este,Marcadores,130,1.75,227.50
+2026-11-25,Oeste,Cuaderno A5,115,3.50,402.50
+2026-11-26,Sur,Carpeta,72,2.40,172.80
+2026-11-27,Centro,Bolígrafo azul,360,0.90,324.00
+2026-11-28,Norte,Agenda 2027,49,12.00,588.00
+`,
+'main.rs': `// StellarReader · el motor: lee el disco y abre archivos.
+use std::fs;
+use std::path::PathBuf;
+
+/// Lee un texto de hasta 64 MB; un BOM al principio se quita.
+fn leer(ruta: &PathBuf) -> Result<String, String> {
+    let bytes = fs::read(ruta).map_err(|e| e.to_string())?;
+    let texto = String::from_utf8_lossy(&bytes).into_owned();
+    Ok(texto.trim_start_matches('\\u{feff}').to_string())
+}
+
+fn main() {
+    let ruta = PathBuf::from("Bienvenida.md");
+    match leer(&ruta) {
+        Ok(texto) => println!("{} caracteres", texto.len()),
+        Err(e) => eprintln!("No se pudo leer: {}", e),
+    }
+}
+`,
+'Cargo.toml': `[package]
+name = "stellarreader"
+version = "1.0.0"
+edition = "2021"
+
+[dependencies]
+tauri = { version = "2", features = [] }
+serde = { version = "1", features = ["derive"] }
+
+# pequeño y rápido
+[profile.release]
+lto = true
+opt-level = "s"
+strip = true
+`,
+'analisis.py': `"""Resumen de los resultados del experimento."""
+import csv
+from statistics import mean
+
+def cargar(ruta):
+    with open(ruta, encoding="utf-8") as f:
+        return [float(fila["valor"]) for fila in csv.DictReader(f)]
+
+def resumen(valores):
+    return {"n": len(valores), "media": round(mean(valores), 3), "max": max(valores)}
+
+if __name__ == "__main__":
+    datos = cargar("Resultados.csv")
+    print(resumen(datos))  # {'n': 24, 'media': 0.512, 'max': 0.91}
+`,
+'Resultados.csv': `muestra;grupo;valor;valido
+1;A;0,41;si
+2;A;0,52;si
+3;B;0,47;si
+4;B;0,91;no
+5;A;0,38;si
+6;C;0,66;si
+7;C;0,59;si
+8;B;0,44;si
+9;A;0,50;si
+10;C;0,73;si
+`,
+'datos-abiertos.csv': `municipio,poblacion,superficie_km2,altitud_m
+Ciudad del Norte,182340,96.4,412
+Puerto Viejo,54210,31.2,8
+Valle Alto,23980,140.7,1210
+San Esteban,8740,22.5,640
+La Estrella,121030,68.9,95
+Río Claro,15620,77.3,302
+`,
+'Contactos.csv': `nombre,correo,telefono
+Ana Ruiz,ana@ejemplo.com,600 111 222
+Luis Pérez,luis@ejemplo.com,600 333 444
+Marta Gil,marta@ejemplo.com,600 555 666
+`,
+'index.html': `<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <title>Mi web</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <!-- la portada -->
+  <main class="hero">
+    <h1>Hola, soy Esteban</h1>
+    <a href="#proyectos" class="btn">Ver proyectos</a>
+  </main>
+  <script src="app.js"></script>
+</body>
+</html>
+`,
+'styles.css': `/* colores de la web */
+:root { --coral: #FF7A66; --hielo: #9ED6FF; }
+body { margin: 0; font-family: system-ui, sans-serif; background: #060A14; color: #E9EEF7; }
+.hero { min-height: 80vh; display: grid; place-items: center; }
+.btn { padding: 10px 18px; border-radius: 999px; background: var(--coral); color: #1C0A06; }
+`,
+'app.js': `// la portada se anima al cargar
+const hero = document.querySelector('.hero');
+const saludos = ['Hola', 'Buenas', 'Bienvenido'];
+
+function saludar(i = 0) {
+  hero.querySelector('h1').textContent = \`\${saludos[i % saludos.length]}, soy Esteban\`;
+  setTimeout(() => saludar(i + 1), 3000);
+}
+
+window.addEventListener('load', () => saludar());
+`,
+'servidor.log': `2026-11-29 08:00:01 INFO  Servidor iniciado en el puerto 8080
+2026-11-29 08:00:02 INFO  Conectado a la base de datos
+2026-11-29 08:05:14 INFO  GET /api/archivos 200 (12 ms)
+2026-11-29 08:05:15 WARN  Respuesta lenta: GET /api/buscar 840 ms
+2026-11-29 08:07:40 INFO  GET /api/modulos 200 (4 ms)
+2026-11-29 08:12:03 ERROR No se pudo abrir backup.db: archivo bloqueado
+2026-11-29 08:12:04 INFO  Reintentando en 5 s
+2026-11-29 08:12:09 INFO  backup.db abierto
+2026-11-29 09:00:00 INFO  Tarea programada: limpieza de temporales
+`,
+'lista.txt': `Cosas para el respaldo de octubre
+- fotos del viaje
+- documentos de la universidad
+- la carpeta de proyectos
+`,
+});
+R.docFor = name => {
+  if (R.DOCS[name]) return R.DOCS[name];
+  const e = R.ext(name), base = name.replace(/\.[^.]+$/, '');
+  if (e === 'json') return `{\n  "nombre": "${base}",\n  "ejemplo": true\n}\n`;
+  if (e === 'csv') return 'columna,valor\nuno,1\ndos,2\n';
+  if (['md', 'markdown'].includes(e)) return `# ${base}\n\nUn archivo de ejemplo de la vista previa.\n`;
+  return `${base}\n\nUn archivo de ejemplo de la vista previa.\n`;
+};
 })();

@@ -261,6 +261,18 @@ R.placeToasts = () => {
 addEventListener('resize', R.placeToasts);
 
 /* ---------- small formatting helpers ---------- */
+R.bytes = b => { b = +b || 0; return b < 1024 ? `${b} B` : b < 1048576 ? `${Math.round(b / 1024)} KB` : b < 1073741824 ? `${(b / 1048576).toFixed(1).replace('.', ',')} MB` : `${(b / 1073741824).toFixed(1).replace('.', ',')} GB`; };
+R.ago = ms => {
+  if (!ms) return '';
+  const s = (Date.now() - ms) / 1000;
+  if (s < 60) return 'ahora';
+  if (s < 3600) return `hace ${Math.round(s / 60)} min`;
+  if (s < 86400) return `hace ${Math.round(s / 3600)} h`;
+  const d = Math.round(s / 86400);
+  if (d === 1) return 'ayer';
+  if (d < 7) return `hace ${d} días`;
+  return new Date(ms).toLocaleDateString('es', { day: 'numeric', month: 'short', year: d > 300 ? 'numeric' : undefined });
+};
 R.mb = v => v < 1 ? `${Math.round(v * 1000)} KB` : `${v.toFixed(1).replace('.', ',')} MB`;
 R.ext = name => { const m = /\.([^.]+)$/.exec(name || ''); return m ? m[1].toLowerCase() : ''; };
 })();
