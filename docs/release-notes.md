@@ -1,4 +1,6 @@
-StellarVisor 1.17.0: updates like StellarHub's, an image editor, and PDF thumbnails.
+StellarVisor 1.17.1: opening a file while StellarVisor is open no longer freezes it; the store lists the most popular viewers first.
+
+From 1.17.0: updates like StellarHub's, an image editor, and PDF thumbnails.
 
 - StellarVisor updates itself from GitHub: fixes wait in Settings, new features install at the next start, big versions ask first. Every update is signed.
 - Edit photos: pencil, pen, markers, highlighter, shapes and text; 15 adjustments, 12 filters, crop and rotate; saving makes an edited copy.
@@ -73,5 +75,5 @@ From 1.12.0: Markdown reads as GitHub shows it.
 - A malformed heading can no longer freeze the app.
 - From 1.11: edit Word documents, a content security policy, and StellarVisor writes only where you decided.
 
-**Install:** `StellarVisor_1.17.0_x64-setup.exe` (Windows, no administrator needed) or the portable `.exe`; `.deb` or
+**Install:** `StellarVisor_1.17.1_x64-setup.exe` (Windows, no administrator needed) or the portable `.exe`; `.deb` or
 `.AppImage` for Linux. Everything is in [CHANGELOG.md](https://github.com/estebanarosemena/StellarVisor/blob/main/CHANGELOG.md).

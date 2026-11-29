@@ -3,6 +3,16 @@
 All notable changes to StellarVisor. Versions follow [Semantic Versioning](https://semver.org): small fixes are
 patches (1.0.x), new things and medium changes are minor versions (1.x.0).
 
+## [1.17.1] - 2026-11-29
+
+### Fixed
+- Opening a file from Windows while StellarVisor was already open could freeze it with no new window, and every later
+  double click then went to the frozen app. The window for the file is now built where it can't block the app.
+
+### Changed
+- The Viewer store lists the most popular viewers first (a community viewer by its stars), with a small *Sort* menu
+  for name order.
+
 ## [1.17.0] - 2026-11-29
 
 ### Added
