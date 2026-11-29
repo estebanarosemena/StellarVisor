@@ -61,16 +61,17 @@ function inline(s, refs = {}) {
   s = keepEntities(esc(s));
   /* images and links: inline ( url "title" ) with balanced parentheses, or <url>; then references [text][ref], [ref] */
   const URL_RE = '(&lt;[^&]*?&gt;|(?:[^()\\s]|\\([^()\\s]*\\)){0,2000})(?:\\s+(?:&quot;[^&]*?&quot;|&#39;[^&]*?&#39;))?';
-  const href = u => safeUrl(u.replace(/^&lt;|&gt;$/g, ''));
+  const href = u => safeUrl(u.replace(/^&lt;|&gt;$/g, '').replace(/&(?!amp;|lt;|gt;|quot;|#39;)/g, '&amp;'));
   s = s.replace(new RegExp(`!\\[([^\\[\\]]{0,1000})\\]\\(\\s*${URL_RE}\\s*\\)`, 'g'), (_, a, u) => put(`<img alt="${a}" data-src="${href(u)}">`));
   s = s.replace(new RegExp(`\\[([^\\[\\]]{0,1000})\\]\\(\\s*${URL_RE}\\s*\\)`, 'g'), (_, t, u) => `${put(`<a href="${href(u)}" target="_blank" rel="noopener">`)}${t}${put('</a>')}`);
   const fns = refs.__fn || {};
-  s = s.replace(/\[\^([^\]\s]{1,100})\]/g, (all, k) => { const f = fns[k.toLowerCase()]; if (!f) return all; if (!f.n) { refs.__fnN = (refs.__fnN || 0) + 1; f.n = refs.__fnN; } return put(`<sup class="fn" id="fnref-${f.id}"><a href="#fn-${f.id}">${f.n}</a></sup>`); });
+  s = s.replace(/\[\^([^\]\s]{1,100})\]/g, (all, k) => { const f = fns[k.toLowerCase()]; if (!f) return all; if (!f.n) { refs.__fnN = (refs.__fnN || 0) + 1; f.n = refs.__fnN; } f.cites = (f.cites || 0) + 1; return put(`<sup class="fn" id="fnref-${f.id}${f.cites > 1 ? `-${f.cites}` : ''}"><a href="#fn-${f.id}">${f.n}</a></sup>`); });
   const ref = k => refs[k.toLowerCase().replace(/\s+/g, ' ').trim()];
   s = s.replace(/!\[([^\[\]]{0,1000})\]\[([^\[\]]{0,300})\]/g, (all, a, k) => { const u = ref(k || a); return u ? put(`<img alt="${a}" data-src="${safeUrl(esc(u))}">`) : all; });
   s = s.replace(/\[([^\[\]]{1,1000})\](?:\[([^\[\]]{0,300})\])?(?!\(|\u0001)/g, (all, t, k) => { const u = ref(k || t); return u ? `${put(`<a href="${safeUrl(esc(u))}" target="_blank" rel="noopener">`)}${t}${put('</a>')}` : all; });
   /* bare addresses become links */
-  s = s.replace(/(^|[\s(])(https?:\/\/[^\s<\u0001]{1,2000}[^\s<\u0001.,;:!?)'"\]])/g, (_, p, u) => `${p}${put(`<a href="${u}" target="_blank" rel="noopener">${u}</a>`)}`);
+  const inLink = []; { let open = -1; s.replace(/\u0001(\d+)\u0001/g, (t, n, at) => { const h = keep[+n]; if (h.startsWith('<a ') && !h.endsWith('</a>')) open = at; else if (h === '</a>' && open >= 0) { inLink.push([open, at]); open = -1; } return t; }); }
+  s = s.replace(/(^|[\s(])(https?:\/\/[^\s<\u0001]{1,2000}[^\s<\u0001.,;:!?)'"\]])/g, (all, p, u, at) => inLink.some(([a, b]) => at > a && at < b) ? all : `${p}${put(`<a href="${u}" target="_blank" rel="noopener">${u}</a>`)}`);
   /* emphasis: strong first (it may hold an em), then em; underscores never inside a word (snake_case) */
   s = s.replace(/\*\*(?=\S)([^\n]*?\S)\*\*/g, '<strong>$1</strong>')
     .replace(/(^|[^\w])__(?=\S)([^\n]*?\S)__(?!\w)/g, '$1<strong>$2</strong>')
@@ -110,9 +111,12 @@ function render(src, off = 0, ids = {}, depth = 0) {
   const lines = src.replace(/\r\n?/g, '\n').split('\n').map(l => l.replace(/^\t+/, t => '    '.repeat(t.length)));
   const out = [], toc = [], refs = ids.__refs || (ids.__refs = {});
   /* reference definitions anywhere in the document are known before the text is drawn */
+  let inFence = null;
   if (depth === 0) for (const l of lines) {
+    const fm = FENCE.exec(l); if (fm) { if (!inFence) { inFence = fm[2][0]; continue; } if (l.trim()[0] === inFence) { inFence = null; continue; } }
+    if (inFence) continue;
     const f = /^ {0,3}\[\^([^\]\s]{1,100})\]:\s*(.*)$/.exec(l);
-    if (f) { (refs.__fn || (refs.__fn = {}))[f[1].toLowerCase()] = { id: slug(f[1]), text: f[2] }; continue; }
+    if (f) { const fn = refs.__fn || (refs.__fn = {}), used = refs.__fnIds || (refs.__fnIds = {}); let id = slug(f[1]), n = 1; while (used[id]) id = `${slug(f[1])}-${++n}`; used[id] = 1; fn[f[1].toLowerCase()] = { id, text: f[2] }; continue; }
     const d = /^ {0,3}\[([^\]]{1,300})\]:\s*<?([^\s>]+)>?(?:\s+["'(].*["')])?\s*$/.exec(l); if (d) refs[d[1].toLowerCase().replace(/\s+/g, ' ').trim()] = d[2];
   }
   const DEF = /^ {0,3}\[([^\]]{1,300})\]:\s*\S/;
@@ -159,8 +163,10 @@ function render(src, off = 0, ids = {}, depth = 0) {
       /* a quote goes on while its lines start with > or simply continue its last paragraph */
       while (i < lines.length && (/^ {0,3}>/.test(lines[i]) || (lines[i].trim() && buf.length && buf[buf.length - 1].trim() && !starts(lines[i], lines[i + 1])))) buf.push(lines[i++].replace(/^ {0,3}> ?/, ''));
       const a = /^\s*\[!(note|tip|important|warning|caution)\]\s*$/i.exec(buf[0] || '');
-      if (a) { const k = a[1].toLowerCase(); buf[0] = ''; out.push(`<blockquote class="alert alert-${k}"><p class="alert-t">${ALERTS[k]}</p>${render(buf.join('\n'), off + start, ids, depth + 1).html}</blockquote>`); }
-      else out.push(`<blockquote>${render(buf.join('\n'), off + start, ids, depth + 1).html}</blockquote>`);
+      if (a) buf[0] = '';
+      const r = render(buf.join('\n'), off + start, ids, depth + 1); toc.push(...r.toc);
+      if (a) { const k = a[1].toLowerCase(); out.push(`<blockquote class="alert alert-${k}"><p class="alert-t">${ALERTS[k]}</p>${r.html}</blockquote>`); }
+      else out.push(`<blockquote>${r.html}</blockquote>`);
       continue;
     }
     if (l.includes('|') && i + 1 < lines.length && isSep(lines[i + 1])) {
@@ -189,7 +195,7 @@ function render(src, off = 0, ids = {}, depth = 0) {
     if (used.length) out.push(`<ol class="footnotes">${used.map(f => `<li id="fn-${f.id}">${inline(f.text, refs)} <a class="fn-back" href="#fnref-${f.id}" aria-label="Volver al texto">↩</a></li>`).join('')}</ol>`);
   }
   const words = depth ? 0 : (src.match(/[\p{L}\p{N}]+/gu) || []).length;
-  return { html: out.join('\n'), toc, words };
+  return { html: out.join('\n'), toc, words, blocks: out };
 
   /* a list: its items hold blocks of their own (paragraphs, code, tables, lists), it goes on across blank lines while
      what follows is indented or another item, and a numbered list keeps its first number */
@@ -226,7 +232,7 @@ function render(src, off = 0, ids = {}, depth = 0) {
       const r = render(it.body.join('\n'), it.line, ids, depth + 1);
       toc.push(...r.toc);
       let inner = r.html;
-      if (!loose && !it.loose) inner = inner.replace(/^<p>([\s\S]*?)<\/p>(?=\n|$)/gm, '$1');
+      if (!loose && !it.loose) inner = r.blocks.map(b => b.startsWith('<p>') && b.indexOf('</p>') === b.length - 4 ? b.slice(3, -4) : b).join('\n');
       if (task) {
         const on = task[1] !== ' ';
         html += `<li class="task"><button class="check${on ? ' on' : ''}" data-task="${it.line}" role="checkbox" aria-checked="${on}" aria-label="Tarea">${R.ic('check')}</button><span>${inner}</span></li>`;

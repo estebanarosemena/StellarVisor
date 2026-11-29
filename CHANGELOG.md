@@ -3,6 +3,18 @@
 All notable changes to StellarReader. Versions follow [Semantic Versioning](https://semver.org): small fixes are
 patches (1.0.x), new things and medium changes are minor versions (1.x.0).
 
+## [1.12.2] - 2026-11-29
+
+### Security
+- A Markdown link or image whose address hides a scheme behind HTML entities (`&#106;avascript:`, `javascript&colon;`)
+  is plain text, never a live link, also in exported HTML. A unit test checks it the way a browser decodes it.
+
+### Fixed
+- Headings inside quotes and alerts are in the outline; a quote inside a tight list no longer leaves broken
+  paragraphs; a footnote cited twice gets its own anchor each time, and two labels never share one; a definition
+  inside a code block stays code; a bare address inside a link's text is not a second link.
+- Exported HTML keeps the alerts' colours, footnotes and loose task lists.
+
 ## [1.12.1] - 2026-11-29
 
 ### Fixed
