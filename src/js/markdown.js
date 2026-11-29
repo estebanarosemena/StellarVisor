@@ -64,6 +64,8 @@ function inline(s, refs = {}) {
   const href = u => safeUrl(u.replace(/^&lt;|&gt;$/g, ''));
   s = s.replace(new RegExp(`!\\[([^\\[\\]]{0,1000})\\]\\(\\s*${URL_RE}\\s*\\)`, 'g'), (_, a, u) => put(`<img alt="${a}" data-src="${href(u)}">`));
   s = s.replace(new RegExp(`\\[([^\\[\\]]{0,1000})\\]\\(\\s*${URL_RE}\\s*\\)`, 'g'), (_, t, u) => `${put(`<a href="${href(u)}" target="_blank" rel="noopener">`)}${t}${put('</a>')}`);
+  const fns = refs.__fn || {};
+  s = s.replace(/\[\^([^\]\s]{1,100})\]/g, (all, k) => { const f = fns[k.toLowerCase()]; if (!f) return all; if (!f.n) { refs.__fnN = (refs.__fnN || 0) + 1; f.n = refs.__fnN; } return put(`<sup class="fn" id="fnref-${f.id}"><a href="#fn-${f.id}">${f.n}</a></sup>`); });
   const ref = k => refs[k.toLowerCase().replace(/\s+/g, ' ').trim()];
   s = s.replace(/!\[([^\[\]]{0,1000})\]\[([^\[\]]{0,300})\]/g, (all, a, k) => { const u = ref(k || a); return u ? put(`<img alt="${a}" data-src="${safeUrl(esc(u))}">`) : all; });
   s = s.replace(/\[([^\[\]]{1,1000})\](?:\[([^\[\]]{0,300})\])?(?!\(|\u0001)/g, (all, t, k) => { const u = ref(k || t); return u ? `${put(`<a href="${safeUrl(esc(u))}" target="_blank" rel="noopener">`)}${t}${put('</a>')}` : all; });
@@ -108,7 +110,11 @@ function render(src, off = 0, ids = {}, depth = 0) {
   const lines = src.replace(/\r\n?/g, '\n').split('\n').map(l => l.replace(/^\t+/, t => '    '.repeat(t.length)));
   const out = [], toc = [], refs = ids.__refs || (ids.__refs = {});
   /* reference definitions anywhere in the document are known before the text is drawn */
-  if (depth === 0) for (const l of lines) { const d = /^ {0,3}\[([^\]]{1,300})\]:\s*<?([^\s>]+)>?(?:\s+["'(].*["')])?\s*$/.exec(l); if (d) refs[d[1].toLowerCase().replace(/\s+/g, ' ').trim()] = d[2]; }
+  if (depth === 0) for (const l of lines) {
+    const f = /^ {0,3}\[\^([^\]\s]{1,100})\]:\s*(.*)$/.exec(l);
+    if (f) { (refs.__fn || (refs.__fn = {}))[f[1].toLowerCase()] = { id: slug(f[1]), text: f[2] }; continue; }
+    const d = /^ {0,3}\[([^\]]{1,300})\]:\s*<?([^\s>]+)>?(?:\s+["'(].*["')])?\s*$/.exec(l); if (d) refs[d[1].toLowerCase().replace(/\s+/g, ' ').trim()] = d[2];
+  }
   const DEF = /^ {0,3}\[([^\]]{1,300})\]:\s*\S/;
   /* ids start with h- so a heading never takes the id of a piece of the app (#toc, #toasts...); repeats get -1, -2 as
      on GitHub, counted (never searched one by one) */
@@ -177,6 +183,10 @@ function render(src, off = 0, ids = {}, depth = 0) {
       buf.push(lines[i++]);
     }
     if (buf.length) out.push(`<p>${inline(buf.join('\n').replace(/^ +/gm, ''), refs)}</p>`);
+  }
+  if (depth === 0 && refs.__fn) {
+    const used = Object.values(refs.__fn).filter(f => f.n).sort((a, b) => a.n - b.n);
+    if (used.length) out.push(`<ol class="footnotes">${used.map(f => `<li id="fn-${f.id}">${inline(f.text, refs)} <a class="fn-back" href="#fnref-${f.id}" aria-label="Volver al texto">↩</a></li>`).join('')}</ol>`);
   }
   const words = depth ? 0 : (src.match(/[\p{L}\p{N}]+/gu) || []).length;
   return { html: out.join('\n'), toc, words };
@@ -273,7 +283,7 @@ function highlight(code, lang) {
   const kw = KW_CACHE[lang] || (KW_CACHE[lang] = new Set(L[1].split(' '))), ci = lang === 'sql';
   const re = RE_CACHE[lang] || (RE_CACHE[lang] = new RegExp([
     `(${COMMENT[L[0]]})`,
-    '("(?:\\\\.|[^"\\\\\\n])*"|\'(?:\\\\.|[^\'\\\\\\n])*\'|`(?:\\\\.|[^`\\\\])*`)',
+    '("(?:\\\\.|[^"\\\\\\n]){0,2000}"|\'(?:\\\\.|[^\'\\\\\\n]){0,2000}\'|`(?:\\\\.|[^`\\\\]){0,8000}`)',
     '(\\b\\d[\\d_.]*\\b)', '([A-Za-z_]\\w*)(?=\\s*!?\\()', '([A-Za-z_$][\\w$]*)'].join('|'), 'g'));
   re.lastIndex = 0;
   const isKw = w => kw.has(ci ? w.toLowerCase() : w);

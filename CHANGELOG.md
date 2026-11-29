@@ -3,6 +3,13 @@
 All notable changes to StellarReader. Versions follow [Semantic Versioning](https://semver.org): small fixes are
 patches (1.0.x), new things and medium changes are minor versions (1.x.0).
 
+## [1.12.1] - 2026-11-29
+
+### Fixed
+- Markdown footnotes (`[^1]` and `[^1]: ...`): numbered in the order they are used, listed at the end, with links
+  there and back. Any link to an anchor on the page (a footnote, a note) jumps to it.
+- Code blocks: an unclosed string in a very long line no longer slows the colouring down.
+
 ## [1.12.0] - 2026-11-29
 
 ### New

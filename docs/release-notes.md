@@ -1,9 +1,13 @@
-StellarReader 1.12.0: Markdown reads as GitHub shows it.
+StellarReader 1.12.1: Markdown footnotes.
+
+- Footnotes (`[^1]`) are numbered, listed at the end and linked both ways.
+
+From 1.12.0: Markdown reads as GitHub shows it.
 
 - Lists with code blocks inside, numbered lists that keep their numbers, inline HTML and entities, reference links,
   bare addresses, `===` headings, escapes, nested emphasis and GitHub's coloured alerts.
 - A malformed heading can no longer freeze the app.
 - From 1.11: edit Word documents, a content security policy, and StellarReader writes only where you decided.
 
-**Install:** `StellarReader_1.12.0_x64-setup.exe` (Windows, no administrator needed) or the `.msi`; `.deb` or
+**Install:** `StellarReader_1.12.1_x64-setup.exe` (Windows, no administrator needed) or the `.msi`; `.deb` or
 `.AppImage` for Linux. Everything is in [CHANGELOG.md](https://github.com/estebanarosemena/StellarReader/blob/main/CHANGELOG.md).

@@ -1512,7 +1512,7 @@ mdBody.addEventListener('click', e => {
   if (href === '#') return;
   if (href.startsWith('#')) {
     const want = safeDecode(href.slice(1)).replace(/^-+/, ''); if (!want) return;
-    if (md.doc && md.doc.kind === 'epub') { const el = document.getElementById(href.slice(1)); if (el && mdBody.contains(el)) { mdScroll.scrollTo({ top: mdScroll.scrollTop + el.getBoundingClientRect().top - mdScroll.getBoundingClientRect().top - 24, behavior: 'smooth' }); return; } }
+    { const el = document.getElementById(safeDecode(href.slice(1))); if (el && mdBody.contains(el) && !md.toc.some(t => t.id === el.id)) { mdScroll.scrollTo({ top: mdScroll.scrollTop + el.getBoundingClientRect().top - mdScroll.getBoundingClientRect().top - 24, behavior: 'smooth' }); return; } }
     const t = tocTarget(href.slice(1)); if (t) jumpTo(t); return;
   }
   if (/^(https?:|mailto:)/i.test(href)) { if (NATIVE) N.openUrl(href).catch(() => {}); else window.open(href, '_blank', 'noopener'); return; }

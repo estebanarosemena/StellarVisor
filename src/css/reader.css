@@ -1038,3 +1038,7 @@ body.focus .md-doc[data-kind=pdf] .desk{padding-bottom:16px}
 .md-body blockquote.alert-caution{--al:var(--bad)}
 .md-body blockquote.alert .alert-t{margin:0 0 4px;font-weight:650;color:var(--al)}
 .md-body li>p{margin:0 0 8px}
+/* footnotes: the number in the text, the notes at the end */
+.md-body sup.fn a{text-decoration:none;font-weight:650;color:var(--accent2);padding:0 1px}
+.md-body ol.footnotes{margin-top:2.2em;padding-top:1em;border-top:1px solid var(--line);font-size:.88em;color:var(--mute)}
+.md-body .fn-back{text-decoration:none;color:var(--accent2)}
