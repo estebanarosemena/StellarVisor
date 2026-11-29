@@ -1,0 +1,199 @@
+/* StellarVisor · the image editor (js/imgedit.js). Edit lays a stage over the reader (the picture, drawn by WebGL, the
+   marks as SVG over it, the selection and the crop frame over those) with a glass panel on the right: Adjust, Filters,
+   Crop and rotate. The tools go in the reader's bar, as Word's and the PDF's. Tokens only; the marks and the crop
+   frame (white over any photo) carry their own colours. */
+
+/* ---------- the bar: the drawing tools replace the reading ones while editing ---------- */
+.dtools.editing[data-kind=image] :is(.zoom,[data-t=prev],[data-t=next],[data-t=fit],.dt-sep:not(.ie-sep)){display:none!important}
+.iefmt{gap:2px}
+.iefmt .tb.ft svg{width:17px;height:17px}
+.iefmt .tb.ft.on{color:var(--accent);background:var(--raise2)}
+.iefmt .tb.ft.off{opacity:.36}
+.iefmt [hidden]{display:none!important}
+.ie-grp{display:flex;align-items:center;gap:1px;padding:0 2px;margin:0 2px;border-radius:var(--r-pill);background:color-mix(in oklab,var(--raise) 70%,transparent)}
+.iefmt .tb.ie-shp{width:42px;border-radius:var(--r-pill);display:flex;align-items:center;justify-content:center;gap:1px}
+.ie-shp-i{display:grid;place-items:center}
+.ie-caret{width:8px;height:8px;fill:none;stroke:currentColor;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round;opacity:.7}
+.iefmt .wcols{gap:4px}
+.iefmt .wcol{width:17px;height:17px;flex:none;border-color:var(--line2)}
+.iefmt .wcol.on{box-shadow:0 0 0 2px var(--deep),0 0 0 3.5px var(--accent)}
+.ie-cc{position:relative;display:block;overflow:hidden;background:conic-gradient(from 20deg,#F03E3E,#FAB005,#40C057,#15AABF,#4C6EF5,#BE4BDB,#F03E3E)!important}
+.ie-cc::after{content:"";position:absolute;inset:4px;border-radius:50%;background:var(--s);box-shadow:0 0 0 1px color-mix(in srgb,var(--shade) 30%,transparent);transform:scale(0);transition:transform calc(200ms*var(--f)) var(--e-snap)}
+.ie-cc.on::after{transform:scale(1)}
+.ie-cc input{position:absolute;inset:-4px;width:calc(100% + 8px);height:calc(100% + 8px);opacity:0;cursor:pointer;border:0;padding:0}
+.iefmt .wsel{max-width:66px}
+.iefmt .ie-op{max-width:74px}
+@container (max-width:1180px){.dtools.editing .iefmt .ie-op{display:none!important}}
+@container (max-width:1060px){.dtools.editing .iefmt [data-iet=compare],.dtools.editing .iefmt .ie-cols .wcol:nth-child(n+6):not(.ie-cc){display:none!important}}
+@container (max-width:900px){.dtools.editing .iefmt .ie-size,.dtools.editing .iefmt [data-iet=redo]{display:none!important}}
+@container (max-width:760px){.dtools.editing .iefmt .ie-cols,.dtools.editing .iefmt .ie-sty{display:none!important}}
+
+/* the shapes' menu */
+.ie-fly{position:fixed;z-index:65;display:grid;grid-template-columns:repeat(4,34px);gap:3px;padding:6px;border-radius:18px;
+  background:var(--sheen),color-mix(in oklab,var(--deep) 92%,transparent);border:1px solid var(--line2);box-shadow:var(--rim),var(--lift-hi);
+  -webkit-backdrop-filter:blur(14px) saturate(1.2);backdrop-filter:blur(14px) saturate(1.2)}
+.ie-fly .tb{width:34px;height:34px}
+.ie-fly .tb svg{width:18px;height:18px}
+.ie-fly .tb.on{color:var(--accent);background:var(--raise2)}
+
+/* ---------- the stage over the reader ---------- */
+.md-read.ie-wait::after{content:"";position:absolute;z-index:6;left:50%;top:50%;width:28px;height:28px;margin:-14px;border-radius:50%;border:2.5px solid color-mix(in oklab,var(--faint) 30%,transparent);border-top-color:var(--accent);animation:ieSpin 1s linear infinite}
+@keyframes ieSpin{to{transform:rotate(360deg)}}
+.md-read:has(>.ie) .md-scroll{visibility:hidden}
+.ie{position:absolute;inset:0;z-index:3;display:flex;gap:12px;padding:12px;background:color-mix(in oklab,var(--void) 45%,transparent)}
+body.focus .ie{padding:76px 24px 24px 76px;background:none}
+body.ie-on .finfo{display:none!important}
+.ie-stage{position:relative;flex:1;min-width:0;overflow:hidden;border-radius:var(--r-m);outline:none;touch-action:none;user-select:none;-webkit-user-select:none}
+.ie-cv{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+.ie-bg{position:absolute;border-radius:2px;pointer-events:none;background:repeating-conic-gradient(var(--raise2) 0 25%,transparent 0 50%) 0 0/16px 16px;
+  box-shadow:0 2px 6px -2px color-mix(in srgb,var(--shade) 50%,transparent),0 50px 100px -40px color-mix(in srgb,var(--shade) 95%,transparent)}
+.ie-frame{position:absolute;overflow:hidden;pointer-events:none}
+.ie-svg{position:absolute;inset:0;width:100%;height:100%;overflow:hidden}
+.ie-ui{position:absolute;inset:0;pointer-events:none}
+.ie.cmp .ie-ui>:not(.ie-ring){visibility:hidden}
+
+/* what the pointer does in each tool */
+.ie[data-tool=select] .ie-stage{cursor:default}
+.ie:is([data-tool=pencil],[data-tool=pen],[data-tool=marker],[data-tool=hl],[data-tool=shape]) .ie-stage{cursor:crosshair}
+.ie[data-tool=erase] .ie-stage{cursor:none}
+.ie[data-tool=text] .ie-stage{cursor:text}
+.ie.pan-ready .ie-stage,.ie.pan-ready .ie-stage *{cursor:grab!important}
+.ie.panning .ie-stage,.ie.panning .ie-stage *{cursor:grabbing!important}
+.ie-ring{position:absolute;border-radius:50%;transform:translate(-50%,-50%);pointer-events:none;border:1.5px solid rgba(255,255,255,.92);box-shadow:0 0 0 1px rgba(0,0,0,.42),inset 0 0 0 1px rgba(0,0,0,.28)}
+.ie-ring.er{border-style:dashed;border-color:var(--bad);background:color-mix(in oklab,var(--bad) 12%,transparent)}
+.ie-ring[hidden]{display:none}
+
+/* a selected mark: its box, the handles, the delete button */
+.ie-selbox{position:absolute;border:1.5px solid var(--accent2);border-radius:3px;box-shadow:0 0 0 1px rgba(0,0,0,.25),0 0 0 4px color-mix(in oklab,var(--accent2) 16%,transparent)}
+.ie-h{position:absolute;width:12px;height:12px;margin:-6px 0 0 -6px;border-radius:50%;background:var(--paper);border:2px solid var(--accent2);pointer-events:auto;
+  box-shadow:0 2px 6px -1px rgba(0,0,0,.5);transition:transform calc(140ms*var(--f)) var(--e-snap)}
+.ie-h:hover{transform:scale(1.25)}
+.ie-h.nw{left:0;top:0;cursor:nwse-resize}.ie-h.se{left:100%;top:100%;cursor:nwse-resize}
+.ie-h.ne{left:100%;top:0;cursor:nesw-resize}.ie-h.sw{left:0;top:100%;cursor:nesw-resize}
+.ie-h.n{left:50%;top:0;cursor:ns-resize}.ie-h.s{left:50%;top:100%;cursor:ns-resize}
+.ie-h.e{left:100%;top:50%;cursor:ew-resize}.ie-h.w{left:0;top:50%;cursor:ew-resize}
+.ie-h.pt{cursor:move;width:14px;height:14px;margin:-7px 0 0 -7px}
+.ie-del{position:absolute;left:calc(100% + 10px);top:-34px;width:26px;height:26px;border-radius:50%;display:grid;place-items:center;pointer-events:auto;cursor:pointer;color:var(--paper);background:var(--accent2);
+  box-shadow:0 0 0 2px var(--paper),0 6px 14px -6px rgba(0,0,0,.7);transition:transform calc(160ms*var(--f)) var(--e-snap),background-color calc(150ms*var(--f))}
+.ie-ui>.ie-del{left:auto;transform:translate(-50%,-50%)}
+.ie-del:hover{background:var(--bad);transform:scale(1.08)}
+.ie-ui>.ie-del:hover{transform:translate(-50%,-50%) scale(1.08)}
+.ie-del svg{width:13px;height:13px;stroke-width:2.4}
+
+/* the text being typed */
+.ie-tx{position:absolute;pointer-events:auto;white-space:pre;min-width:.5em;outline:1.5px dashed color-mix(in oklab,var(--accent2) 85%,transparent);outline-offset:5px;caret-color:currentColor;cursor:text;user-select:text;-webkit-user-select:text}
+
+/* the crop frame: white over any photo, the thirds inside, the size below */
+.ie-cropbox{position:absolute;border:1.5px solid rgba(255,255,255,.95);box-shadow:0 0 0 1px rgba(0,0,0,.35),inset 0 0 0 1px rgba(0,0,0,.2)}
+.ie-cropbox>i{position:absolute;background:rgba(255,255,255,.38);opacity:.7;transition:opacity calc(200ms*var(--f))}
+.ie-cropbox.live>i{opacity:1}
+.ie-cropbox>.g1,.ie-cropbox>.g2{top:0;bottom:0;width:1px}.ie-cropbox>.g1{left:33.333%}.ie-cropbox>.g2{left:66.666%}
+.ie-cropbox>.g3,.ie-cropbox>.g4{left:0;right:0;height:1px}.ie-cropbox>.g3{top:33.333%}.ie-cropbox>.g4{top:66.666%}
+.ie-cropbox .ie-h{width:18px;height:18px;margin:-9px 0 0 -9px;border-radius:5px;background:rgba(255,255,255,.98);border:0;box-shadow:0 1px 5px rgba(0,0,0,.55)}
+.ie-cropbox .ie-h:is(.n,.s){width:30px;height:7px;margin:-3.5px 0 0 -15px;border-radius:4px}
+.ie-cropbox .ie-h:is(.e,.w){width:7px;height:30px;margin:-15px 0 0 -3.5px;border-radius:4px}
+.ie-dim{position:absolute;left:50%;bottom:10px;transform:translateX(-50%);padding:3px 9px;border-radius:var(--r-pill);font:500 var(--fs-cap) var(--text);font-variant-numeric:tabular-nums;color:rgba(255,255,255,.95);background:rgba(8,12,22,.62);white-space:nowrap;
+  opacity:0;transition:opacity calc(200ms*var(--f))}
+.ie-cropbox.live .ie-dim{opacity:1}
+.ie.cropping .ie-stage{cursor:move}
+
+/* the zoom, bottom left; "Original" while you compare */
+.ie-zoom{position:absolute;left:12px;bottom:12px;z-index:2}
+.ie-zb{height:28px;min-width:58px;padding:0 11px;border-radius:var(--r-pill);font:500 var(--fs-cap) var(--text);font-variant-numeric:tabular-nums;color:var(--mute);
+  background:color-mix(in oklab,var(--deep) 80%,transparent);border:1px solid var(--line);box-shadow:var(--rim);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);
+  transition:color calc(150ms*var(--f)),border-color calc(150ms*var(--f))}
+.ie-zb:hover,.ie-zoom.zoomed .ie-zb{color:var(--ink);border-color:var(--line2)}
+.ie-cmp{position:absolute;top:12px;left:50%;transform:translate3d(-50%,-6px,0);padding:4px 12px;border-radius:var(--r-pill);font:600 var(--fs-cap) var(--text);letter-spacing:.04em;text-transform:uppercase;
+  color:var(--ink);background:color-mix(in oklab,var(--deep) 84%,transparent);border:1px solid var(--line2);box-shadow:var(--rim);opacity:0;pointer-events:none;
+  transition:opacity calc(160ms*var(--f)),transform calc(260ms*var(--f)) var(--e-snap)}
+.ie.cmp .ie-cmp{opacity:1;transform:translate3d(-50%,0,0)}
+
+/* ---------- the panel ---------- */
+.ie-panel{flex:none;width:300px;display:flex;flex-direction:column;min-height:0;padding:10px 8px 10px 10px;border-radius:var(--r-l);
+  background:var(--sheen),color-mix(in oklab,var(--deep) 88%,transparent);border:1px solid var(--line2);box-shadow:var(--rim),var(--lift);
+  -webkit-backdrop-filter:blur(14px) saturate(1.2);backdrop-filter:blur(14px) saturate(1.2)}
+html[data-lite="1"] .ie-panel{-webkit-backdrop-filter:none;backdrop-filter:none;background:var(--deep)}
+.ie.no-panel .ie-panel{display:none}
+@media (max-width:980px){.ie-panel{width:256px}}
+.ie-tabs{flex:none;margin:0 2px 6px 0}
+.ie-tabs button{height:30px;padding:0 6px;font-size:12px}
+.ie-panes{flex:1;min-height:0;overflow:auto;padding:0 6px 8px 4px;scrollbar-gutter:stable}
+.ie-pane[hidden]{display:none}
+.ie-pane section{padding:10px 0 8px;border-bottom:1px solid var(--line)}
+.ie-pane section:last-of-type{border-bottom:0}
+.ie-pane h6{display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:24px;margin:0 0 4px;font:600 10.5px/1.2 var(--text);text-transform:uppercase;letter-spacing:.08em;color:var(--faint)}
+.ie-pane h6 .lnk{font:500 var(--fs-cap) var(--text);text-transform:none;letter-spacing:0;color:var(--accent2)}
+.ie-pane h6 .lnk:hover{text-decoration:underline}
+.ie-sl{padding:4px 0 5px}
+.ie-sl-h{display:flex;justify-content:space-between;align-items:baseline;font-size:var(--fs-sm);color:var(--mute);margin-bottom:1px}
+.ie-sl-h b{font-weight:500;font-size:var(--fs-cap);color:var(--faint);font-variant-numeric:tabular-nums;transition:color calc(150ms*var(--f))}
+.ie-sl:hover .ie-sl-h span{color:var(--ink)}
+.ie-sl:has(.ie-rng:active) .ie-sl-h b,.ie-sl:hover .ie-sl-h b{color:var(--ink)}
+.ie-rng{-webkit-appearance:none;appearance:none;display:block;width:100%;height:18px;margin:0;background:transparent;cursor:pointer;--a:50%;--b:50%}
+.ie-rng::-webkit-slider-runnable-track{height:4px;border-radius:4px;background:linear-gradient(90deg,var(--raise3) 0 var(--a),var(--accent) var(--a) var(--b),var(--raise3) var(--b) 100%)}
+.ie-rng::-moz-range-track{height:4px;border-radius:4px;background:linear-gradient(90deg,var(--raise3) 0 var(--a),var(--accent) var(--a) var(--b),var(--raise3) var(--b) 100%)}
+.ie-sl.ie-tr .ie-rng::-webkit-slider-runnable-track{background:var(--tr);opacity:.8}
+.ie-rng::-webkit-slider-thumb{-webkit-appearance:none;width:14px;height:14px;margin-top:-5px;border-radius:50%;background:var(--ink);border:2.5px solid var(--accent);
+  box-shadow:0 2px 6px -1px color-mix(in srgb,var(--shade) 60%,transparent);transition:transform calc(160ms*var(--f)) var(--e-snap)}
+.ie-rng::-moz-range-thumb{width:10px;height:10px;border-radius:50%;background:var(--ink);border:2.5px solid var(--accent)}
+.ie-sl.ie-tr .ie-rng::-webkit-slider-thumb{background:var(--paper);border:0;width:13px;height:13px;margin-top:-4.5px;box-shadow:0 0 0 1px rgba(0,0,0,.4),0 2px 6px -1px rgba(0,0,0,.55)}
+.ie-rng:hover::-webkit-slider-thumb{transform:scale(1.18)}
+.ie-rng:active::-webkit-slider-thumb{transform:scale(.94)}
+.ie-rng:focus-visible{outline:none}
+.ie-rng:focus-visible::-webkit-slider-thumb{box-shadow:0 0 0 3px color-mix(in oklab,var(--accent) 35%,transparent)}
+
+/* the filters */
+.ie-fx{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px 6px;padding:8px 0 6px}
+.ie-fxt{display:flex;flex-direction:column;align-items:stretch;gap:5px;padding:4px 4px 5px;border-radius:var(--r-s);font-size:var(--fs-cap);color:var(--mute);text-align:center;
+  transition:background-color calc(150ms*var(--f)),color calc(150ms*var(--f))}
+.ie-fxt span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ie-fxt canvas{display:block;width:100%;aspect-ratio:156/112;border-radius:7px;background:var(--raise2);box-shadow:0 0 0 1px var(--line);transition:box-shadow calc(200ms*var(--f)),transform calc(200ms*var(--f)) var(--e-snap)}
+.ie-fxt:hover{background:var(--raise);color:var(--ink)}
+.ie-fxt:hover canvas{transform:scale(1.03)}
+.ie-fxt:active canvas{transform:scale(.97)}
+.ie-fxt.on{color:var(--ink);font-weight:500}
+.ie-fxt.on canvas{box-shadow:0 0 0 2px var(--deep),0 0 0 3.5px var(--accent)}
+.ie-fxa{padding:6px 0 0;border-top:1px solid var(--line);margin-top:4px}
+.ie-hint{margin:8px 2px;font-size:var(--fs-cap);line-height:1.5;color:var(--faint)}
+
+/* crop and rotate */
+.ie-ratios{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;padding-top:2px}
+.ie-ratios .chip{justify-content:center;height:28px;cursor:pointer;transition:color calc(150ms*var(--f)),background-color calc(150ms*var(--f)),border-color calc(150ms*var(--f))}
+.ie-ratios .chip:hover{color:var(--ink);border-color:var(--line2)}
+.ie-ratios .chip.on{color:var(--accent);border-color:var(--acc-line);background:var(--acc-soft)}
+.ie-pane h6 .tb{width:26px;height:26px}
+.ie-pane h6 .tb svg{width:15px;height:15px}
+.ie-pane h6 .tb.on{color:var(--accent)}
+.ie-turns{display:grid;grid-template-columns:1fr 1fr;gap:6px;padding-top:2px}
+.ie-turns .btn{justify-content:flex-start;gap:7px;padding:0 9px;font-weight:500}
+.ie-turns .btn svg{width:16px;height:16px;flex:none}
+.ie-turns .btn span{overflow:hidden;text-overflow:ellipsis}
+.ie-rgeo{margin-top:2px}
+.ie-rgeo svg,.ie-foot .btn svg{width:14px;height:14px}
+.ie-foot{flex:none;display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px 2px 0;margin-right:2px;border-top:1px solid var(--line)}
+.ie-px{font-size:var(--fs-cap);color:var(--faint);font-variant-numeric:tabular-nums;white-space:nowrap}
+
+/* ---------- saving: the copy's format, quality and size ---------- */
+.ie-save{z-index:70}
+.ie-save .scrim{opacity:1}
+.ie-card{position:absolute;left:50%;top:50%;transform:translate3d(-50%,-50%,0);width:min(440px,calc(100vw - 32px));padding:20px 20px 18px;border-radius:var(--r-l);
+  background:var(--sheen),var(--deep);border:1px solid var(--line2);box-shadow:var(--rim),var(--lift-hi);display:flex;flex-direction:column;gap:12px}
+.ie-card-h{display:flex;flex-direction:column;gap:3px}
+.ie-card-h b{font:600 var(--fs-h3) var(--display);letter-spacing:-.01em;color:var(--ink)}
+.ie-card-h span{font-size:var(--fs-sm);color:var(--faint)}
+.ie-file{display:flex;align-items:center;gap:10px;padding:9px 12px;border-radius:var(--r-m);background:var(--raise);border:1px solid var(--line);min-width:0}
+.ie-file .fic{width:22px;height:22px;flex:none}
+.ie-fname{font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ie-row{display:grid;grid-template-columns:84px minmax(0,1fr);align-items:center;gap:12px}
+.ie-row[hidden]{display:none}
+.ie-row>span{font-size:var(--fs-sm);color:var(--mute)}
+.ie-row .seg button{height:28px}
+.ie-qv{display:flex;align-items:center;gap:10px}
+.ie-qv b{min-width:44px;text-align:right;font-weight:500;font-size:var(--fs-sm);font-variant-numeric:tabular-nums}
+.ie-row .wsel{max-width:none;width:100%;height:34px;padding:0 8px}
+.ie-note{margin:0;font-size:var(--fs-cap);color:var(--faint);line-height:1.5}
+.ie-acts{display:flex;justify-content:flex-end;gap:8px;margin-top:4px}
+.ie-acts .btn svg{width:15px;height:15px}
+
+/* outside focus mode the editing tools take their own row under the file's name (the bar wraps the same way each time) */
+body:not(.focus) .md-doc[data-kind=image] .md-bar>.dtools.editing{order:10;flex:1 0 100%;justify-content:flex-start;padding-bottom:2px}

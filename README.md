@@ -73,7 +73,7 @@ moment.
 | **Logs** | `.log` | Each line in its level's colour, filters by level and text |
 | **SQLite** | `.sqlite` `.db` | Its tables and rows, sortable, read only |
 | **Archives** | `.zip` | Walk through it like a folder, open what is inside, save one file or extract everything |
-| **Images** | `.png` `.jpg` `.webp` `.gif` `.svg` `.avif` `.bmp` | Fit, zoom, the next and previous picture in the folder |
+| **Images** | `.png` `.jpg` `.webp` `.gif` `.svg` `.avif` `.bmp` | Fit, zoom, the next and previous picture in the folder. Edit: pencil, pen, marker, highlighter, shapes, arrows and text that stay movable; light, colour and effects (exposure, contrast, highlights, shadows, saturation, vibrance, warmth, tint, hue, sharpen, blur, vignette, grain, fade) live on the GPU; 12 filters; crop with ratios, straighten, rotate and flip; undo, redo and hold-to-compare; saved as a new copy ("name (edited).png", PNG, JPEG or WebP at the size you choose), never over the original |
 
 The **Viewer store** shows all fourteen, each with what it does today and what comes next for it (7z and RAR, Outlook
 `.msg`, SQL queries, glTF, logs of several GB). Official viewers come with the app; a Community section for viewers
@@ -140,6 +140,7 @@ npx @tauri-apps/cli@2 build    # installers in src-tauri/target/release/bundle
 | `Ctrl I` `Ctrl U` | Italic, underline while editing |
 | `↑` `↓` `←` `→` `Enter` | Move through the folder in the panel, fold and unfold, open |
 | `←` `→` | The previous or next image |
+| `V` `P` `B` `M` `H` `U` `T` `E` | Image editing: select, pencil, pen, marker, highlighter, shapes, text, eraser (`[` `]` size, `\` hold to compare) |
 | `Ctrl ,` | Settings |
 | `Ctrl +` `Ctrl −` `Ctrl 0` | Zoom the sheet |
 | `Alt ←` `Alt →` `Backspace` | Back, forward and up in the explorer |
