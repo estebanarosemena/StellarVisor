@@ -74,6 +74,16 @@ jobs:
         run: |
           if [ "$RUNNER_OS" = "Windows" ]; then npx --yes @tauri-apps/cli@2.13.0 build --no-bundle; else npx --yes @tauri-apps/cli@2.13.0 build; fi
 
+      # the PDF thumbnail handler for File Explorer (packaging/thumbs, a COM DLL the installer ships next to the program
+      # and registers with the PDF kind); a compile error fails the build here
+      - name: PDF thumbnails for File Explorer (Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          cargo build --release --manifest-path packaging/thumbs/Cargo.toml --target x86_64-pc-windows-msvc
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          Get-Item packaging/thumbs/target/x86_64-pc-windows-msvc/release/stellarvisor_thumbs.dll | Format-Table Name, Length
+
       - uses: actions/setup-python@v5
         if: runner.os == 'Windows'
         with:
@@ -87,7 +97,8 @@ jobs:
           choco upgrade innosetup -y --no-progress | Out-Null
           & "${env:ProgramFiles(x86)}/Inno Setup 6/ISCC.exe" /? | Select-Object -First 1
           $v = (Get-Content src-tauri/tauri.conf.json | ConvertFrom-Json).version
-          powershell -ExecutionPolicy Bypass -File packaging/build-installer.ps1 -Exe src-tauri/target/release/stellarvisor.exe -Version $v
+          powershell -ExecutionPolicy Bypass -File packaging/build-installer.ps1 -Exe src-tauri/target/release/stellarvisor.exe -Version $v -ThumbsDll packaging/thumbs/target/x86_64-pc-windows-msvc/release/stellarvisor_thumbs.dll
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           Copy-Item src-tauri/target/release/stellarvisor.exe "dist/StellarVisor_${v}_x64-portable.exe"
 
       - name: Sizes
@@ -95,6 +106,7 @@ jobs:
         run: |
           ls -la src-tauri/target/release/bundle/*/ || true
           ls -la src-tauri/target/release/stellarvisor* || true
+          ls -la packaging/thumbs/target/x86_64-pc-windows-msvc/release/*.dll || true
 
       - uses: actions/upload-artifact@v4
         with:
@@ -112,6 +124,13 @@ jobs:
         with:
           name: Cargo-lock
           path: src-tauri/Cargo.lock
+
+      # the same for the PDF thumbnail handler (packaging/thumbs/Cargo.lock)
+      - uses: actions/upload-artifact@v4
+        if: runner.os == 'Windows'
+        with:
+          name: Thumbs-Cargo-lock
+          path: packaging/thumbs/Cargo.lock
 
       # the bare program, to try a build without installing it (Windows)
       - uses: actions/upload-artifact@v4

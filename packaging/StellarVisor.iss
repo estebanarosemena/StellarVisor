@@ -1,7 +1,10 @@
 ﻿; StellarVisor installer (Inno Setup 6.7 or later), built the same way as StellarHub's. packaging/build-installer.ps1
 ; draws the artwork (tools/make_installer_assets.py) and calls:
-;   ISCC.exe /DAppVersion=1.14.0 /DAppExeSrc=<full path of stellarvisor.exe> packaging\StellarVisor.iss
-; (AppExeSrc: an absolute path, or one relative to this folder; in CI it is src-tauri\target\release\stellarvisor.exe)
+;   ISCC.exe /DAppVersion=1.14.0 /DAppExeSrc=<full path of stellarvisor.exe> /DThumbsDllSrc=<full path of
+;            stellarvisor_thumbs.dll> packaging\StellarVisor.iss
+; (AppExeSrc: an absolute path, or one relative to this folder; in CI it is src-tauri\target\release\stellarvisor.exe.
+; ThumbsDllSrc: the PDF thumbnail handler built from packaging/thumbs, in CI
+; packaging\thumbs\target\x86_64-pc-windows-msvc\release\stellarvisor_thumbs.dll)
 ;
 ; What it does, and nothing else: copies stellarvisor.exe (the whole app: Tauri embeds the interface in it), the
 ; LICENSE and the file-type icons to the user's own programs folder (%LOCALAPPDATA%\Programs, no administrator rights,
@@ -22,7 +25,17 @@
 ;   Capabilities\FileAssociations; it also becomes the extension's default, but only where there is none yet (no
 ;   default in HKCR and no UserChoice): an app the user or Windows already set is never replaced. An unticked kind gets
 ;   nothing, and what an earlier install wrote for it is removed.
-; Uninstalling removes all of it; Explorer is told each time (ChangesAssociations).
+; - with the PDF kind only: PDF page thumbnails in File Explorer. {app}\stellarvisor_thumbs.dll (packaging/thumbs) is a
+;   thumbnail handler that draws a PDF's first page with Windows' own renderer: its class
+;   Software\Classes\CLSID\{ECA95906-...} (InprocServer32 = the DLL, ThreadingModel Apartment; Explorer runs it in its
+;   isolated surrogate process, DisableProcessIsolation is never set), an entry in Shell Extensions\Approved, and the
+;   thumbnail handler key ShellEx\{e357fccd-a995-4576-b01f-234630154e96} = that class under StellarVisor.Pdf and, so
+;   that it works whichever app opens PDFs, under .pdf and SystemFileAssociations\.pdf, but only if neither has another
+;   app's thumbnail handler (an empty value, as Windows leaves on .pdf, is none): another app's is never replaced.
+;   Not under Applications\stellarvisor.exe: that key is shared by every extension StellarVisor opens, and a PDF
+;   handler there would take the thumbnails of images and others whose default is StellarVisor.
+; Uninstalling removes all of it (a thumbnail key only where it still names StellarVisor's class); Explorer is told
+; each time (ChangesAssociations).
 ;
 ; /ALLUSERS and /CURRENTUSER choose the mode from the command line (silent installs default to the current user); an
 ; existing all-users install is upgraded in place whichever is given (UsePreviousPrivileges).
@@ -41,6 +54,9 @@
 #ifndef AppExeSrc
   #error Pass the program: ISCC /DAppExeSrc=<path of stellarvisor.exe> /DAppVersion=x.y.z StellarVisor.iss
 #endif
+#ifndef ThumbsDllSrc
+  #error Pass the PDF thumbnail handler: ISCC /DThumbsDllSrc=<path of stellarvisor_thumbs.dll> StellarVisor.iss
+#endif
 
 #define AppName "StellarVisor"
 #define AppExe "stellarvisor.exe"
@@ -48,6 +64,13 @@
 ; the app's identifier (src-tauri/tauri.conf.json): its shortcuts' AppUserModelID and the folder of its data
 #define AppId "com.estebanarosemena.stellarvisor"
 #define A "..\build\installer-assets\"
+; the PDF thumbnail handler (packaging/thumbs): its file and its class, the same GUID as CLSID_PDF_THUMBNAILS in
+; packaging/thumbs/src/lib.rs (change both or none). Braces are doubled where Inno would read them as a constant.
+#define ThumbsDll "stellarvisor_thumbs.dll"
+#define ThumbGuid "ECA95906-5CC6-4FE0-A488-EAEEB78B66C9"
+#define ThumbClsid "{{" + ThumbGuid + "}"
+; IThumbnailProvider's interface: the key Explorer looks up for a type's thumbnail handler
+#define ThumbKey "ShellEx\{{e357fccd-a995-4576-b01f-234630154e96}"
 
 [Setup]
 ; never change AppId: Windows uses it to recognize upgrades and the uninstaller
@@ -588,6 +611,10 @@ russian.KindZip=Архивы ZIP
 ; page shows them (ExtractTemporaryFile: first in the list, so the solid archive does not unpack the program to get them)
 Source: "{#A}icons\*.ico"; DestDir: "{app}\icons"; Flags: ignoreversion
 Source: "{#AppExeSrc}"; DestDir: "{app}"; DestName: "{#AppExe}"; Flags: ignoreversion
+; PDF thumbnails in File Explorer: always copied, registered only with the PDF kind ([Registry]). Explorer's surrogate
+; (dllhost.exe) may hold it: Setup's Restart Manager offers to close it, and uninstalling an all-users install deletes it
+; at the next restart if it is still in use
+Source: "{#ThumbsDllSrc}"; DestDir: "{app}"; DestName: "{#ThumbsDll}"; Flags: ignoreversion uninsrestartdelete
 Source: "..\LICENSE"; DestDir: "{app}"; DestName: "LICENSE.txt"; Flags: ignoreversion
 ; the WebView2 bootstrapper comes straight from Microsoft, and only if Windows does not have the runtime yet
 Source: "https://go.microsoft.com/fwlink/p/?LinkId=2124703"; DestDir: "{tmp}"; DestName: "MicrosoftEdgeWebview2Setup.exe"; ExternalSize: 2097152; Flags: external download ignoreversion deleteafterinstall; Check: NeedsWebView2
@@ -691,6 +718,14 @@ Root: HKA; Subkey: "Software\Classes\StellarVisor.{#Kind}\shell\open\command"; V
 #expr KindLines
 #expr Type("zip", "Zip", "zip", 2, "zip")
 #expr KindLines
+; PDF thumbnails in File Explorer, with the PDF kind only (see the header); removed with it in [Code] (RemovePdfThumbs)
+Root: HKA; Subkey: "Software\Classes\CLSID\{#ThumbClsid}"; ValueType: string; ValueName: ""; ValueData: "StellarVisor PDF thumbnails"; Flags: uninsdeletekey; Check: WantPdfThumbs
+Root: HKA; Subkey: "Software\Classes\CLSID\{#ThumbClsid}\InprocServer32"; ValueType: string; ValueName: ""; ValueData: "{app}\{#ThumbsDll}"; Check: WantPdfThumbs
+Root: HKA; Subkey: "Software\Classes\CLSID\{#ThumbClsid}\InprocServer32"; ValueType: string; ValueName: "ThreadingModel"; ValueData: "Apartment"; Check: WantPdfThumbs
+Root: HKA; Subkey: "Software\Microsoft\Windows\CurrentVersion\Shell Extensions\Approved"; ValueType: string; ValueName: "{#ThumbClsid}"; ValueData: "StellarVisor PDF thumbnails"; Flags: uninsdeletevalue; Check: WantPdfThumbs
+Root: HKA; Subkey: "Software\Classes\StellarVisor.Pdf\{#ThumbKey}"; ValueType: string; ValueName: ""; ValueData: "{#ThumbClsid}"; Check: WantPdfThumbs
+Root: HKA; Subkey: "Software\Classes\.pdf\{#ThumbKey}"; ValueType: string; ValueName: ""; ValueData: "{#ThumbClsid}"; Check: WantPdfThumbs and PdfThumbsFree
+Root: HKA; Subkey: "Software\Classes\SystemFileAssociations\.pdf\{#ThumbKey}"; ValueType: string; ValueName: ""; ValueData: "{#ThumbClsid}"; Check: WantPdfThumbs and PdfThumbsFree
 
 [Run]
 ; (an all-users install runs elevated: the bootstrapper is checked and run from a copy in the install folder, where
@@ -722,6 +757,9 @@ const
   LegacyProg = 'StellarVisor.ModelObj';
   LegacyExts = '.obj';
   CapabilitiesKey = 'Software\{#AppName}\Capabilities';
+  { the PDF thumbnail handler: the key Explorer reads under a type (IThumbnailProvider's IID), the class's approval }
+  ThumbKey = 'ShellEx\{e357fccd-a995-4576-b01f-234630154e96}';
+  ApprovedKey = 'Software\Microsoft\Windows\CurrentVersion\Shell Extensions\Approved';
 
 var
   OptionsPage: TWizardPage;
@@ -868,8 +906,69 @@ begin
   RegDeleteKeyIncludingSubkeys(Root, 'Software\Classes\' + Prog);
 end;
 
+{ ---------- PDF thumbnails in File Explorer ---------- }
+
+{ the class of the thumbnail handler ({#ThumbsDll} in the install folder) }
+function ThumbClsid: String;
+begin
+  Result := '{' + '{#ThumbGuid}' + '}';
+end;
+
+{ the thumbnail handler a class key names (HKCR: the user's and the machine's merged), '' if none or empty }
+function ThumbHandlerOf(const Key: String): String;
+begin
+  if not RegQueryStringValue(HKCR, Key + '\' + ThumbKey, '', Result) then
+    Result := '';
+  Result := Trim(Result);
+end;
+
+{ No other app's thumbnail handler on .pdf nor on SystemFileAssociations\.pdf (an empty value, as Windows leaves on
+  .pdf, is none; StellarVisor's own is fine): only then does StellarVisor's go there. }
+function PdfThumbsFree: Boolean;
+var
+  V: String;
+begin
+  V := ThumbHandlerOf('.pdf');
+  Result := (V = '') or (CompareText(V, ThumbClsid) = 0);
+  if Result then
+  begin
+    V := ThumbHandlerOf('SystemFileAssociations\.pdf');
+    Result := (V = '') or (CompareText(V, ThumbClsid) = 0);
+  end;
+  if not Result then
+    Log('PDFs already have a thumbnail handler (' + V + '): it stays, StellarVisor only adds its own to its ProgID.');
+end;
+
+{ the thumbnail key under Software\Classes\<Key>, if it names StellarVisor's class (another app's is left alone),
+  and the keys that leaves empty }
+procedure RemoveThumbKey(Root: Integer; const Key: String);
+var
+  K, V: String;
+begin
+  K := 'Software\Classes\' + Key;
+  if RegQueryStringValue(Root, K + '\' + ThumbKey, '', V) and (CompareText(Trim(V), ThumbClsid) = 0) then
+  begin
+    RegDeleteValue(Root, K + '\' + ThumbKey, '');
+    RegDeleteKeyIfEmpty(Root, K + '\' + ThumbKey);
+    RegDeleteKeyIfEmpty(Root, K + '\ShellEx');
+    RegDeleteKeyIfEmpty(Root, K);
+  end;
+end;
+
+{ everything [Registry] writes for the PDF thumbnails (called before the PDF ProgID and .pdf are cleaned up) }
+procedure RemovePdfThumbs(Root: Integer);
+begin
+  RemoveThumbKey(Root, '.pdf');
+  RemoveThumbKey(Root, 'SystemFileAssociations\.pdf');
+  RemoveThumbKey(Root, 'StellarVisor.Pdf');
+  RegDeleteValue(Root, ApprovedKey, ThumbClsid);
+  RegDeleteKeyIncludingSubkeys(Root, 'Software\Classes\CLSID\' + ThumbClsid);
+end;
+
 procedure RemoveKind(N: Integer);
 begin
+  if Item(KindIds, ' ', N) = 'pdf' then
+    RemovePdfThumbs(ClassesRoot);
   RemoveProgId(ClassesRoot, 'StellarVisor.' + Item(KindProgs, ' ', N), Item(KindExts, '|', N));
 end;
 
@@ -1185,6 +1284,17 @@ end;
 function WantKind(N: Integer): Boolean;
 begin
   Result := KindBoxes[N].Checked;
+end;
+
+{ the PDF kind is ticked: PDFs get their thumbnails in File Explorer }
+function WantPdfThumbs: Boolean;
+var
+  N: Integer;
+begin
+  Result := False;
+  for N := 0 to KindCount - 1 do
+    if Item(KindIds, ' ', N) = 'pdf' then
+      Result := KindBoxes[N].Checked;
 end;
 
 { the ready page is skipped, so the options page is the last step before installing: say so on the button }

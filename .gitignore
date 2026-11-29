@@ -1,5 +1,6 @@
 # Rust / Tauri build output
 src-tauri/target/
+packaging/thumbs/target/
 src-tauri/gen/schemas/
 
 # Node (the Tauri CLI runs through npx; nothing is installed in the repo)

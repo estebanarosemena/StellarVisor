@@ -105,7 +105,9 @@ follows the Windows language by default and can be changed in *Settings > Langua
 Download the installer from [Releases](https://github.com/estebanarosemena/StellarVisor/releases/latest):
 `StellarVisor_x.y.z_x64-setup.exe` for Windows (StellarHub's kind of installer, in eight languages: for you only, with
 no administrator rights, or for every user; it can make StellarVisor the app for your Markdown, text, data and log
-files, each with an icon of its own), `StellarVisor_x.y.z_x64-portable.exe` to run it without installing, or the
+files, each with an icon of its own; with PDF ticked, File Explorer shows a PDF's first page as its thumbnail, drawn by
+Windows' own PDF renderer through a small handler, `stellarvisor_thumbs.dll`, built from
+[`packaging/thumbs/`](packaging/thumbs/), that never replaces another app's), `StellarVisor_x.y.z_x64-portable.exe` to run it without installing, or the
 `.deb` / `.AppImage` for Linux.
 
 To look at the interface without building anything, serve `src/` and open it in a browser (the disk is a sample one

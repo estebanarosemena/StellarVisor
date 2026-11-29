@@ -1,0 +1,49 @@
+# StellarVisor's PDF thumbnails for Windows File Explorer: a small in-process COM thumbnail handler (IInitializeWithStream
+# + IThumbnailProvider) that draws a PDF's first page with Windows' own PDF renderer (Windows.Data.Pdf). It ships next
+# to stellarvisor.exe as stellarvisor_thumbs.dll and packaging/StellarVisor.iss registers it only when the PDF kind is
+# ticked. Built in CI (.github/workflows/build.yml):
+#   cargo build --release --manifest-path packaging/thumbs/Cargo.toml --target x86_64-pc-windows-msvc
+[package]
+name = "stellarvisor_thumbs"
+version = "1.16.0"
+description = "StellarVisor: PDF page thumbnails in Windows File Explorer"
+authors = ["Esteban Arosemena"]
+license = "GPL-3.0-or-later"
+repository = "https://github.com/estebanarosemena/StellarVisor"
+edition = "2021"
+rust-version = "1.77"
+publish = false
+
+# its own workspace: never part of src-tauri's build
+[workspace]
+
+[lib]
+crate-type = ["cdylib"]
+path = "src/lib.rs"
+
+# exact versions: the API below (implement on Foo_Impl, Param<T>, the async get()) is windows 0.58's
+[target.'cfg(windows)'.dependencies]
+windows-core = "=0.58.0"
+windows = { version = "=0.58.0", features = [
+    "implement",
+    "Foundation",
+    "Data_Pdf",
+    "Storage_Streams",
+    "UI",
+    "Win32_Foundation",
+    "Win32_Graphics_Gdi",
+    "Win32_Graphics_Imaging",
+    "Win32_System_Com",
+    "Win32_System_WinRT",
+    "Win32_UI_Shell",
+    "Win32_UI_Shell_PropertiesSystem",
+] }
+
+# small: one codegen unit, link-time optimisation, optimised for size, symbols stripped. Unwinding stays on (no
+# panic = "abort"): every COM entry point catches panics so that nothing can bring down the process hosting it.
+[profile.release]
+codegen-units = 1
+lto = true
+opt-level = "z"
+panic = "unwind"
+strip = true

@@ -3,6 +3,15 @@
 All notable changes to StellarVisor. Versions follow [Semantic Versioning](https://semver.org): small fixes are
 patches (1.0.x), new things and medium changes are minor versions (1.x.0).
 
+## [Unreleased]
+
+### Added
+- **PDF thumbnails in File Explorer.** With PDF ticked in the installer, Explorer shows each PDF's first page instead
+  of StellarVisor's icon, drawn by Windows' own PDF renderer through a small thumbnail handler that ships with the app
+  (`stellarvisor_thumbs.dll`, built from `packaging/thumbs`). It runs in Explorer's isolated thumbnail process, an
+  encrypted or broken PDF simply keeps its icon, another app's PDF thumbnails are never replaced, and unticking PDF or
+  uninstalling removes it.
+
 ## [1.16.0] - 2026-11-29
 
 ### Added
