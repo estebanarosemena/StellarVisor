@@ -13,6 +13,8 @@ patches (1.0.x), new things and medium changes are minor versions (1.x.0).
   document can hold things this editor does not keep (headers, comments, complex layouts).
 - **New Word document** in the search (`Ctrl K`).
 - Changes to a Word document you leave stay as a draft under *Sin guardar*.
+- Pasting into a Word document brings the text, without pictures from the internet or foreign markup; find works on
+  the sheet being edited; links open with `Ctrl` + click while editing.
 
 ## [1.10.2] - 2026-11-29
 

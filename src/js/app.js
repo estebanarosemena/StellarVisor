@@ -1312,12 +1312,16 @@ function renderDocx() {
   layoutPages(x.html, !editing); mdBody.classList.add('docx'); mdBody.classList.remove('m-narrow', 'm-wide'); if (x.margins && x.margins !== 'normal') mdBody.classList.add(`m-${x.margins}`);
   if (editing) {
     const pg = $('.pg', mdBody); pg.contentEditable = 'true'; pg.spellcheck = true; pg.classList.add('wedit');
+    document.execCommand('defaultParagraphSeparator', false, 'p');
+    pg.addEventListener('paste', e => { e.preventDefault(); const t = (e.clipboardData && e.clipboardData.getData('text/plain')) || ''; if (t) document.execCommand('insertText', false, t.replace(/\r\n?/g, '\n')); });
+    pg.addEventListener('drop', e => { e.preventDefault(); });
     pg.addEventListener('input', () => { markDirty(); clearTimeout(docxT); docxT = setTimeout(syncDocx, 250); });
   }
   /* the outline from the headings that are there now (edits included) */
-  const hs = $$('h1, h2, h3, h4, h5, h6', mdBody); let n = 0;
-  x.toc = hs.map(h => { if (!h.id) h.id = `h-w${n++}`; return { id: h.id, lv: +h.tagName[1], text: h.textContent.trim() }; }).filter(t => t.text);
-  x.words = (mdBody.textContent.match(/[\p{L}\p{N}]+/gu) || []).length;
+  const hs = $$('h1, h2, h3, h4, h5, h6', mdBody).filter(h => !h.classList.contains('dx-notes-h')), seen = new Set(); let n = 0;
+  x.toc = hs.map(h => { if (!h.id || seen.has(h.id)) { do h.id = `h-w${n++}`; while (document.getElementById(h.id) && document.getElementById(h.id) !== h); } seen.add(h.id); return { id: h.id, lv: +h.tagName[1], text: h.textContent.trim() }; }).filter(t => t.text);
+  const body = mdBody.cloneNode(true); $$('.pn', body).forEach(p => p.remove());
+  x.words = (body.textContent.match(/[\p{L}\p{N}]+/gu) || []).length;
   md.toc = x.toc; md.words = x.words;
   const pages = $$('.pg', mdBody).length;
   md.stats = [[x.words.toLocaleString('es'), 'palabras'], [pages, pages === 1 ? 'página' : 'páginas'], [x.toc.length, 'secciones']];
@@ -1328,6 +1332,8 @@ let docxT = 0;
 function syncDocx() {
   const d = md.doc; if (!d || !d.docx || md.mode !== 'edit') return;
   const pg = $('.pg.wedit', mdBody); if (!pg) return;
+  $$('font[size]', pg).forEach(f => { const s = document.createElement('span'); s.style.fontSize = `${{ 1: 8, 2: 10, 3: 12, 4: 14, 5: 18, 6: 24, 7: pg.dataset.size || 36 }[f.getAttribute('size')] || 12}pt`; s.append(...f.childNodes); f.replaceWith(s); });
+  $$('span', pg).forEach(s => { if (s.style.fontSize === 'xxx-large') s.style.fontSize = `${pg.dataset.size || 36}pt`; });
   const c = pg.cloneNode(true); $$('mark.hit', c).forEach(m => m.replaceWith(...m.childNodes)); $$('.pn', c).forEach(p => p.remove());
   d.docx.html = c.innerHTML;
 }
@@ -1358,7 +1364,7 @@ function wsel(kind, v) {
   if (kind === 'block') document.execCommand('formatBlock', false, v);
   else if (kind === 'size') {
     /* the browser's own sizes are 1 to 7: mark with 7, then give those pieces the size in points */
-    document.execCommand('styleWithCSS', false, false); document.execCommand('fontSize', false, '7');
+    pg.dataset.size = v; document.execCommand('styleWithCSS', false, false); document.execCommand('fontSize', false, '7');
     $$('font[size="7"]', pg).forEach(f => { const s = document.createElement('span'); s.style.fontSize = `${v}pt`; s.append(...f.childNodes); f.replaceWith(s); });
     $$('span', pg).forEach(s => { if (s.style.fontSize === 'xxx-large') s.style.fontSize = `${v}pt`; });
   }
@@ -1393,8 +1399,9 @@ let untitledDocx = 0;
 function newDocx() {
   untitledDocx++;
   const name = untitledDocx > 1 ? `Documento ${untitledDocx}.docx` : 'Documento.docx';
-  openMd({ name, node: null, kind: 'docx', key: `newdocx:${untitledDocx}`, docx: { html: '<h1 class="dx-title">Sin título</h1><p>Escribe aquí. Usa la barra para dar formato: negrita, tamaño, color, títulos, listas y alineación.</p>', toc: [], words: 0, urls: [] } }, { focus });
-  setTimeout(() => setMode('edit'), 420);
+  const doc = { name, node: null, kind: 'docx', key: `newdocx:${untitledDocx}`, docx: { html: '<h1 class="dx-title">Sin título</h1><p>Escribe aquí. Usa la barra para dar formato: negrita, tamaño, color, títulos, listas y alineación.</p>', toc: [], words: 0, urls: [] } };
+  openMd(doc, { focus });
+  setTimeout(() => { if (md.doc === doc) setMode('edit'); }, 420);
 }
 const docxErr = e => (e instanceof RangeError ? 'El archivo está dañado.' : null) || ({ bad_db: 'No es una base de datos SQLite o está dañada.', no_rowid: 'Esta tabla es WITHOUT ROWID y todavía no se puede mostrar.', bad_model: 'No es un modelo STL u OBJ válido.', no_webgl: 'Este equipo no puede dibujar en 3D (WebGL no está disponible).', bad_crc: 'El archivo comprimido está dañado (no coincide su comprobación).', bad_epub: 'El libro está dañado o no es un EPUB.', locked: 'Está protegido con contraseña.', not_zip: 'No es un documento .docx válido (quizá es un .doc antiguo con otro nombre).', bad_docx: 'El documento está dañado.', zip64: 'El documento es demasiado grande (ZIP64).', too_big_part: 'Una parte del documento es demasiado grande para abrirla.', zip_method: 'El documento usa una compresión que StellarReader no lee.' })[e && e.message] || errText(e);
 /* PDF: the system's own viewer (WebView2's on Windows) inside the desk; it brings pages, zoom, find, rotate and print */
@@ -1499,6 +1506,7 @@ $('#toc').addEventListener('click', e => { const a = e.target.closest('a[data-h]
 mdBody.addEventListener('click', e => {
   const a = e.target.closest('a[href]'); if (!a) return;
   e.preventDefault();
+  if (md.doc && md.doc.kind === 'docx' && md.mode === 'edit' && !(e.ctrlKey || e.metaKey)) return;
   const href = a.getAttribute('href');
   if (href === '#') return;
   if (href.startsWith('#')) {
@@ -1681,11 +1689,13 @@ function clearHits() {
   parents.forEach(p => p.normalize());
   hits = []; hitI = -1;
 }
+/* the source is searched while text is edited; a Word document being edited is searched on its sheet */
+const srcFind = () => md.mode === 'edit' && md.doc && md.doc.kind !== 'docx';
 function runFind(keep) {
   clearHits(); srcHits = [];
   const q = fq.value.normalize('NFC'), nq = fold1(q);
   if (q && md.doc) {
-    if (md.mode === 'edit') {
+    if (srcFind()) {
       const low = fold1(mdSrc.value); let i = low.indexOf(nq);
       while (i >= 0 && srcHits.length < 5000) { srcHits.push(i); i = low.indexOf(nq, i + nq.length); }
     } else {
@@ -1705,17 +1715,17 @@ function runFind(keep) {
       }
     }
   }
-  const n = md.mode === 'edit' ? srcHits.length : hits.length;
+  const n = srcFind() ? srcHits.length : hits.length;
   hitI = n ? Math.min(keep ? Math.max(hitI, 0) : 0, n - 1) : -1;
   paintFind(true);
 }
 function paintFind(scroll) {
-  const n = md.mode === 'edit' ? srcHits.length : hits.length;
+  const n = srcFind() ? srcHits.length : hits.length;
   $('#findN').textContent = n ? `${hitI + 1} de ${n.toLocaleString('es')}` : fq.value ? 'Sin resultados' : '';
   fb.classList.toggle('none', !!fq.value && !n);
   if (!n || !scroll) return;
   const st0 = mdScroll.getBoundingClientRect().top;
-  if (md.mode === 'edit') {
+  if (srcFind()) {
     const at = srcHits[hitI], line = mdSrc.value.slice(0, at).split('\n').length - 1;
     mdSrc.setSelectionRange(at, at + fq.value.length);
     mdScroll.scrollBy({ top: mdSrc.getBoundingClientRect().top - st0 + line * 25.4 * md.ez - mdScroll.clientHeight / 3, behavior: 'smooth' });
@@ -1727,7 +1737,7 @@ function paintFind(scroll) {
   mdScroll.scrollBy({ top: el.getBoundingClientRect().top - st0 - mdScroll.clientHeight / 3, behavior: 'smooth' });
 }
 function stepFind(d) {
-  const n = md.mode === 'edit' ? srcHits.length : hits.length; if (!n) return;
+  const n = srcFind() ? srcHits.length : hits.length; if (!n) return;
   hitI = (hitI + d + n) % n; sound('focus_move'); paintFind(true);
 }
 function openFind() {
@@ -1738,7 +1748,7 @@ function openFind() {
   if (fb.hidden) { fb.hidden = false; sound('dropdown'); anim(fb, [{ opacity: 0, transform: 'translate3d(-50%,-6px,0) scale(.97)' }, { opacity: 1, transform: 'translate3d(-50%,0,0)' }], { d: 380, e: EASE.spring, clear: true }); }
   fq.focus(); fq.select(); if (fq.value) runFind();
 }
-function closeFind() { if (fb.hidden) return; fb.hidden = true; clearHits(); srcHits = []; if (md.mode === 'edit') mdSrc.focus({ preventScroll: true }); }
+function closeFind() { if (fb.hidden) return; fb.hidden = true; clearHits(); srcHits = []; if (srcFind()) mdSrc.focus({ preventScroll: true }); }
 let fT = 0;
 fq.addEventListener('input', () => { clearTimeout(fT); fT = setTimeout(() => runFind(), 120); });
 fq.addEventListener('keydown', e => {
