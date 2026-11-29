@@ -36,12 +36,13 @@
 
   "Images": "Imágenes",
   "Image": "Imagen",
-  "An instant viewer, with the arrow keys.": "Visor instantáneo, con las flechas.",
-  "Opens photos instantly and moves between the ones in the same folder with the arrow keys. Fit each one to the window or see it at actual size, with its dimensions and file size.": "Abre fotos al instante y pasa de una a otra de la misma carpeta con las flechas. Ajusta cada una a la ventana o mírala a tamaño real, con sus medidas y su peso.",
+  "View your photos and edit them: draw, adjust, filter and crop.": "Mira tus fotos y edítalas: dibuja, ajusta, ponles filtros y recórtalas.",
+  "Opens photos instantly and moves between the ones in the same folder with the arrow keys. Press Edit to draw with a pencil, pen, marker or highlighter, add shapes, arrows and text you can move and recolor, adjust light and color (exposure, contrast, warmth, vibrance, sharpness, vignette, grain…), pick one of 12 filters, and crop, straighten, rotate or flip. Nothing changes until you save: a new copy (PNG, JPEG or WebP, at the size you choose) next to the original, which stays untouched.": "Abre fotos al instante y pasa de una a otra de la misma carpeta con las flechas. Pulsa Editar para dibujar con lápiz, pluma, rotulador o subrayador, añadir formas, flechas y texto que puedes mover y cambiar de color, ajustar la luz y el color (exposición, contraste, calidez, intensidad, nitidez, viñeta, grano…), elegir uno de 12 filtros, y recortar, enderezar, girar o voltear. Nada cambia hasta que guardas: una copia nueva (PNG, JPEG o WebP, al tamaño que elijas) junto al original, que queda intacto.",
   "PNG, JPG, WebP, AVIF, GIF and SVG": "PNG, JPG, WebP, AVIF, GIF y SVG",
-  "Fit to window or actual size": "Ajustar a la ventana o tamaño real",
+  "Pen, marker, shapes, arrows and text": "Pluma, rotulador, formas, flechas y texto",
+  "Light, color and 12 filters, live": "Luz, color y 12 filtros, en directo",
+  "Crop, straighten, rotate and flip": "Recorta, endereza, gira y voltea",
   "Previous and next with the arrow keys": "La anterior y la siguiente con las flechas",
-  "Dimensions and size of each image": "Medidas y peso de cada imagen",
 
   "Tables": "Tablas",
   "Excel and LibreOffice": "Excel y LibreOffice",

@@ -276,7 +276,7 @@ function watchThumbs(box) { if (!NATIVE || !thumbIO) return; $$('.thumb.lazy', b
 /* the kinds read as bytes and shown, never edited as text */
 /* the kinds whose text can be edited and saved */
 const EDITABLE = k => k === 'md' || k === 'code' || k === 'json' || k === 'table';
-const CAN_EDIT = k => EDITABLE(k) || k === 'docx' || k === 'pdf';
+const CAN_EDIT = k => EDITABLE(k) || k === 'docx' || k === 'pdf' || k === 'image';
 const BIN = k => k === 'community' || k === 'image' || k === 'pdf' || k === 'docx' || k === 'zip' || k === 'epub' || k === 'font' || k === 'mail' || k === 'model' || k === 'db';
 const mimeOf = name => ({ pdf: 'application/pdf', png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', webp: 'image/webp', gif: 'image/gif', avif: 'image/avif', bmp: 'image/bmp', svg: 'image/svg+xml', ico: 'image/x-icon' })[R.ext(name)] || 'application/octet-stream';
 
@@ -545,6 +545,7 @@ function closeDocView() {
     if (md.doc) return;
     if (view3d) { view3d.destroy(); view3d = null; }
     if (R.pdf && R.pdf.close) R.pdf.close();  /* the PDF's document, observers and work go with it */
+    R.imgedit.unmount();
     mdBody.innerHTML = ''; freeDoc(d); paintToc(); syncTools();
   }, 500);
   document.title = 'StellarVisor'; if (NATIVE) N.win.title('StellarVisor');
@@ -1032,14 +1033,14 @@ const mdBody = $('#mdBody'), mdScroll = $('#mdScroll'), mdSrc = $('#mdSrc'), src
 mdDoc.classList.toggle('out-on', md.out);
 desk.dataset.paper = md.paper; mdDoc.dataset.paper = md.paper;
 /* data-k: the kinds of document a tool is for */
-dtools.innerHTML = `<div class="seg" id="modeSeg" data-k="md code json table docx pdf"><i class="ind"></i><button data-mode="read" class="on">${ic('eye')}${t('Read')}</button><button data-mode="edit">${ic('edit')}${t('Edit')}</button></div>
+dtools.innerHTML = `<div class="seg" id="modeSeg" data-k="md code json table docx pdf image"><i class="ind"></i><button data-mode="read" class="on">${ic('eye')}${t('Read')}</button><button data-mode="edit">${ic('edit')}${t('Edit')}</button></div>
   <button class="tb" data-t="prev" data-k="image" title="${t('Previous (←)')}" aria-label="${t('Previous image')}">${ic('back')}</button><button class="tb" data-t="next" data-k="image" title="${t('Next (→)')}" aria-label="${t('Next image')}">${ic('fwd')}</button>
   <span class="dt-sep" data-k="image"></span>
   <span class="zoom" data-k="md code json table image docx epub font mail db log pdf"><button class="tb" data-t="zout" title="${t('Zoom out (Ctrl −)')}" aria-label="${t('Zoom out')}">${ic('minus')}</button><button class="tb zv" data-t="zreset" title="${t('Actual size (Ctrl 0)')}" id="zv">100 %</button><button class="tb" data-t="zin" title="${t('Zoom in (Ctrl +)')}" aria-label="${t('Zoom in')}">${ic('plus')}</button></span>
   <button class="tb" data-t="zipall" data-k="zip" title="${t('Extract all to a folder')}" aria-label="${t('Extract all')}">${ic('down')}<span class="tb-l">${t('Extract all')}</span></button>
   <button class="tb" data-t="wire" data-k="model" id="tbWire" title="${t('Wireframe')}" aria-label="${t('Show as wireframe')}">${ic('grid')}</button><button class="tb" data-t="view0" data-k="model" title="${t('Reset view (double-click)')}" aria-label="${t('Reset view')}">${ic('refresh')}</button><button class="tb" data-t="png" data-k="model" title="${t('Save an image')}" aria-label="${t('Save an image')}">${ic('img')}</button>
   <span class="dt-sep" data-k="pdf"></span>${R.pdf.bar()}
-  <button class="tb" data-t="fit" data-k="image" id="tbFit" title="${t('Fit to window')}" aria-label="${t('Fit to window')}">${ic('expand')}</button>
+  <button class="tb" data-t="fit" data-k="image" id="tbFit" title="${t('Fit to window')}" aria-label="${t('Fit to window')}">${ic('expand')}</button>${R.imgedit.bar()}
   <span class="dt-sep" data-k="md code json table docx epub font mail db log pdf"></span>
   <span class="papers" data-k="md code json table docx epub font mail db log pdf">${[['night', t('Night (Light in light mode)')], ['paper', t('Paper')], ['sepia', t('Sepia')]].map(([k, name]) => `<button class="pp ${k}" data-paper="${k}" title="${t('Sheet: {name}', { name })}" aria-label="${t('Sheet {name}', { name })}"></button>`).join('')}</span>
   <button class="tb" data-t="pages" data-k="md" id="tbPages"></button>
@@ -1056,7 +1057,7 @@ dtools.innerHTML = `<div class="seg" id="modeSeg" data-k="md code json table doc
   <button class="tb" data-t="toc" data-k="md json docx epub pdf" id="tbToc" title="${t('Contents')}" aria-label="${t('Contents')}">${ic('toc')}</button>
   <button class="tb" data-t="zipback" id="tbZip" title="${t('Back to the archive')}" aria-label="${t('Back to the archive')}">${ic('zip')}</button>
   <button class="tb" data-t="reveal" id="tbReveal" title="${t('Show in folder')}" aria-label="${t('Show in folder')}">${ic('folder')}</button>
-  <button class="tb save" data-t="save" data-k="md code json table docx pdf" id="tbSave" title="${t('Save (Ctrl S)')}" aria-label="${t('Save')}">${ic('save')}<i></i></button>
+  <button class="tb save" data-t="save" data-k="md code json table docx pdf image" id="tbSave" title="${t('Save (Ctrl S)')}" aria-label="${t('Save')}">${ic('save')}<i></i></button>
   <button class="tb" data-t="export" data-k="md" title="${t('Export')}" aria-label="${t('Export')}">${ic('share')}</button>`;
 function syncTools() {
   const k = md.doc ? md.doc.kind : 'md';
@@ -1112,7 +1113,7 @@ let openTok = 0;
 async function openDoc(n, kind, o = {}) {
   /* the document already open, with changes: shown as it is, never read again over them */
   if (md.doc && md.doc.node === n && md.dirty) { if (o.focus && !focus) setFocus(true, o); else if (view !== 'md') go('md'); return; }
-  { const dr = drafts.get(n.id); if (dr && (dr.doc.docx || dr.doc.kind === 'pdf')) { reopenDraft(n.id); return; } }
+  { const dr = drafts.get(n.id); if (dr && (dr.doc.docx || dr.doc.kind === 'pdf' || dr.doc.kind === 'image')) { reopenDraft(n.id); return; } }
   const tok = ++openTok;
   let src = null, url = null, enc = null, pages = 0, docx = null, zip = null, book = null, font = null, mail = null, model = null, db = null, cvBuf = null;
   const draft = drafts.get(n.id);
@@ -1209,6 +1210,7 @@ function renderDoc(animate) {
   const d = md.doc, k = d.kind;
   if (view3d) { view3d.destroy(); view3d = null; }
   if (k !== 'pdf') R.pdf.close();
+  R.imgedit.unmount();  /* the image editor is drawn again by Edit */
   md.toc = []; md.stats = [];
   if (k === 'md') {
     const r = R.md.render(d.src); md.toc = r.toc; md.words = r.words;
@@ -1408,8 +1410,10 @@ mdBody.addEventListener('click', e => {
 /* images: fitted to the window or at their own size; the arrows walk the folder */
 function renderImage() {
   const d = md.doc;
+  if (!d.url && !d.real && !(d.node && d.node.real)) d.url = R.imgedit.sample(d.name);  /* the preview's pictures, painted (js/imgedit.js) */
+  const src = R.imgedit.view(d) || d.url;  /* edited: the picture as it will be saved */
   mdBody.className = 'pages';
-  mdBody.innerHTML = `<div class="imgv${md.fit ? ' fit' : ''}">${d.url ? `<img src="${d.url}" alt="${esc(d.name)}" draggable="false">` : `<span class="thumb big" style="--g:${sampleArt(d.node || d)}"></span>`}</div>`;
+  mdBody.innerHTML = `<div class="imgv${md.fit ? ' fit' : ''}">${src ? `<img src="${src}" alt="${esc(d.name)}" draggable="false">` : `<span class="thumb big" style="--g:${sampleArt(d.node || d)}"></span>`}</div>`;
   const fmt = R.ext(d.name).toUpperCase(), size = (d.node && d.node.size) || d.size || '';
   md.stats = [['…', t('pixels')], [fmt, t('format'), fmt], [size || '—', t('size'), size || null]].filter(s => s[2] !== null);
   const img = $('.imgv img', mdBody);
@@ -1481,7 +1485,7 @@ async function fillFromBytes(doc, data) {
     return true;
   } catch (e) { toast(t("Couldn't read it"), { sub: `${base}: ${kind === 'font' ? fontErr(e) : docxErr(e)}`, sound: 'error' }); return false; }
 }
-const freeDoc = d => { if (d.url) URL.revokeObjectURL(d.url); [d.docx, d.book, d.mail].forEach(x => x && x.urls.forEach(u => URL.revokeObjectURL(u))); if (d.font && d.font.face) document.fonts.delete(d.font.face); };
+const freeDoc = d => { if (d.ie) R.imgedit.free(d); if (d.url) URL.revokeObjectURL(d.url); [d.docx, d.book, d.mail].forEach(x => x && x.urls.forEach(u => URL.revokeObjectURL(u))); if (d.font && d.font.face) document.fonts.delete(d.font.face); };
 /* a document something can still come back to: a draft, or a draft opened from it (its Back button returns to it) */
 const inUse = d => [...drafts.values(), ...opened.filter(e => e.doc)].some(x => { for (let c = x.doc, n = 0; c && n < 32; c = (c.inZip || c.inMail || {}).doc, n++) if (c === d) return true; return false; });
 async function openInZip(name, zd = md.doc) {
@@ -1858,6 +1862,26 @@ async function savePdf() {
   try { const e = await N.writeBytes(path, bytes, true); done(); toast(t('Saved as a copy'), { sub: path, sound: 'success', action: t('Open the copy'), onAction: () => openPath(e.path || path) }); }
   catch (e) { toast(t("Couldn't save"), { sub: errText(e), sound: 'error' }); }
 }
+/* images: the edits (js/imgedit.js) are drawn at full size into a new copy, "name (edited).png", never over the original */
+async function saveImage() {
+  const d = md.doc; if (!d || d.kind !== 'image') return;
+  if (!R.imgedit.edited(d)) { toast(t('Nothing to save yet'), { sub: t('Edit the image first: draw, write, adjust it, add a filter or crop it.'), sound: 'unavailable' }); return; }
+  const o = await R.imgedit.ask(d); if (!o || md.doc !== d) return;
+  let out; try { out = await R.imgedit.export(d, o); } catch (e) { toast(t("Couldn't create the image"), { sub: errText(e), sound: 'error' }); return; }
+  const name = t('{name} (edited).{ext}', { name: d.name.replace(/\.[^.]+$/, ''), ext: out.ext });
+  const done = () => { R.imgedit.saved(d); if (md.doc === d) md.dirty = false; drafts.delete(docKey(d)); syncTools(); paintInfo(); paintOpen(); paintTree(); paintDock(); };
+  if (!NATIVE) {
+    const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([out.bytes], { type: out.mime })); a.download = name; a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 4000); done(); toast(t('Image ready'), { sub: name, sound: 'success' }); return;
+  }
+  let path; try { path = await N.saveDialog(d.node && d.node.real ? d.node.path.replace(/[^\\/]+$/, name) : name, [{ name: out.label, extensions: [out.ext] }]); } catch (e) { toast(t("Couldn't open the dialog"), { sub: errText(e), sound: 'error' }); return; }
+  if (!path) return;
+  /* the same file however its path is written (slashes, case, a trailing dot): never the original */
+  const samePath = (a, b) => { const n = p => String(p).replace(/[\\/]+/g, '/').replace(/[. ]+$/, '').toLowerCase(); return n(a) === n(b); };
+  if (d.node && d.node.real && samePath(path, d.node.path)) { toast(t('Choose another name'), { sub: t("StellarVisor saves the changes in a copy and doesn't replace the original document."), sound: 'warning' }); return; }
+  try { const e = await N.writeBytes(path, out.bytes, true); done(); toast(t('Saved as a copy'), { sub: path, sound: 'success', action: t('Open the copy'), onAction: () => openPath(e.path || path) }); }
+  catch (e) { toast(t("Couldn't save"), { sub: errText(e), sound: 'error' }); }
+}
 /* an image from an archive: the arrows walk the images in the same folder of the archive */
 function stepZipImage(dir) {
   const { doc: zd, path } = md.doc.inZip, folder = path.slice(0, path.lastIndexOf('/') + 1);
@@ -1973,6 +1997,15 @@ function setMode(mode, quiet) {
     setOn($('#modeSeg'), $(`[data-mode="${mode}"]`, $('#modeSeg'))); if (mode === md.mode) return;
     md.mode = mode; if (!quiet) sound('tab_switch'); R.pdf.mode(mode === 'edit'); syncTools(); paintRail(); paintInfo(); return;
   }
+  if (md.doc && md.doc.kind === 'image') {
+    setOn($('#modeSeg'), $(`[data-mode="${mode}"]`, $('#modeSeg'))); if (mode === md.mode) return;
+    const d = md.doc; md.mode = mode; if (!quiet) sound('tab_switch'); syncTools(); paintRail(); paintInfo();
+    R.imgedit.mode(d, mode === 'edit', { read: $('.md-read'), body: mdBody, editing: () => md.doc === d && md.mode === 'edit',
+      back: () => { if (md.doc === d && md.mode === 'edit') setMode('read', true); },
+      redraw: () => { if (md.doc === d && md.mode === 'read') { renderImage(); paintStats(); paintInfo(); } },
+      change: dirty => { if (md.doc !== d) return; if (dirty) markDirty(); else if (md.dirty) { md.dirty = false; syncTools(); paintInfo(); paintOpen(); paintTree(); } } });
+    return;
+  }
   if (!md.doc || !EDITABLE(md.doc.kind)) return;
   setOn($('#modeSeg'), $(`[data-mode="${mode}"]`, $('#modeSeg')));
   if (mode === md.mode) return;
@@ -2073,6 +2106,7 @@ function toggleFit() { md.fit = !md.fit; syncTools(); sound('tab_switch'); const
 async function saveDoc(o = {}) {
   if (md.doc && md.doc.kind === 'docx') return saveDocx();
   if (md.doc && md.doc.kind === 'pdf') return savePdf();
+  if (md.doc && md.doc.kind === 'image') return saveImage();
   const d = md.doc; if (!d || !EDITABLE(d.kind)) return;
   if (o.doc && o.doc !== d) return;
   if (md.mode === 'edit') d.src = mdSrc.value;
