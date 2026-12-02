@@ -32,6 +32,11 @@ windows-sys = { version = "0.59", features = ["Win32_Foundation", "Win32_Storage
 [target.'cfg(unix)'.dependencies]
 libc = "0.2"
 
+# Linux: the WebKitGTK bindings Tauri already builds on (the same crate and version, nothing new is downloaded), to mark
+# the media scheme CORS-enabled (src/main.rs media_cors)
+[target.'cfg(target_os = "linux")'.dependencies]
+webkit2gtk = "2.0"
+
 # small and fast: one codegen unit, link-time optimisation, no unwinding tables, symbols stripped
 [profile.release]
 codegen-units = 1

@@ -131,9 +131,10 @@ fn millis(md: &fs::Metadata) -> u64 {
         .unwrap_or(0)
 }
 
-/// Hidden things are not shown: dot files everywhere, and the hidden or system attribute on Windows.
+/// Hidden things are not shown: dot files everywhere; on Windows the hidden or system attribute and the `$` folders
+/// ($Recycle.Bin...). On Linux a `$` is an ordinary first letter ("$5 budget.md" is listed).
 fn hidden(name: &str, _md: &fs::Metadata) -> bool {
-    if name.starts_with('.') || name.starts_with('$') {
+    if name.starts_with('.') || (cfg!(windows) && name.starts_with('$')) {
         return true;
     }
     #[cfg(windows)]
@@ -203,13 +204,30 @@ fn stat(path: String) -> Result<Entry, String> {
     Ok(entry(&p, &md))
 }
 
-#[tauri::command(async)]
-fn read_text(path: String, allowed: State<'_, Allowed>) -> Result<Text, String> {
-    let md = fs::metadata(&path).map_err(err)?;
-    if md.len() > MAX_TEXT {
+/// A file's bytes, at most `max`. Only a regular file: on Linux the tree also lists pipes and devices, and reading
+/// one would wait for a writer forever or never end (/dev/zero fills the memory). A file that grows while it is read
+/// (a log being written) is still cut at `max`.
+fn read_file(path: &str, max: u64) -> Result<Vec<u8>, String> {
+    use std::io::Read;
+    let md = fs::metadata(path).map_err(err)?;
+    if !md.is_file() {
+        return Err("bad_path".into());
+    }
+    if md.len() > max {
         return Err("too_big".into());
     }
-    let bytes = fs::read(&path).map_err(err)?;
+    let f = fs::File::open(path).map_err(err)?;
+    let mut bytes = Vec::with_capacity(md.len() as usize);
+    f.take(max + 1).read_to_end(&mut bytes).map_err(err)?;
+    if bytes.len() as u64 > max {
+        return Err("too_big".into());
+    }
+    Ok(bytes)
+}
+
+#[tauri::command(async)]
+fn read_text(path: String, allowed: State<'_, Allowed>) -> Result<Text, String> {
+    let bytes = read_file(&path, MAX_TEXT)?;
     // a file that was read can be saved back; a path that names nothing readable never becomes writable
     allowed.allow_file(&path);
     let utf16 = |b: &[u8], le: bool| -> String {
@@ -234,11 +252,23 @@ fn read_text(path: String, allowed: State<'_, Allowed>) -> Result<Text, String> 
 
 #[tauri::command(async)]
 fn read_bytes(path: String) -> Result<tauri::ipc::Response, String> {
-    let md = fs::metadata(&path).map_err(err)?;
-    if md.len() > MAX_BYTES {
-        return Err("too_big".into());
+    Ok(tauri::ipc::Response::new(read_file(&path, MAX_BYTES)?))
+}
+
+/// The temporary file a save writes before its rename: beside the file, hidden by its dot, its own to this process
+/// and this save. Only the start of the name goes in it: a folder entry holds 255 characters (255 bytes on Linux), so
+/// a long name, or a shorter one in Chinese or Japanese, plus the ending would not fit and the save would fail.
+fn tmp_beside(p: &Path) -> Option<PathBuf> {
+    let dir = p.parent()?;
+    let name = p.file_name()?.to_string_lossy();
+    let mut stem = String::new();
+    for c in name.chars() {
+        if stem.len() + c.len_utf8() > 96 {
+            break;
+        }
+        stem.push(c);
     }
-    Ok(tauri::ipc::Response::new(fs::read(&path).map_err(err)?))
+    Some(dir.join(format!(".{stem}.{}-{}.stellarvisor-tmp", std::process::id(), SAVES.fetch_add(1, Ordering::Relaxed))))
 }
 
 /// Saves through a temporary file next to the original, flushed to the disk, then a rename: a crash, a power cut or a
@@ -253,9 +283,7 @@ fn write_text(path: String, text: String, bom: Option<bool>, crlf: Option<bool>,
     let asked = PathBuf::from(&path);
     let link = fs::symlink_metadata(&asked).map(|m| m.file_type().is_symlink()).unwrap_or(false);
     let p = if link { fs::canonicalize(&asked).unwrap_or_else(|_| asked.clone()) } else { asked.clone() };
-    let dir = p.parent().ok_or("bad_path")?;
-    let name = p.file_name().ok_or("bad_path")?.to_string_lossy().into_owned();
-    let tmp = dir.join(format!(".{name}.{}-{}.stellarvisor-tmp", std::process::id(), SAVES.fetch_add(1, Ordering::Relaxed)));
+    let tmp = tmp_beside(&p).ok_or("bad_path")?;
     let body = if crlf.unwrap_or(false) { text.replace("\r\n", "\n").replace('\n', "\r\n") } else { text };
     let write = || -> std::io::Result<()> {
         let mut f = fs::File::create(&tmp)?;
@@ -375,8 +403,7 @@ async fn write_bytes(request: tauri::ipc::Request<'_>, allowed: State<'_, Allowe
         // (a read-only file is never replaced: opening it below fails, as it always did)
         let regular = fs::symlink_metadata(&p).map(|m| m.is_file() && !m.permissions().readonly()).unwrap_or(false);
         if replace && regular {
-            if let (Some(dir), Some(name)) = (p.parent(), p.file_name()) {
-                let tmp = dir.join(format!(".{}.{}-{}.stellarvisor-tmp", name.to_string_lossy(), std::process::id(), SAVES.fetch_add(1, Ordering::Relaxed)));
+            if let Some(tmp) = tmp_beside(&p) {
                 if let Ok(mut f) = fs::OpenOptions::new().write(true).create_new(true).open(&tmp) {
                     if let Err(e) = f.write_all(&data).and_then(|_| f.sync_all()) {
                         drop(f);
@@ -481,10 +508,17 @@ fn fold(s: &str) -> String {
 
 const SKIP: [&str; 9] = ["node_modules", "target", "AppData", "Library", "__pycache__", "venv", "site-packages", "Windows", "Program Files"];
 
-/// Each search takes a number; a newer one makes the older stop (typing starts a search per pause, not a pile of them).
+/// Each search takes a number; a newer one in the same window makes the older stop (typing starts a search per pause,
+/// not a pile of them). Another window's search goes on: each window's newest number is kept under its label.
 static SEARCH_GEN: AtomicUsize = AtomicUsize::new(0);
+static SEARCHES: Mutex<Vec<(String, usize)>> = Mutex::new(Vec::new());
 
-fn search_blocking(root: PathBuf, query: String, limit: usize, gen: usize) -> Vec<Entry> {
+/// The newest search a window started (0: none).
+fn latest_search(window: &str) -> usize {
+    SEARCHES.lock().ok().and_then(|s| s.iter().find(|(w, _)| w == window).map(|(_, g)| *g)).unwrap_or(0)
+}
+
+fn search_blocking(root: PathBuf, query: String, limit: usize, window: &str, gen: usize) -> Vec<Entry> {
     let q = fold(query.trim());
     let mut out = Vec::new();
     if q.is_empty() {
@@ -495,7 +529,7 @@ fn search_blocking(root: PathBuf, query: String, limit: usize, gen: usize) -> Ve
     let mut seen = 0usize;
     // breadth first: what is near the top comes first; it stops at the limit, after 2.5 s or 400 000 entries
     while let Some(dir) = queue.pop_front() {
-        if out.len() >= limit || seen > 400_000 || start.elapsed() > Duration::from_millis(2500) || SEARCH_GEN.load(Ordering::Relaxed) != gen {
+        if out.len() >= limit || seen > 400_000 || start.elapsed() > Duration::from_millis(2500) || latest_search(window) != gen {
             break;
         }
         let Ok(rd) = fs::read_dir(&dir) else { continue };
@@ -521,10 +555,17 @@ fn search_blocking(root: PathBuf, query: String, limit: usize, gen: usize) -> Ve
 }
 
 #[tauri::command]
-async fn search(root: String, query: String, limit: Option<usize>) -> Result<Vec<Entry>, String> {
+async fn search(window: tauri::Window, root: String, query: String, limit: Option<usize>) -> Result<Vec<Entry>, String> {
     let limit = limit.unwrap_or(200).min(1000);
     let gen = SEARCH_GEN.fetch_add(1, Ordering::Relaxed) + 1;
-    tauri::async_runtime::spawn_blocking(move || search_blocking(PathBuf::from(root), query, limit, gen))
+    let label = window.label().to_string();
+    if let Ok(mut s) = SEARCHES.lock() {
+        match s.iter_mut().find(|(w, _)| *w == label) {
+            Some(e) => e.1 = gen,
+            None => s.push((label.clone(), gen)),
+        }
+    }
+    tauri::async_runtime::spawn_blocking(move || search_blocking(PathBuf::from(root), query, limit, &label, gen))
         .await
         .map_err(err)
 }
@@ -538,13 +579,24 @@ fn reveal(path: String) -> Result<(), String> {
         std::process::Command::new("explorer").raw_arg(format!("/select,\"{}\"", path.replace('"', ""))).spawn().map_err(err)?;
     }
     #[cfg(target_os = "macos")]
-    std::process::Command::new("open").args(["-R", &path]).spawn().map_err(err)?;
+    reap(std::process::Command::new("open").args(["-R", &path]).spawn().map_err(err)?);
     #[cfg(all(unix, not(target_os = "macos")))]
     {
-        let dir = Path::new(&path).parent().unwrap_or(Path::new("/"));
-        std::process::Command::new("xdg-open").arg(dir).spawn().map_err(err)?;
+        // the folder the file is in, and only a folder that is there: xdg-open opens whatever it is given, so the
+        // "folder" of /home/me/run.sh/x would open (or run) run.sh, and a relative one would be read from anywhere
+        let dir = Path::new(&path).parent().filter(|d| d.is_absolute() && d.is_dir()).ok_or_else(|| "bad_path".to_string())?;
+        reap(std::process::Command::new("xdg-open").arg(dir).spawn().map_err(err)?);
     }
     Ok(())
+}
+
+/// Waits for a helper program on a thread of its own, so that it doesn't stay behind as a zombie process (Linux) until
+/// StellarVisor closes.
+#[cfg(unix)]
+fn reap(mut child: std::process::Child) {
+    std::thread::spawn(move || {
+        let _ = child.wait();
+    });
 }
 
 #[cfg(windows)]
@@ -593,6 +645,22 @@ fn drives() -> Vec<Drive> {
         .map(|(total, free)| vec![Drive { path: "/".into(), label: String::new(), total, free, removable: false }])
         .unwrap_or_default()
 }
+
+/// Linux: WebKitGTK lets a page read another scheme's answers (fetch(), an <audio> or <video> with crossorigin) only
+/// from schemes marked CORS-enabled, and only http and https are by default. The app's pages are tauri://localhost
+/// and the songs and films media://localhost (media.rs): without this, whatever CORS headers media.rs sends, WebKit
+/// refuses them ("Cross origin requests are only supported for HTTP"). Windows' WebView2 serves the schemes as http.
+#[cfg(target_os = "linux")]
+fn media_cors(w: &tauri::WebviewWindow) {
+    let _ = w.with_webview(|wv| {
+        use webkit2gtk::{SecurityManagerExt, WebContextExt, WebViewExt};
+        if let Some(sm) = wv.inner().context().and_then(|c| c.security_manager()) {
+            sm.register_uri_scheme_as_cors_enabled("media");
+        }
+    });
+}
+#[cfg(not(target_os = "linux"))]
+fn media_cors(_: &tauri::WebviewWindow) {}
 
 /// A window shows itself once its page has painted (no white flash); if the page never says so, it shows anyway.
 fn show_later(w: tauri::WebviewWindow) {
@@ -646,6 +714,7 @@ fn second_start(app: &AppHandle, argv: Vec<String>, cwd: String) {
                 .build(),
         };
         if let Ok(w) = built {
+            media_cors(&w);
             show_later(w);
         }
     });
@@ -679,6 +748,7 @@ fn main() {
         .setup(|app| {
             update::cleanup(app.handle().clone());
             if let Some(w) = app.get_webview_window("main") {
+                media_cors(&w);
                 show_later(w);
             }
             Ok(())

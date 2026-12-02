@@ -10,6 +10,7 @@ use serde::Serialize;
 use std::borrow::Cow;
 use std::fs;
 use std::path::PathBuf;
+use std::sync::atomic::{AtomicUsize, Ordering};
 use tauri::http::{Request, Response};
 use tauri::{AppHandle, Manager, Runtime, UriSchemeContext};
 
@@ -60,17 +61,24 @@ pub async fn community_install(app: AppHandle, id: String, files: Vec<(String, V
     if !files.iter().any(|(n, _)| n == "viewer.html") || !files.iter().any(|(n, _)| n == "manifest.json") { return Err("incomplete".into()); }
     let dir = root(&app)?;
     fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
-    let tmp = dir.join(format!(".{id}.new"));
-    let _ = fs::remove_dir_all(&tmp);
+    /* a folder of its own for each install (two windows installing the same viewer at once never write into the same
+       one), removed again whatever goes wrong; community_list skips these dot folders */
+    let tmp = dir.join(format!(".{id}.{}-{}.new", std::process::id(), INSTALLS.fetch_add(1, Ordering::Relaxed)));
     fs::create_dir_all(&tmp).map_err(|e| e.to_string())?;
+    let fail = |e: String| {
+        let _ = fs::remove_dir_all(&tmp);
+        e
+    };
     for (name, bytes) in &files {
-        if !valid_file(name) || bytes.len() > MAX_FILE { let _ = fs::remove_dir_all(&tmp); return Err("bad_file".into()); }
-        fs::write(tmp.join(name), bytes).map_err(|e| e.to_string())?;
+        if !valid_file(name) || bytes.len() > MAX_FILE { return Err(fail("bad_file".into())); }
+        fs::write(tmp.join(name), bytes).map_err(|e| fail(e.to_string()))?;
     }
     let dest = dir.join(&id);
     let _ = fs::remove_dir_all(&dest);
-    fs::rename(&tmp, &dest).map_err(|e| e.to_string())
+    fs::rename(&tmp, &dest).map_err(|e| fail(e.to_string()))
 }
+
+static INSTALLS: AtomicUsize = AtomicUsize::new(0);
 
 #[tauri::command]
 pub async fn community_remove(app: AppHandle, id: String) -> Result<(), String> {
