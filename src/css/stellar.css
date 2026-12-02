@@ -492,6 +492,12 @@ html[data-int=min] .dk.ind .dka>svg{animation:none!important}
 .pal .it .ic svg{width:var(--ic-m);height:var(--ic-m)}
 .pal .it .path{color:var(--faint);font-size:var(--fs-sm)}
 .pal .it small{margin-left:auto;font-size:var(--fs-cap);color:var(--faint)}
+/* StellarVisor: one line per result. A long name or a deep folder (C:\Users\…\…, one word with no spaces) ran past
+   the palette's right edge; the folder ends in … first, then the name, and the hint on the right stays whole */
+.pal .it>span:not(.ic){min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pal .it>span:not(.ic):not(.path){flex:0 1 auto}
+.pal .it .path{flex:1 1 0}
+.pal .it small{flex:none;white-space:nowrap}
 .pal .it small.pa{display:flex;align-items:center;gap:6px;color:var(--accent2);font-variant-numeric:tabular-nums}
 .pal .it small.pa svg{width:14px;height:14px;fill:none}
 .pal .pa .tr{stroke:var(--line2);stroke-width:1.6}
@@ -511,7 +517,9 @@ html[data-int=min] .pal .pa.ind svg{animation:none}
   box-shadow:var(--rim),var(--lift-hi);opacity:0;display:grid;grid-template-columns:200px 1fr;overflow:hidden}
 .sheet nav{border-right:1px solid var(--line);background:color-mix(in oklab,var(--void) 35%,transparent);padding:22px 12px;display:flex;flex-direction:column;gap:2px;position:relative;overflow-y:auto;overflow-x:hidden;min-height:0;scrollbar-width:thin;padding-inline:8px}
 .sheet nav>*{flex:none}
-.sheet nav h2{font:500 var(--fs-h2) var(--display);letter-spacing:-.02em;padding:0 10px 16px}
+/* StellarVisor: the title keeps its left edge in line with the sections and takes the room on its right (Portuguese
+   "Configurações" ran 4 px past it and was cut); a still longer word wraps instead of being cut */
+.sheet nav h2{font:500 var(--fs-h2) var(--display);letter-spacing:-.02em;padding:0 0 16px 10px;overflow-wrap:break-word}
 .sheet nav button{position:relative;z-index:1;min-height:36px;border-radius:var(--r-s);padding:4px 8px 4px 10px;display:flex;align-items:center;gap:var(--sp-sm);color:var(--mute);font-size:var(--fs-body);text-align:left;transition:color calc(160ms*var(--f))}
 .sheet nav button:hover,.sheet nav button.on{color:var(--ink)}
 .sheet nav button svg{width:var(--ic-m);height:var(--ic-m);flex:none}

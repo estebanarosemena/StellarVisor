@@ -328,17 +328,23 @@ const noPlayer = kind => { const m = R.modById(kind); toast(t('Coming soon: {nam
 /* ================= Home: the start page (and the explorer, for a folder you pick) ================= */
 /* how far you read each file: Home's "where you left off", and the document opens there again */
 let posMap = R.load('sr.pos', {}), posT = 0;
+const posMine = new Set();
 const posKey = n => n && (n.real ? n.path : `s:${n.name}`);
-const posOf = n => posMap[posKey(n)] || null;
+/* read where it is saved, so a place another window kept shows here too (this window's own, not saved yet, first) */
+const posOf = n => { const k = posKey(n); if (posMine.has(k)) return posMap[k] || null; const s = R.load('sr.pos', {}); return (s && s[k]) || null; };
+/* what is saved, with the places this window changed written over it, the newest `max` kept: every window (each file
+   opened from Windows has its own) saved its whole map, read when it started, so the last one to save wiped the places
+   the others had kept meanwhile */
+const mergePos = (saved, mine, keys, max) => { const out = Object.assign({}, saved && typeof saved === 'object' ? saved : {}); for (const k of keys) if (mine[k]) out[k] = mine[k]; Object.keys(out).filter(k => !out[k] || typeof out[k].at !== 'number').forEach(k => delete out[k]); Object.keys(out).sort((a, b) => out[b].at - out[a].at).slice(max).forEach(k => delete out[k]); return out; };
 function savePos(p) {
   const n = md.doc && md.doc.node; if (!n) return;
   const k = posKey(n), old = posMap[k]; if (old && Math.abs(old.p - p) < .002) return;
-  posMap[k] = { p: Math.round(p * 1000) / 1000, at: Date.now() };
-  clearTimeout(posT); posT = setTimeout(() => {
-    Object.keys(posMap).sort((a, b) => posMap[b].at - posMap[a].at).slice(80).forEach(x => delete posMap[x]);
-    R.save('sr.pos', posMap);
-  }, 700);
+  posMap[k] = { p: Math.round(p * 1000) / 1000, at: Date.now() }; posMine.add(k);
+  clearTimeout(posT); posT = setTimeout(() => { posMap = mergePos(R.load('sr.pos', {}), posMap, posMine, 80); posMine.clear(); R.save('sr.pos', posMap); }, 700);
 }
+/* forgotten (Settings > Clear recent files, the palette's Clear the recent list): a save still waiting must not bring
+   them back */
+const forgetPos = () => { clearTimeout(posT); posMine.clear(); posMap = {}; R.save('sr.pos', {}); };
 /* a small picture of a file: the photo itself, or a page drawn the way the file looks */
 function miniOf(n) {
   const k = R.kindFor(n.name) || '';
@@ -2849,7 +2855,7 @@ function palItems(q) {
     !NATIVE && { g: G_ACTS, t: t('Simulate right-click › Open with StellarVisor'), path: t('{name} in focus mode', { name: t('Welcome.md') }), ic: 'expand', run: () => openFocusNode(R.nodeByName('Welcome.md')) },
     { g: G_ACTS, t: t('Settings'), ic: 'gear', small: 'Ctrl ,', run: () => R.openSettings() },
     { g: G_ACTS, t: R.settings.sounds ? t('Mute the sounds') : t('Turn on the sounds'), ic: R.settings.sounds ? 'soundOff' : 'soundOn', run: toggleSound },
-    NATIVE && { g: G_ACTS, t: t('Clear the recent list'), ic: 'trash', run: () => { R.save('sr.recent', []); paintRecents(); toast(t('Recent list cleared'), { sound: 'delete' }); } },
+    NATIVE && { g: G_ACTS, t: t('Clear the recent list'), ic: 'trash', run: () => { R.save('sr.recent', []); forgetPos(); paintRecents(); toast(t('Recent list cleared'), { sound: 'delete' }); } },
     !NATIVE && { g: G_ACTS, t: t('Reset the preview'), ic: 'refresh', run: () => { ['sr.exView', 'sr.out2', 'sr.zoom', 'sr.sheet', 'sr.paged'].forEach(k => localStorage.removeItem(k)); location.href = location.pathname; } },
   ].filter(Boolean);
   const file = (n, g = t('Files'), when) => { const need = needs(n); return { g, t: n.name, path: where(n), fi: R.fileIcon(n.name), small: need ? t('Coming soon: {name}', { name: need.later || need.name }) : when || n.ago, run: () => openNode(n, { focus }) }; };
@@ -2950,7 +2956,7 @@ R.reader = {
   /* a new file next to the open document, never the document itself (js/diagram.js's image export) */
   saveCopy: (bytes, name, filter, mime) => md.doc ? saveCopy(md.doc, bytes, name, filter, mime) : Promise.resolve(null),
 };
-R.onSetting = k => { if (k === 'sounds' || k === 'import') paintSound(); if (k === 'recent' || k === 'reset' || k === 'import') { if (k === 'recent') posMap = {}; paintRecents(); paintSound(); } if (k === 'reset') { sideW(SIDE_MAX); if (sideHidden) setSideHidden(false, true); } if (k === 'reset') {
+R.onSetting = k => { if (k === 'sounds' || k === 'import') paintSound(); if (k === 'recent' || k === 'reset' || k === 'import') { if (k === 'recent') forgetPos(); paintRecents(); paintSound(); } if (k === 'reset') { sideW(SIDE_MAX); if (sideHidden) setSideHidden(false, true); } if (k === 'reset') {
     /* the explorer and the store go back to their first way of listing (the explorer is Home's folder mode) */
     ex.view = 'grid'; ex.sort = 'name'; if (ex.cur) renderEx(false, true);
     st.sort = 'pop'; try { localStorage.removeItem('sr.storeSort'); } catch { /* kept */ }
@@ -2989,8 +2995,9 @@ document.addEventListener('click', e => {
 const typing = e => e.target.closest('input,textarea,[contenteditable]');
 /* a window of its own over the page (an update, a PDF signature, an image's Save a copy; Settings is asked apart): the
    keys are its own and nothing moves behind it (Ctrl S behind Save a copy asked again, Ctrl N behind Settings made a
-   document, the arrows turned the photo behind it) */
-const otherModal = () => [...document.querySelectorAll('[aria-modal="true"]')].some(d => { const o = d.closest('.overlay'); return o ? o.classList.contains('on') && o.id !== 'palO' && o.id !== 'setO' : true; });
+   document, the arrows turned the photo behind it). The focus mode's menu is not one of them: it stays in the page
+   (marked modal for Tab) and its Esc, Ctrl K and Ctrl O are these keys (counted, every key of the app was dead) */
+const otherModal = () => [...document.querySelectorAll('[aria-modal="true"]')].some(d => { if (d === fmenu) return false; const o = d.closest('.overlay'); return o ? o.classList.contains('on') && o.id !== 'palO' && o.id !== 'setO' : true; });
 const settingsOn = () => !!(R.settingsOpen && R.settingsOpen());
 addEventListener('keydown', e => {
   /* a word being composed (Chinese, Japanese): its Enter, arrows and Esc belong to the input method */

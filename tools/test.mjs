@@ -732,5 +732,24 @@ await test('welcome guide: English lists the same viewers as each translation', 
   }
 });
 
+// ---------- the shell (js/app.js): reading positions kept by two windows at once ----------
+await test('reading positions: a window saves its own places over what the others saved', () => {
+  const line = /^const mergePos = .+$/m.exec(readFileSync(join(root, 'src/js/app.js'), 'utf8'));
+  ok(line, 'mergePos is no longer one line in app.js');
+  const mc = { Object }; vm.createContext(mc); vm.runInContext(`${line[0]}\nthis.mergePos = mergePos;`, mc);
+  const { mergePos } = mc;
+  /* window B saved b.md after window A started; A saves a.md: both stay */
+  const saved = { 'a.md': { p: .1, at: 1 }, 'b.md': { p: .7, at: 5 } }, mine = { 'a.md': { p: .4, at: 6 }, 'b.md': { p: .2, at: 2 } };
+  const out = mergePos(saved, mine, new Set(['a.md']), 80);
+  ok(out['a.md'].p === .4 && out['b.md'].p === .7, `merged ${JSON.stringify(out)}`);
+  ok(saved['a.md'].p === .1, 'the saved map was changed in place');
+  /* the newest 80 are kept; nothing saved, or a broken entry, is no trouble */
+  const many = {}; for (let i = 0; i < 90; i++) many[`f${i}`] = { p: .5, at: i };
+  const kept = mergePos(many, {}, [], 80);
+  ok(Object.keys(kept).length === 80 && !kept.f0 && kept.f89, `kept ${Object.keys(kept).length}`);
+  ok(Object.keys(mergePos(null, { x: { p: 1, at: 1 } }, ['x'], 80)).join() === 'x', 'nothing saved yet');
+  ok(!('y' in mergePos({ y: null, z: 'bad' }, {}, [], 80)), 'a broken entry stayed');
+});
+
 if (fails.length) { console.error(`✗ ${fails.length} failed, ${passed} passed\n  ${fails.join('\n  ')}`); process.exit(1); }
 console.log(`✓ ${passed} unit tests passed`);

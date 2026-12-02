@@ -1,5 +1,6 @@
-/* StellarVisor · preview data: the viewer catalog, the Code viewer's languages, a sample disk and sample documents.
-   In the app the catalog is a signed JSON on GitHub Releases and the disk is read by Rust.
+/* StellarVisor · the viewer catalog, the Code viewer's languages, and the preview's sample disk and documents.
+   The catalog is the app's own too (every official viewer comes with this version; the Community's catalog is read from
+   GitHub, js/app.js); in the app the disk is read by Rust and the sample disk is only the preview's.
    Every visible text is English wrapped in R.t (translations in i18n/<lang>/viewers.json; the welcome guide in
    i18n/<lang>/guide.json). The sample disk keeps its file and folder names: other code looks them up by name. */
 'use strict';
@@ -148,7 +149,8 @@ R.TOP = ['md', 'pdf', 'doc', 'code', 'img', 'audio', 'video', 'json', 'sheet', '
 R.modById = id => R.MODS.find(m => m.id === id);
 R.modFor = name => { const e = R.ext(name), n = String(name).toLowerCase(); return R.MODS.find(m => m.ext.includes(e)) || (n.startsWith('.') ? R.MODS.find(m => m.ext.includes(n.slice(1))) : null) || null; };
 R.BUILTIN = new Set(R.MODS.filter(m => m.builtin).map(m => m.id));
-/* how a file is shown: md (the sheet), code (lines and colours), json (a tree), table, image; null: not yet */
+/* how the reader shows a file (md: the sheet, code: lines and colours, json: a tree, table, image, pdf, docx, zip,
+   epub, comic, font, mail, model, db, log, diagram, subs, ical, vcard, audio, video); null: its viewer doesn't open it yet */
 R.kindFor = name => {
   const e = R.ext(name), m = R.modFor(name); if (!m || !m.builtin) return null;
   if (m.id === 'md') return 'md';
