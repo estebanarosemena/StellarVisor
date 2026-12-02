@@ -25,7 +25,7 @@
  "See more": "Подробнее",
  "Featured {n}": "Рекомендуемое {n}",
  "All viewers": "Все просмотрщики",
- "All {n} at a glance": "Все {n} с первого взгляда",
+ "All {n} at a glance": "Все {n} вкратце",
  "For programmers": "Для программистов",
  "16 languages, one reader": "16 языков, одна программа",
  "Python, Rust, TypeScript, Go, C#, SQL and more, each with its own colors and line numbers. Switch to editing with one click and save with Ctrl S.": "Python, Rust, TypeScript, Go, C#, SQL и другие — у каждого свои цвета и номера строк. Переключайтесь на правку одним щелчком и сохраняйте через Ctrl S.",

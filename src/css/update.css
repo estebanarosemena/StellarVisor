@@ -78,7 +78,6 @@ html[data-int=min] .su-spin{animation-duration:2.4s}
 .su-ask .su-spin{color:var(--accent2)}
 .su-bad svg{color:var(--warn)}
 .btn.su-busy{cursor:progress}
-.btn.su-busy:disabled{opacity:.9}
 .su-new{display:flex;align-items:center;gap:var(--sp-md);padding:12px 14px;border-radius:var(--r-m);background:color-mix(in oklab,var(--accent2) 9%,transparent);border:1px solid color-mix(in oklab,var(--accent2) 28%,transparent)}
 .su-new.major,.su-new.minor{background:color-mix(in oklab,var(--accent) 9%,transparent);border-color:color-mix(in oklab,var(--accent) 30%,transparent)}
 .su-new>svg{width:var(--ic-l);height:var(--ic-l);flex:none;color:var(--accent2)}
@@ -89,10 +88,5 @@ html[data-int=min] .su-spin{animation-duration:2.4s}
 .su-new .btn{flex:none}
 /* the start screen while a staged update installs ("Updating to 1.17.0…") */
 #boot .bt-say{font-size:13px;opacity:.72;min-height:18px}
-/* reduced motion: what turns or runs for ever rests, as at Minimum (var(--f) doesn't follow the system setting) */
-@media (prefers-reduced-motion:reduce){
-  .su-logo .mk-glint{animation:none;display:none}
-  .su-bar.indet span{animation:none;transform:none;width:100%;opacity:.45}
-  .su-spin{animation-duration:2.4s}
-}
+/* (reduced motion: settings.js sets data-int=min, so the rules above for Minimum rest these too) */
 @media (max-width:560px){.su-acts .btn[data-su=skip]{margin-right:0}.su-step{width:64px}}

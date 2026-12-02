@@ -16,9 +16,10 @@ R.save = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch {
 R.settings = Object.assign({ sounds: true, volume: .7 }, load('sr.settings', {}));
 R.saveSettings = () => R.save('sr.settings', R.settings);
 
-/* reduced motion: the same transitions, near instant */
-const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
-R.motion = () => reduced ? .05 : R.settings.motion === 'calm' ? .55 : 1;
+/* reduced motion: the same transitions, near instant (followed live: Windows' setting can change while the app runs);
+   js/settings.js replaces R.motion with one that also follows Settings > Animation */
+const reducedQ = matchMedia('(prefers-reduced-motion: reduce)');
+R.motion = () => reducedQ.matches ? .05 : 1;
 
 /* ---------- icons: 24-unit drawings, one 1.4 px line (svg.i in stellar.css) ---------- */
 const DOC = '<path d="M14 3.5H7.5a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2h9a2 2 0 0 0 2-2V8z"/><path d="M14 3.5V8h4.5"/>';
@@ -135,7 +136,7 @@ class Spring {
   constructor(v = 0, k = 170, c = 24) { this.v = v; this.t = v; this.vel = 0; this.k = k; this.c = c; }
   set(v) { this.v = this.t = v; this.vel = 0; return this; }
   step(dt) {
-    if (reduced) { this.v = this.t; this.vel = 0; return this.v; }
+    if (reducedQ.matches) { this.v = this.t; this.vel = 0; return this.v; }
     const n = Math.ceil(dt / 0.008), h = dt / n;
     for (let i = 0; i < n; i++) { const a = -this.k * (this.v - this.t) - this.c * this.vel; this.vel += a * h; this.v += this.vel * h; }
     return this.v;
@@ -297,7 +298,7 @@ const pre = new WeakMap();
 let deadAt = -1e9;
 addEventListener('click', e => {
   const el = e.target.closest && e.target.closest(`${TOGGLE}, ${CHOICE}, ${CLICKABLE}`);
-  pre.set(e, { el, wasOn: !!(el && el.matches(CHOICE) && el.classList.contains('on')), dis: !!(el && el.disabled) });
+  pre.set(e, { el, wasOn: !!(el && el.matches(CHOICE) && el.classList.contains('on')), dis: !!(el && (el.disabled || el.getAttribute('aria-disabled') === 'true')) });
 }, true);
 addEventListener('click', e => {
   const p = pre.get(e); if (!p || !p.el || !e.isTrusted || p.dis || performance.now() - deadAt < 800) return;
@@ -312,7 +313,7 @@ addEventListener('pointerdown', e => {
   /* under the pointer and on top: a menu, a dialog's backdrop or a toast over it takes the press, not the button */
   const top = document.elementFromPoint(e.clientX, e.clientY);
   const hit = el => { const r = el.getBoundingClientRect(); return r.width && e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom && top && (top === el || el.contains(top)); };
-  const b = R.$$('button[disabled], [role=button][aria-disabled="true"]').find(el => !el.closest('.view:not(.is-on), [hidden]') && hit(el));
+  const b = R.$$('button[disabled], button[aria-disabled="true"], [role=button][aria-disabled="true"]').find(el => !el.closest('.view:not(.is-on), [hidden]') && hit(el));
   if (b) { deadAt = performance.now(); R.sound('unavailable'); }
 }, { capture: true, passive: true });
 const SOFT_GAP = 90;
@@ -392,6 +393,6 @@ R.ago = ms => {
   if (d < 7) return R.t('{n} days ago', { n: d });
   return new Date(ms).toLocaleDateString(R.i18n.locale, { day: 'numeric', month: 'short', year: d > 300 ? 'numeric' : undefined });
 };
-R.mb = v => v < 1 ? `${Math.round(v * 1000)} KB` : `${R.num(v, 1)} MB`;
+R.mb = v => v < .9995 ? `${Math.round(v * 1000)} KB` : `${R.num(v, 1)} MB`;  /* (.9996 is "1.0 MB", not "1000 KB") */
 R.ext = name => { const m = /\.([^.]+)$/.exec(name || ''); return m ? m[1].toLowerCase() : ''; };
 })();

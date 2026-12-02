@@ -41,7 +41,9 @@ sysLight.addEventListener('change', () => { if (S.mode === 'system') apply(); })
 const FACT = { max: 1, normal: .72, min: .3 }, ORBIT = { max: 1, normal: .55, min: 0 };
 const reducedQ = matchMedia('(prefers-reduced-motion: reduce)');
 const effInt = () => (S.lite && S.intensity === 'max' ? 'normal' : S.intensity);
+/* the system's reduced motion wins over both: transitions near instant (R.motion for the script's, --f for the CSS's) */
 R.motion = () => (reducedQ.matches ? .05 : FACT[effInt()] / (S.animSpeed || 1));
+reducedQ.addEventListener('change', () => apply());
 function apply() {
   const r = R.ROOT, light = modeNow() === 'light', int = effInt();
   const look = `${light}|${S.accent}|${S.theme}`;
@@ -50,9 +52,11 @@ function apply() {
   if (apply.look !== look) { apply.look = look; if (R.skyLook) requestAnimationFrame(R.skyLook); }
   r.style.setProperty('--accent', light ? tone(S.accent) : S.accent); r.style.setProperty('--accent2', light ? tone(S.accent2) : S.accent2);
   r.style.setProperty('--brand', S.accent); r.style.setProperty('--brand2', S.accent2);
-  r.style.setProperty('--f', String(FACT[int] / (S.animSpeed || 1)));
+  r.style.setProperty('--f', String(R.motion()));
   r.style.setProperty('--pa', String(S.panelAlpha)); r.style.setProperty('--neb', String(S.nebula)); r.dataset.neb = S.nebula > 1 ? 'hi' : 'lo';
-  r.dataset.corners = S.corners; r.dataset.density = S.density; r.dataset.int = int;
+  /* with reduced motion what loops for ever (skeletons, spinners, the update window's glint) rests as at Minimum: a
+     loop timed by --f would otherwise run several times faster */
+  r.dataset.corners = S.corners; r.dataset.density = S.density; r.dataset.int = reducedQ.matches ? 'min' : int;
   if (S.lite) r.dataset.lite = '1'; else delete r.dataset.lite;
   /* the sky as StellarHub's: Normal slows the drift (what its hint promises), Minimum stops it ("the stars stand still"),
      lighter effects drop the twinkle and the mouse depth (a calmer starfield) */
@@ -71,10 +75,10 @@ const SOUND_GROUP = {
   scan_start: 'soundTasks', progress_tick: 'soundTasks', delete: 'soundTasks', undo: 'soundTasks', copy: 'soundTasks', refresh: 'soundTasks',
   app_start: 'soundSystem', app_exit: 'soundSystem', update_installed: 'soundSystem', update_available: 'soundSystem',
 };
+const rawSound = R.sound;  /* (Play a sample: heard whatever groups are off, it is there to try the volume) */
 {
-  const raw = R.sound;
-  const grouped = (ev, o) => { const g = SOUND_GROUP[ev]; if (g && S[g] === false) return false; return raw(ev, o); };
-  Object.assign(grouped, raw); R.sound = grouped;
+  const grouped = (ev, o) => { const g = SOUND_GROUP[ev]; if (g && S[g] === false) return false; return rawSound(ev, o); };
+  Object.assign(grouped, rawSound); R.sound = grouped;
 }
 const sound = (ev, o) => R.sound(ev, o);
 
@@ -385,13 +389,15 @@ O.addEventListener('click', e => {
     $$('.swatch', O).forEach(s => { s.classList.toggle('on', s === tgt); s.setAttribute('aria-pressed', s === tgt); }); $('#cpickRow').hidden = true; sound('tab_switch'); return;
   }
   if (a === 'custom') { $$('.swatch', O).forEach(s => { s.classList.toggle('on', s === tgt); s.setAttribute('aria-pressed', s === tgt); }); $('#cpickRow').hidden = false; sound('tab_switch'); return; }
-  if (a === 'sample') { R.sound('success', { gain: 1 }); return; }
+  if (a === 'sample') { rawSound('success', { gain: 1 }); return; }
   if (a === 'relnotes') { if (R.update) R.update.openNotes(); return; }
   if (tgt.dataset.url) { if (R.native) R.native.openUrl(tgt.dataset.url).catch(() => {}); else window.open(tgt.dataset.url, '_blank', 'noopener'); return; }
   if (a === 'checkupd') {
-    if (!R.update || tgt.disabled) return;
-    const html = tgt.innerHTML; tgt.disabled = true; tgt.classList.add('su-busy'); tgt.innerHTML = `<span class="su-spin"></span>${t('Checking GitHub…')}`;
-    R.update.check(true).finally(() => { if (tgt.isConnected) { tgt.disabled = false; tgt.classList.remove('su-busy'); tgt.innerHTML = html; } });
+    /* busy while it asks: aria-disabled and not disabled, so the button keeps the keyboard (a disabled one drops it onto
+       the page, and the update window it may open would then give it back to nothing) */
+    if (!R.update || tgt.getAttribute('aria-disabled') === 'true') return;
+    const html = tgt.innerHTML; tgt.setAttribute('aria-disabled', 'true'); tgt.classList.add('su-busy'); tgt.innerHTML = `<span class="su-spin"></span>${t('Checking GitHub…')}`;
+    R.update.check(true).finally(() => { if (tgt.isConnected) { tgt.removeAttribute('aria-disabled'); tgt.classList.remove('su-busy'); tgt.innerHTML = html; } });
     return;
   }
   if (a === 'export') return exportSettings();
