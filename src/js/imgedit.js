@@ -773,6 +773,7 @@ function openFly(btn) {
   R.sound('dropdown');
 }
 function closeFly() { if (fly) { fly.remove(); fly = null; } }
+addEventListener('resize', closeFly);   /* placed under its button: a window that changes size would leave it adrift */
 
 /* ---------- the pointer on the picture ---------- */
 const tolG = () => 7 / E.v.s;
@@ -1170,6 +1171,8 @@ document.addEventListener('keydown', e => {
   if (mod && (k === '+' || k === '=' || k === '-')) { stop(); zoomTo(E.z * (k === '-' ? 1 / 1.25 : 1.25)); return; }
   if (mod || e.altKey) return;
   if (e.target.matches && e.target.matches('input[type=range]') && /^arrow/.test(k)) return;
+  /* a button reached with the keyboard takes its Space (one clicked with the mouse keeps Space for panning) */
+  if (e.key === ' ' && e.target.matches && e.target.matches('button:focus-visible, [role=tab]:focus-visible')) return;
   if (e.key === '\\') { stop(); if (!e.repeat) cmp(true); return; }
   if (e.key === ' ') { stop(); if (!E.space) { E.space = true; E.root.classList.add('pan-ready'); } return; }
   if ((e.key === 'Delete' || e.key === 'Backspace') && E.sel) { stop(); remove(E.sel); return; }
@@ -1221,13 +1224,24 @@ R.imgedit.ask = d => new Promise(done => {
     o.querySelector('.ie-qv b').textContent = `${R.num(q)} %`; rng.style.setProperty('--p', `${(q - 50) / 50 * 100}%`);
     o.querySelector('.ie-note').textContent = fmt === 'jpg' ? t('JPEG has no transparency: clear areas become white.') : fmt === 'png' ? t('PNG keeps every pixel as it is (a larger file).') : t('WebP: small files that keep transparency.');
   };
-  const close = v => { o.remove(); document.removeEventListener('keydown', key, true); R.sound(v ? 'click' : 'panel_close'); done(v); };
-  const key = e => { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); close(null); } else if (e.key === 'Enter' && !e.target.matches('select, button')) { e.preventDefault(); e.stopPropagation(); close({ fmt, q: q / 100, scale }); } };
+  const back = document.activeElement;
+  const close = v => { o.remove(); document.removeEventListener('keydown', key, true); R.sound(v ? 'click' : 'panel_close'); if (back && back.isConnected && back.focus) back.focus({ preventScroll: true }); done(v); };
+  const ok = () => { R.save('sr.imgQ', q); close({ fmt, q: q / 100, scale }); };
+  /* a modal card: Esc cancels, Enter saves, Tab goes round its own controls */
+  const key = e => {
+    if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); close(null); }
+    else if (e.key === 'Enter' && !e.target.matches('select, button')) { e.preventDefault(); e.stopPropagation(); ok(); }
+    else if (e.key === 'Tab') {
+      const f = [...card.querySelectorAll('button, input, select')].filter(x => !x.disabled && x.getClientRects().length); if (!f.length) return;
+      const i = f.indexOf(document.activeElement), j = i < 0 ? 0 : (i + (e.shiftKey ? -1 : 1) + f.length) % f.length;
+      e.preventDefault(); e.stopPropagation(); f[j].focus();
+    }
+  };
   document.addEventListener('keydown', key, true);
   o.addEventListener('click', e => {
     const f = e.target.closest('[data-fmt]'); if (f) { fmt = f.dataset.fmt; sync(); R.sound('tab_switch'); return; }
     const a = e.target.closest('[data-sv]'); if (!a && !e.target.classList.contains('scrim')) return;
-    if (a && a.dataset.sv === 'ok') { R.save('sr.imgQ', q); close({ fmt, q: q / 100, scale }); } else close(null);
+    if (a && a.dataset.sv === 'ok') ok(); else close(null);
   });
   rng.addEventListener('input', () => { q = +rng.value; sync(); });
   o.querySelector('.ie-scale').addEventListener('change', e => { scale = scales[+e.target.value][0]; });
