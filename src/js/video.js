@@ -610,6 +610,8 @@ function showError(p) {
   const path = p.S.info && p.S.info.path;
   c.innerHTML = `<span class="vp-ei">${ic('warn')}</span><b>${esc(title)}</b><p>${esc(hint)}</p>${R.native && path ? `<div class="vp-cb"><button class="btn sec" data-e="reveal">${ic('folder')}${esc(t('Show in folder'))}</button></div><small>${esc(t("From there, open it with the system's player."))}</small>` : ''}`;
   c.hidden = false; p.root.classList.add('err'); p.$('.vp-spin').hidden = true; p.$('.vp-big').hidden = true;
+  /* an error while it plays leaves the element unpaused: the bar would keep showing Pause */
+  if (!v.paused) { try { v.pause(); } catch { /* gone */ } } else paintPlay(p);
   c.onclick = ev => { if (ev.target.closest('[data-e=reveal]')) R.native.reveal(path).catch(() => {}); };
 }
 

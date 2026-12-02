@@ -677,7 +677,11 @@ function player(d) {
   a.addEventListener('ended', mine(() => { report(true, 1); keepPlace(p, true); ended(); }));
   a.addEventListener('error', mine(() => {
     const T = p.d.view.track; if (!a.getAttribute('src')) return;
-    T.err = cantPlay(T, a.error); paintErr();
+    T.err = cantPlay(T, a.error);
+    /* an error leaves the element "playing" (not paused): the button would show Pause over a ring that never stops */
+    if (!a.paused) a.pause();
+    if (p.root) p.root.classList.remove('wait');
+    paintErr();
   }));
   return p;
 }
