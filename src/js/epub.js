@@ -84,7 +84,7 @@ async function open(buf) {
   const head = ArrayBuffer.isView(buf) ? new Uint8Array(buf.buffer, buf.byteOffset, buf.byteLength) : new Uint8Array(buf);
   if (!(head[0] === 0x50 && head[1] === 0x4B) && R.ebook) return R.ebook.open(buf);
   const z = await R.zip.open(buf);
-  const container = xml(await z.text('META-INF/container.xml'));
+  const container = xml(await z.text('META-INF/container.xml').catch(() => null));  /* damaged or missing: the .opf is looked for */
   const rootfile = byLocal(container, 'rootfile')[0];
   const opfPath = rootfile ? dec(rootfile.getAttribute('full-path') || '') : [...z.files.values()].map(f => f.name).find(n => /\.opf$/i.test(n));
   let opf = xml(await z.text(opfPath || '').catch(() => null));
@@ -136,13 +136,13 @@ async function open(buf) {
   const toc = [];
   const navItem = Object.values(items).find(it => /\bnav\b/.test(it.props));
   if (navItem) {
-    const nav = xml(await z.text(navItem.href), 'application/xhtml+xml');
+    const nav = xml(await z.text(navItem.href).catch(() => null), 'application/xhtml+xml');  /* a damaged one: the headings instead */
     const tocNav = byLocal(nav, 'nav').find(n => /toc/.test(n.getAttribute('epub:type') || n.getAttributeNS('http://www.idpf.org/2007/ops', 'type') || '')) || byLocal(nav, 'nav')[0];
     const lis = (ol, lv) => { for (const li of [...(ol ? ol.children : [])].filter(c => c.localName === 'li')) { const a = [...li.children].find(c => c.localName === 'a' || c.localName === 'span'); const href = a && a.getAttribute('href'); const t = href && target(navItem.href, href); if (a && t && t.id) toc.push({ id: t.id, lv, text: a.textContent.replace(/\s+/g, ' ').trim() }); lis([...li.children].find(c => c.localName === 'ol'), lv + 1); } };
     lis(tocNav && [...tocNav.children].find(c => c.localName === 'ol'), 1);
   }
   if (!toc.length) {
-    const ncxItem = Object.values(items).find(it => /ncx/.test(it.type)), ncx = ncxItem && xml(await z.text(ncxItem.href));
+    const ncxItem = Object.values(items).find(it => /ncx/.test(it.type)), ncx = ncxItem && xml(await z.text(ncxItem.href).catch(() => null));
     const pts = (el, lv) => { for (const p of [...(el ? el.children : [])].filter(c => c.localName === 'navPoint')) { const label = byLocal(p, 'text')[0], content = byLocal(p, 'content')[0], t = content && target(ncxItem.href, content.getAttribute('src') || ''); if (label && t && t.id) toc.push({ id: t.id, lv, text: label.textContent.replace(/\s+/g, ' ').trim() }); pts(p, lv + 1); } };
     if (ncx) pts(byLocal(ncx, 'navMap')[0], 1);
   }

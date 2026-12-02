@@ -32,6 +32,10 @@
 .mmd-err b{color:var(--ink);font-weight:600}
 .md-body .mmd-err pre,.mmd-err pre{margin:4px 0 0;padding:8px 10px;border-radius:var(--r-xs);background:color-mix(in oklab,var(--void) 30%,transparent);border:0;box-shadow:none;
   font:400 12px/1.5 'Cascadia Mono',Consolas,monospace;color:var(--ink);white-space:pre;overflow:auto}
+/* nothing written yet: a quiet note, not a mistake */
+.mmd-err.mmd-empty{align-items:center;background:color-mix(in oklab,var(--ink) 3%,transparent);border-color:var(--line)}
+.mmd-err.mmd-empty>svg{color:var(--faint);margin-top:0}
+.mmd-err.mmd-empty b{font-weight:500;color:var(--mute)}
 .mmd.stale .mmd-view{opacity:.38;filter:saturate(.4);transition:opacity calc(200ms*var(--f))}
 .mmd-note{margin-top:12px}
 

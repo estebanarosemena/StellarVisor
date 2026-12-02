@@ -174,6 +174,7 @@ function learn(i, w, h) {
 function render(d, env) {
   const c = d.comic;
   if (S && S.c !== c) leave();
+  else if (S && S.io) S.io.disconnect();  /* the same comic drawn again: the old strip's watcher goes */
   const saved = env.key ? (R.load('sr.books', {})[env.key] || null) : null;
   let back = false;
   if (c.at == null) { c.at = saved && saved.pg > 0 && saved.pg < c.pages.length ? saved.pg : 0; back = c.at > 0; }
@@ -183,7 +184,7 @@ function render(d, env) {
   env.body.className = 'pages';
   env.body.innerHTML = `<div class="cmx${c.rtl ? ' rtl' : ''}">
     <div class="cmx-stage"><div class="cmx-row"></div>
-      <button class="cmx-hit l" tabindex="-1" aria-hidden="true"></button><button class="cmx-hit r" tabindex="-1" aria-hidden="true"></button></div>
+      <div class="cmx-hit l" aria-hidden="true"></div><div class="cmx-hit r" aria-hidden="true"></div></div>
     <div class="cmx-strip"${pref.strip ? '' : ' hidden'}><div class="cmx-strip-in" role="list"></div></div>
     <div class="cmx-bar">
       <button class="tb" data-cmx="first" title="${t('First page (Home)')}" aria-label="${t('First page')}">${ICO.first}</button>

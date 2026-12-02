@@ -146,13 +146,15 @@ const figHtml = (src, r, o = {}) => `<figure class="mmd${r ? (r.err ? ' err' : '
   <pre class="mmd-code"><code>${esc(src)}</code></pre></figure>`;
 function viewHtml(r) {
   if (!r.err) return r.svg;
+  if (r.empty) return `<div class="mmd-err mmd-empty">${ic('flow')}<div><b>${esc(r.err)}</b></div></div>`;  /* nothing written yet: not a mistake */
   const [head, ...rest] = r.err.split('\n');
   return `<div class="mmd-err">${ic('warnTri')}<div><b>${t('This diagram has a mistake')}</b><span>${esc(head)}</span>${rest.length ? `<pre>${esc(rest.join('\n'))}</pre>` : ''}</div></div>`;
 }
 function fill(fig, r) {
   if (!fig.isConnected && !fig.parentNode) return;
-  fig.classList.remove('wait'); fig.classList.toggle('err', !!r.err);
+  fig.classList.remove('wait', 'stale'); fig.classList.toggle('err', !!r.err);
   fig.querySelector('.mmd-view').innerHTML = viewHtml(r);
+  const note = fig.querySelector('.mmd-note'); if (note) note.remove();  /* a mistake shown under the last good drawing goes with it */
 }
 const srcOf = fig => fig.querySelector('.mmd-code code').textContent;
 function failText(e) { return { err: `${t("Couldn't load the diagram engine")}\n${errOf(e)}` }; }
@@ -196,7 +198,7 @@ function file(body, d) {
   body.innerHTML = `<div class="pg wide mmd-pg">${figHtml(d.src, null, { file: 1 })}</div>`;
   const fig = body.querySelector('[data-mmd-fig]');
   live.fig = null;
-  if (!String(d.src).trim()) fill(fig, { err: t('The file is empty: write a diagram in Edit.') });
+  if (!String(d.src).trim()) fill(fig, { err: t('The file is empty: write a diagram in Edit.'), empty: true });
   else draw(d.src).then(r => fill(fig, r), e => fill(fig, failText(e)));
   return statsOf(d.src);
 }
@@ -207,7 +209,7 @@ function liveDraw() {
   const src = live.src, tok = ++live.tok;
   fig.querySelector('.mmd-code code').textContent = src;
   fig.querySelector('.mmd-kind span').textContent = kindOf(src);
-  if (!src.trim()) { fill(fig, { err: t('The file is empty: write a diagram in Edit.') }); return; }
+  if (!src.trim()) { fill(fig, { err: t('The file is empty: write a diagram in Edit.'), empty: true }); return; }
   draw(src).then(r => {
     if (tok !== live.tok || !fig.isConnected) return;
     const view = fig.querySelector('.mmd-view');
