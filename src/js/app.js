@@ -1221,10 +1221,12 @@ function syncTools() {
   /* a Word document's margins: its own, not the last document's */
   if (md.doc && md.doc.docx) $('[data-wsel=margins]', dtools).value = md.doc.docx.margins || 'normal';
   $('#zv').textContent = `${ivOn() ? md.iv.percent : Math.round(md.zoom * 100)} %`;
-  $$('.pp', dtools).forEach(b => b.classList.toggle('on', b.dataset.paper === md.paper));
+  $$('.pp', dtools).forEach(b => { b.classList.toggle('on', b.dataset.paper === md.paper); b.setAttribute('aria-pressed', b.dataset.paper === md.paper); });
   const tp = $('#tbPages'); tp.innerHTML = ic(md.paged ? 'pages' : 'scroll'); tp.title = md.paged ? t('A4 pages (switch to one continuous sheet)') : t('One continuous sheet (switch to A4 pages)'); tp.setAttribute('aria-label', tp.title);
-  $('#tbToc').classList.toggle('on', md.out);
-  $('#tbFit').classList.toggle('on', ivOn() ? md.iv.fitted : md.fit);
+  /* the switches say whether they are on, to a screen reader too */
+  const pressed = (b, on) => { b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); };
+  pressed($('#tbToc'), md.out);
+  pressed($('#tbFit'), !!(ivOn() ? md.iv.fitted : md.fit));
   $('#tbSave').classList.toggle('dirty', md.dirty);
   dtools.classList.toggle('editing', md.mode === 'edit');
   $('#mdDirty').hidden = !md.dirty;
@@ -1283,8 +1285,9 @@ function readerResized() {
   fitZoom(); spy(); relayPages();
 }
 addEventListener('resize', readerResized);
-/* the reader's own width changes without the window's too (leaving focus mode, the left panel coming back): fitted again */
-if (window.ResizeObserver) { let rw = 0; new ResizeObserver(() => { const w = mdScroll.clientWidth; if (!w || w === rw) return; rw = w; if (md.doc) readerResized(); }).observe(mdScroll); }
+/* the reader's own width changes without the window's too (leaving focus mode, the left panel coming back): fitted again,
+   in the next frame (fitting changes the layout, which in the observer's own frame makes a "ResizeObserver loop") */
+if (window.ResizeObserver) { let rw = 0, rq = 0; new ResizeObserver(() => { const w = mdScroll.clientWidth; if (!w || w === rw) return; rw = w; if (md.doc && !rq) rq = requestAnimationFrame(() => { rq = 0; if (md.doc) readerResized(); }); }).observe(mdScroll); }
 /* the picture in the Images viewer has its own zoom (js/imgview.js); the reader's stays at 1 for it */
 const ivOn = () => md.iv && md.doc && md.doc.kind === 'image' && md.mode === 'read' && md.iv.box.isConnected ? md.iv : null;
 function setZoom(z) {
@@ -1327,9 +1330,10 @@ async function openDoc(n, kind, o = {}) {
       else if (draft) { src = draft.src; enc = draft.doc.enc; }
       else { const r = await N.read(n.path); src = r.text; enc = { lossy: r.lossy, bom: r.bom, crlf: r.crlf }; }
     } catch (e) {
-      const big = errText(e) === 'too_big';
-      if (/os error [23]/.test(errText(e))) dropRecent(n.path);
-      if (tok === openTok) toast(big ? t('The file is too large') : t("Couldn't open the file"), { sub: big ? t('StellarVisor opens texts up to 64 MB and images up to 256 MB.') : `${n.name}: ${kind === 'font' ? fontErr(e) : docxErr(e)}`, sound: 'error' });
+      /* the engine's own word (errText makes a sentence of it): too_big, or bad_path for what isn't a regular file */
+      const raw = (typeof e === 'string' ? e : e && e.message) || '', big = raw === 'too_big';
+      if (/os error [23]/.test(raw)) dropRecent(n.path);
+      if (tok === openTok) toast(big ? t('The file is too large') : t("Couldn't open the file"), { sub: big ? t('StellarVisor opens texts up to 64 MB and images up to 256 MB.') : `${n.name}: ${raw === 'bad_path' ? t("It isn't a file: it may be a folder, a device or a pipe.") : kind === 'font' ? fontErr(e) : docxErr(e)}`, sound: 'error' });
       return;
     }
     if (tok !== openTok) { freeDoc({ kind, url, docx, book, comic, mail, font, view }); return; }
@@ -1719,7 +1723,7 @@ function renderImage() {
     sizeImgBox();
     /* the wheel zooms where the pointer is, a drag moves it (js/imgview.js); the zoom shows in the bar */
     if (md.iv) { md.iv.destroy(); md.iv = null; }
-    md.iv = R.imgview.attach($('.imgv', mdBody), img, { change: () => { const z = $('#zv'); if (z) z.textContent = `${md.iv ? md.iv.percent : 100} %`; $('#tbFit').classList.toggle('on', !!(md.iv && md.iv.fitted)); } });
+    md.iv = R.imgview.attach($('.imgv', mdBody), img, { change: () => { const z = $('#zv'); if (z) z.textContent = `${md.iv ? md.iv.percent : 100} %`; const f = $('#tbFit'), on = !!(md.iv && md.iv.fitted); f.classList.toggle('on', on); f.setAttribute('aria-pressed', on); } });
     img.addEventListener('load', () => {
       md.stats[0] = [`${img.naturalWidth} × ${img.naturalHeight}`, t('pixels')]; paintStats(); paintInfo();
       if (winFit && focus && md.doc === d) { winFit = false; fitWindowTo(img.naturalWidth, img.naturalHeight); }
@@ -1885,7 +1889,7 @@ function renderLog() {
   const d = md.doc, L = d.log && d.log.src === d.src ? d.log : (d.log = Object.assign(logParse(d.src), { src: d.src, on: [1, 1, 1, 1, 1], q: '' }));
   mdBody.className = 'pages';
   mdBody.innerHTML = `<div class="pg md-body wide log-pg">
-    <div class="lg-bar">${LOG_LV.map(([k, label], j) => L.counts[j] ? `<button class="lg-f lv-${k}${L.on[j] ? ' on' : ''}" data-lv="${j}"><i></i>${label}<em>${R.num(L.counts[j])}</em></button>` : '').join('')}${L.counts[4] ? `<button class="lg-f lv-n${L.on[4] ? ' on' : ''}" data-lv="4"><i></i>${t('No level')}<em>${R.num(L.counts[4])}</em></button>` : ''}
+    <div class="lg-bar">${LOG_LV.map(([k, label], j) => L.counts[j] ? `<button class="lg-f lv-${k}${L.on[j] ? ' on' : ''}" data-lv="${j}" aria-pressed="${!!L.on[j]}"><i></i>${label}<em>${R.num(L.counts[j])}</em></button>` : '').join('')}${L.counts[4] ? `<button class="lg-f lv-n${L.on[4] ? ' on' : ''}" data-lv="4" aria-pressed="${!!L.on[4]}"><i></i>${t('No level')}<em>${R.num(L.counts[4])}</em></button>` : ''}
       <label class="lg-q">${ic('search')}<input type="search" placeholder="${t('Filter lines')}" value="${esc(L.q)}" spellcheck="false"></label><button class="tb" data-lgend title="${t('Go to the end')}" aria-label="${t('Go to the end')}">${ic('down')}</button></div>
     <div class="lgv"></div></div>`;
   paintLog();
@@ -1912,7 +1916,7 @@ function paintLog() {
 }
 mdBody.addEventListener('click', e => {
   if (!md.doc || md.doc.kind !== 'log') return;
-  const f = e.target.closest('[data-lv]'); if (f) { const L = md.doc.log, j = +f.dataset.lv; L.on[j] = L.on[j] ? 0 : 1; if (!L.on.some(Boolean)) L.on[j] = 1; f.classList.toggle('on', !!L.on[j]); sound('tab_switch'); paintLog(); return; }
+  const f = e.target.closest('[data-lv]'); if (f) { const L = md.doc.log, j = +f.dataset.lv; L.on[j] = L.on[j] ? 0 : 1; if (!L.on.some(Boolean)) L.on[j] = 1; f.classList.toggle('on', !!L.on[j]); f.setAttribute('aria-pressed', !!L.on[j]); sound('tab_switch'); paintLog(); return; }
   if (e.target.closest('[data-lgend]')) mdScroll.scrollTo({ top: mdScroll.scrollHeight, behavior: 'smooth' });
 });
 /* viewers in their own files (VIEWS): they draw on the sheet with what the reader lends them, and save copies through
@@ -1960,11 +1964,11 @@ function renderDb() {
   md.table = { head, rows, col: keep ? keep.col : -1, dir: keep ? keep.dir : 1, src: key };
   const tt = md.table;
   mdBody.className = 'pages';
-  mdBody.innerHTML = `<div class="db-bar">${db.tables.map((x, i) => `<button class="db-t${i === ti ? ' on' : ''}" data-tb="${i}">${ic('sheet')}<span>${esc(x.name)}</span></button>`).join('')}${db.views.length ? `<span class="db-more">${db.views.length === 1 ? t('{n} view', { n: 1 }) : t('{n} views', { n: db.views.length })} · ${db.indexes === 1 ? t('{n} index', { n: 1 }) : t('{n} indexes', { n: db.indexes })}</span>` : ''}</div>
+  mdBody.innerHTML = `<div class="db-bar">${db.tables.map((x, i) => `<button class="db-t${i === ti ? ' on' : ''}" data-tb="${i}"${i === ti ? ' aria-current="true"' : ''}>${ic('sheet')}<span>${esc(x.name)}</span></button>`).join('')}${db.views.length ? `<span class="db-more">${db.views.length === 1 ? t('{n} view', { n: 1 }) : t('{n} views', { n: db.views.length })} · ${db.indexes === 1 ? t('{n} index', { n: 1 }) : t('{n} indexes', { n: db.indexes })}</span>` : ''}</div>
     <div class="pg md-body wide table-pg">${note ? `<div class="empty es es-sm"><b>${esc(tbl ? tbl.name : t('No tables'))}</b><p>${esc(note)}</p></div>` : `<table class="tv"><thead><tr><th class="rn">#</th>${head.map((h, i) => `<th data-col="${i}" tabindex="0" aria-sort="${tt.col === i ? (tt.dir > 0 ? 'ascending' : 'descending') : 'none'}" class="${tt.col === i ? (tt.dir > 0 ? 'asc' : 'desc') : ''}"><span>${esc(h)}</span>${ic('up', 'so')}</th>`).join('')}</tr></thead><tbody></tbody></table>${count > rows.length ? `<p class="cv-cut">${t('Showing the first {n} rows of {total}.', { n: R.num(rows.length), total: R.num(count) })}</p>` : ''}`}</div>
     ${tbl && tbl.sql ? `<details class="db-sql"><summary>${t('How “{name}” is made', { name: esc(tbl.name) })}</summary><pre><code>${R.md.highlight(tbl.sql, 'sql')}</code></pre></details>` : ''}`;
   if (!note) paintRows();
-  md.stats = [[db.tables.length, db.tables.length === 1 ? t('table') : t('tables')], [R.num(count), count === 1 ? t('row') : t('rows'), t('{n} rows in “{name}”', { n: R.num(count), name: tbl ? tbl.name : '' })], [head.length, head.length === 1 ? t('column') : t('columns')]];
+  md.stats = [[db.tables.length, db.tables.length === 1 ? t('table') : t('tables')], [R.num(count), count === 1 ? t('row') : t('rows'), !tbl ? null : count === 1 ? t('1 row in “{name}”', { name: tbl.name }) : t('{n} rows in “{name}”', { n: R.num(count), name: tbl.name })], [head.length, head.length === 1 ? t('column') : t('columns')]];
 }
 mdBody.addEventListener('click', e => {
   if (!md.doc || md.doc.kind !== 'db') return;
@@ -1982,7 +1986,7 @@ function renderModel() {
   md.stats = [[R.num(m.tris), t('triangles')], (dims => [dims, t('dimensions'), dims])(m.size.map(fmt).join(' × ')), [R.ext(d.name).toUpperCase(), t('format'), R.ext(d.name).toUpperCase()]];
   try { view3d = R.model.mount($('.mdl', mdBody), m, getComputedStyle(R.ROOT).getPropertyValue('--accent').trim(), () => setTimeout(() => { if (md.doc === d) renderModel(); }, 400)); if (md.wire) view3d.wire(true); }
   catch (e) { mdBody.innerHTML = `<div class="empty es"><b>${t("Can't show it in 3D")}</b><p>${esc(docxErr(e))}</p></div>`; view3d = null; }
-  const w = $('#tbWire'); if (w) w.classList.toggle('on', !!md.wire);
+  const w = $('#tbWire'); if (w) { w.classList.toggle('on', !!md.wire); w.setAttribute('aria-pressed', !!md.wire); }
 }
 async function saveModelPng() {
   const name = md.doc.name.replace(/\.[^.]+$/, '') + '.png', url = view3d.png();
@@ -2317,7 +2321,7 @@ function jumpTo(id) {
     const i = md.doc.kind !== 'md' || !t ? -1 : heads.length === md.toc.length ? heads[ti] : lines.findIndex(l => /^#{1,6}\s/.test(l) && l.replace(/^#+\s+/, '').replace(/[*_`~]/g, '').trim() === t.text.trim());
     if (i < 0) return;
     const pos = lines.slice(0, i).join('\n').length + (i ? 1 : 0); mdSrc.focus({ preventScroll: true }); mdSrc.setSelectionRange(pos, pos);
-    mdScroll.scrollBy({ top: mdSrc.getBoundingClientRect().top - st0 + i * 25.4 * md.ez - 120, behavior: 'smooth' });
+    mdScroll.scrollBy({ top: mdSrc.getBoundingClientRect().top - st0 + i * srcLineH() - 120, behavior: 'smooth' });
     return;
   }
   const el = document.getElementById(id); if (!el) return;
@@ -2350,6 +2354,8 @@ mdBody.addEventListener('click', e => {
 });
 /* read / edit: the same sheet, the source in it */
 const growSrc = () => { mdSrc.style.height = 'auto'; mdSrc.style.height = `${mdSrc.scrollHeight}px`; };
+/* one line of the source on screen: Markdown's text and code's smaller one have their own (reader.css), and the desk's zoom */
+const srcLineH = () => (parseFloat(getComputedStyle(mdSrc).lineHeight) || 25.4) * md.ez;
 /* a field still being typed in (a subtitle's time) is taken before the sheet changes or is saved: its change event
    comes with the blur */
 const commitField = () => { const a = document.activeElement; if (a && a.closest && a.closest('#mdBody') && /^(INPUT|SELECT)$/.test(a.tagName)) a.blur(); };
@@ -2525,8 +2531,8 @@ document.addEventListener('click', e => {
   else if (act === 'pages') togglePages(); else if (act === 'toc') toggleOut(); else if (act === 'save') saveDoc(); else if (act === 'export') exportMenu(b);
   else if (act === 'zipback' && md.doc && (md.doc.inZip || md.doc.inMail)) openMd((md.doc.inZip || md.doc.inMail).doc, { focus });
   else if (act === 'zipall') extractAll();
-  else if (act === 'wire' && view3d) { md.wire = !md.wire; view3d.wire(md.wire); b.classList.toggle('on', md.wire); }
-  else if (act === 'view0' && view3d) view3d.reset();
+  else if (act === 'wire' && view3d) { md.wire = !md.wire; view3d.wire(md.wire); b.classList.toggle('on', md.wire); b.setAttribute('aria-pressed', md.wire); sound(md.wire ? 'toggle_on' : 'toggle_off'); }
+  else if (act === 'view0' && view3d) { view3d.reset(); sound('focus_move'); }
   else if (act === 'png' && view3d) saveModelPng();
   else if (act === 'fit') toggleFit(); else if (act === 'prev') stepImage(-1); else if (act === 'next') stepImage(1);
   else if (act === 'reveal' && md.doc && md.doc.node && md.doc.node.real) N.reveal(md.doc.node.path).catch(err => toast(t("Couldn't show it"), { sub: errText(err), sound: 'error' }));
@@ -2595,7 +2601,7 @@ function paintFind(scroll) {
   if (srcFind()) {
     const at = srcHits[hitI], line = mdSrc.value.slice(0, at).split('\n').length - 1;
     mdSrc.setSelectionRange(at, at + fq.value.length);
-    mdScroll.scrollBy({ top: mdSrc.getBoundingClientRect().top - st0 + line * 25.4 * md.ez - mdScroll.clientHeight / 3, behavior: 'smooth' });
+    mdScroll.scrollBy({ top: mdSrc.getBoundingClientRect().top - st0 + line * srcLineH() - mdScroll.clientHeight / 3, behavior: 'smooth' });
     return;
   }
   const el = hits[hitI];

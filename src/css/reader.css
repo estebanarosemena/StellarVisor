@@ -141,7 +141,7 @@
 /* ================= the store ================= */
 .st-scroll{position:absolute;inset:8px 18px var(--dockspace) 0;overflow-y:auto;overflow-x:hidden;padding-right:12px;scrollbar-gutter:stable}
 .st-page{max-width:1440px;margin:0;padding:0 2px 34px}
-.st-head{display:flex;align-items:flex-end;justify-content:space-between;gap:20px;margin:4px 0 18px}
+.st-head{display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:14px 20px;margin:4px 0 18px}
 .st-head h1{font:500 var(--fs-h1)/1.1 var(--display);letter-spacing:-.03em}
 .st-head p{color:var(--mute);margin-top:7px;max-width:62ch}
 .s-head{display:flex;align-items:flex-end;justify-content:space-between;gap:16px;margin:32px 2px 12px}
@@ -197,7 +197,8 @@
 .hc-dots .on i{width:40px}
 .hc-dots i::after{content:"";display:block;height:100%;background:var(--ink);transform:scaleX(0);transform-origin:0 50%}
 .hc-dots .on i::after{animation:dotfill 7s linear forwards}
-.hero-c:hover .hc-dots .on i::after{animation-play-state:paused}
+/* the bar (and the turn with it, js setSlide) waits under the pointer, and while the keyboard is on the hero */
+.hero-c:hover .hc-dots .on i::after,.hero-c:has(:focus-visible) .hc-dots .on i::after{animation-play-state:paused}
 @keyframes dotfill{to{transform:scaleX(1)}}
 /* shelves, charts, rows */
 .shelf{display:flex;gap:12px;overflow-x:auto;scroll-snap-type:x proximity;scrollbar-width:none;padding:2px 2px 10px;margin:0 -2px}
@@ -1302,7 +1303,7 @@ body:not(.focus) .findbar{top:14px}
 .hm-grid>.sp-empty{grid-column:1/-1;padding:6px 2px}
 
 /* ================= the Community: viewers other people make ================= */
-.cm-acts{display:flex;gap:8px;flex:none}
+.cm-acts{display:flex;flex-wrap:wrap;gap:8px;flex:0 1 auto;min-width:0}
 /* the store's sort: a small menu beside a list's title */
 .st-sort{display:inline-flex;align-items:center;gap:8px;flex:none;color:var(--ink3);font:500 12.5px var(--text)}
 .st-sort .wsel{max-width:none;padding:0 8px}

@@ -632,5 +632,7 @@
  "It may be damaged, or in a format this PC can't draw.": "Elle est peut-être endommagée ou dans un format que cet ordinateur ne sait pas afficher.",
  "Empty file": "Fichier vide",
  "Write the rows in Edit, with their values separated by commas.": "Écrivez les lignes dans Modifier, avec leurs valeurs séparées par des virgules.",
- "This log has no lines yet.": "Ce journal n'a pas encore de lignes."
+ "This log has no lines yet.": "Ce journal n'a pas encore de lignes.",
+ "1 row in “{name}”": "1 ligne dans « {name} »",
+ "It isn't a file: it may be a folder, a device or a pipe.": "Ce n'est pas un fichier : c'est peut-être un dossier, un périphérique ou un tube."
 }
