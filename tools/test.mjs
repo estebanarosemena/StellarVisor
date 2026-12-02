@@ -30,6 +30,17 @@ await test('markdown escapes script and handlers', () => {
   ok(!/href="\s*java/i.test(html), 'a javascript: link survived');
   ok(!/src="data:/i.test(html), 'a data: image survived');
 });
+await test('markdown: a tag inside a picture description or an address never opens an attribute', () => {
+  const bad = ['![<span title=" src=x.png onerror=alert(1) style=position:fixed ">x</span>](u.png)', '[x](<span title=" onmouseover=alert(1) ">)',
+    '![<b title=" style=position:fixed ">z</b>][r]\n\n[r]: x.png', '[x](a<span title=" onclick=alert(1) ">b)'];
+  for (const s of bad) {
+    const { html } = R.md.render(s);
+    ok(!/\s(on[a-z]+|style|src)=/i.test(html.replace(/data-src=/g, '')), `an attribute escaped from ${s}: ${html}`);
+  }
+  ok(R.md.render('![a `c` d](p.png)').html.includes('alt="a c d"'), 'code in a picture description');
+  ok(R.md.render('[x](<https://a.com>)').html.includes('href="https://a.com"'), 'an address in angle brackets');
+  ok(R.md.render('[x](<b>javascript</b>:alert(1))').html.includes('href="#"'), 'a javascript: address split by a tag');
+});
 await test('markdown keeps safe links and gives headings their own ids', () => {
   const { html, toc } = R.md.render('# TOC\n\n## Toasts\n\n[web](https://example.com) [mail](mailto:a@b.c) [aquí](#toc)');
   ok(toc.every(t => t.id.startsWith('h-')), 'a heading id without h-');
