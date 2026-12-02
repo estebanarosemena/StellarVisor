@@ -28,7 +28,8 @@ body.focus.dt-low .pv{top:114px}
 .imgv{transition:padding calc(320ms*var(--f)) var(--e-snap)}
 .md-read.pv-on .imgv{box-sizing:border-box;width:var(--avail,100%);padding-right:372px}
 .md-read.pv-on:has(>.ie) .imgv{padding-right:0}
-body.focus .md-read.pv-on .imgv{padding-right:384px}
+/* in focus mode the desk keeps 72 px on each side for the rail (reader.css): the panel needs that much less */
+body.focus .md-read.pv-on .imgv{padding-right:332px}
 @media (max-width:1180px){.md-read.pv-on .imgv{padding-right:336px}}
 @media (max-width:1180px){.pv{width:312px}}
 .pv-wait{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;color:var(--faint);font-size:var(--fs-sm)}
