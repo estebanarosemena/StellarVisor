@@ -191,8 +191,17 @@ function webmDuration(bytes, ms) {
 /* ================= reading ranges of the file ================= */
 /* bytes [start, start+len) of the video: with an HTTP range; a server that sends the whole file is read only as far as
    needed (and not at all past 64 MB) */
+/* a piece of the file, asked for in pieces of at most 32 MB (what the engine answers per range, media.rs) */
 async function range(src, start, len) {
+  if (len <= 32 * 1048576) return range1(src, start, len);
+  const parts = []; let got = 0;
+  while (got < len) { const b = await range1(src, start + got, Math.min(32 * 1048576, len - got)); if (!b.length) break; parts.push(b); got += b.length; }
+  const out = new Uint8Array(got); let p = 0; for (const b of parts) { out.set(b, p); p += b.length; }
+  return out;
+}
+async function range1(src, start, len) {
   const res = await fetch(src, { headers: { Range: `bytes=${start}-${start + len - 1}` } });
+  if (res.status === 416) return new Uint8Array(0);  /* past the end */
   if (!res.ok && res.status !== 206) throw new Error(`HTTP ${res.status}`);
   const whole = res.status !== 206; if (whole && start > 64 * 1048576) { try { res.body && res.body.cancel(); } catch { /* gone */ } throw new Error('no ranges'); }
   const skip = whole ? start : 0, want = skip + len, parts = []; let got = 0;
@@ -227,11 +236,12 @@ const SAMPLES = new Map();  /* blob URL -> { chapters, vtt } */
 let samplePromise = null;
 const SAMPLE_CHAPTERS = [{ start: 0, title: 'Deep space' }, { start: 3.4, title: 'The ice ring' }, { start: 6.8, title: 'Arrival' }];
 const SAMPLE_VTT = 'WEBVTT\n\n00:00.600 --> 00:03.000\nThree stars to the left of the ring.\n\n00:03.400 --> 00:05.900\n<i>There it is.</i> The page that floats.\n\n00:06.200 --> 00:08.400\nEvery file has a sky of its own.\n\n00:08.700 --> 00:10.000\n[soft chime]\n';
+/* recorded once; each call gets a URL of its own (the app lets each one go with its document) */
 function sample() {
-  if (samplePromise) return samplePromise;
-  samplePromise = record().catch(e => { samplePromise = null; throw e; });
-  return samplePromise;
+  if (!samplePromise) samplePromise = record().catch(e => { samplePromise = null; throw e; });
+  return samplePromise.then(url => fetch(url).then(r => r.blob())).then(b => { const u = URL.createObjectURL(b); SAMPLES.set(u, SAMPLES.get(sampleUrl0) || { chapters: SAMPLE_CHAPTERS, vtt: SAMPLE_VTT }); return u; });
 }
+let sampleUrl0 = null;
 async function record() {
   const W = 1280, H = 720, DUR = 10, cv = document.createElement('canvas'); cv.width = W; cv.height = H;
   const g = cv.getContext('2d');
@@ -313,7 +323,7 @@ async function record() {
   stream.getTracks().forEach(tr => tr.stop()); if (ac) ac.close().catch(() => {});
   const fixed = webmDuration(new Uint8Array(await new Blob(chunks).arrayBuffer()), (performance.now() - t0));
   const url = URL.createObjectURL(new Blob([fixed], { type: 'video/webm' }));
-  SAMPLES.set(url, { chapters: SAMPLE_CHAPTERS, vtt: SAMPLE_VTT });
+  SAMPLES.set(url, { chapters: SAMPLE_CHAPTERS, vtt: SAMPLE_VTT }); sampleUrl0 = url;
   return url;
 }
 

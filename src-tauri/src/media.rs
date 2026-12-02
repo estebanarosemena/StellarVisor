@@ -12,6 +12,12 @@
 //! most MAX_WHOLE, and 413 otherwise. The bytes are read in a blocking thread (main.rs hands each request to one), and
 //! nothing here panics: a file that cannot be read is a 404.
 //!
+//! Only the app's pages can name a file: every URL carries a token made fresh each time StellarVisor starts (TOKEN,
+//! handed to the pages by the `media_token` command), so a picture or a link inside a document can't reach the scheme.
+//! On Windows only paths on a drive (C:\...) are served: never a network share (\\host\..., which would send the
+//! user's credentials to that host), a device or a pipe, however the slashes are written; a link is followed to its
+//! target, which must be on a drive and have a known extension too.
+//!
 //! The app's own pages are another origin (http://tauri.localhost), so the answers carry CORS headers for them alone:
 //! with them a <video crossorigin="anonymous"> can be drawn on a canvas (a frame saved as PNG) and an <audio> fed to
 //! Web Audio. Community viewers (the `viewer` scheme) are not let in, and their own CSP forbids it anyway.
@@ -26,7 +32,7 @@ const CHUNK: u64 = 4 * 1024 * 1024;
 /// The most one closed range (`bytes=a-b`, `bytes=-n`) gets per answer.
 const MAX_RANGE: u64 = 32 * 1024 * 1024;
 /// The biggest file sent whole to a request without a range (a song read for its waveform, a lyrics file).
-const MAX_WHOLE: u64 = 512 * 1024 * 1024;
+const MAX_WHOLE: u64 = 64 * 1024 * 1024;
 
 /// The extensions served, with their Content-Type. Keep the audio and video lists equal to the `audio` and `video`
 /// viewers' in src/js/data.js (tools/test.mjs checks it).
@@ -73,14 +79,54 @@ fn content_type(path: &Path) -> Option<&'static str> {
     EXT.iter().find(|(e, _)| *e == ext).map(|(_, t)| *t)
 }
 
-/// The file a request names: its path decoded, absolute, not a device or a pipe (\\.\ or \\?\), a known extension.
+/// This run's token: 32 hex digits from the process's random hasher keys, the clock and the process id.
+pub fn token() -> &'static str {
+    static T: std::sync::OnceLock<String> = std::sync::OnceLock::new();
+    T.get_or_init(|| {
+        use std::hash::{BuildHasher, Hasher};
+        let now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_nanos()).unwrap_or(0);
+        let mut out = String::new();
+        for salt in [0x9E37_79B9_7F4A_7C15u64, 0xC2B2_AE3D_27D4_EB4F] {
+            let mut h = std::collections::hash_map::RandomState::new().build_hasher();
+            h.write_u128(now);
+            h.write_u64(salt);
+            h.write_u32(std::process::id());
+            out.push_str(&format!("{:016x}", h.finish()));
+        }
+        out
+    })
+}
+
+/// The pages' token for the scheme (registered in main.rs).
+#[tauri::command]
+pub fn media_token() -> String {
+    token().to_string()
+}
+
+/// A path the scheme may serve: on Windows a drive (`C:\...`), never a share, a device or a pipe, whatever the slashes.
+fn on_a_drive(path: &str) -> bool {
+    if path.contains('\0') {
+        return false;
+    }
+    if cfg!(windows) {
+        let p = path.replace('/', "\\");
+        let b = p.as_bytes();
+        b.len() > 3 && b[0].is_ascii_alphabetic() && b[1] == b':' && b[2] == b'\\' && !p[2..].contains("\\\\")
+    } else {
+        path.starts_with('/') && !path.starts_with("//")
+    }
+}
+
+/// The file a request names (`/<token>/<path>`): this run's token, a path on a drive with a known extension, and a link
+/// followed to a target of the same kind.
 fn file_of(req: &Request<Vec<u8>>) -> Option<(String, &'static str)> {
     let raw = req.uri().path().trim_start_matches('/');
-    if raw.is_empty() {
+    let (tok, rest) = raw.split_once('/')?;
+    if tok != token() || rest.is_empty() {
         return None;
     }
-    let path = crate::pct_decode(raw)?;
-    if path.contains('\0') || path.starts_with("\\\\.\\") || path.starts_with("\\\\?\\") || path.starts_with("//./") || path.starts_with("//?/") {
+    let path = crate::pct_decode(rest)?;
+    if !on_a_drive(&path) {
         return None;
     }
     let p = Path::new(&path);
@@ -88,6 +134,13 @@ fn file_of(req: &Request<Vec<u8>>) -> Option<(String, &'static str)> {
         return None;
     }
     let mime = content_type(p)?;
+    // a symbolic link, or a junction on the way: where it really leads must be on a drive and of a kind served too
+    let real = std::fs::canonicalize(p).ok()?;
+    let real_s = real.to_string_lossy().into_owned();
+    let shown = real_s.strip_prefix(r"\\?\").unwrap_or(&real_s);
+    if !on_a_drive(shown) || content_type(&real).is_none() {
+        return None;
+    }
     Some((path, mime))
 }
 
@@ -148,6 +201,10 @@ pub fn serve(req: &Request<Vec<u8>>) -> Response<Vec<u8>> {
             None => b,
         }
     };
+    /* every answer carries the CORS headers, an error too, so the page reads its status instead of a blind failure */
+    let fail = |status: u16| -> Response<Vec<u8>> {
+        cors(Response::builder().status(status)).header("Cache-Control", "no-store").body(Vec::new()).unwrap_or_else(|_| empty(status))
+    };
     let method = req.method().as_str();
     if method == "OPTIONS" {
         return cors(Response::builder().status(204))
@@ -158,13 +215,13 @@ pub fn serve(req: &Request<Vec<u8>>) -> Response<Vec<u8>> {
             .unwrap_or_else(|_| empty(204));
     }
     if method != "GET" && method != "HEAD" {
-        return empty(405);
+        return fail(405);
     }
     let head = method == "HEAD";
-    let Some((path, mime)) = file_of(req) else { return empty(404) };
-    let Ok(md) = std::fs::metadata(&path) else { return empty(404) };
+    let Some((path, mime)) = file_of(req) else { return fail(404) };
+    let Ok(md) = std::fs::metadata(&path) else { return fail(404) };
     if !md.is_file() {
-        return empty(404);
+        return fail(404);
     }
     let size = md.len();
     let base = || {
@@ -182,11 +239,11 @@ pub fn serve(req: &Request<Vec<u8>>) -> Response<Vec<u8>> {
                 return base().status(200).header("Content-Length", size.to_string()).body(Vec::new()).unwrap_or_else(|_| empty(200));
             }
             if size > MAX_WHOLE {
-                return empty(413);
+                return fail(413);
             }
             match read_at(&path, 0, size) {
                 Ok(bytes) => base().status(200).header("Content-Length", bytes.len().to_string()).body(bytes).unwrap_or_else(|_| empty(500)),
-                Err(_) => empty(404),
+                Err(_) => fail(404),
             }
         }
         Ok(Some((start, end))) => {
@@ -211,7 +268,7 @@ pub fn serve(req: &Request<Vec<u8>>) -> Response<Vec<u8>> {
                         .unwrap_or_else(|_| empty(500))
                 }
                 Ok(_) => base().status(416).header("Content-Range", format!("bytes */{size}")).body(Vec::new()).unwrap_or_else(|_| empty(416)),
-                Err(_) => empty(404),
+                Err(_) => fail(404),
             }
         }
     }

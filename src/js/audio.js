@@ -535,7 +535,8 @@ function reader(url, size, signal) {
   };
   return {
     read, get size() { return total; },
-    all: async () => { if (!whole) { const r = await fetch(url, { mode: 'cors', signal }); if (!r.ok) throw new Error(`HTTP ${r.status}`); whole = new Uint8Array(await r.arrayBuffer()); total = whole.length; } return whole; },
+    /* the whole file (saving tags): read in ranges, as the engine sends no file over 64 MB whole */
+    all: async () => { if (!whole && !total) await read(0, 1); if (!whole && total) { const b = await read(0, total); if (b.length === total) { whole = b; return whole; } } if (!whole) { const r = await fetch(url, { mode: 'cors', signal }); if (!r.ok) throw new Error(`HTTP ${r.status}`); whole = new Uint8Array(await r.arrayBuffer()); total = whole.length; } return whole; },
     drop: () => { whole = null; },
   };
 }

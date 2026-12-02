@@ -15,6 +15,9 @@ const FILTERS = [
 ];
 /* WebView2 (Windows) serves a custom scheme as http://<scheme>.localhost; WebKit as <scheme>://localhost */
 const MEDIA_BASE = /Windows/.test(navigator.userAgent) ? 'http://media.localhost' : 'media://localhost';
+/* the media scheme's token for this run (media.rs): only URLs made here name files */
+let mediaTok = '';
+const mediaReady = invoke('media_token').then(t => { mediaTok = String(t || ''); }).catch(() => {});
 let winFitted = false;  /* the window is shaped like a picture opened from Windows (win.fitTo) */
 R.native = {
   places: () => invoke('places'),
@@ -25,7 +28,8 @@ R.native = {
   /* music and films are never read whole: a URL of the engine's media scheme (src-tauri/src/media.rs) that <audio>,
      <video> and fetch() read by ranges. Absolute paths of audio, video, subtitle, lyrics and picture files only; it
      answers the app's pages with CORS, so a <video crossorigin="anonymous"> can be drawn on a canvas */
-  mediaUrl: path => `${MEDIA_BASE}/${encodeURIComponent(path)}`,
+  mediaUrl: path => `${MEDIA_BASE}/${mediaTok}/${encodeURIComponent(path)}`,
+  mediaReady,
   write: (path, text, bom = false, crlf = false) => invoke('write_text', { path, text, bom, crlf }),
   /* bytes go as the raw body (no JSON array of numbers); the path as an ASCII header */
   writeBytes: (path, bytes, replace = false) => invoke('write_bytes', bytes, { headers: { 'x-path': encodeURIComponent(path), 'x-replace': replace ? '1' : '0' } }),
