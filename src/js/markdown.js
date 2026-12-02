@@ -4,7 +4,8 @@
 'use strict';
 (() => {
 const esc = R.esc;
-const slug = s => s.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^\w\s-]/g, '').trim().replace(/\s+/g, '-') || 'seccion';
+/* GitHub's anchors: accents off, letters of any script kept (a Russian or Japanese heading has its own anchor) */
+const slug = s => s.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^\p{L}\p{M}\p{N}\s_-]/gu, '').normalize('NFC').trim().replace(/\s+/g, '-') || 'seccion';
 /* a link or image goes to the web, mail, a file next to the document or a place in it; anything else (javascript:,
    data:, even hidden behind tabs or control characters) goes nowhere */
 const okUrl = u => { const c = String(u).replace(/[\u0000-\u0020\u007f-\u009f]/g, ''); return !/^[a-z][a-z0-9+.-]*:/i.test(c) || /^(https?|mailto):/i.test(c); };
@@ -73,7 +74,8 @@ function inline(s, refs = {}) {
   const inLink = []; { let open = -1; s.replace(/\u0001(\d+)\u0001/g, (t, n, at) => { const h = keep[+n]; if (h.startsWith('<a ') && !h.endsWith('</a>')) open = at; else if (h === '</a>' && open >= 0) { inLink.push([open, at]); open = -1; } return t; }); }
   s = s.replace(/(^|[\s(])(https?:\/\/[^\s<\u0001]{1,2000}[^\s<\u0001.,;:!?)'"\]])/g, (all, p, u, at) => inLink.some(([a, b]) => at > a && at < b) ? all : `${p}${put(`<a href="${u}" target="_blank" rel="noopener">${u}</a>`)}`);
   /* emphasis: strong first (it may hold an em), then em; underscores never inside a word (snake_case) */
-  s = s.replace(/\*\*(?=\S)([^\n]*?\S)\*\*/g, '<strong>$1</strong>')
+  s = s.replace(/\*\*\*(?=[^\s*])([^*\n]*?[^\s*])\*\*\*/g, '<strong><em>$1</em></strong>')
+    .replace(/\*\*(?=\S)([^\n]*?\S)\*\*/g, '<strong>$1</strong>')
     .replace(/(^|[^\w])__(?=\S)([^\n]*?\S)__(?!\w)/g, '$1<strong>$2</strong>')
     .replace(/\*(?=[^\s*])([^*\n]*?[^\s*])\*/g, '<em>$1</em>')
     .replace(/\*(?=[^\s*])([^\s*])\*/g, '<em>$1</em>')
@@ -270,8 +272,12 @@ const LANGS = {
 const ALIAS = { rs: 'rust', javascript: 'js', ts: 'js', typescript: 'js', jsx: 'js', tsx: 'js', mjs: 'js', cjs: 'js', python: 'py', bash: 'sh', shell: 'sh', zsh: 'sh',
   powershell: 'sh', ps1: 'sh', bat: 'sh', cmd: 'sh', yaml: 'toml', yml: 'toml', ini: 'toml', cfg: 'toml', conf: 'toml', env: 'toml', gitignore: 'toml', jsonc: 'json',
   cpp: 'c', cc: 'c', h: 'c', hpp: 'c', csharp: 'cs', kts: 'kt', kotlin: 'kt', ruby: 'rb', scss: 'css', less: 'css', htm: 'html', xml: 'html', svg: 'html', vue: 'html', golang: 'go' };
+/* a language is named by its own name first (a .yaml file is YAML, not the TOML it is coloured as), then by the one
+   it is coloured as; '' says only "Text" (a .env or a .gitignore is no language) */
 const LANG_NAME = { rust: 'Rust', js: 'JavaScript', py: 'Python', toml: 'TOML', json: 'JSON', sh: 'Shell', css: 'CSS', c: R.t('C and C++'), cs: 'C#', java: 'Java',
-  go: 'Go', sql: 'SQL', lua: 'Lua', php: 'PHP', kt: 'Kotlin', swift: 'Swift', rb: 'Ruby', html: 'HTML', md: 'Markdown', ts: 'TypeScript', yaml: 'YAML', xml: 'XML' };
+  go: 'Go', sql: 'SQL', lua: 'Lua', php: 'PHP', kt: 'Kotlin', swift: 'Swift', rb: 'Ruby', html: 'HTML', md: 'Markdown', ts: 'TypeScript', yaml: 'YAML', xml: 'XML',
+  yml: 'YAML', tsx: 'TypeScript', svg: 'SVG', ini: 'INI', cfg: 'INI', powershell: 'PowerShell', ps1: 'PowerShell', scss: 'SCSS', less: 'Less', vue: 'Vue',
+  conf: '', env: '', gitignore: '' };
 const COMMENT = { slash: '\\/\\/.*|\\/\\*[\\s\\S]*?\\*\\/', hash: '#.*', dash: '--.*', both: '\\/\\/.*|#.*|\\/\\*[\\s\\S]*?\\*\\/' };
 const RE_CACHE = {}, KW_CACHE = {};
 function markup(code) {
@@ -322,8 +328,9 @@ function highlightLines(code, lang) {
   }
   return out;
 }
-const langOf = name => { const e = R.ext(name), b = String(name).toLowerCase(); return ALIAS[e] || (LANGS[e] ? e : e === 'html' ? 'html' : b === 'dockerfile' || b === 'makefile' ? 'sh' : ''); };
-const langName = l => LANG_NAME[ALIAS[l] || l] || '';
+/* the file's own language (highlight() finds the one it is coloured as) */
+const langOf = name => { const e = R.ext(name), b = String(name).toLowerCase(); return Object.hasOwn(ALIAS, e) || Object.hasOwn(LANGS, e) || e === 'html' ? e : b === 'dockerfile' || b === 'makefile' ? 'sh' : ''; };
+const langName = l => (Object.hasOwn(LANG_NAME, l) ? LANG_NAME[l] : LANG_NAME[ALIAS[l]]) || '';
 
 R.md = { render, highlight, highlightLines, langOf, langName, slug };
 })();
