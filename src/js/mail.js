@@ -31,7 +31,16 @@ function parts(raw, out = [], depth = 0) {
   const { h, body } = split(raw), ct = h['content-type'] || 'text/plain', type = ct.split(';')[0].trim().toLowerCase();
   if (type.startsWith('multipart/') && depth < 12) {
     const b = param(ct, 'boundary');
-    if (b) { const pieces = body.split(new RegExp(`^--${b.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?:--)?[ \\t]*\\r?$`, 'm')); for (const p of pieces.slice(1)) { const q = p.replace(/^\r?\n/, ''); if (q.trim()) parts(q, out, depth + 1); } return out; }
+    if (b) {
+      /* the parts between the boundaries; the preamble before the first and the epilogue after the closing one (--b--)
+         are not parts */
+      const re = new RegExp(`^--${b.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(--)?[ \\t]*\\r?$`, 'gm'), pieces = [];
+      let from = -1;
+      for (const m of body.matchAll(re)) { if (from >= 0) pieces.push(body.slice(from, m.index)); if (m[1]) { from = -1; break; } from = m.index + m[0].length; }
+      if (from >= 0) pieces.push(body.slice(from));  /* no closing boundary: the rest is the last part */
+      for (const p of pieces) { const q = p.replace(/^\r?\n/, ''); if (q.trim()) parts(q, out, depth + 1); }
+      return out;
+    }
   }
   if (type === 'message/rfc822' && depth < 12) { const e = (h['content-transfer-encoding'] || '').toLowerCase(); out.push({ type, h, data: e === 'base64' ? b64(body) : e === 'quoted-printable' ? qp(body) : bytesOf(body), name: `${R.t('Attached message')}.eml`, attach: true }); return out; }
   const enc = (h['content-transfer-encoding'] || '').toLowerCase();
@@ -82,7 +91,8 @@ function clean(html, cidUrl) {
 }
 /* plain text: paragraphs, links that can be clicked, quoted lines as a quote */
 function plain(text) {
-  const link = s => esc(s).replace(/\bhttps?:\/\/[^\s<>"']+[^\s<>"'.,;:)]/g, u => `<a href="${u}" target="_blank" rel="noopener">${u}</a>`);
+  /* the addresses found in the text as it is, then each piece escaped: "<https://…>" keeps its link whole */
+  const link = s => { let out = '', at = 0; for (const m of s.matchAll(/\bhttps?:\/\/[^\s<>"']+[^\s<>"'.,;:)]/g)) { out += `${esc(s.slice(at, m.index))}<a href="${esc(m[0])}" target="_blank" rel="noopener">${esc(m[0])}</a>`; at = m.index + m[0].length; } return out + esc(s.slice(at)); };
   return text.replace(/\r\n?/g, '\n').split(/\n{2,}/).map(p => /^>/.test(p) ? `<blockquote><p>${p.split('\n').map(l => link(l.replace(/^>\s?/, ''))).join('<br>')}</p></blockquote>` : `<p>${p.split('\n').map(link).join('<br>')}</p>`).join('');
 }
 

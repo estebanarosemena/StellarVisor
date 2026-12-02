@@ -201,6 +201,12 @@ await test('calendar: one event as .ics and the list as CSV', () => {
   ok(R.ical.parse(one).events.length === 1, 'it reads back');
   const csv = R.ical.toCsv(cal); ok(csv.split('\r\n')[0] === '﻿Title,Start,End,All day,Place,Organizer,Repeats,Description' && csv.includes('"Fifteen minutes: what we did, what we will do, what is in the way."'), 'CSV quoted');
 });
+await test('calendar: links in a description keep their whole address', () => {
+  const h = R.ical.link('Join: <https://teams.example.com/l/meet?a=1&b=2>\n"https://q.example.com" and ana@example.com.');
+  ok(h.includes('href="https://teams.example.com/l/meet?a=1&amp;b=2"') && h.includes('&lt;<a ') && h.includes('</a>&gt;'), `angle brackets: ${h}`);
+  ok(h.includes('href="https://q.example.com"') && h.includes('href="mailto:ana@example.com"') && h.includes('<br>'), `quotes and mail: ${h}`);
+  ok(!/href="[^"]*(&lt;|&gt;|&quot;|&#39;)/.test(h), 'an escaped bracket or quote inside an address');
+});
 await test('contacts: vCard 2.1, 3.0 and 4.0', () => {
   const v = R.vcard.parse(new TextDecoder().decode(R.vcard.sample()));
   ok(v.contacts.length === 8, `${v.contacts.length} contacts`);
@@ -225,6 +231,18 @@ await test('qr: sizes, capacity and the fixed patterns', () => {
   ok(finder(0, 0) && finder(n - 7, 0) && finder(0, n - 7), 'three finder patterns');
   ok(Array.from({ length: n - 16 }, (_, i) => m[6][8 + i] === ((8 + i) % 2 === 0)).every(Boolean) && m[n - 8][8], 'timing pattern and the dark module');
   ok(/^<svg class="qr" viewBox="0 0 \d+ \d+"/.test(R.qr.svg('x')), 'svg');
+});
+
+// ---------- e-mails (js/mail.js): MIME parts and plain text ----------
+vm.runInContext(readFileSync(join(root, 'src/js/mail.js'), 'utf8'), ctx, { filename: 'mail.js' });
+await test('mail: plain text links, preamble and epilogue', () => {
+  const raw = 'Subject: Hi\r\nContent-Type: multipart/mixed; boundary="b"\r\n\r\nThis is a MIME message.\r\n--b\r\nContent-Type: text/plain; charset=utf-8\r\n\r\nSee <https://example.com/a?x=1&y=2> or "https://example.org".\r\n--b--\r\nEpilogue: not a part\r\n';
+  const m = R.mail.open(enc(raw));
+  ok(m.html.includes('href="https://example.com/a?x=1&amp;y=2"') && m.html.includes('&lt;<a ') && m.html.includes('href="https://example.org"'), `links: ${m.html}`);
+  ok(!/href="[^"]*(&lt;|&gt;|&quot;)/.test(m.html), 'an escaped bracket or quote inside an address');
+  ok(!m.html.includes('Epilogue') && !m.html.includes('MIME message') && !m.html.includes('<p></p>') && !m.files.length, `preamble or epilogue taken for a part: ${m.html}`);
+  const open = R.mail.open(enc('Content-Type: multipart/alternative; boundary=x\r\n\r\n--x\r\nContent-Type: text/plain\r\n\r\nNo closing boundary\r\n'));
+  ok(open.html.includes('No closing boundary'), 'a message cut before its closing boundary keeps its last part');
 });
 
 // ---------- the video player's pure parts (js/video.js): times, sidecar subtitles, cues, frame rate, MP4 chapters, WebM length ----------
