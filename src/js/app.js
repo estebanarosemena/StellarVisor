@@ -862,7 +862,7 @@ function pgDiscover() {
     return `<div class="hs${i === st.slide ? ' on' : ''}" style="--tone:${R.TONE[m.tone]}"><div class="hs-t"><span class="chip ${inst.has(m.id) ? 'ok' : 'acc'}">${h.eyebrow}</span><h2>${h.title}</h2><p>${h.sub}</p>
       <div class="hs-app">${appIcon(m, 'sm')}<span><b>${m.name}</b><small>${R.CAT[m.cat].t}</small></span>${gb(m)}<button class="lnk" data-detail="${m.id}">${t('See more')}</button></div></div>
       <div class="hs-art">${winMock(h.shot)}</div></div>`; }).join('')}
-    <div class="hc-dots">${R.HERO.map((_, i) => `<button data-slide="${i}" class="${i === st.slide ? 'on' : ''}" aria-label="${t('Featured {n}', { n: i + 1 })}"><i></i></button>`).join('')}</div></div>`;
+    <div class="hc-dots">${R.HERO.map((_, i) => `<button data-slide="${i}" class="${i === st.slide ? 'on' : ''}"${i === st.slide ? ' aria-current="true"' : ''} aria-label="${t('Featured {n}', { n: i + 1 })}"><i></i></button>`).join('')}</div></div>`;
   const all = R.TOP.map(R.modById).filter(Boolean);
   const chart = `<section data-asm><div class="s-head"><div><h2>${t('All viewers')}</h2><p>${t('All {n} at a glance', { n: all.length })}</p></div>${sortCtl()}</div>
     <div class="mgrid">${sortMods(all).map(modCard).join('')}</div></section>`;
@@ -1072,7 +1072,7 @@ function storeShow(page, o = {}) {
   /* the last page asked for wins: a page that arrives while the previous one fades out (the Community's catalog) is not
      covered by it afterwards */
   const tok = st.tok = (st.tok || 0) + 1;
-  const fill = () => { if (tok !== st.tok) return; stPage.innerHTML = html; if (!o.keepScroll) stScroll.scrollTop = 0; heroTimer(); requestAnimationFrame(shelfArrows); };
+  const fill = () => { if (tok !== st.tok) return; stPage.innerHTML = html; if (!o.keepScroll) stScroll.scrollTop = 0; requestAnimationFrame(shelfArrows); };
   markSnav();
   if (o.instant) { fill(); return; }
   if (view !== 'store') { fill(); go('store'); return; }
@@ -1094,19 +1094,34 @@ function storeBack() {
   if (b === 'home' || b === 'md') { go(b); setTimeout(() => storeShow(st.nav, { instant: true }), 400); return; }
   storeShow(b === 'search' && st.q ? 'search' : b === 'detail' ? st.nav : b);
 }
-/* a shelf shows its arrows only when it has more than fits */
-function shelfArrows() { $$('.shelf', stPage).forEach(s => { const nav = s.closest('section') && s.closest('section').querySelector('.s-nav'); if (nav) nav.hidden = s.scrollWidth <= s.clientWidth + 4; }); }
-addEventListener('resize', () => { if (view === 'store') shelfArrows(); });
-/* the hero carousel turns every 7 s while it is on screen, and waits while the pointer is on it */
-let heroT = 0, heroHover = false;
-function setSlide(i) { st.slide = i; $$('.hs', stPage).forEach((s, k) => s.classList.toggle('on', k === i)); $$('.hc-dots button', stPage).forEach((b, k) => b.classList.toggle('on', k === i)); }
-function heroTimer() {
-  clearInterval(heroT);
-  if (st.page !== 'discover') return;
-  heroT = setInterval(() => { if (view !== 'store' || st.page !== 'discover' || document.hidden || heroHover || focus) return; setSlide((st.slide + 1) % R.HERO.length); }, 7000);
+/* a shelf shows its arrows only when it has more than fits, and the arrow toward an end it has reached is off */
+function shelfArrows() {
+  $$('.shelf', stPage).forEach(s => {
+    const nav = s.closest('section') && s.closest('section').querySelector('.s-nav'); if (!nav) return;
+    const max = s.scrollWidth - s.clientWidth; nav.hidden = max <= 4;
+    const [prev, next] = $$('.nb', nav); if (!prev || !next) return;
+    const had = document.activeElement;
+    prev.disabled = s.scrollLeft <= 4; next.disabled = s.scrollLeft >= max - 4;
+    /* the keyboard stays on the shelf when the arrow it pressed goes off at the end */
+    if ((had === prev && prev.disabled) || (had === next && next.disabled)) (had === prev ? next : prev).focus({ preventScroll: true });
+  });
 }
-stPage.addEventListener('pointerover', e => { heroHover = !!e.target.closest('.hero-c'); });
-stPage.addEventListener('pointerleave', () => { heroHover = false; });
+addEventListener('resize', () => { if (view === 'store') shelfArrows(); });
+stPage.addEventListener('scroll', e => { if (e.target.classList && e.target.classList.contains('shelf')) shelfArrows(); }, { capture: true, passive: true });
+/* the hero carousel turns when the bar under its dot is full (7 s, reader.css dotfill): the bar waits while the pointer
+   is on the hero, and the turn waits with it (a timer of its own turned with the bar half full, or let it sit full) */
+function setSlide(i) {
+  st.slide = i;
+  $$('.hs', stPage).forEach((s, k) => s.classList.toggle('on', k === i));
+  $$('.hc-dots button', stPage).forEach((b, k) => { b.classList.toggle('on', k === i); if (k === i) b.setAttribute('aria-current', 'true'); else b.removeAttribute('aria-current'); });
+}
+stPage.addEventListener('animationend', e => { if (e.animationName === 'dotfill' && view === 'store' && st.page === 'discover' && !focus) setSlide((st.slide + 1) % R.HERO.length); });
+/* back in the store: a bar that filled up while you were away turns now */
+function heroResume() {
+  if (st.page !== 'discover') return;
+  const dot = $('.hc-dots button.on', stPage), a = dot && dot.getAnimations({ subtree: true }).find(x => x.animationName === 'dotfill');
+  if (a && a.playState === 'finished') setSlide((st.slide + 1) % R.HERO.length);
+}
 stPage.addEventListener('click', e => {
   { const c = e.target.closest('[data-cinstall],[data-cremove],[data-crate],[data-cweb],[data-cretry]'); if (c && cvClick(c.dataset)) return; }
   const el = e.target.closest('[data-soon],[data-openmod],[data-reveal],[data-shelf],[data-slide],[data-back],[data-detail]'); if (!el) return;
@@ -1115,12 +1130,12 @@ stPage.addEventListener('click', e => {
   if (d.openmod) return openSomething(d.openmod);
   if ('reveal' in d) return st.file && st.file.real && N.reveal(st.file.path);
   if (d.shelf) { const s = el.closest('section').querySelector('.shelf'); s.scrollBy({ left: +d.shelf * s.clientWidth * .8, behavior: 'smooth' }); return; }
-  if (d.slide) { setSlide(+d.slide); heroTimer(); sound('tab_switch'); return; }
+  if (d.slide) { setSlide(+d.slide); sound('tab_switch'); return; }
   if ('back' in d) return storeBack();
   if (d.detail) return openDetail(R.modById(d.detail));
 });
 stPage.addEventListener('keydown', e => { if ((e.key === 'Enter' || e.key === ' ') && e.target.matches('[data-detail][role=button]')) { e.preventDefault(); openDetail(R.modById(e.target.dataset.detail)); } });
-enter.store = () => { markSnav(true); heroTimer(); placeInd($('#stOrigin'), true); };
+enter.store = () => { markSnav(true); heroResume(); placeInd($('#stOrigin'), true); };
 
 /* ================= the reader ================= */
 /* A document is a sheet on a desk: one endless sheet for Markdown, or A4 pages; code with its lines; JSON as a tree; a
