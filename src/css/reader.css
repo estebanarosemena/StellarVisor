@@ -1242,6 +1242,9 @@ body:not(.focus) .md-bar{background:var(--raise)}
 .md-doc{inset:0;border-radius:var(--r-m)}
 .md-bar{flex-wrap:wrap;gap:6px 8px;min-height:50px;padding:6px 10px 6px 16px}
 .md-bar .nm{flex:1 1 160px}
+/* a song's or a video's few tools: when the row is short they go down as a whole with full screen and close, as a
+   Markdown file's longer tools do, and the name and its folder keep the first row */
+.md-doc:is([data-kind=audio],[data-kind=video]) .md-bar .nm{flex-basis:300px}
 .md-bar .nm>span{display:flex;min-width:0}
 .md-bar .nm>span>span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .md-bar .md-meta{margin:0;flex:none}

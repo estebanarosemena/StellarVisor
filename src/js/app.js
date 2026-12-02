@@ -117,6 +117,8 @@ function go(name, o = {}) {
   if (name === view) { enter[name] && enter[name](); return; }
   if (palOpen) closePal(true); closeCtx();
   const from = $(`#v-${view}`), to = $(`#v-${name}`), fromName = view, tok = ++navTok;
+  /* a video nobody sees pauses (it goes on when you come back, js/video.js); music may keep playing */
+  if (fromName === 'md' && R.video && R.video.hide) { try { R.video.hide(); } catch { /* no player */ } }
   view = name; paintDock(); setSide(name === 'store' ? 'store' : name === 'md' ? 'tree' : 'home', o.instant);
   if (o.instant) {
     from.classList.remove('is-on'); to.classList.add('is-on');
@@ -540,7 +542,7 @@ function switchOpen(k) {
   const e = opened.find(x => sameKey(x.key, k)); if (!e) return;
   if (md.doc && sameKey(docKey(md.doc), k)) { setFocus(false, { instant: true }); if (view !== 'md') go('md'); return; }
   if (drafts.has(e.key)) return reopenDraft(e.key);
-  if (e.node) return openNode(e.node);
+  if (e.node) return openNode(e.node, { resume: true });  /* a song or a video comes back as you left it */
   if (e.doc) return openMd(e.doc);
 }
 function closeOpen(k, force) {
@@ -1134,14 +1136,17 @@ function fitZoom() {
   sizeImgBox();
 }
 let relayT = 0, relayW = 0;
-addEventListener('resize', () => {
+function readerResized() {
   if (view !== 'md') return;
   fitZoom(); spy();
   /* A4 pages depend on the text's width: laid out again once the window stops changing */
   const paged = md.doc && md.mode === 'read' && (md.doc.kind === 'docx' || (md.doc.kind === 'md' && md.paged));
   if (!paged) return;
   clearTimeout(relayT); relayT = setTimeout(() => { const w = desk.style.getPropertyValue('--avail'); if (w === relayW) return; relayW = w; const r = mdScroll.scrollTop / Math.max(1, mdScroll.scrollHeight - mdScroll.clientHeight); renderDoc(false); mdScroll.scrollTop = r * (mdScroll.scrollHeight - mdScroll.clientHeight); }, 220);
-});
+}
+addEventListener('resize', readerResized);
+/* the reader's own width changes without the window's too (leaving focus mode, the left panel coming back): fitted again */
+if (window.ResizeObserver) { let rw = 0; new ResizeObserver(() => { const w = mdScroll.clientWidth; if (!w || w === rw) return; rw = w; if (md.doc) readerResized(); }).observe(mdScroll); }
 /* the picture in the Images viewer has its own zoom (js/imgview.js); the reader's stays at 1 for it */
 const ivOn = () => md.iv && md.doc && md.doc.kind === 'image' && md.mode === 'read' && md.iv.box.isConnected ? md.iv : null;
 function setZoom(z) {
@@ -1158,6 +1163,8 @@ let openTok = 0;
 async function openDoc(n, kind, o = {}) {
   /* the document already open, with changes: shown as it is, never read again over them */
   if (md.doc && md.doc.node === n && md.dirty) { if (o.focus && !focus) setFocus(true, o); else if (view !== 'md') go('md'); return; }
+  /* the song or the video already open (its row in the tree, the open list): shown, never started over */
+  if (md.doc && isMedia(kind) && md.doc.kind === kind && md.doc.node && (md.doc.node === n || (n.real && md.doc.node.real && md.doc.node.path === n.path))) { if (o.focus && !focus) setFocus(true, o); else if (view !== 'md') go('md'); return; }
   { const dr = drafts.get(n.id); if (dr && (dr.doc.docx || dr.doc.kind === 'pdf' || dr.doc.kind === 'image' || dr.doc.view)) { reopenDraft(n.id); return; } }
   if (isMedia(kind) && !MEDIA(kind)) { noPlayer(kind); return; }
   const tok = ++openTok;
@@ -1167,7 +1174,7 @@ async function openDoc(n, kind, o = {}) {
     try {
       /* streamed from the disk by the engine (src-tauri/src/media.rs), never read whole; stat first, so a file that is
          gone says so here as the others do */
-      if (isMedia(kind)) { await N.mediaReady; const st = await N.stat(n.path); if (tok === openTok) view = await MEDIA(kind).open(N.mediaUrl(n.path), n.name, { path: n.path, size: st.size, dir: n.parent ? n.parent.path : parentPath(n.path), url: N.mediaUrl }); }
+      if (isMedia(kind)) { await N.mediaReady; const st = await N.stat(n.path); if (tok === openTok) view = await MEDIA(kind).open(N.mediaUrl(n.path), n.name, { path: n.path, size: st.size, dir: n.parent ? n.parent.path : parentPath(n.path), url: N.mediaUrl, resume: !!o.resume }); }
       else if (kind === 'community') cvBuf = await N.bytes(n.path);
       else if (kind === 'docx') docx = await R.docx.toHtml(await N.bytes(n.path));
       else if (kind === 'zip') zip = await openZip(await N.bytes(n.path));
@@ -1191,7 +1198,11 @@ async function openDoc(n, kind, o = {}) {
     addRecent(n);
   } else if (isMedia(kind)) {
     /* the preview: the player makes its own sample (a URL of something it generated) */
-    try { url = await MEDIA(kind).sample(n.name); if (tok === openTok) view = await MEDIA(kind).open(url, n.name, {}); } catch (e) { if (url) URL.revokeObjectURL(url); toast(t("Couldn't open the file"), { sub: `${n.name}: ${errText(e)}`, sound: 'error' }); return; }
+    /* the sample video is recorded here the first time (about ten seconds): a note says so while it is made */
+    let wait = null; const slow = setTimeout(() => { if (tok === openTok) wait = toast(kind === 'video' ? t('Preparing the sample video…') : t('Preparing the sample song…'), { sub: t('Only the first time: it is made right here.'), sticky: true, sound: false }); }, 350);
+    const done = () => { clearTimeout(slow); if (wait) wait.close(); };
+    try { url = await MEDIA(kind).sample(n.name); if (tok === openTok) view = await MEDIA(kind).open(url, n.name, { resume: !!o.resume }); } catch (e) { done(); if (url) URL.revokeObjectURL(url); toast(t("Couldn't open the file"), { sub: `${n.name}: ${errText(e)}`, sound: 'error' }); return; }
+    done();
     if (tok !== openTok) { freeDoc({ kind, url, view }); return; }
   } else if (kind === 'mail') { mail = R.mail.open(R.mail.sample()); }
   else if (VIEWS[kind]) { view = await VIEWS[kind].open(VIEWS[kind].sample(n.name), n.name); if (tok !== openTok) return; }
@@ -1256,7 +1267,7 @@ function openMd(doc, o = {}) {
   if (o.focus && !focus) setFocus(true, o);
   if (focus) { paintRail(); if (fmOpen) paintFmenu(); }
 }
-enter.md = () => { placeInd($('#modeSeg'), true); fitZoom(); spy(); paintRecents(); sideOn(); };
+enter.md = () => { placeInd($('#modeSeg'), true); fitZoom(); spy(); paintRecents(); sideOn(); if (view === 'md' && R.video && R.video.show) { try { R.video.show(); } catch { /* no player */ } } };
 /* #what-it-is, GitHub's #-what-it-is or the heading's own id: the id of the heading it means */
 function tocTarget(h) { const want = safeDecode(h).replace(/^-+/, ''); if (!want) return null; const t = md.toc.find(x => x.id === h || x.id.replace(/^h-/, '').replace(/^-+/, '') === want || x.id === `h-${R.md.slug(want)}`); return t ? t.id : null; }
 function reopenDraft(key) { const d = drafts.get(key); if (d) openMd(Object.assign({}, d.doc, { src: d.src, dirty: true }), { focus }); }
@@ -2750,7 +2761,7 @@ async function boot() {
   if (!file && R.update && await R.update.atStart()) return;
   if (file) { winFit = R.kindFor(file) === 'image' || R.kindFor(file) === 'video'; await openPath(file, { focus: true, instant: true }); }
   /* Settings > General > When the app opens: Where I left off (the last document you had, if it is still there) */
-  else if (R.settings.startView === 'last') { const last = recents().find(r => r.n && !r.n.dir && R.kindFor(r.n.name)); if (last) await openNode(last.n, { instant: true }); }
+  else if (R.settings.startView === 'last') { const last = recents().find(r => r.n && !r.n.dir && R.kindFor(r.n.name)); if (last) await openNode(last.n, { instant: true, resume: true }); }
   else if (!NATIVE) { const s = new URLSearchParams(location.search).get('abrir'), sn = s && R.nodeByName(s); if (sn) { file = s; openNode(sn, { focus: true, instant: true }); } }
   await Promise.race([document.fonts.ready, new Promise(r => setTimeout(r, 1500))]);
   if (md.doc && md.mode === 'read' && (md.doc.kind === 'docx' || (md.paged && md.doc.kind === 'md'))) renderDoc(false);  /* pages are measured with the real fonts */

@@ -3,6 +3,28 @@
 All notable changes to StellarVisor. Versions follow [Semantic Versioning](https://semver.org): small fixes are
 patches (1.0.x), new things and medium changes are minor versions (1.x.0).
 
+## [1.20.0] - 2026-12-02
+
+### Added
+- **Music.** MP3, M4A/AAC, WAV, FLAC, Ogg/Opus and WebM audio play on a card with their cover and tags (ID3, Vorbis
+  comments, MP4 atoms, RIFF INFO), and the waveform is the seek bar. Speed, loop, an A-B loop you drag on the
+  waveform, synced lyrics from a .lrc beside the song or from its tags, the folder as a playlist, Windows' media keys
+  and overlay. *Edit* changes the tags (MP3, WAV) and trims a part into a WAV copy. A song comes back where it was.
+- **Video.** MP4, M4V, MOV, WebM, MKV and OGV play filling the reader, with controls that hide while it plays: a seek
+  bar with a frame preview and chapters (MP4), speed, frame by frame, an A-B loop, picture-in-picture, full screen,
+  subtitles from a .srt/.vtt/.ass beside the video (or loaded by hand, with a delay and three sizes), a frame saved as
+  PNG, and "Resume from…". A video opened from Windows shapes the window to it.
+- Both stream from the disk by ranges (the engine's media scheme), so a film of several GB plays at once and is never
+  read whole. Only the app's pages can use it, and only files on a drive. The installer offers the two new kinds
+  (unticked).
+
+### Changed
+- The start sound plays only the first time StellarVisor opens after an update.
+- The interface's sounds keep quiet while a song or a video plays.
+
+### Fixed
+- In focus mode the info beside the sheet no longer shows over a photo.
+
 ## [1.19.0] - 2026-12-02
 
 ### Added

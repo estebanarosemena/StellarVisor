@@ -156,5 +156,8 @@
   "Tag editing for {fmt} files is coming": "{fmt} 文件的标签编辑即将推出",
   "You can still trim the song and save the part you keep as a WAV.": "你仍然可以裁剪歌曲，并将保留的部分保存为 WAV。",
   "Couldn't write the tags": "无法写入标签",
-  "Change the tags, or drag across the waveform to choose a part to keep.": "修改标签，或在波形上拖动以选择要保留的部分。"
+  "Change the tags, or drag across the waveform to choose a part to keep.": "修改标签，或在波形上拖动以选择要保留的部分。",
+  "Preparing the sample video…": "正在准备示例视频…",
+  "Preparing the sample song…": "正在准备示例歌曲…",
+  "Only the first time: it is made right here.": "仅第一次：它就在这里生成。"
 }

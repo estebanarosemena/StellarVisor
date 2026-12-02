@@ -3,7 +3,7 @@
 'use strict';
 (() => {
 const R = window.R = window.R || {};
-R.VERSION = '1.19.0';
+R.VERSION = '1.20.0';
 R.$ = (s, r = document) => r.querySelector(s);
 R.$$ = (s, r = document) => Array.from(r.querySelectorAll(s));
 R.esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -259,8 +259,11 @@ function sndPlay(file, gain, delay = 0) {
   if (b instanceof AudioBuffer) return start(b);
   const p = sndLoad(file); p && p.then(ab => { if (performance.now() - at < 300) start(ab); }); /* late is worse than never */
 }
+/* a song or a video playing (js/audio.js, js/video.js): the interface keeps quiet, nothing clicks over the music */
+R.media = R.media || {};
+R.media.playing = () => { try { return !!((R.audio && R.audio.playing && R.audio.playing()) || (R.video && R.video.playing && R.video.playing())); } catch { return false; } };
 R.sound = (ev, o = {}) => {
-  const d = SOUND_EV[ev]; if (!d || !R.settings.sounds || !(+R.settings.volume > 0)) return false;
+  const d = SOUND_EV[ev]; if (!d || !R.settings.sounds || !(+R.settings.volume > 0) || R.media.playing()) return false;
   const now = performance.now();
   if (now - (snd.last[ev] ?? -1e9) < d.gap) return false;
   snd.hist = snd.hist.filter(h => now - h.at < 100);

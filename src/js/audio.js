@@ -585,7 +585,26 @@ async function open(src, name, info = {}) {
   const V = { info: info || {}, first: T, track: T, list: [], idx: 0, loop: 'off', ab: null, rate: 1, pos: 0 };
   await siblings(V);
   await load(V, T);
+  /* where it was (sr.audio): opened by you it plays from there; brought back (the open list, "where I left off" at
+     the start) it plays only if it was playing when you left it, less than ten minutes ago */
+  const rec = placeOf(T);
+  V.pos = rec ? rec.pos : 0;
+  V.playing = info.resume ? !!(rec && rec.playing && Date.now() - (rec.at || 0) < RESUME_MS) : true;
   return V;
+}
+/* where each song was: { pos, playing, at } by its path (a sample by its name), the last 200 */
+const RESUME_MS = 10 * 60e3;
+const placeKey = T => T.path || `s:${T.name}`;
+const allPrefs = () => { const s = R.load ? R.load('sr.audio', {}) : {}; return s && typeof s === 'object' ? s : {}; };
+function placeOf(T) { const r = (allPrefs().at || {})[placeKey(T)]; return r && Number.isFinite(+r.pos) && r.pos >= 0 ? r : null; }
+function keepPlace(p, ended) {
+  if (!R.save || !p || !p.d.view) return;
+  const T = p.d.view.track, a = p.a; if (!T || T.err || !a.getAttribute('src')) return;
+  const s = allPrefs(), all = s.at && typeof s.at === 'object' ? s.at : {}, k = placeKey(T);
+  if (ended || a.ended) delete all[k];
+  else all[k] = { pos: Math.round((a.currentTime || 0) * 10) / 10, playing: !a.paused && !a.ended, at: Date.now() };
+  Object.keys(all).sort((x, y) => (all[y].at || 0) - (all[x].at || 0)).slice(200).forEach(x => delete all[x]);
+  s.at = all; R.save('sr.audio', s);
 }
 
 /* ---------- icons: StellarHub's line (24 units); play and pause filled ---------- */
@@ -632,8 +651,8 @@ const playing = () => !!(P && !P.a.paused && !P.a.ended);
 const snd = ev => { if (!playing() && R.sound) R.sound(ev); };          /* the interface's sounds, never over the music */
 const toast = (m, o = {}) => (R.toast ? R.toast(m, playing() ? Object.assign({}, o, { sound: false }) : o) : null);
 const live = () => !!(P && P.root && P.root.isConnected && P.root.getClientRects().length && (!document.getElementById('v-md') || document.querySelector('#v-md.is-on')));
-const prefs = () => R.load ? R.load('sr.audio', {}) : {};
-const keepPrefs = () => { if (P && R.save) R.save('sr.audio', { vol: P.a.volume, muted: P.a.muted }); };
+const prefs = () => allPrefs();
+const keepPrefs = () => { if (P && R.save) { const s = allPrefs(); s.vol = P.a.volume; s.muted = P.a.muted; R.save('sr.audio', s); } };
 function player(d) {
   if (P && P.d === d) { if (P.dying) { clearTimeout(P.dying); P.dying = 0; } return P; }
   if (P) teardown();
@@ -643,7 +662,7 @@ function player(d) {
   P = p;
   const mine = f => (...x) => { if (P === p) f(...x); };
   a.addEventListener('play', mine(() => { paintPlay(); loop(); session(); }));
-  a.addEventListener('pause', mine(() => { paintPlay(); session(); tick(true); report(true); }));
+  a.addEventListener('pause', mine(() => { paintPlay(); session(); tick(true); report(true); keepPlace(p); }));
   a.addEventListener('durationchange', mine(() => { const T = p.d.view.track; if (isFinite(a.duration) && a.duration > 0) { T.dur = a.duration; paintTimes(); const f = $('.au-facts'); if (f) f.innerHTML = factsHtml(T); paintAB(); paintSel(); p.ctx && p.ctx.meta({ stats: stats(T) }); session(); draw(true); } }));
   a.addEventListener('timeupdate', mine(() => { if (a.paused) tick(true); }));
   a.addEventListener('ratechange', mine(session));
@@ -651,7 +670,7 @@ function player(d) {
   a.addEventListener('waiting', mine(() => p.root && p.root.classList.add('wait')));
   a.addEventListener('playing', mine(() => p.root && p.root.classList.remove('wait')));
   a.addEventListener('canplay', mine(() => p.root && p.root.classList.remove('wait')));
-  a.addEventListener('ended', mine(() => { report(true, 1); ended(); }));
+  a.addEventListener('ended', mine(() => { report(true, 1); keepPlace(p, true); ended(); }));
   a.addEventListener('error', mine(() => {
     const T = p.d.view.track; if (!a.getAttribute('src')) return;
     T.err = cantPlay(T, a.error); paintErr();
@@ -1038,6 +1057,7 @@ function tick(force) {
   V.pos = cur;
   if (force) posState();
   report(false);
+  const now = performance.now(); if (!a.paused && now - (p.keptAt || 0) > 4000) { p.keptAt = now; keepPlace(p); }
 }
 function report(now, v) {
   const p = P; if (!p || !p.ctx || !p.ctx.progress) return;
@@ -1197,11 +1217,12 @@ function dragMove(e, f) {
   else if (D.kind === 'hd' && T.sel) { if (D.which === 'a') T.sel.a = Math.max(0, Math.min(s, T.sel.b - 0.1)); else T.sel.b = Math.min(T.dur, Math.max(s, T.sel.a + 0.1)); paintSel(); P.ctx.dirty(); }
   else if (D.kind === 'sel') { if (!D.moved && Math.abs(e.clientX - D.x) < 4) return; D.moved = true; T.sel = { a: Math.min(D.from, s), b: Math.max(D.from, s) }; paintSel(); }
 }
-/* the keys: only while this song is on screen and nothing else (a field, a menu, a dialog) has them */
+/* the keys: only while this song is on screen and nothing else (a field, the folder tree, a menu, a dialog) has them */
 const typing = e => e.target.closest && e.target.closest('input,textarea,select,[contenteditable]');
+const elsewhere = e => !!(e.target.closest && e.target.closest('#side, .tr, [role=tree]'));
 if (typeof addEventListener === 'function') addEventListener('keydown', e => {
-  if (!live() || e.defaultPrevented || e.ctrlKey || e.metaKey || e.altKey || typing(e)) return;
-  if (document.querySelector('.overlay.on, .ctx:not([hidden]), .fmenu-o.on, #pal.on') || (R.settingsOpen && R.settingsOpen())) return;
+  if (!live() || e.defaultPrevented || e.ctrlKey || e.metaKey || e.altKey || typing(e) || elsewhere(e)) return;
+  if (document.querySelector('.overlay.on, .ctx:not([hidden]), #ctx:not([hidden]), .fmenu-o.on, #pal.on') || (R.settingsOpen && R.settingsOpen())) return;
   const k = e.key, a = P.a;
   if ((k === ' ' || k === 'Enter') && e.target.closest('button, a, [role=button]')) return;
   if (k === ' ' || k === 'k' || k === 'K' || k === 'MediaPlayPause') toggle();
@@ -1222,6 +1243,8 @@ if (typeof addEventListener === 'function') addEventListener('keydown', e => {
   else return;
   e.preventDefault();
 });
+
+if (typeof addEventListener === 'function') addEventListener('pagehide', () => keepPlace(P));
 
 /* ================= saving copies ================= */
 async function saveTrim(d, ctx) {
@@ -1292,6 +1315,7 @@ function teardown() {
   const p = P; if (!p) return;
   if (p.dying) clearTimeout(p.dying);
   report(true);
+  keepPlace(p);
   P = null;
   const T = p.d.view && p.d.view.track;
   if (p.d.view) p.d.view.playing = !p.a.paused && !p.a.ended;
@@ -1387,7 +1411,7 @@ async function sampleCover() {
   return new Uint8Array(await blob.arrayBuffer());
 }
 
-R.audio = { open, render, unmount, free, save, sample, editable: true,
+R.audio = { open, render, unmount, free, save, sample, playing, editable: true,
   /* pure, for tools/test.mjs */
   probe, id3, id3v1, vorbis, flac, ogg, mp4, riffInfo, frameInfo, id3build, id3v1build, mp3Retag, wavRetag, wav, infoChunk, riff, lyricsOf, genreOf, clock };
 })();

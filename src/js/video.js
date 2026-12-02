@@ -352,10 +352,17 @@ async function open(src, name, info = {}) {
   else if (/^(mp4|m4v|mov)$/.test(S.ext)) {
     try { S.chapters = (await Promise.race([mp4Chapters(src), new Promise(r => setTimeout(() => r([]), 4000))])).filter(c => Number.isFinite(c.start)); } catch { S.chapters = []; }
   }
-  const pos = (R.load ? R.load(POS_KEY, {}) : {})[posKey(S)];
-  S.resume = pos && pos.t > 10 ? pos.t : 0;
+  /* where it was: opened by you it plays (or offers its place, past the first 10 s); brought back (the open list, "where
+     I left off" at the start) it goes on from there, playing only if it was when you left it, less than ten minutes ago */
+  const pos = (R.load ? R.load(POS_KEY, {}) : {})[posKey(S)], at = pos && Number.isFinite(+pos.t) ? Math.max(0, +pos.t) : 0;
+  S.auto = !info.resume; S.resume = 0;
+  if (!info.resume) S.resume = at > 10 ? at : 0;
+  else if (pos && pos.pl && Date.now() - (pos.at || 0) < RESUME_MS) { S.at = at; S.playing = true; }
+  else if (at > 10) S.resume = at;
+  else { S.at = at; S.playing = false; }
   return S;
 }
+const RESUME_MS = 10 * 60e3;
 
 /* ================= the player ================= */
 let P = null;  /* the player on screen: { d, S, ctx, root, v, ... } */
@@ -456,11 +463,11 @@ function render(d, ctx) {
     /* where it was: the same document drawn again goes on as it was; a file opened again offers its place */
     if (S.at != null) { p.started = true; v.currentTime = S.at; if (S.playing) playNow(p); S.at = null; }
     else if (S.resume && S.resume < S.dur - Math.min(10, S.dur / 10) && !p.started) offerResume(p);
-    else playNow(p);
+    else if (S.auto !== false) playNow(p);
     paint(p);
   });
   on(v, 'durationchange', () => { if (Number.isFinite(v.duration) && v.duration && Math.abs(v.duration - S.dur) > .5) { S.dur = v.duration; $('.vp-dur').textContent = clock(S.dur); paintChapters(p); ctx.meta({ stats: stats(S) }); } });
-  on(v, 'play', () => { p.started = true; root.classList.remove('paused', 'ended', 'ask'); root.classList.add('playing'); hideCard(p, '.vp-resume'); paintPlay(p); loop(p); measureFps(p); wake(p); });
+  on(v, 'play', () => { p.started = true; p.hid = 0; root.classList.remove('paused', 'ended', 'ask'); root.classList.add('playing'); hideCard(p, '.vp-resume'); paintPlay(p); loop(p); measureFps(p); wake(p); });
   on(v, 'pause', () => { root.classList.add('paused'); root.classList.remove('playing'); paintPlay(p); keepPos(p, true); wake(p); });
   on(v, 'ended', () => { root.classList.add('ended'); paintPlay(p); if (p.ctx.progress) p.ctx.progress(1); forget(p); wake(p); });
   on(v, 'waiting', () => { $('.vp-spin').hidden = false; });
@@ -575,9 +582,10 @@ function keepPos(p, now) {
   if (p.ctx.progress) p.ctx.progress(v.ended ? 1 : clamp(v.currentTime / d, 0, 1));  /* Home's "Continue watching" */
   if (!R.load) return;
   const all = R.load(POS_KEY, {}), k = posKey(S);
-  if (v.currentTime < 10 || v.currentTime > d - 15 || v.ended) delete all[k];
-  else all[k] = { t: Math.round(v.currentTime * 10) / 10, d: Math.round(d), at: Date.now() };
-  Object.keys(all).sort((a, b) => all[b].at - all[a].at).slice(100).forEach(x => delete all[x]);
+  /* pl: playing (or paused only because you left the reader), so bringing it back goes on playing */
+  if (v.ended) delete all[k];
+  else all[k] = { t: Math.round(v.currentTime * 10) / 10, d: Math.round(d), at: Date.now(), pl: (!v.paused && !v.ended) || !!p.hid };
+  Object.keys(all).sort((a, b) => all[b].at - all[a].at).slice(200).forEach(x => delete all[x]);
   R.save(POS_KEY, all);
 }
 function forget(p) { if (!R.load) return; const all = R.load(POS_KEY, {}); delete all[posKey(p.S)]; R.save(POS_KEY, all); }
@@ -803,13 +811,16 @@ async function loadFile(p, input) {
 
 /* ---------- the keys, while the video is the document on screen (no dialog, menu or palette over it) ---------- */
 function onKey(e) {
-  const p = P; if (!p || p.gone || !p.root.isConnected) return;
-  if (!document.querySelector('#v-md.is-on') || document.querySelector('.overlay.on, #ctx:not([hidden])')) return;
-  if (e.target.closest && e.target.closest('input, textarea, select, [contenteditable="true"], [contenteditable="plaintext-only"]')) return;
+  const p = P; if (!p || p.gone || !p.root.isConnected || e.defaultPrevented) return;
+  if (!document.querySelector('#v-md.is-on') || document.querySelector('.overlay.on, .ctx:not([hidden]), #ctx:not([hidden]), .fmenu-o.on, #pal.on') || (R.settingsOpen && R.settingsOpen())) return;
+  const at = sel => !!(e.target.closest && e.target.closest(sel));
+  /* a field, the folder tree or the left panel keep their keys */
+  if (at('input, textarea, select, [contenteditable]:not([contenteditable="false"]), #side, .tr, [role=tree]')) return;
   if (e.ctrlKey || e.metaKey || e.altKey) return;
   const v = p.v, k = e.key, low = k.length === 1 ? k.toLowerCase() : k;
   if (k === 'Escape') { if (closeMenu(p)) { e.preventDefault(); e.stopPropagation(); } return; }
-  if ((k === 'Enter' || k === ' ') && e.target.closest && e.target.closest('.vp-menu, .vp-card')) return;
+  /* Space and Enter press the button that has the focus: its own menus and cards, or one outside the player */
+  if ((k === 'Enter' || k === ' ') && (at('.vp-menu, .vp-card') || (at('button, a, [role=button]') && !p.root.contains(e.target)))) return;
   let ok = true;
   if (low === ' ' || low === 'k') toggle(p);
   else if (k === 'ArrowLeft') skip(p, -5);
@@ -866,7 +877,13 @@ const size = d => (d && d.view && d.view.w ? [d.view.w, d.view.h] : null);
 /* the document is closed: the player goes if it is on screen; the place you stopped stays in sr.video */
 function free(d) { if (P && P.d === d) unmount(false); if (d && d.view) { d.view.at = null; d.view.playing = null; } }
 
-R.video = { open, render, unmount: () => unmount(false), free, sample, size, chrome, editable: false,
+/* leaving the reader (Home, the store): a video nobody sees pauses (not one in picture in picture), and goes on when
+   you come back to it within ten minutes */
+function hide() { const p = P; if (!p || p.gone || p.v.paused || p.v.ended || (HAS_DOM && document.pictureInPictureElement === p.v)) return; p.hid = Date.now(); p.v.pause(); }
+function show() { const p = P; if (!p || p.gone || !p.hid) return; const fresh = Date.now() - p.hid < RESUME_MS; p.hid = 0; if (fresh && p.v.paused) playNow(p); }
+const playing = () => !!(P && !P.gone && !P.v.paused && !P.v.ended);
+
+R.video = { open, render, unmount: () => unmount(false), free, sample, size, chrome, hide, show, playing, editable: false,
   /* the pure parts, for tools/test.mjs */
   clock, fileClock, sidecars, cuesAt, fpsFrom, cueHTML, langName, boxes, parseMoov, qtText, webmDuration };
 })();

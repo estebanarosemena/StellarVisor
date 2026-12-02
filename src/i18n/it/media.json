@@ -156,5 +156,8 @@
   "Tag editing for {fmt} files is coming": "La modifica dei tag dei file {fmt} è in arrivo",
   "You can still trim the song and save the part you keep as a WAV.": "Intanto puoi tagliare il brano e salvare il tratto che tieni come WAV.",
   "Couldn't write the tags": "Impossibile scrivere i tag",
-  "Change the tags, or drag across the waveform to choose a part to keep.": "Modifica i tag, oppure trascina sulla forma d'onda per scegliere un tratto da tenere."
+  "Change the tags, or drag across the waveform to choose a part to keep.": "Modifica i tag, oppure trascina sulla forma d'onda per scegliere un tratto da tenere.",
+  "Preparing the sample video…": "Preparazione del video di esempio…",
+  "Preparing the sample song…": "Preparazione del brano di esempio…",
+  "Only the first time: it is made right here.": "Solo la prima volta: viene creato qui."
 }

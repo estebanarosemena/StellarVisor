@@ -156,5 +156,8 @@
   "Tag editing for {fmt} files is coming": "Правка тегов файлов {fmt} скоро появится",
   "You can still trim the song and save the part you keep as a WAV.": "А пока можно обрезать песню и сохранить нужный фрагмент как WAV.",
   "Couldn't write the tags": "Не удалось записать теги",
-  "Change the tags, or drag across the waveform to choose a part to keep.": "Измените теги или проведите по волновой форме, чтобы выбрать фрагмент."
+  "Change the tags, or drag across the waveform to choose a part to keep.": "Измените теги или проведите по волновой форме, чтобы выбрать фрагмент.",
+  "Preparing the sample video…": "Готовим пример видео…",
+  "Preparing the sample song…": "Готовим пример песни…",
+  "Only the first time: it is made right here.": "Только в первый раз: он создаётся прямо здесь."
 }
