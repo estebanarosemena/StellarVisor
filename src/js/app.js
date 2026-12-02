@@ -1339,7 +1339,7 @@ function paintDocBar() {
 }
 
 /* ---------- drawing a document, by kind ---------- */
-const refind = () => { if (!fb.hidden && fq.value) requestAnimationFrame(() => runFind(true)); };
+const refind = () => { if (findOn() && fq.value) requestAnimationFrame(() => runFind(true)); };
 function renderDoc(animate) {
   const d = md.doc, k = d.kind;
   if (view3d) { view3d.destroy(); view3d = null; }
@@ -1374,7 +1374,7 @@ function renderDoc(animate) {
   else if (k === 'community') renderCommunity();
   relayW = pageW();  /* the width these pages were dealt on (relayPages) */
   paintToc(); paintStats(); paintInfo();
-  if (!fb.hidden && fq.value) requestAnimationFrame(() => runFind(true));
+  if (findOn() && fq.value) requestAnimationFrame(() => runFind(true));
   if (animate) assemble(mdBody, 160, 26, '.pg:first-child .pg-in > *, .pg.cont > *, .pg.wide, .imgv, .pdfv');
   requestAnimationFrame(spy);
 }
@@ -2302,7 +2302,7 @@ function setMode(mode, quiet) {
     mdScroll.scrollTop = ratio * (mdScroll.scrollHeight - mdScroll.clientHeight);
     anim(mdBody, [{ opacity: 0, transform: 'translate3d(0,8px,0)' }, { opacity: 1, transform: 'none' }], { d: 360, e: EASE.out, clear: true });
   }
-  if (!fb.hidden && fq.value) requestAnimationFrame(() => runFind(true));
+  if (findOn() && fq.value) requestAnimationFrame(() => runFind(true));
   syncTools(); paintRail(); requestAnimationFrame(spy);
 }
 dtools.addEventListener('click', e => { const b = e.target.closest('#modeSeg button'); if (b) setMode(b.dataset.mode); });
@@ -2514,14 +2514,30 @@ function stepFind(d) {
   const n = srcFind() ? srcHits.length : hits.length; if (!n) return;
   hitI = (hitI + d + n) % n; sound('focus_move'); paintFind(true);
 }
+/* the bar fades out as it came in; the keyboard goes back to where it was before Ctrl F */
+let findClosing = false, findFrom = null;
+const findOn = () => !fb.hidden && !findClosing;
 function openFind() {
   if (!md.doc || md.doc.kind === 'image') return;
   const sel = String(getSelection() || '').trim();
   if (sel && sel.length < 80 && !sel.includes('\n')) fq.value = sel;
-  if (fb.hidden) { fb.hidden = false; sound('dropdown'); anim(fb, [{ opacity: 0, transform: 'translate3d(-50%,-6px,0) scale(.97)' }, { opacity: 1, transform: 'translate3d(-50%,0,0)' }], { d: 380, e: EASE.spring, clear: true }); }
+  if (fb.hidden || findClosing) {
+    findClosing = false; fb.hidden = false; sound('dropdown');
+    const a = document.activeElement; findFrom = a && a !== document.body && !fb.contains(a) ? a : null;
+    anim(fb, [{ opacity: 0, transform: 'translate3d(-50%,-6px,0) scale(.97)' }, { opacity: 1, transform: 'translate3d(-50%,0,0)' }], { d: 380, e: EASE.spring, clear: true });
+  }
   fq.focus(); fq.select(); if (fq.value) runFind();
 }
-function closeFind() { if (fb.hidden) return; fb.hidden = true; clearHits(); srcHits = []; if (srcFind()) mdSrc.focus({ preventScroll: true }); }
+function closeFind() {
+  if (!findOn()) return;
+  findClosing = true; clearHits(); srcHits = [];
+  if (srcFind()) mdSrc.focus({ preventScroll: true });
+  else if (fb.contains(document.activeElement)) { if (findFrom && findFrom.isConnected && findFrom.getClientRects().length) findFrom.focus({ preventScroll: true }); else document.activeElement.blur(); }
+  findFrom = null;
+  const a = anim(fb, [{ opacity: 1, transform: 'translate3d(-50%,0,0)' }, { opacity: 0, transform: 'translate3d(-50%,-4px,0) scale(.98)' }], { d: 160, e: EASE.io });
+  const done = () => { if (findClosing) { findClosing = false; fb.hidden = true; } if (a) a.cancel(); };
+  if (a) a.finished.then(done, () => {}); else done();
+}
 let fT = 0;
 fq.addEventListener('input', () => { clearTimeout(fT); fT = setTimeout(() => runFind(), 120); });
 fq.addEventListener('keydown', e => {
@@ -2558,7 +2574,7 @@ async function saveHtml() {
   let path;
   try { path = await N.saveDialog(d.node && d.node.real ? d.node.path.replace(/\.[^.\\/]+$/, '.html') : name, [{ name: t('Web page'), extensions: ['html'] }]); } catch (e) { toast(t("Couldn't open the dialog"), { sub: errText(e), sound: 'error' }); return; }
   if (!path) return;
-  try { const e = await N.write(path, html); toast(t('Saved as HTML'), { sub: e.path, sound: 'success', action: t('Show in folder'), onAction: () => N.reveal(e.path) }); }
+  try { const e = await N.write(path, html); toast(t('Saved as HTML'), { sub: e.path, sound: 'success', action: t('Show in folder'), onAction: () => N.reveal(e.path).catch(err => toast(t("Couldn't show it"), { sub: errText(err), sound: 'error' })) }); }
   catch (e) { toast(t("Couldn't save"), { sub: errText(e), sound: 'error' }); }
 }
 function printDoc() {
@@ -2892,7 +2908,7 @@ addEventListener('keydown', e => {
     if (R.settingsOpen()) return R.closeSettings();
     if (palOpen) return closePal();
     if (fmOpen) return closeFmenu();
-    if (!fb.hidden) return closeFind();
+    if (findOn()) return closeFind();
     if (view === 'store' && st.page === 'detail' && !typing(e)) return storeBack();
     if (view === 'home' && hmMode === 'folder' && !typing(e)) return homeMode('dash');
   }

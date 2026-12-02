@@ -1060,6 +1060,9 @@ mark.hit.cur{background:var(--accent);color:var(--on-accent);box-shadow:0 0 0 2p
 @container (max-width:980px){.dtools.editing .wfmt .wcols,.dtools.editing .wfmt [data-w=justifyFull]{display:none}}
 @container (max-width:800px){.dtools.editing .wfmt [data-w=insertOrderedList],.dtools.editing .wfmt [data-wsel=margins],.dtools.editing .wfmt [data-wsel=font]{display:none}}
 @container (max-width:900px){.dtools.editing .wfmt [data-w=justifyRight]{display:none}}
+/* narrower still (a 900 px window with the panel, a long Read / Edit): Underline stays on Ctrl U and the selects
+   narrow, so full screen and close keep the row */
+@container (max-width:620px){.dtools.editing .wfmt [data-w=underline]{display:none}.dtools.editing .wsel{max-width:76px}}
 /* GitHub's alerts in Markdown: > [!NOTE], [!TIP], [!IMPORTANT], [!WARNING], [!CAUTION] */
 .md-body blockquote.alert{--al:var(--accent2);border-left-color:var(--al);background:color-mix(in oklab,var(--al) 9%,transparent)}
 .md-body blockquote.alert-tip{--al:var(--ok)}
