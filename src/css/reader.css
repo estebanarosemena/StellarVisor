@@ -572,9 +572,10 @@ body.focus .md-prog{bottom:auto;top:0}
 body.focus .md-doc .md-main{grid-template-columns:minmax(0,1fr) 0px}
 body.focus .md-scroll{background:none}
 body.focus .dtools{top:16px}
-/* the rail sits at the window's left edge: a narrow window keeps the sheet clear of it, and a photo too (fitted to the
-   window's width, its left 40 px were under the rail; the same room on the right keeps it centred) */
+/* the rail sits at the window's left edge: a narrow window keeps the sheet clear of it; a photo keeps the whole window
+   (the owner's choice: a window of the photo's shape with no empty sides, even if the rail floats over its edge) */
 body.focus .desk{padding-top:84px;padding-left:72px;padding-right:72px}
+body.focus .desk:has(>.pages>.imgv){padding-left:20px;padding-right:20px}
 body.focus .md-out{position:fixed;z-index:4;left:72px;top:84px;bottom:28px;width:250px;border:0;background:none;overflow:visible}
 body.focus .md-doc:not(.out-on) .md-out{display:none}
 body.focus .md-out-in{width:auto;padding:0}
