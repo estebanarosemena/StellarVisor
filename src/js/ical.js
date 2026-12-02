@@ -284,10 +284,13 @@ function toCsv(cal) {
 function repeats(r) {
   const n = r.interval;
   const base = { DAILY: n === 1 ? t('Every day') : t('Every {n} days', { n }), WEEKLY: n === 1 ? t('Every week') : t('Every {n} weeks', { n }), MONTHLY: n === 1 ? t('Every month') : t('Every {n} months', { n }), YEARLY: n === 1 ? t('Every year') : t('Every {n} years', { n }) }[r.freq] || r.freq;
-  const days = r.byday ? r.byday.map(b => { const day = weekday(b.wd, 'long'); return b.n === -1 ? t('last {day}', { day }) : b.n ? t('{n}. {day}', { n: b.n, day }) : day; }).join(', ') : '';
+  /* "last" and "2nd" agree with the weekday in languages that give days a gender (Portuguese, Italian): a key per day
+     (R.tc's context: sun … sat), the plain key where a language needs nothing else */
+  const days = r.byday ? r.byday.map(b => { const day = weekday(b.wd, 'long'), g = WDC[b.wd]; return b.n === -1 ? R.tc(g, 'last {day}', { day }) : b.n ? R.tc(g, '{n}. {day}', { n: b.n, day }) : day; }).join(', ') : '';
   const end = r.count ? (r.count === 1 ? t('once') : t('{n} times', { n: r.count })) : r.untilW ? t('until {date}', { date: new Date(Date.UTC(r.untilW.y, r.untilW.m - 1, r.untilW.d, 12)).toLocaleDateString(R.i18n ? R.i18n.locale : 'en-US', { day: 'numeric', month: 'short', year: 'numeric' }) }) : '';
   return [base, days, end].filter(Boolean).join(' · ');
 }
+const WDC = ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat'];
 const weekday = (wd, style = 'short') => new Date(Date.UTC(2026, 10, 1 + wd, 12)).toLocaleDateString(R.i18n ? R.i18n.locale : 'en-US', { weekday: style, timeZone: 'UTC' });
 
 /* ---------- on the sheet ---------- */

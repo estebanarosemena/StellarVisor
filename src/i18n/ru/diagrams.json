@@ -47,5 +47,6 @@
   "Diagrams inside Markdown, too": "И диаграммы внутри Markdown",
   "Save as SVG or PNG": "Сохранение в SVG или PNG",
   "Drawn as you type": "Рисуется по мере ввода",
-  "On the sheet you like": "На листе, который вам нравится"
+  "On the sheet you like": "На листе, который вам нравится",
+  "{n} year": "Возраст: {n}"
 }

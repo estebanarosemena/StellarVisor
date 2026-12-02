@@ -148,6 +148,8 @@ await test('stl text and obj with negative indices', () => {
   ok(R.model.open(new TextEncoder().encode(stl).buffer, 't.stl').tris === 1, 'text STL');
   const obj = 'v 0 0 0\nv 1 0 0\nv 1 1 0\nv 0 1 0\nf -4 -3 -2 -1\n';
   ok(R.model.open(new TextEncoder().encode(obj).buffer, 'q.obj').tris === 2, 'quad as two triangles');
+  const tabs = '# exported\r\n  v\t0 0 0\r\n  v\t1 0 0\r\n  v\t0 1 0\r\n\tf\t1/1/1 2/2/2 3/3/3\r\n';
+  ok(R.model.open(new TextEncoder().encode(tabs).buffer, 't.obj').tris === 1, 'an OBJ with indented lines and tabs');
 });
 
 // ---------- subtitles, calendars, contacts and the QR encoder (js/subs.js, js/ical.js, js/vcard.js, js/qr.js) ----------
@@ -253,6 +255,15 @@ await test('qr: sizes, capacity and the fixed patterns', () => {
   ok(finder(0, 0) && finder(n - 7, 0) && finder(0, n - 7), 'three finder patterns');
   ok(Array.from({ length: n - 16 }, (_, i) => m[6][8 + i] === ((8 + i) % 2 === 0)).every(Boolean) && m[n - 8][8], 'timing pattern and the dark module');
   ok(/^<svg class="qr" viewBox="0 0 \d+ \d+"/.test(R.qr.svg('x')), 'svg');
+});
+
+await test('calendar: "last" and "2nd" are asked for with the weekday, so they can agree with it', () => {
+  const seen = [], tc = R.tc;
+  R.tc = (c, s, v) => { seen.push(`${c}|${s}`); return tc(c, s, v); };
+  try {
+    const r = R.ical.repeats(R.ical.rule({ value: 'FREQ=MONTHLY;BYDAY=-1MO,2SU' }));
+    ok(seen.includes('mon|last {day}') && seen.includes('sun|{n}. {day}') && /Monday/.test(r), `asked: ${seen.join(', ')} → ${r}`);
+  } finally { R.tc = tc; }
 });
 
 // ---------- e-mails (js/mail.js): MIME parts and plain text ----------

@@ -315,6 +315,7 @@ function paintStrip() {
   markStrip(true);
 }
 async function thumb(i, cv) {
+  if (!S) return;
   const c = S.c; let blob; try { blob = await c.read(i); } catch { return; }
   let img = null;
   try { img = await createImageBitmap(blob, { resizeHeight: 168, resizeQuality: 'medium' }); }
@@ -325,6 +326,7 @@ async function thumb(i, cv) {
     catch { img = null; } finally { URL.revokeObjectURL(u); }
   }
   if (!img) return;
+  if (!cv.parentElement) { img.close(); return; }  /* the strip was drawn again (or closed) while it was decoded */
   cv.width = img.width; cv.height = img.height; cv.getContext('2d').drawImage(img, 0, 0); img.close();
   cv.parentElement.classList.add('ok');
 }

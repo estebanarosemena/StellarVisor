@@ -47,5 +47,6 @@
   "Diagrams inside Markdown, too": "Markdown 内の図にも対応",
   "Save as SVG or PNG": "SVG または PNG で保存",
   "Drawn as you type": "入力しながら描画",
-  "On the sheet you like": "好きなシートで"
+  "On the sheet you like": "好きなシートで",
+  "{n} year": "{n} 歳"
 }

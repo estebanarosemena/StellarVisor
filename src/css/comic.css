@@ -59,6 +59,7 @@ html[data-lite="1"] .cmx-bar{-webkit-backdrop-filter:none;backdrop-filter:none;b
 .cmx-sl::-webkit-slider-thumb{-webkit-appearance:none;width:14px;height:14px;margin-top:-5px;border-radius:50%;background:var(--ink);border:2.5px solid var(--accent);transition:transform calc(160ms*var(--f)) var(--e-snap)}
 .cmx-sl:hover::-webkit-slider-thumb,.cmx-sl:focus-visible::-webkit-slider-thumb{transform:scale(1.18)}
 .cmx-sl:focus-visible{outline:0}
+.cmx-sl:focus-visible::-webkit-slider-thumb{box-shadow:0 0 0 3px color-mix(in oklab,var(--accent2) 55%,transparent)}  /* the keyboard's place on it */
 .cmx-sl:disabled{opacity:.4;cursor:default}
 
 /* the thumbnails: a strip over the bottom of the pages */

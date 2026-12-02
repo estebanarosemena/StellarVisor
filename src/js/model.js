@@ -24,10 +24,12 @@ function parseStl(buf) {
 }
 function parseObj(buf) {
   const text = new TextDecoder().decode(buf), v = [], out = [];
-  for (const line of text.split(/\r?\n/)) {
-    if (line.startsWith('v ')) { const p = line.trim().split(/\s+/); v.push([+p[1], +p[2], +p[3]]); }
-    else if (line.startsWith('f ')) {
-      const idx = line.trim().split(/\s+/).slice(1).map(t => { const i = parseInt(t, 10); return i < 0 ? v.length + i : i - 1; });
+  /* "v" and "f" may be indented or followed by a tab, as some exporters write them */
+  for (const raw of text.split(/\r?\n/)) {
+    const line = raw.trim();
+    if (/^v\s/.test(line)) { const p = line.split(/\s+/); v.push([+p[1], +p[2], +p[3]]); }
+    else if (/^f\s/.test(line)) {
+      const idx = line.split(/\s+/).slice(1).map(t => { const i = parseInt(t, 10); return i < 0 ? v.length + i : i - 1; });
       for (let k = 1; k + 1 < idx.length; k++) for (const i of [idx[0], idx[k], idx[k + 1]]) { const p = v[i]; if (!p) { out.length -= out.length % 9; break; } out.push(p[0], p[1], p[2]); }
     }
   }
@@ -88,7 +90,7 @@ function mount(canvas, model, color, onLost) {
   const col = rgb(color);
   /* a classic three-quarter view to start */
   const start = { rx: -.55, ry: .7, dist: 2.9 };
-  let st = { ...start }, wire = false, raf = 0, drag = null;
+  let st = { ...start }, wire = false, raf = 0, drag = null, gone = false;
   const draw = () => {
     raf = 0;
     const w = canvas.clientWidth, h = canvas.clientHeight, dpr = Math.min(2, devicePixelRatio || 1);
@@ -105,7 +107,7 @@ function mount(canvas, model, color, onLost) {
     } else { gl.uniform1f(uW, 0); gl.drawArrays(gl.TRIANGLES, 0, model.tris * 3); }
   };
   const ask = () => { if (!raf) raf = requestAnimationFrame(draw); };
-  const down = e => { drag = { x: e.clientX, y: e.clientY, rx: st.rx, ry: st.ry }; canvas.setPointerCapture(e.pointerId); canvas.classList.add('grab'); };
+  const down = e => { if (e.button !== 0) return; drag ={ x: e.clientX, y: e.clientY, rx: st.rx, ry: st.ry }; canvas.setPointerCapture(e.pointerId); canvas.classList.add('grab'); };
   const move = e => { if (!drag) return; st.ry = drag.ry + (e.clientX - drag.x) * .01; st.rx = Math.max(-1.55, Math.min(1.55, drag.rx + (e.clientY - drag.y) * .01)); ask(); };
   const up = () => { drag = null; canvas.classList.remove('grab'); };
   const wheel = e => { e.preventDefault(); st.dist = Math.max(1.2, Math.min(12, st.dist * Math.exp(e.deltaY * .0012))); ask(); };
@@ -113,13 +115,14 @@ function mount(canvas, model, color, onLost) {
   canvas.addEventListener('pointerdown', down); canvas.addEventListener('pointermove', move); canvas.addEventListener('pointerup', up); canvas.addEventListener('pointercancel', up);
   canvas.addEventListener('wheel', wheel, { passive: false }); canvas.addEventListener('dblclick', dbl);
   const ro = new ResizeObserver(ask); ro.observe(canvas);
-  canvas.addEventListener('webglcontextlost', e => { e.preventDefault(); cancelAnimationFrame(raf); raf = 0; if (onLost) onLost(); });
+  /* a context the system took away is made again (onLost); the one destroy() lets go below is not */
+  canvas.addEventListener('webglcontextlost', e => { e.preventDefault(); cancelAnimationFrame(raf); raf = 0; if (onLost && !gone) onLost(); });
   ask();
   return {
     wire: on => { wire = on; if (on) makeWire(); ask(); },
     reset: dbl,
     png: () => canvas.toDataURL('image/png'),
-    destroy: () => { ro.disconnect(); cancelAnimationFrame(raf); const ext = gl.getExtension('WEBGL_lose_context'); [pb, nb, wireBuf].forEach(b => b && gl.deleteBuffer(b)); if (ext) ext.loseContext(); },
+    destroy: () => { gone = true; ro.disconnect(); cancelAnimationFrame(raf); const ext = gl.getExtension('WEBGL_lose_context'); [pb, nb, wireBuf].forEach(b => b && gl.deleteBuffer(b)); if (ext) ext.loseContext(); },
   };
 }
 

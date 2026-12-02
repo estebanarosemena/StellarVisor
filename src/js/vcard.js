@@ -184,8 +184,10 @@ function render(d, ctx) {
     const card = e.target.closest('[data-vc]');
     if (card) { const f = document.activeElement === card, i = +card.dataset.vc; ui.sel = ui.sel === i ? null : i; ui.qr = false; R.sound && R.sound(ui.sel == null ? 'panel_close' : 'panel_open'); ctx.redraw(); if (f) focusCard(i); return; }
     const x = e.target.closest('[data-vcclose]'); if (x) { const f = document.activeElement === x, was = ui.sel; ui.sel = null; R.sound && R.sound('panel_close'); ctx.redraw(); if (f && was != null) focusCard(was); return; }
-    if (e.target.closest('[data-vcqr]')) { ui.qr = !ui.qr; R.sound && R.sound(ui.qr ? 'toggle_on' : 'toggle_off'); const box = root.querySelector('.vc-detail'); if (box && sel) box.innerHTML = detail(sel, ui); return; }
-    if (e.target.closest('[data-vcone]')) { if (sel) ctx.save(new TextEncoder().encode(sel.raw), `${fileName(sel.name) || t('Contact')}.vcf`, { name: 'vCard', extensions: ['vcf'] }, 'text/vcard'); return; }
+    /* the details are drawn again with the code (or without it): the button keeps the focus */
+    const qb = e.target.closest('[data-vcqr]');
+    if (qb) { const f = document.activeElement === qb; ui.qr = !ui.qr; R.sound && R.sound(ui.qr ? 'toggle_on' : 'toggle_off'); const box = root.querySelector('.vc-detail'); if (box && sel) { box.innerHTML = detail(sel, ui); const nb = f && box.querySelector('[data-vcqr]'); if (nb) nb.focus({ preventScroll: true }); } return; }
+    if (e.target.closest('[data-vcone]')) { if (sel) ctx.save(new TextEncoder().encode(sel.raw), `${fileName(sel.name) || R.tc('vcard', 'Contact')}.vcf`, { name: 'vCard', extensions: ['vcf'] }, 'text/vcard'); return; }
     if (e.target.closest('[data-vccsv]')) { ctx.save(new TextEncoder().encode(toCsv(sorted)), `${d.name.replace(/\.[^.]+$/, '')}.csv`, { name: 'CSV', extensions: ['csv'] }, 'text/csv'); return; }
     if (e.target.closest('[data-vcsplit]')) splitAll(d, ctx, sorted);
   });
@@ -222,14 +224,14 @@ function detail(c, ui) {
   let qr = '';
   if (ui.qr) { const s = R.qr && (R.qr.svg(qrCard(c), { label: c.name }) || R.qr.svg(qrCard(c, false), { label: c.name })); qr = s ? `<div class="vc-qr">${s}<p>${t('Scan it with a phone to add the contact.')}</p></div>` : `<p class="vc-note">${t('This contact has too much to fit in a QR code.')}</p>`; }
   return `<div class="vc-dh">${avatar(c, 'big')}<div><h3>${esc(c.name || t('(No name)'))}</h3>${c.nick ? `<p class="vc-sub">“${esc(c.nick)}”</p>` : ''}${c.title || c.org ? `<p class="vc-sub">${esc([c.title, c.org].filter(Boolean).join(' · '))}</p>` : ''}</div><button class="tb" data-vcclose title="${t('Close')}" aria-label="${t('Close')}">${ICON('x')}</button></div>
-    <div class="vc-acts"><button class="btn ${ui.qr ? 'pri' : 'sec'} sm" data-vcqr>${ICON('qr')}${t('QR code')}</button><button class="btn ghost sm" data-vcone>${ICON('down')}${t('Save as .vcf')}</button></div>
+    <div class="vc-acts"><button class="btn ${ui.qr ? 'pri' : 'sec'} sm" data-vcqr aria-pressed="${!!ui.qr}">${ICON('qr')}${t('QR code')}</button><button class="btn ghost sm" data-vcone>${ICON('down')}${t('Save as .vcf')}</button></div>
     ${qr}
     <div class="vc-rows">
       ${c.tels.map(x => row('phone', typeLabel(x.label) || t('Phone'), `<span class="vc-v">${esc(x.v)}</span>`)).join('')}
       ${c.emails.map(x => row('mail', typeLabel(x.label) || t('Email'), `<a href="mailto:${esc(x.v)}" target="_blank" rel="noopener">${esc(x.v)}</a>`)).join('')}
       ${c.adrs.map(a => row('place', typeLabel(a.label) || t('Address'), `<span class="vc-v">${adrLines(a).map(esc).join('<br>')}</span>`)).join('')}
       ${c.urls.map(u => row('link', t('Website'), /^https?:\/\//i.test(u) ? `<a href="${esc(u)}" target="_blank" rel="noopener">${esc(u.replace(/^https?:\/\//i, ''))}</a>` : `<span class="vc-v">${esc(u)}</span>`)).join('')}
-      ${bd ? row('cake', t('Birthday'), `<span class="vc-v">${esc(day(bd))}${age != null ? ` <small>${t('{n} years', { n: age })}</small>` : ''}</span>`) : ''}
+      ${bd ? row('cake', t('Birthday'), `<span class="vc-v">${esc(day(bd))}${age != null ? ` <small>${age === 1 ? t('{n} year', { n: 1 }) : t('{n} years', { n: R.num(age) })}</small>` : ''}</span>`) : ''}
       ${an ? row('cake', t('Anniversary'), `<span class="vc-v">${esc(day(an))}</span>`) : ''}
       ${c.cats ? row('toc', t('Groups'), `<span class="vc-v">${esc(c.cats)}</span>`) : ''}
       ${c.note ? row('doc', t('Notes'), `<span class="vc-v vc-notes">${esc(c.note).replace(/\n/g, '<br>')}</span>`) : ''}
