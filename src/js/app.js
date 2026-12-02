@@ -1090,7 +1090,17 @@ function storeShow(page, o = {}) {
   /* the last page asked for wins: a page that arrives while the previous one fades out (the Community's catalog) is not
      covered by it afterwards */
   const tok = st.tok = (st.tok || 0) + 1;
-  const fill = () => { if (tok !== st.tok) return; stPage.innerHTML = html; if (!o.keepScroll) stScroll.scrollTop = 0; requestAnimationFrame(shelfArrows); };
+  const fill = () => {
+    if (tok !== st.tok) return;
+    /* the keyboard keeps a place on the page drawn again (it fell onto the page, and the sort lost it at the first
+       arrow): the same control if it is still there, a viewer's page its way back, back from it that viewer's card */
+    const a = document.activeElement, was = stPage.contains(a) && a.matches(':focus-visible') ? a : null, d = was ? was.dataset : {};
+    const id = d.cinstall || d.cremove || d.crate;
+    const same = !was ? null : was.matches('[data-ssort]') ? '[data-ssort]' : id ? `[data-cinstall="${CSS.escape(id)}"],[data-cremove="${CSS.escape(id)}"]`
+      : d.openmod || d.soon ? `[data-openmod="${CSS.escape(d.openmod || d.soon)}"],[data-soon="${CSS.escape(d.openmod || d.soon)}"]` : 'back' in d && st.mod ? `[data-detail="${CSS.escape(st.mod.id)}"]` : null;
+    stPage.innerHTML = html; if (!o.keepScroll) stScroll.scrollTop = 0; requestAnimationFrame(shelfArrows);
+    if (was) { const to = (same && $(same, stPage)) || $('.st-back', stPage); if (to) to.focus({ preventScroll: !!o.keepScroll || !('back' in d) }); }
+  };
   markSnav();
   if (o.instant) { fill(); return; }
   if (view !== 'store') { fill(); go('store'); return; }
