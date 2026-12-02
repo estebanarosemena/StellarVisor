@@ -110,23 +110,26 @@ async function initPlaces() {
 const placeIcon = key => fic(R.fileIcon(key, true));
 
 /* ================= views ================= */
-let view = 'home', navTok = 0;
+let view = 'home';
 const enter = {};
 function go(name, o = {}) {
   if (R.wake) R.wake();
   if (name === view) { enter[name] && enter[name](); return; }
   if (palOpen) closePal(true); closeCtx();
-  const from = $(`#v-${view}`), to = $(`#v-${name}`), fromName = view, tok = ++navTok;
+  const from = $(`#v-${view}`), to = $(`#v-${name}`), fromName = view;
   /* a video nobody sees pauses (it goes on when you come back, js/video.js); music may keep playing */
   if (fromName === 'md' && R.video && R.video.hide) { try { R.video.hide(); } catch { /* no player */ } }
   view = name; paintDock(); setSide(name === 'store' ? 'store' : name === 'md' ? 'tree' : 'home', o.instant);
+  /* the view you go to may still be fading out from a change a moment ago: that fade stops (it held it invisible) and it
+     takes the pointer again (it was let go while it faded) */
+  to.getAnimations().forEach(a => a.cancel()); to.style.pointerEvents = '';
   if (o.instant) {
-    from.classList.remove('is-on'); to.classList.add('is-on');
+    from.classList.remove('is-on'); from.getAnimations().forEach(a => a.cancel()); from.style.pointerEvents = ''; to.classList.add('is-on');
     requestAnimationFrame(() => { layoutInds(true); enter[name] && enter[name](); });
     return;
   }
   if (!o.silent) sound('navigate');
-  to.getAnimations().forEach(a => a.cancel()); to.classList.add('is-on'); from.style.pointerEvents = 'none';
+  to.classList.add('is-on'); from.style.pointerEvents = 'none';
   let out;
   if (fromName === 'home') {
     R.warp.t = 1; setTimeout(() => { R.warp.t = 0; }, 260);
@@ -141,10 +144,13 @@ function go(name, o = {}) {
     out = anim(from, [{ opacity: 1, transform: 'scale(1)' }, { opacity: 0, transform: 'scale(1.12)' }], { d: 320, e: EASE.io });
     assemble(to, 120);
   }
-  out.finished.then(() => {
+  /* finished or cut short (you came back to it): a view you are not on any more goes, even after a quicker change to a
+     third one (it stayed on, invisible, over the views below it and took their clicks) */
+  const settle = () => {
     from.style.pointerEvents = '';
-    if (tok === navTok && view !== fromName) { from.classList.remove('is-on'); from.getAnimations().forEach(a => a.cancel()); }
-  }, () => {});
+    if (view !== fromName) { from.classList.remove('is-on'); from.getAnimations().forEach(a => a.cancel()); }
+  };
+  out.finished.then(settle, settle);
   requestAnimationFrame(() => { layoutInds(true); enter[name] && enter[name](); });
 }
 $('#brand').addEventListener('click', () => { homeMode('dash'); go('home'); });
