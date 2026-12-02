@@ -354,7 +354,7 @@
  "Glyphs": "Glifi",
  "Weight": "Peso",
  "Variable axes": "Assi variabili",
- "Design": "Design",
+ "Designer": "Designer",
  "Manufacturer": "Produttore",
  "License": "Licenza",
  "Copyright": "Copyright",
@@ -366,10 +366,10 @@
  "About the font": "Informazioni sul font",
  "glyphs": "glifi",
  "Variable": "Variabile",
- "Fixed": "Statico",
+ "Static": "Statico",
  "font": "font",
  "variable font": "font variabile",
- "fixed font": "font statico",
+ "static font": "font statico",
  "chapter": "capitolo",
  "chapters": "capitoli",
  "You're where you left off": "Sei dove eri rimasto",
@@ -626,5 +626,8 @@
   "Preparing the image": "Preparazione dell’immagine",
   "The copy is a little smaller": "La copia è un po’ più piccola",
   "This PC's graphics can't draw larger pictures.": "La grafica di questo PC non riesce a disegnare immagini più grandi.",
-  "{format} image": "Immagine {format}"
+  "{format} image": "Immagine {format}",
+ "style|Normal": "Normale",
+ "Couldn't show the image": "Impossibile mostrare l'immagine",
+ "It may be damaged, or in a format this PC can't draw.": "Potrebbe essere danneggiata o in un formato che questo PC non sa disegnare."
 }

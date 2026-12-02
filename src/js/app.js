@@ -1126,7 +1126,7 @@ dtools.innerHTML = `<div class="seg" id="modeSeg" data-k="md code json table doc
   <span class="fmt-tools wfmt" data-k="docx">${[['bold', t('Bold (Ctrl B)'), '<b>B</b>'], ['italic', t('Italic (Ctrl I)'), '<i>I</i>'], ['underline', t('Underline (Ctrl U)'), '<u>U</u>']]
     .map(([k, label, g]) => `<button class="tb ft" data-w="${k}" title="${label}" aria-label="${label}">${g}</button>`).join('')}<select class="wsel" data-wsel="font" title="${t('Font')}" aria-label="${t('Font')}"><option value="">${t('Font')}</option>${['Calibri', 'Arial', 'Times New Roman', 'Georgia', 'Verdana', 'Courier New'].map(f => `<option value="${f}" style="font-family:'${f}'">${f}</option>`).join('')}</select><select class="wsel" data-wsel="size" title="${t('Font size')}" aria-label="${t('Font size')}"><option value="">${R.tc('short', 'Size')}</option>${[9, 10, 11, 12, 14, 16, 18, 20, 24, 28, 36].map(p => `<option value="${p}">${p}</option>`).join('')}</select>
     <span class="wcols">${['#C0392B', '#E67E22', '#1E6FD9', '#1E8E5A', '#7D3C98', '#7F8C8D'].map(c => `<button class="wcol" data-w="color:${c}" style="--s:${c}" title="${t('Text color')}" aria-label="${t('Color {value}', { value: c })}"></button>`).join('')}</span>
-    <select class="wsel" data-wsel="block" title="${t('Paragraph style')}" aria-label="${t('Paragraph style')}"><option value="">${t('Style')}</option><option value="p">${t('Normal')}</option><option value="h2">${t('Heading 1')}</option><option value="h3">${t('Heading 2')}</option><option value="h4">${t('Heading 3')}</option><option value="blockquote">${t('Quote')}</option></select>
+    <select class="wsel" data-wsel="block" title="${t('Paragraph style')}" aria-label="${t('Paragraph style')}"><option value="">${t('Style')}</option><option value="p">${R.tc('style', 'Normal')}</option><option value="h2">${t('Heading 1')}</option><option value="h3">${t('Heading 2')}</option><option value="h4">${t('Heading 3')}</option><option value="blockquote">${t('Quote')}</option></select>
     ${[['justifyLeft', t('Align left'), 'al'], ['justifyCenter', t('Center'), 'ac'], ['justifyRight', t('Align right'), 'ar'], ['justifyFull', t('Justify'), 'aj'], ['insertUnorderedList', t('Bulleted list'), 'ul'], ['insertOrderedList', t('Numbered list'), 'ol']]
     .map(([k, label, g]) => `<button class="tb ft" data-w="${k}" title="${label}" aria-label="${label}"><i class="wi wi-${g}"></i></button>`).join('')}
     <select class="wsel" data-wsel="margins" title="${t('Page margins')}" aria-label="${t('Page margins')}"><option value="normal">${R.tc('margins', 'Normal')}</option><option value="narrow">${R.tc('margins', 'Narrow')}</option><option value="wide">${R.tc('margins', 'Wide')}</option></select></span>
@@ -1182,14 +1182,22 @@ function fitZoom() {
   if (md.doc && md.doc.kind === 'comic') R.comic.fit();
   sizeImgBox();
 }
+/* A4 pages depend on the text's width (the sheet's: A4's, or the room there is at this zoom): laid out again once the
+   window or the zoom stops changing, if the sheet they were dealt on had another width; never over another document */
 let relayT = 0, relayW = 0;
+const pageW = () => Math.min(860, parseFloat(desk.style.getPropertyValue('--avail')) || 0);
+function relayPages() {
+  const d = md.doc, paged = d && md.mode === 'read' && (d.kind === 'docx' || (d.kind === 'md' && md.paged));
+  if (!paged) return;
+  clearTimeout(relayT); relayT = setTimeout(() => {
+    if (md.doc !== d || md.mode !== 'read' || view !== 'md' || pageW() === relayW) return;
+    const r = mdScroll.scrollTop / Math.max(1, mdScroll.scrollHeight - mdScroll.clientHeight);
+    renderDoc(false); mdScroll.scrollTop = r * (mdScroll.scrollHeight - mdScroll.clientHeight);
+  }, 220);
+}
 function readerResized() {
   if (view !== 'md') return;
-  fitZoom(); spy();
-  /* A4 pages depend on the text's width: laid out again once the window stops changing */
-  const paged = md.doc && md.mode === 'read' && (md.doc.kind === 'docx' || (md.doc.kind === 'md' && md.paged));
-  if (!paged) return;
-  clearTimeout(relayT); relayT = setTimeout(() => { const w = desk.style.getPropertyValue('--avail'); if (w === relayW) return; relayW = w; const r = mdScroll.scrollTop / Math.max(1, mdScroll.scrollHeight - mdScroll.clientHeight); renderDoc(false); mdScroll.scrollTop = r * (mdScroll.scrollHeight - mdScroll.clientHeight); }, 220);
+  fitZoom(); spy(); relayPages();
 }
 addEventListener('resize', readerResized);
 /* the reader's own width changes without the window's too (leaving focus mode, the left panel coming back): fitted again */
@@ -1201,7 +1209,7 @@ function setZoom(z) {
   z = Math.max(ZOOMS[0], Math.min(ZOOMS[ZOOMS.length - 1], z)); if (Math.abs(z - md.zoom) < 1e-3) return;
   const r = mdScroll.scrollTop / Math.max(1, mdScroll.scrollHeight - mdScroll.clientHeight);
   md.zoom = z; R.save('sr.zoom', z); fitZoom(); syncTools(); sound('focus_move');
-  mdScroll.scrollTop = r * (mdScroll.scrollHeight - mdScroll.clientHeight); spy();
+  mdScroll.scrollTop = r * (mdScroll.scrollHeight - mdScroll.clientHeight); spy(); relayPages();
 }
 const zoomStep = d => { if (ivOn()) { md.iv.step(d); sound('focus_move'); return; } const i = ZOOMS.findIndex(z => z >= md.zoom - 1e-3); setZoom(ZOOMS[Math.max(0, Math.min(ZOOMS.length - 1, (i < 0 ? ZOOMS.length - 1 : i) + d))]); };
 
@@ -1336,13 +1344,15 @@ function renderDoc(animate) {
   const d = md.doc, k = d.kind;
   if (view3d) { view3d.destroy(); view3d = null; }
   if (k !== 'pdf') R.pdf.close();
+  if (k !== 'comic') R.comic.close();  /* its pages' object URLs and the strip's watcher go at once */
+  if (k !== 'md') dropImgCache();      /* a Markdown document's pictures, read from the disk */
   R.imgedit.unmount();  /* the image editor is drawn again by Edit */
   stopMedia();  /* a player draws itself again (render), from where it was */
   if (md.iv) { md.iv.destroy(); md.iv = null; }
   md.toc = []; md.stats = [];
   if (k === 'md') {
     const r = R.md.render(d.src); md.toc = r.toc; md.words = r.words;
-    layoutPages(R.mmd.prep(r.html)); fixImages();
+    layoutPages(R.mmd.prep(r.html), md.paged, sizeImages); fixImages();
     R.mmd.hydrate(mdBody, md.paged ? () => { if (md.doc === d && md.mode === 'read' && md.paged) renderDoc(false); } : null);  /* Mermaid blocks (js/diagram.js) */
     md.stats = [[R.num(r.words || 0), t('words')], [`${Math.max(1, Math.round(r.words / 200))} min`, t('to read')], [r.toc.length, r.toc.length === 1 ? t('section') : t('sections')]];
   } else if (k === 'code') renderCode(d.src, R.md.langOf(d.name));
@@ -1362,6 +1372,7 @@ function renderDoc(animate) {
   else if (k === 'diagram') md.stats = R.mmd.file(mdBody, d);
   else if (VIEWS[k]) renderView();
   else if (k === 'community') renderCommunity();
+  relayW = pageW();  /* the width these pages were dealt on (relayPages) */
   paintToc(); paintStats(); paintInfo();
   if (!fb.hidden && fq.value) requestAnimationFrame(() => runFind(true));
   if (animate) assemble(mdBody, 160, 26, '.pg:first-child .pg-in > *, .pg.cont > *, .pg.wide, .imgv, .pdfv');
@@ -1390,10 +1401,11 @@ function splitBlock(k, _, limit) {
   k.after(rest);
   return rest;
 }
-function layoutPages(html, paged = md.paged) {
+function layoutPages(html, paged = md.paged, prep = null) {
   mdBody.className = `pages${paged ? ' paged' : ''}`;
-  if (!paged) { mdBody.innerHTML = `<div class="pg md-body cont">${html}</div>`; return; }
+  if (!paged) { mdBody.innerHTML = `<div class="pg md-body cont">${html}</div>`; if (prep) prep(mdBody); return; }
   mdBody.innerHTML = `<div class="pg md-body"><div class="pg-in">${html}</div></div>`;
+  if (prep) prep(mdBody);
   const inner = $('.pg-in', mdBody), box = inner.getBoundingClientRect(), avail = box.height;
   if (!avail) return;
   const pages = [[]]; let start = 0, brk = false;
@@ -1420,21 +1432,63 @@ function layoutPages(html, paged = md.paged) {
   });
 }
 /* images in a document: a file next to it is read from the disk; the internet is not reached (no request leaves
-   StellarVisor by itself), its images show their description instead */
-let imgUrls = [];
+   StellarVisor by itself), its images show their description instead. Each picture is read once while its document is
+   on screen (by path: its URL and, once drawn, its size); A4 pages are laid out again when pictures they did not know
+   the size of arrive, and that time each one takes its room before the pages are measured */
+let imgCache = { doc: null, map: new Map() }, imgRelayT = 0;
+function dropImgCache() { clearTimeout(imgRelayT); imgCache.map.forEach(e => { if (e.url) URL.revokeObjectURL(e.url); }); imgCache = { doc: null, map: new Map() }; }
+function imgPathOf(n, src) {
+  if (/^https?:/i.test(src) || !NATIVE || !n || !n.real || !n.parent) return null;
+  const sep = n.path.includes('\\') ? '\\' : '/', out = [];
+  const parts = (n.parent.path.replace(/[\\/]$/, '') + sep + safeDecode(src.split(/[?#]/)[0]).replace(/[\\/]/g, sep)).split(sep);
+  for (const p of parts) { if (p === '..') out.pop(); else if (p !== '.') out.push(p); }
+  return out.join(sep);
+}
+/* before the pages are measured: a picture already read gets its address and its proportions (width and height, so
+   it holds its room while it decodes) */
+function sizeImages(box) {
+  if (imgCache.doc !== md.doc) return;
+  const num = v => /^\d+(\.\d+)?$/.test(v || '') ? +v : 0;
+  $$('img[data-src]', box).forEach(img => {
+    const e = imgCache.map.get(imgPathOf(md.doc.node, img.dataset.src)); if (!e || !e.url || !e.w || !e.h) return;
+    img.src = e.url;
+    const w = num(img.getAttribute('width')), h = num(img.getAttribute('height'));
+    if (!img.hasAttribute('width') && !img.hasAttribute('height')) { img.setAttribute('width', e.w); img.setAttribute('height', e.h); }
+    else if (w && !img.hasAttribute('height')) img.setAttribute('height', Math.round(w * e.h / e.w));
+    else if (h && !img.hasAttribute('width')) img.setAttribute('width', Math.round(h * e.w / e.h));
+  });
+}
 function fixImages() {
-  imgUrls.forEach(u => URL.revokeObjectURL(u)); imgUrls = [];
   const d = md.doc, n = d.node;
+  if (imgCache.doc !== d) { dropImgCache(); imgCache.doc = d; }
+  const relay = () => {
+    if (!md.paged) return;
+    clearTimeout(imgRelayT); imgRelayT = setTimeout(() => {
+      if (md.doc !== d || d.kind !== 'md' || md.mode !== 'read' || !md.paged || view !== 'md') return;
+      const r = mdScroll.scrollTop / Math.max(1, mdScroll.scrollHeight - mdScroll.clientHeight);
+      renderDoc(false); mdScroll.scrollTop = r * (mdScroll.scrollHeight - mdScroll.clientHeight);
+    }, 160);
+  };
   $$('img[data-src]', mdBody).forEach(img => {
     const src = img.dataset.src;
     const off = (label, title) => { const c = document.createElement('span'); c.className = 'img-off'; c.title = title; c.innerHTML = `${ic('img')}<span>${esc(label)}</span>`; img.replaceWith(c); };
     if (/^https?:/i.test(src)) return off(img.alt || t('Image from the internet'), t('Not loaded: {src}', { src }));
-    if (!NATIVE || !n || !n.real || !n.parent) return off(img.alt || src, src);
-    const sep = n.path.includes('\\') ? '\\' : '/', out = [];
-    const parts = (n.parent.path.replace(/[\\/]$/, '') + sep + safeDecode(src.split(/[?#]/)[0]).replace(/[\\/]/g, sep)).split(sep);
-    for (const p of parts) { if (p === '..') out.pop(); else if (p !== '.') out.push(p); }
-    const path = out.join(sep);
-    N.bytes(path).then(buf => { const url = URL.createObjectURL(new Blob([buf], { type: mimeOf(path) })); imgUrls.push(url); img.src = url; }, () => off(img.alt || src, path));
+    const path = imgPathOf(n, src);
+    if (!path) return off(img.alt || src, src);
+    let e = imgCache.map.get(path);
+    if (e && e.done) { if (e.url && !img.getAttribute('src')) img.src = e.url; return; }  /* read and drawn once: already in place */
+    if (!e) {
+      e = { url: null, w: 0, h: 0 };
+      e.p = N.bytes(path).then(buf => { if (imgCache.map.get(path) !== e) return null; e.url = URL.createObjectURL(new Blob([buf], { type: mimeOf(path) })); return e.url; }, () => null);
+      imgCache.map.set(path, e);
+    }
+    e.p.then(url => {
+      if (!img.isConnected || md.doc !== d) return;
+      if (!url) { off(img.alt || src, path); return; }
+      img.addEventListener('load', () => { if (e.done) return; e.done = true; e.w = img.naturalWidth; e.h = img.naturalHeight; if (e.w && e.h) relay(); }, { once: true });
+      img.addEventListener('error', () => { e.done = true; }, { once: true });
+      img.src = url;
+    });
   });
 }
 /* code and text: numbered lines in the language's colours; very long files show their first 20 000 lines */
@@ -1540,11 +1594,13 @@ mdBody.addEventListener('click', e => {
   paintRows();
 });
 /* images: fitted to the window or at their own size; the arrows walk the folder */
-/* the picture's room: from where it starts to the bottom of the reader, less a margin */
+/* the picture's room: from where it starts to the bottom of the reader, less the desk's margin below it (reader.css),
+   so the reader never scrolls under a fitted picture */
 function sizeImgBox() {
   const box = $('.imgv.iv', mdBody); if (!box) return;
   const top = box.getBoundingClientRect().top - mdScroll.getBoundingClientRect().top + mdScroll.scrollTop;
-  box.style.height = `${Math.max(240, mdScroll.clientHeight - top - (focus ? 18 : 28))}px`;
+  const below = parseFloat(getComputedStyle(desk).paddingBottom) || 0;
+  box.style.height = `${Math.max(240, Math.floor(mdScroll.clientHeight - top - below))}px`;
 }
 /* a picture opened from Windows: the window takes the picture's shape (as large as 90 % of the screen allows, never
    past the picture's own pixels) and is centred; going to the full app gives it back its own size */
@@ -1576,6 +1632,14 @@ function renderImage() {
     img.addEventListener('load', () => {
       md.stats[0] = [`${img.naturalWidth} × ${img.naturalHeight}`, t('pixels')]; paintStats(); paintInfo();
       if (winFit && focus && md.doc === d) { winFit = false; fitWindowTo(img.naturalWidth, img.naturalHeight); }
+    }, { once: true });
+    /* a picture that can't be decoded (damaged, or a format this PC can't draw): said, instead of an empty box */
+    img.addEventListener('error', () => {
+      if (md.doc !== d || !img.isConnected) return;
+      if (md.iv) { md.iv.destroy(); md.iv = null; }
+      const box = img.parentElement; box.classList.add('bad');
+      box.innerHTML = `<div class="empty es"><b>${t("Couldn't show the image")}</b><p>${t("It may be damaged, or in a format this PC can't draw.")}</p></div>`;
+      md.stats[0] = ['—', t('pixels')]; paintStats(); paintInfo(); syncTools();
     }, { once: true });
   }
   else md.stats[0] = ['1920 × 1280', t('pixels')];
@@ -1621,7 +1685,7 @@ function renderZip() {
       ${zv.cwd ? `<button class="zp-row up" data-zd="${esc(zv.cwd.split('/').slice(0, -2).join('/') + (zv.cwd.split('/').length > 2 ? '/' : ''))}">${ic('up')}<b>${t('Up one level')}</b><span></span><span></span><span></span></button>` : ''}
       ${dirs.map(x => `<button class="zp-row" data-zd="${esc(zv.cwd + x.name + '/')}" role="listitem">${fic(R.fileIcon(x.name, true))}<b>${esc(x.name)}</b><span>${nFiles(x.count)}</span><span>${R.bytes(x.full)}</span><span></span></button>`).join('')}
       ${files.map(f => { const k = R.kindFor(base(f)); return `<div class="zp-row file${k ? '' : ' none'}${f.locked ? ' locked' : ''}" role="listitem" tabindex="0" data-zp="${esc(f.name)}" title="${esc(f.name)}${k ? '' : ` · ${t("StellarVisor doesn't open this type yet; you can save it")}`}">${fic(R.fileIcon(base(f)))}<b>${esc(base(f))}</b><span>${f.locked ? t('Password protected') : date(f.when)}</span><span>${R.bytes(f.full)}</span><span class="zp-act">${NATIVE && !f.locked ? `<button class="tb" data-zsave="${esc(f.name)}" title="${t('Save this file…')}" aria-label="${t('Save this file')}">${ic('down')}</button>` : ''}</span></div>`; }).join('')}
-      ${!dirs.length && !files.length ? `<div class="es es-sm"><b>${t('Empty folder')}</b></div>` : ''}
+      ${!dirs.length && !files.length ? `<div class="empty es es-sm"><b>${t('Empty folder')}</b></div>` : ''}
     </div></div>`;
   const saved = zv.total ? Math.max(0, Math.round((1 - zv.packed / zv.total) * 100)) : 0;
   md.stats = [[R.num(zv.files.length), zv.files.length === 1 ? t('file') : t('files')], [R.bytes(zv.total), t('uncompressed')], [`${saved} %`, t('space saved')]];
@@ -1750,7 +1814,7 @@ function paintLog() {
     if (parts.length < LOG_MAX) { const t = L.lines[i]; parts.push(`<div class="lg-l lv-${['e', 'w', 'i', 'd', 'n'][L.lv[i]]}"><i>${i + 1}</i><span>${esc(t.length > 4000 ? `${t.slice(0, 4000)} …` : t) || ' '}</span></div>`); }
   }
   const out = parts.join(''), shown = parts.length;
-  box.innerHTML = out || `<div class="es es-sm"><b>${t('No lines')}</b><p>${t('No line matches the filter.')}</p></div>`;
+  box.innerHTML = out || `<div class="empty es es-sm"><b>${t('No lines')}</b><p>${t('No line matches the filter.')}</p></div>`;
   refind();
   if (n > shown) box.insertAdjacentHTML('beforeend', `<p class="cv-cut">${t('Showing the first {n} of the {total} lines that match the filter.', { n: R.num(shown), total: R.num(n) })}</p>`);
 }
@@ -1805,7 +1869,7 @@ function renderDb() {
   const tt = md.table;
   mdBody.className = 'pages';
   mdBody.innerHTML = `<div class="db-bar">${db.tables.map((x, i) => `<button class="db-t${i === ti ? ' on' : ''}" data-tb="${i}">${ic('sheet')}<span>${esc(x.name)}</span></button>`).join('')}${db.views.length ? `<span class="db-more">${db.views.length === 1 ? t('{n} view', { n: 1 }) : t('{n} views', { n: db.views.length })} · ${db.indexes === 1 ? t('{n} index', { n: 1 }) : t('{n} indexes', { n: db.indexes })}</span>` : ''}</div>
-    <div class="pg md-body wide table-pg">${note ? `<div class="es es-sm"><b>${esc(tbl ? tbl.name : t('No tables'))}</b><p>${esc(note)}</p></div>` : `<table class="tv"><thead><tr><th class="rn">#</th>${head.map((h, i) => `<th data-col="${i}" tabindex="0" aria-sort="${tt.col === i ? (tt.dir > 0 ? 'ascending' : 'descending') : 'none'}" class="${tt.col === i ? (tt.dir > 0 ? 'asc' : 'desc') : ''}"><span>${esc(h)}</span>${ic('up', 'so')}</th>`).join('')}</tr></thead><tbody></tbody></table>${count > rows.length ? `<p class="cv-cut">${t('Showing the first {n} rows of {total}.', { n: R.num(rows.length), total: R.num(count) })}</p>` : ''}`}</div>
+    <div class="pg md-body wide table-pg">${note ? `<div class="empty es es-sm"><b>${esc(tbl ? tbl.name : t('No tables'))}</b><p>${esc(note)}</p></div>` : `<table class="tv"><thead><tr><th class="rn">#</th>${head.map((h, i) => `<th data-col="${i}" tabindex="0" aria-sort="${tt.col === i ? (tt.dir > 0 ? 'ascending' : 'descending') : 'none'}" class="${tt.col === i ? (tt.dir > 0 ? 'asc' : 'desc') : ''}"><span>${esc(h)}</span>${ic('up', 'so')}</th>`).join('')}</tr></thead><tbody></tbody></table>${count > rows.length ? `<p class="cv-cut">${t('Showing the first {n} rows of {total}.', { n: R.num(rows.length), total: R.num(count) })}</p>` : ''}`}</div>
     ${tbl && tbl.sql ? `<details class="db-sql"><summary>${t('How “{name}” is made', { name: esc(tbl.name) })}</summary><pre><code>${R.md.highlight(tbl.sql, 'sql')}</code></pre></details>` : ''}`;
   if (!note) paintRows();
   md.stats = [[db.tables.length, db.tables.length === 1 ? t('table') : t('tables')], [R.num(count), count === 1 ? t('row') : t('rows'), t('{n} rows in “{name}”', { n: R.num(count), name: tbl ? tbl.name : '' })], [head.length, head.length === 1 ? t('column') : t('columns')]];
@@ -1825,7 +1889,7 @@ function renderModel() {
   const fmt = v => (Math.round(v * 100) / 100).toLocaleString(R.i18n.locale);
   md.stats = [[R.num(m.tris), t('triangles')], (dims => [dims, t('dimensions'), dims])(m.size.map(fmt).join(' × ')), [R.ext(d.name).toUpperCase(), t('format'), R.ext(d.name).toUpperCase()]];
   try { view3d = R.model.mount($('.mdl', mdBody), m, getComputedStyle(R.ROOT).getPropertyValue('--accent').trim(), () => setTimeout(() => { if (md.doc === d) renderModel(); }, 400)); if (md.wire) view3d.wire(true); }
-  catch (e) { mdBody.innerHTML = `<div class="es"><b>${t("Can't show it in 3D")}</b><p>${esc(docxErr(e))}</p></div>`; view3d = null; }
+  catch (e) { mdBody.innerHTML = `<div class="empty es"><b>${t("Can't show it in 3D")}</b><p>${esc(docxErr(e))}</p></div>`; view3d = null; }
   const w = $('#tbWire'); if (w) w.classList.toggle('on', !!md.wire);
 }
 async function saveModelPng() {
@@ -1889,7 +1953,7 @@ function renderFont() {
   const wght = f.axes.find(a => a.tag === 'wght');
   const weights = wght ? [100, 200, 300, 400, 500, 600, 700, 800, 900].filter(w => w >= wght.min && w <= wght.max) : [];
   const meta = [[t('Style'), f.style], [t('Full name'), f.full], [t('Version'), f.version], [t('Format'), f.kind], [t('Glyphs'), f.glyphs ? R.num(f.glyphs) : ''], [t('Weight'), f.weight ? String(f.weight) : ''],
-    [t('Variable axes'), f.axes.map(a => `${a.tag} ${a.min}–${a.max}`).join(' · ')], [t('Design'), f.designer], [t('Manufacturer'), f.maker], [t('License'), f.license], [t('Copyright'), f.copyright]].filter(([, v]) => v);
+    [t('Variable axes'), f.axes.map(a => `${a.tag} ${a.min}–${a.max}`).join(' · ')], [t('Designer'), f.designer], [t('Manufacturer'), f.maker], [t('License'), f.license], [t('Copyright'), f.copyright]].filter(([, v]) => v);
   mdBody.className = 'pages';
   mdBody.innerHTML = `<div class="pg md-body wide font-pg" style="--ff:${esc(ff)}">
     <header class="ft-head"><h1 class="ft-name">${esc(f.name)}</h1><p class="ft-sub">${esc([f.style, f.axes.length ? t('variable') : '', f.glyphs ? t('{n} glyphs', { n: R.num(f.glyphs) }) : ''].filter(Boolean).join(' · '))}</p></header>
@@ -1902,7 +1966,7 @@ function renderFont() {
   const known = f.kind !== 'WOFF2', size = (d.node && d.node.size) || d.size || '';
   md.stats = [
     known ? [f.glyphs ? R.num(f.glyphs) : '—', t('glyphs')] : [size || '—', t('size'), size || '—'],
-    known ? [f.axes.length ? t('Variable') : t('Fixed'), t('font'), f.axes.length ? t('variable font') : t('fixed font')] : null,
+    known ? [f.axes.length ? t('Variable') : t('Static'), t('font'), f.axes.length ? t('variable font') : t('static font')] : null,
     [f.kind.split(' ')[0], t('format'), f.kind.split(' ')[0]],
   ].filter(Boolean);
   const tryEl = $('.ft-try', mdBody);
@@ -2101,7 +2165,7 @@ async function stepImage(dir) {
 const tocHTML = () => {
   const min = Math.min(...md.toc.map(t => t.lv), 6);
   return md.toc.length ? '<i class="ind"></i>' + md.toc.map(t => `<a href="#${esc(t.id)}" data-h="${esc(t.id)}" class="l${t.lv - min + 1}" style="--lv:${t.lv - min}" title="${esc(t.text)}">${esc(t.text)}</a>`).join('')
-    : `<div class="es es-sm"><b>${t('No sections')}</b><p>${md.doc && md.doc.kind === 'md' ? t('Use # to make sections and they will show up here.') : t('This document has no sections.')}</p></div>`;
+    : `<div class="empty es es-sm"><b>${t('No sections')}</b><p>${md.doc && md.doc.kind === 'md' ? t('Use # to make sections and they will show up here.') : t('This document has no sections.')}</p></div>`;
 };
 function paintToc() { $('#toc').innerHTML = tocHTML(); }
 function paintStats() {
@@ -2126,7 +2190,8 @@ function spy() {
   spyQ = false; if (!md.doc) return;
   const top = mdScroll.scrollTop, max = mdScroll.scrollHeight - mdScroll.clientHeight, p = md.doc.kind === 'comic' ? R.comic.progress() : md.doc.seen != null ? md.doc.seen : max > 0 ? top / max : (BIN(md.doc.kind) ? 1 : 0);
   $('#mdProg').style.setProperty('--p', p.toFixed(4));
-  if (view === 'md' && md.mode === 'read' && (max > 0 || md.doc.kind === 'comic' || md.doc.seen != null) && !focus) savePos(p);
+  /* in focus mode too: a file opened from Windows opens there again next time */
+  if (view === 'md' && md.mode === 'read' && (max > 0 || md.doc.kind === 'comic' || md.doc.seen != null)) savePos(p);
   const pct = $('#fPct'); if (pct) { pct.textContent = `${Math.round(p * 100)} %`; $('#fBar').style.setProperty('--v', p.toFixed(3)); }
   if (md.mode !== 'read' || !md.toc.length) return;
   const st0 = mdScroll.getBoundingClientRect().top;
@@ -2286,8 +2351,8 @@ function fmt(k) {
 dtools.addEventListener('click', e => { const b = e.target.closest('[data-fmt]'); if (b) fmt(b.dataset.fmt); });
 mdSrc.addEventListener('keydown', e => {
   if (e.key === 'Tab' && !e.ctrlKey && !e.altKey && !e.shiftKey) { e.preventDefault(); insertSrc(md.doc.kind === 'md' ? '  ' : '    '); return; }
-  const mod = e.ctrlKey || e.metaKey;
-  if (mod && !e.shiftKey && md.doc.kind === 'md' && (e.key === 'b' || e.key === 'i')) { e.preventDefault(); fmt(e.key === 'b' ? 'bold' : 'italic'); }
+  const mod = e.ctrlKey || e.metaKey, k = e.key.toLowerCase();  /* with Caps Lock on too */
+  if (mod && !e.shiftKey && !e.altKey && md.doc.kind === 'md' && (k === 'b' || k === 'i')) { e.preventDefault(); fmt(k === 'b' ? 'bold' : 'italic'); }
 });
 /* tasks tick from the reading view and write back to the source */
 mdBody.addEventListener('click', e => {
@@ -2550,6 +2615,14 @@ function closeFmenu(quiet) {
     .finished.then(() => { if (!fmOpen) fmenuO.classList.remove('on'); }, () => {});
 }
 fmenuO.addEventListener('click', e => { if (e.target === fmenuO) closeFmenu(); });
+/* the menu is modal: Tab and Shift Tab go round its own buttons, never to the document behind it */
+fmenu.setAttribute('aria-modal', 'true');
+fmenu.addEventListener('keydown', e => {
+  if (e.key !== 'Tab' || !fmOpen) return;
+  const all = $$('button', fmenu).filter(b => b.offsetParent); if (!all.length) return;
+  const i = all.indexOf(document.activeElement), to = e.shiftKey ? (i <= 0 ? all.length - 1 : i - 1) : (i < 0 || i >= all.length - 1 ? 0 : i + 1);
+  e.preventDefault(); all[to].focus();
+});
 function onFocusAct(f) {
   if (f === 'menu') return fmOpen ? closeFmenu() : openFmenu();
   if (f === 'close') return closeFmenu();

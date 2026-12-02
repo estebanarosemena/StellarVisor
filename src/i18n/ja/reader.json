@@ -354,7 +354,7 @@
  "Glyphs": "グリフ",
  "Weight": "ウェイト",
  "Variable axes": "可変軸",
- "Design": "デザイン",
+ "Designer": "デザイナー",
  "Manufacturer": "製造元",
  "License": "ライセンス",
  "Copyright": "著作権",
@@ -366,10 +366,10 @@
  "About the font": "フォントについて",
  "glyphs": "グリフ",
  "Variable": "可変",
- "Fixed": "等幅",
+ "Static": "静的",
  "font": "フォント",
  "variable font": "可変フォント",
- "fixed font": "等幅フォント",
+ "static font": "静的フォント",
  "chapter": "章",
  "chapters": "章",
  "You're where you left off": "前回の続きです",
@@ -626,5 +626,8 @@
   "Preparing the image": "画像を準備しています",
   "The copy is a little smaller": "コピーは少し小さくなります",
   "This PC's graphics can't draw larger pictures.": "この PC のグラフィックスでは、これより大きな画像を描画できません。",
-  "{format} image": "{format} 画像"
+  "{format} image": "{format} 画像",
+ "style|Normal": "標準",
+ "Couldn't show the image": "画像を表示できませんでした",
+ "It may be damaged, or in a format this PC can't draw.": "破損しているか、この PC で描画できない形式の可能性があります。"
 }

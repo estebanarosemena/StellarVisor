@@ -354,7 +354,7 @@
  "Glyphs": "Glyphes",
  "Weight": "Graisse",
  "Variable axes": "Axes variables",
- "Design": "Créateur",
+ "Designer": "Créateur",
  "Manufacturer": "Fabricant",
  "License": "Licence",
  "Copyright": "Droits d'auteur",
@@ -366,10 +366,10 @@
  "About the font": "À propos de la police",
  "glyphs": "glyphes",
  "Variable": "Variable",
- "Fixed": "Statique",
+ "Static": "Statique",
  "font": "police",
  "variable font": "police variable",
- "fixed font": "police statique",
+ "static font": "police statique",
  "chapter": "chapitre",
  "chapters": "chapitres",
  "You're where you left off": "Vous reprenez là où vous en étiez",
@@ -626,5 +626,8 @@
   "Preparing the image": "Préparation de l'image",
   "The copy is a little smaller": "La copie est un peu plus petite",
   "This PC's graphics can't draw larger pictures.": "La carte graphique de ce PC ne peut pas dessiner d'images plus grandes.",
-  "{format} image": "Image {format}"
+  "{format} image": "Image {format}",
+ "style|Normal": "Normal",
+ "Couldn't show the image": "Impossible d'afficher l'image",
+ "It may be damaged, or in a format this PC can't draw.": "Elle est peut-être endommagée ou dans un format que cet ordinateur ne sait pas afficher."
 }

@@ -354,7 +354,7 @@
  "Glyphs": "字形",
  "Weight": "字重",
  "Variable axes": "可变轴",
- "Design": "设计者",
+ "Designer": "设计者",
  "Manufacturer": "制造商",
  "License": "许可证",
  "Copyright": "版权",
@@ -366,10 +366,10 @@
  "About the font": "关于字体",
  "glyphs": "字形",
  "Variable": "可变",
- "Fixed": "静态",
+ "Static": "静态",
  "font": "字体",
  "variable font": "可变字体",
- "fixed font": "静态字体",
+ "static font": "静态字体",
  "chapter": "章",
  "chapters": "章",
  "You're where you left off": "已回到上次离开的位置",
@@ -626,5 +626,8 @@
   "Preparing the image": "正在准备图片",
   "The copy is a little smaller": "副本尺寸略小",
   "This PC's graphics can't draw larger pictures.": "这台电脑的显卡无法绘制更大的图片。",
-  "{format} image": "{format} 图片"
+  "{format} image": "{format} 图片",
+ "style|Normal": "正文",
+ "Couldn't show the image": "无法显示图片",
+ "It may be damaged, or in a format this PC can't draw.": "图片可能已损坏，或其格式无法在此电脑上绘制。"
 }

@@ -59,12 +59,13 @@
 
 /* ================= Home ================= */
 .r-home{position:absolute;inset:8px 30px var(--dockspace) 0;display:flex;flex-direction:column;gap:18px}
-.hero{flex:none;display:flex;align-items:flex-end;gap:24px;min-width:0}
-.hero .hello{flex:1;min-width:0}
+/* a narrow window (or a large interface size): the buttons go below the greeting instead of over it */
+.hero{flex:none;display:flex;flex-wrap:wrap;align-items:flex-end;gap:14px 24px;min-width:0}
+.hero .hello{flex:1 1 280px;min-width:0}
 .hero h1{font:500 32px/1.08 var(--display);letter-spacing:-.032em;white-space:nowrap}
 .hero .sub{color:var(--mute);margin-top:9px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.h-right{display:flex;flex-direction:column;align-items:flex-end;gap:12px;flex:none;padding-bottom:2px}
-.h-acts{display:flex;gap:var(--sp-sm)}
+.h-right{display:flex;flex-direction:column;align-items:flex-end;gap:12px;flex:0 1 auto;min-width:0;padding-bottom:2px}
+.h-acts{display:flex;flex-wrap:wrap;gap:var(--sp-sm)}
 .h-acts .btn{height:36px}
 .caps{display:flex;gap:6px;align-items:center;justify-content:flex-end}
 .caps-l{font-size:var(--fs-cap);color:var(--faint);margin-right:2px}
@@ -186,7 +187,7 @@
 .hs-app>span:nth-child(2){display:flex;flex-direction:column;line-height:1.3;margin-right:6px}
 .hs-app b{font-weight:600}
 .hs-app small{font-size:var(--fs-cap);color:var(--faint)}
-.hs-app .lnk{margin-left:4px;font-size:var(--fs-sm)}
+.hs-app .lnk{margin-left:4px;font-size:var(--fs-sm);white-space:nowrap}
 .hs-art{position:relative;align-self:stretch;display:flex;align-items:center;perspective:1100px}
 .hs-art .sh-win{width:118%;height:240px;transform-origin:0 50%;transform:rotateY(-16deg) rotateX(4deg) translateX(30px);transition:transform calc(1100ms*var(--f)) var(--e-out)}
 .hs:not(.on) .hs-art .sh-win{transform:rotateY(-22deg) rotateX(6deg) translateX(70px)}
@@ -433,8 +434,9 @@ html[data-idle="1"] .lgi{animation-play-state:paused}
 .md-main{flex:1;min-height:0;display:grid;grid-template-columns:minmax(0,1fr) 0px;transition:grid-template-columns calc(440ms*var(--f)) var(--e-snap)}
 .md-doc.out-on .md-main{grid-template-columns:minmax(0,1fr) 252px}
 .md-read{position:relative;min-width:0;min-height:0;display:flex;flex-direction:column}
-.md-out{min-width:0;overflow:hidden;border-left:1px solid var(--line);background:color-mix(in oklab,var(--void) 22%,transparent);transition:border-color calc(300ms*var(--f))}
-.md-doc:not(.out-on) .md-out{border-left-color:transparent}
+.md-out{min-width:0;overflow:hidden;border-left:1px solid var(--line);background:color-mix(in oklab,var(--void) 22%,transparent);transition:border-color calc(300ms*var(--f)),visibility 0s}
+/* closed, the outline's entries are out of reach of Tab and screen readers too (once it has slid shut) */
+.md-doc:not(.out-on) .md-out{border-left-color:transparent;visibility:hidden;transition:border-color calc(300ms*var(--f)),visibility 0s calc(440ms*var(--f))}
 .md-out-in{width:252px;height:100%;display:flex;flex-direction:column;padding:16px 8px 10px}
 .md-out h5,.fmenu h5{font-size:var(--fs-cap);font-weight:600;color:var(--faint);padding:0 10px 8px}
 .toc{position:relative;flex:1;min-height:0;overflow:auto;padding:0 2px}
@@ -486,6 +488,8 @@ html[data-idle="1"] .lgi{animation-play-state:paused}
 .md-body tbody tr{transition:background-color calc(120ms*var(--f))}
 .md-body tbody tr:hover{background:var(--raise)}
 .md-body img{max-width:100%;border-radius:var(--r-m)}
+/* a picture with both sizes keeps its proportions when the sheet is narrower than it */
+.md-body img[width][height]{height:auto}
 .tk-k{color:var(--accent)} .tk-s{color:var(--ok)} .tk-n{color:var(--warn)} .tk-f{color:var(--accent2)}
 .tk-t{color:color-mix(in oklab,var(--accent2) 55%,var(--ink))} .tk-c{color:var(--faint);font-style:italic}
 /* the desk and the sheet: A4 width (210 mm at 96 dpi, a little larger), one endless sheet or A4 pages */
@@ -763,6 +767,11 @@ body.focus .imgv.fit img{max-height:calc(100vh - 150px)}
 .imgv.iv{display:block;position:relative;overflow:hidden;min-height:0;touch-action:none;user-select:none;-webkit-user-select:none}
 .imgv.iv img{position:absolute;left:0;top:0;max-width:none;max-height:none;transform-origin:0 0;will-change:transform;opacity:0}
 .imgv.iv.ready img{opacity:1}
+/* its room ends a margin above the reader's foot (js sizeImgBox takes this padding off), so nothing scrolls */
+.desk:has(>.pages>.imgv.iv){padding-bottom:28px}
+body.focus .desk:has(>.pages>.imgv.iv){padding-bottom:18px}
+/* a picture that can't be drawn says so instead of leaving an empty box */
+.imgv.iv.bad{display:grid;place-items:center}
 .imgv.iv.pan{cursor:grab}
 .imgv.iv.pan.grabbing{cursor:grabbing}
 .src-pg.mono{width:max-content;min-width:960px}
@@ -1134,7 +1143,7 @@ body.side-drag{cursor:col-resize;user-select:none}
 #side .si.op .fic{width:16px;height:16px;filter:saturate(.72)}
 .op-x{width:22px;height:22px;flex:none;border-radius:6px;display:grid;place-items:center;color:var(--faint);opacity:0;transition:opacity calc(120ms*var(--f)),color calc(120ms*var(--f)),background-color calc(120ms*var(--f))}
 .op-x svg{width:13px;height:13px}
-.si.op:hover .op-x,.si.op.on .op-x,.si.op:focus-visible .op-x{opacity:1}
+.si.op:hover .op-x,.si.op.on .op-x,.si.op:focus-visible .op-x,.op-x:focus-visible{opacity:1}
 .op-x:hover{color:var(--ink);background:var(--raise2)}
 .side-hint{flex:none;font-size:var(--fs-cap);color:var(--faint);padding:8px 8px 0}
 .side-hint[hidden]{display:none}
@@ -1169,7 +1178,7 @@ body.side-drag{cursor:col-resize;user-select:none}
 .hc-sp{flex:1}
 .hc-p{display:flex;justify-content:space-between;font-size:var(--fs-sm);color:var(--mute)}
 .hc-t .bar{flex:none;height:5px}
-.hc-acts{display:flex;gap:8px;margin-top:8px}
+.hc-acts{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
 .hm-drop{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;padding:20px;border-radius:var(--r-l);border:1.5px dashed var(--line2);
   color:var(--mute);text-align:center;transition:border-color calc(160ms*var(--f)),background-color calc(160ms*var(--f))}
 .hm-drop:hover{border-color:var(--ice-line);background:var(--ice-soft)}
@@ -1264,7 +1273,9 @@ body:not(.focus) .md-bar{background:var(--raise)}
 .md-doc:is([data-kind=audio],[data-kind=video]) .md-bar .nm{flex-basis:300px}
 .md-bar .nm>span{display:flex;min-width:0}
 .md-bar .nm>span>span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.md-bar .md-meta{margin:0;flex:none}
+/* a short row: the folder keeps its name (up to most of the row) and the facts after it end in … */
+.md-bar #mdPath{flex:none;max-width:65%}
+.md-bar .md-meta{margin:0;flex:0 1 auto;min-width:0}
 .md-bar .md-meta:not(:empty)::before{content:"\00a0·\00a0"}
 .md-state{flex:none;display:inline-flex;align-items:center;gap:6px;height:24px;padding:0 10px;border-radius:999px;font-size:var(--fs-cap);font-weight:500;color:var(--ok);background:color-mix(in oklab,var(--ok) 12%,transparent)}
 .md-state i{width:6px;height:6px;border-radius:50%;background:currentColor}
