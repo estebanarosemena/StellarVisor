@@ -55,7 +55,7 @@ const keepPref = () => R.save('sr.pdfTools', { hl: pref.hl, ink: pref.ink, size:
 /* the bar's PDF part (app.js puts it in the reader's tools): print, and the marking tools while editing */
 R.pdf = {};
 R.pdf.bar = () => `<button class="tb" data-pdft="print" data-k="pdf" title="${t('Print (Ctrl P)')}" aria-label="${t('Print')}">${ICO.print}</button>
-  <span class="fmt-tools pfmt" data-k="pdf" id="pdfBar">${TOOLS.map(([k, label]) => `<button class="tb ft" data-pdft="tool:${k}" title="${label}" aria-label="${label}">${ICO[k]}</button>`).join('')}
+  <span class="fmt-tools pfmt" data-k="pdf" id="pdfBar">${TOOLS.map(([k, label]) => `<button class="tb ft" data-pdft="tool:${k}" title="${label}" aria-label="${label}" aria-pressed="false">${ICO[k]}</button>`).join('')}
     <span class="dt-sep pf-sep"></span><span class="wcols pf-cols"></span><select class="wsel pf-size" data-pdfsel="size"></select>
     <button class="tb ft" data-pdft="undo" title="${t('Undo (Ctrl Z)')}" aria-label="${t('Undo')}">${ICO.undo}</button></span>`;
 function paintBar() {
@@ -63,12 +63,12 @@ function paintBar() {
   const tool = pref.tool, sel = S && S.sel && markById(S.sel);
   const kind = sel ? sel.type : tool;
   bar.dataset.tool = kind;
-  bar.querySelectorAll('[data-pdft^="tool:"]').forEach(b => b.classList.toggle('on', b.dataset.pdft === `tool:${tool}`));
+  bar.querySelectorAll('[data-pdft^="tool:"]').forEach(b => { const on = b.dataset.pdft === `tool:${tool}`; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); });
   const hl = kind === 'hl', ink = kind === 'pen' || kind === 'text' || (kind === 'retext' && !!sel);
   const cols = bar.querySelector('.pf-cols'), size = bar.querySelector('.pf-size');
   const cur = sel && sel.color ? sel.color : hl ? pref.hl : pref.ink;
   cols.hidden = !(hl || ink);
-  cols.innerHTML = (hl ? HL : INK).map(c => `<button class="wcol${c === cur ? ' on' : ''}" data-pdft="color:${c}" style="--s:${c}" title="${t('Color {value}', { value: c })}" aria-label="${t('Color {value}', { value: c })}"></button>`).join('');
+  cols.innerHTML = (hl ? HL : INK).map(c => `<button class="wcol${c === cur ? ' on' : ''}" data-pdft="color:${c}" style="--s:${c}" title="${t('Color {value}', { value: c })}" aria-label="${t('Color {value}', { value: c })}" aria-pressed="${c === cur}"></button>`).join('');
   size.hidden = !ink;
   if (ink) {
     const text = kind === 'text' || kind === 'retext', v = sel ? (text ? sel.size : sel.width) : (text ? pref.size : pref.width);
