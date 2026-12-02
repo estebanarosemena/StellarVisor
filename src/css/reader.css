@@ -745,6 +745,12 @@ html[data-mode=light] .rail:not(:hover,:focus-within){opacity:.62}
 .imgv.fit img{max-width:100%;max-height:calc(100vh - 220px);object-fit:contain}
 .imgv .thumb.big{height:min(580px,calc(100vh - 240px));width:auto;max-width:100%;aspect-ratio:3/2;border-radius:8px}
 body.focus .imgv.fit img{max-height:calc(100vh - 150px)}
+/* the picture in reading mode (js/imgview.js): a room it fits, the wheel zooms where the pointer is, a drag moves it */
+.imgv.iv{display:block;position:relative;overflow:hidden;min-height:0;touch-action:none;user-select:none;-webkit-user-select:none}
+.imgv.iv img{position:absolute;left:0;top:0;max-width:none;max-height:none;transform-origin:0 0;will-change:transform;opacity:0}
+.imgv.iv.ready img{opacity:1}
+.imgv.iv.pan{cursor:grab}
+.imgv.iv.pan.grabbing{cursor:grabbing}
 .src-pg.mono{width:max-content;min-width:960px}
 .src-pg.mono .md-src{font-size:13.5px;white-space:pre;overflow-wrap:normal;overflow-x:auto}
 /* the window can be dragged by the strip along the top in focus mode */

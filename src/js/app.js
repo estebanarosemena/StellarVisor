@@ -1080,11 +1080,11 @@ function syncTools() {
   $('#tbReveal').hidden = !(NATIVE && md.doc && md.doc.node && md.doc.node.real);
   $$('[data-t=prev], [data-t=next]', dtools).forEach(b => { if (md.doc && md.doc.kind === 'image' && !md.doc.node && !md.doc.inZip) b.hidden = true; });
   const parent = md.doc && (md.doc.inZip || md.doc.inMail), zb = $('#tbZip'); zb.hidden = !parent; if (parent) { zb.title = t('Back to {name}', { name: parent.doc.name }); zb.innerHTML = ic(md.doc.inMail ? 'mail' : 'zip'); }
-  $('#zv').textContent = `${Math.round(md.zoom * 100)} %`;
+  $('#zv').textContent = `${ivOn() ? md.iv.percent : Math.round(md.zoom * 100)} %`;
   $$('.pp', dtools).forEach(b => b.classList.toggle('on', b.dataset.paper === md.paper));
   const tp = $('#tbPages'); tp.innerHTML = ic(md.paged ? 'pages' : 'scroll'); tp.title = md.paged ? t('A4 pages (switch to one continuous sheet)') : t('One continuous sheet (switch to A4 pages)'); tp.setAttribute('aria-label', tp.title);
   $('#tbToc').classList.toggle('on', md.out);
-  $('#tbFit').classList.toggle('on', md.fit);
+  $('#tbFit').classList.toggle('on', ivOn() ? md.iv.fitted : md.fit);
   $('#tbSave').classList.toggle('dirty', md.dirty);
   dtools.classList.toggle('editing', md.mode === 'edit');
   $('#mdDirty').hidden = !md.dirty;
@@ -1097,7 +1097,7 @@ function fitZoom() {
   /* the sheet narrows down to 560 px; below that the whole desk is scaled. The desk's own side padding (wider when the
      focus outline sits beside the sheet) is taken out of the room the sheet has */
   const cs = getComputedStyle(desk), pad = (parseFloat(cs.paddingLeft) || 0) + (parseFloat(cs.paddingRight) || 0);
-  const fixed = md.doc && (md.doc.kind === 'model' || md.doc.kind === 'comic');  /* a comic sizes its own pages (js/comic.js) */
+  const fixed = md.doc && (md.doc.kind === 'model' || md.doc.kind === 'comic' || md.doc.kind === 'image');  /* a comic sizes its own pages (js/comic.js), a picture zooms by itself (js/imgview.js) */
   md.ez = fixed ? 1 : Math.min(md.zoom, w / (560 + pad)); desk.style.zoom = md.ez.toFixed(4);
   desk.style.setProperty('--fh', `${mdScroll.clientHeight}px`);
   const avail = w / md.ez - pad;
@@ -1105,6 +1105,7 @@ function fitZoom() {
   if (!mdSrc.hidden) growSrc();
   if (md.doc && md.doc.kind === 'pdf') R.pdf.fit();
   if (md.doc && md.doc.kind === 'comic') R.comic.fit();
+  sizeImgBox();
 }
 let relayT = 0, relayW = 0;
 addEventListener('resize', () => {
@@ -1115,13 +1116,16 @@ addEventListener('resize', () => {
   if (!paged) return;
   clearTimeout(relayT); relayT = setTimeout(() => { const w = desk.style.getPropertyValue('--avail'); if (w === relayW) return; relayW = w; const r = mdScroll.scrollTop / Math.max(1, mdScroll.scrollHeight - mdScroll.clientHeight); renderDoc(false); mdScroll.scrollTop = r * (mdScroll.scrollHeight - mdScroll.clientHeight); }, 220);
 });
+/* the picture in the Images viewer has its own zoom (js/imgview.js); the reader's stays at 1 for it */
+const ivOn = () => md.iv && md.doc && md.doc.kind === 'image' && md.mode === 'read' && md.iv.box.isConnected ? md.iv : null;
 function setZoom(z) {
+  if (ivOn() && Math.abs(z - 1) < 1e-3) { md.iv.fit(); sound('focus_move'); return; }
   z = Math.max(ZOOMS[0], Math.min(ZOOMS[ZOOMS.length - 1], z)); if (Math.abs(z - md.zoom) < 1e-3) return;
   const r = mdScroll.scrollTop / Math.max(1, mdScroll.scrollHeight - mdScroll.clientHeight);
   md.zoom = z; R.save('sr.zoom', z); fitZoom(); syncTools(); sound('focus_move');
   mdScroll.scrollTop = r * (mdScroll.scrollHeight - mdScroll.clientHeight); spy();
 }
-const zoomStep = d => { const i = ZOOMS.findIndex(z => z >= md.zoom - 1e-3); setZoom(ZOOMS[Math.max(0, Math.min(ZOOMS.length - 1, (i < 0 ? ZOOMS.length - 1 : i) + d))]); };
+const zoomStep = d => { if (ivOn()) { md.iv.step(d); sound('focus_move'); return; } const i = ZOOMS.findIndex(z => z >= md.zoom - 1e-3); setZoom(ZOOMS[Math.max(0, Math.min(ZOOMS.length - 1, (i < 0 ? ZOOMS.length - 1 : i) + d))]); };
 
 /* ---------- opening a document ---------- */
 let openTok = 0;
@@ -1233,6 +1237,7 @@ function renderDoc(animate) {
   if (view3d) { view3d.destroy(); view3d = null; }
   if (k !== 'pdf') R.pdf.close();
   R.imgedit.unmount();  /* the image editor is drawn again by Edit */
+  if (md.iv) { md.iv.destroy(); md.iv = null; }
   md.toc = []; md.stats = [];
   if (k === 'md') {
     const r = R.md.render(d.src); md.toc = r.toc; md.words = r.words;
@@ -1434,16 +1439,43 @@ mdBody.addEventListener('click', e => {
   paintRows();
 });
 /* images: fitted to the window or at their own size; the arrows walk the folder */
+/* the picture's room: from where it starts to the bottom of the reader, less a margin */
+function sizeImgBox() {
+  const box = $('.imgv.iv', mdBody); if (!box) return;
+  const top = box.getBoundingClientRect().top - mdScroll.getBoundingClientRect().top + mdScroll.scrollTop;
+  box.style.height = `${Math.max(240, mdScroll.clientHeight - top - (focus ? 18 : 28))}px`;
+}
+/* a picture opened from Windows: the window takes the picture's shape (as large as 90 % of the screen allows, never
+   past the picture's own pixels) and is centred; going to the full app gives it back its own size */
+let winFit = false;
+async function fitWindowTo(iw, ih) {
+  if (!NATIVE || !md.iv || !iw || !ih) return;
+  const scr = await N.win.screen(); if (!scr) return;
+  const z = devicePixelRatio / scr.f;                       /* CSS pixels to the window's logical ones (the app's zoom) */
+  const ch = md.iv.chrome(), ox = ch.x * z, oy = ch.y * z;  /* what the window adds around the picture */
+  const k = Math.min(1, (scr.w * .9 - ox) / (iw * z), (scr.h * .9 - oy) / (ih * z));
+  const w = Math.max(640, Math.round(iw * z * k + ox)), h = Math.max(420, Math.round(ih * z * k + oy));
+  await N.win.fitTo(Math.min(w, scr.w), Math.min(h, scr.h));
+}
 function renderImage() {
   const d = md.doc;
   if (!d.url && !d.real && !(d.node && d.node.real)) d.url = R.imgedit.sample(d.name);  /* the preview's pictures, painted (js/imgedit.js) */
   const src = R.imgedit.view(d) || d.url;  /* edited: the picture as it will be saved */
   mdBody.className = 'pages';
-  mdBody.innerHTML = `<div class="imgv${md.fit ? ' fit' : ''}">${src ? `<img src="${src}" alt="${esc(d.name)}" draggable="false">` : `<span class="thumb big" style="--g:${sampleArt(d.node || d)}"></span>`}</div>`;
+  mdBody.innerHTML = `<div class="imgv${src ? ' iv' : ''}">${src ? `<img src="${src}" alt="${esc(d.name)}" draggable="false">` : `<span class="thumb big" style="--g:${sampleArt(d.node || d)}"></span>`}</div>`;
   const fmt = R.ext(d.name).toUpperCase(), size = (d.node && d.node.size) || d.size || '';
   md.stats = [['…', t('pixels')], [fmt, t('format'), fmt], [size || '—', t('size'), size || null]].filter(s => s[2] !== null);
   const img = $('.imgv img', mdBody);
-  if (img) img.addEventListener('load', () => { md.stats[0] = [`${img.naturalWidth} × ${img.naturalHeight}`, t('pixels')]; paintStats(); paintInfo(); }, { once: true });
+  if (img) {
+    sizeImgBox();
+    /* the wheel zooms where the pointer is, a drag moves it (js/imgview.js); the zoom shows in the bar */
+    if (md.iv) { md.iv.destroy(); md.iv = null; }
+    md.iv = R.imgview.attach($('.imgv', mdBody), img, { change: () => { const z = $('#zv'); if (z) z.textContent = `${md.iv ? md.iv.percent : 100} %`; $('#tbFit').classList.toggle('on', !!(md.iv && md.iv.fitted)); } });
+    img.addEventListener('load', () => {
+      md.stats[0] = [`${img.naturalWidth} × ${img.naturalHeight}`, t('pixels')]; paintStats(); paintInfo();
+      if (winFit && focus && md.doc === d) { winFit = false; fitWindowTo(img.naturalWidth, img.naturalHeight); }
+    }, { once: true });
+  }
   else md.stats[0] = ['1920 × 1280', t('pixels')];
   R.privacy.attach(d, { open: p => openPath(p, { focus }) });  /* what the photo reveals (js/privacy.js) */
 }
@@ -2172,7 +2204,11 @@ function togglePages() {
   renderDoc(false); mdScroll.scrollTop = r * (mdScroll.scrollHeight - mdScroll.clientHeight);
   anim(mdBody, [{ opacity: 0, transform: 'scale(.985)' }, { opacity: 1, transform: 'none' }], { d: 420, e: EASE.out, clear: true });
 }
-function toggleFit() { md.fit = !md.fit; syncTools(); sound('tab_switch'); const v = $('.imgv', mdBody); if (v) v.classList.toggle('fit', md.fit); }
+/* fitted, or the picture's own pixels */
+function toggleFit() {
+  if (ivOn()) { if (md.iv.fitted) md.iv.actual(); else md.iv.fit(); sound('tab_switch'); return; }
+  md.fit = !md.fit; syncTools(); sound('tab_switch'); const v = $('.imgv', mdBody); if (v) v.classList.toggle('fit', md.fit);
+}
 async function saveDoc(o = {}) {
   commitField();
   if (md.doc && md.doc.kind === 'docx') return saveDocx();
@@ -2416,7 +2452,7 @@ function setFocus(on, o = {}) {
   const apply = () => {
     if (on && view !== 'md') go('md', { instant: true, silent: true });
     document.body.classList.toggle('focus', on);
-    if (!on) closeFmenu(true);
+    if (!on) { closeFmenu(true); if (NATIVE) N.win.unfit(); }
     paintRail(); paintInfo(); fitZoom(); layoutInds(true);
     requestAnimationFrame(() => { fitZoom(); spy(); placeInd($('#modeSeg'), true); });
   };
@@ -2659,7 +2695,7 @@ async function boot() {
   if (NATIVE) { try { file = window.__SR_OPEN || await N.startup(); } catch { file = null; } }
   /* a version downloaded in the background installs now, on the start screen (js/update.js); the app comes back updated */
   if (!file && R.update && await R.update.atStart()) return;
-  if (file) await openPath(file, { focus: true, instant: true });
+  if (file) { winFit = R.kindFor(file) === 'image'; await openPath(file, { focus: true, instant: true }); }
   /* Settings > General > When the app opens: Where I left off (the last document you had, if it is still there) */
   else if (R.settings.startView === 'last') { const last = recents().find(r => r.n && !r.n.dir && R.kindFor(r.n.name)); if (last) await openNode(last.n, { instant: true }); }
   else if (!NATIVE) { const s = new URLSearchParams(location.search).get('abrir'), sn = s && R.nodeByName(s); if (sn) { file = s; openNode(sn, { focus: true, instant: true }); } }

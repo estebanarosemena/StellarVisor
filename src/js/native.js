@@ -12,6 +12,7 @@ const FILTERS = [
     'rs', 'py', 'js', 'ts', 'c', 'cpp', 'h', 'cs', 'java', 'go', 'html', 'css', 'sql', 'sh', 'ps1', 'lua', 'php', 'kt', 'swift', 'rb', 'log', 'ini', 'cfg', 'conf', 'mmd', 'mermaid', 'srt', 'vtt', 'ass', 'ssa', 'sbv', 'lrc', 'ics', 'ical', 'icalendar', 'vcf', 'vcard'] },
   { name: R.t('All files'), extensions: ['*'] },
 ];
+let winFitted = false;  /* the window is shaped like a picture opened from Windows (win.fitTo) */
 R.native = {
   places: () => invoke('places'),
   list: path => invoke('list_dir', { path }),
@@ -54,10 +55,45 @@ R.native = {
       } catch { /* centred */ }
       if (st.max) { try { await W.maximize(); } catch { /* not maximized */ } }
     },
+    /* the screen the window is on: its work area in logical pixels, and its scale */
+    screen: async () => {
+      try {
+        const m = await T.window.currentMonitor(); if (!m) return null;
+        const f = m.scaleFactor || 1, a = m.workArea || { size: { width: m.size.width, height: m.size.height - 48 * f } };
+        return { f, w: a.size.width / f, h: a.size.height / f };
+      } catch { return null; }
+    },
+    /* a picture opened from Windows: the window takes its shape (w x h logical), centred. Its own size is not kept
+       (sr.win stays the app's), and unfit() gives it back when you go to the full app */
+    fitTo: async (w, h) => {
+      if (!W) return;
+      const D = T.dpi || T.window || {};
+      try {
+        if (await W.isMaximized()) await W.unmaximize();
+        winFitted = true;
+        if (W.setMinSize && D.LogicalSize) await W.setMinSize(new D.LogicalSize(560, 380));
+        await W.setSize(new D.LogicalSize(w, h));
+        if (W.center) await W.center();
+      } catch { /* the window stays as it is */ }
+    },
+    unfit: async () => {
+      if (!W || !winFitted) return;
+      winFitted = false;
+      const D = T.dpi || T.window || {};
+      const main = W.label === 'main';
+      try {
+        if (W.setMinSize && D.LogicalSize) await W.setMinSize(new D.LogicalSize(main ? 1100 : 720, main ? 700 : 560));
+        let st = null; try { st = JSON.parse(localStorage.getItem('sr.win') || 'null'); } catch { st = null; }
+        const w = st && st.w > 300 ? st.w : main ? 1320 : 1180, h = st && st.h > 200 ? st.h : main ? 840 : 860;
+        await W.setSize(new D.LogicalSize(Math.round(w), Math.round(h)));
+        if (st && st.max) await W.maximize(); else if (W.center) await W.center();
+      } catch { /* the window stays as it is */ }
+    },
     keep: () => {
       if (!W || !W.onResized) return;
       let t = 0;
       const save = () => { clearTimeout(t); t = setTimeout(async () => {
+        if (winFitted) return;  /* shaped like a picture: not the size the app keeps */
         try {
           const [max, min] = await Promise.all([W.isMaximized(), W.isMinimized ? W.isMinimized() : false]); if (min) return;
           let st = {}; try { st = JSON.parse(localStorage.getItem('sr.win') || '{}') || {}; } catch { st = {}; }

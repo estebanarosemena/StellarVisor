@@ -19,6 +19,11 @@
     "core:window:allow-set-size",
     "core:window:allow-set-position",
     "core:window:allow-maximize",
+    "core:window:allow-scale-factor",
+    "core:window:allow-current-monitor",
+    "core:window:allow-unmaximize",
+    "core:window:allow-center",
+    "core:window:allow-set-min-size",
     "core:webview:allow-set-webview-zoom",
     "dialog:allow-open",
     {

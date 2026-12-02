@@ -3,6 +3,16 @@
 All notable changes to StellarVisor. Versions follow [Semantic Versioning](https://semver.org): small fixes are
 patches (1.0.x), new things and medium changes are minor versions (1.x.0).
 
+## [1.19.0] - 2026-12-02
+
+### Added
+- **Pictures zoom with the mouse wheel**, toward the pointer, and a zoomed picture moves by dragging it. A double click
+  goes from fitted to a closer look where you clicked, and back. The bar's zoom shows the picture's own scale (100 % is
+  one pixel of the picture per pixel on screen); its fit button switches between fitted and the picture's own pixels.
+- **A picture opened from Windows shapes the window to it**: the window takes the picture's proportions (as large as
+  90 % of the screen, never past the picture's own size) and is centred, so there are no wide empty bands beside it.
+  Going to the full app gives the window back its usual size.
+
 ## [1.18.1] - 2026-11-29
 
 ### Changed
