@@ -476,8 +476,8 @@ function paintBar() {
 }
 function paintUndo() {
   const bar = document.getElementById('ieBar'); if (!bar || !E) return;
-  bar.querySelector('[data-iet=undo]').classList.toggle('off', !E.st.undo.length);
-  bar.querySelector('[data-iet=redo]').classList.toggle('off', !E.st.redo.length);
+  /* nothing to undo (or redo): faded, and said so to a screen reader (a press still answers that it is unavailable) */
+  for (const [k, n] of [['undo', E.st.undo.length], ['redo', E.st.redo.length]]) { const b = bar.querySelector(`[data-iet=${k}]`); b.classList.toggle('off', !n); b.setAttribute('aria-disabled', String(!n)); }
   { const pb = bar.querySelector('[data-iet=panel]'); pb.classList.toggle('on', pref.panel); pb.setAttribute('aria-pressed', String(pref.panel)); }
 }
 
@@ -1169,7 +1169,8 @@ addEventListener('blur', () => { if (E && E.space) { E.space = false; E.root.cla
 const KEYTOOL = { v: 'select', p: 'pencil', b: 'pen', m: 'marker', h: 'hl', t: 'text', e: 'erase' };
 document.addEventListener('keydown', e => {
   if (!E || !E.root.isConnected) return;
-  if (!document.querySelector('#v-md.is-on') || document.querySelector('.overlay.on, .su-ov, #ctx:not([hidden])')) return;
+  /* not under a dialog, a menu, the palette or Settings (the music and video players' rule): they keep their keys */
+  if (!document.querySelector('#v-md.is-on') || document.querySelector('.overlay.on, .su-ov, .ctx:not([hidden]), #ctx:not([hidden]), .fmenu-o.on, #pal.on') || (R.settingsOpen && R.settingsOpen())) return;
   if (e.target.closest && e.target.closest('input:not([type=range]), textarea, select, [contenteditable="true"], [contenteditable="plaintext-only"]')) return;
   const mod = e.ctrlKey || e.metaKey, k = e.key.toLowerCase();
   const stop = () => { e.preventDefault(); e.stopPropagation(); };
@@ -1184,6 +1185,14 @@ document.addEventListener('keydown', e => {
   if (e.key === '\\') { stop(); if (!e.repeat) cmp(true); return; }
   if (e.key === ' ') { stop(); if (!E.space) { E.space = true; E.root.classList.add('pan-ready'); } return; }
   if ((e.key === 'Delete' || e.key === 'Backspace') && E.sel) { stop(); remove(E.sel); return; }
+  /* the panel's tabs: the arrows (and Home, End) go from one to the next, as in a tab list */
+  const tab = e.target.closest && e.target.closest('.ie-tabs [role=tab]');
+  if (tab && /^(arrowleft|arrowright|home|end)$/.test(k)) {
+    stop();
+    const tabs = [...E.panel.querySelectorAll('.ie-tabs [role=tab]')], i = tabs.indexOf(tab), j = k === 'home' ? 0 : k === 'end' ? tabs.length - 1 : (i + (k === 'arrowright' ? 1 : -1) + tabs.length) % tabs.length;
+    if (tabs[j].dataset.ietab !== pref.tab) setTab(tabs[j].dataset.ietab);
+    tabs[j].focus({ preventScroll: true }); return;
+  }
   if (e.key === 'Escape') { if (fly) { stop(); closeFly(); return; } if (E.sel || pref.tool !== 'select') { stop(); E.sel = null; setTool('select', true); } return; }
   if (/^arrow/.test(k)) {
     stop();

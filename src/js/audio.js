@@ -550,13 +550,13 @@ const AUDIO = /^(mp3|mp2|m4a|m4b|aac|adts|flac|ogg|oga|opus|spx|wav|wave|weba|wm
 const isAudio = name => { const k = R.kindFor && R.kindFor(name); return k ? k === 'audio' : AUDIO.test(extOf(name)); };
 const byName = (a, b) => a.name.localeCompare(b.name, loc(), { numeric: true, sensitivity: 'base' });
 const ENCS = [encodeURIComponent, p => p.split(/[\\/]/).map(encodeURIComponent).join('/'), p => encodeURI(p.replace(/\\/g, '/')), p => encodeURI(p), p => p];
-/* the URL of another song in the folder: the app's own way if it lends one, else the first song's URL with its path swapped */
+/* the URL of another song in the folder: the app's own way if it lends one, else the first song's URL with its path
+   swapped, else the media scheme's (with this run's token: a bare media.localhost URL is refused); '' when none */
 function urlFor(V, path) {
   if (V.info && typeof V.info.url === 'function') return V.info.url(path);
-  if (R.media && typeof R.media.url === 'function') return R.media.url(path);
   const f = V.first;
   if (f.path) for (const e of ENCS) { const s = e(f.path); if (s && f.src.endsWith(s)) return f.src.slice(0, f.src.length - s.length) + e(path); }
-  return `http://media.localhost/${encodeURIComponent(path)}`;
+  return R.native && R.native.mediaUrl ? R.native.mediaUrl(path) : '';
 }
 function track(name, src, path, size) { return { name, src, path: path || '', size: size || 0, I: null, lyr: null, pk: null, job: null, dur: 0, err: '', edit: null, sel: null }; }
 async function load(V, T) {
@@ -695,6 +695,7 @@ function cantPlay(T, err) {
 function setSrc(T, auto, at = 0) {
   const a = P.a; T.err = '';
   const f = T.I && T.I.fmt;
+  if (!T.src) { T.err = cantPlay(T, { code: 2 }); a.removeAttribute('src'); a.load(); return; }   /* no URL for it (urlFor) */
   if (/^(WMA|AMR)$/.test(f || '') || (f === 'AIFF' && !a.canPlayType('audio/aiff'))) { T.err = cantPlay(T); a.removeAttribute('src'); a.load(); return; }
   if (a.getAttribute('src') !== T.src) { a.src = T.src; }
   a.playbackRate = P.d.view.rate || 1; a.defaultPlaybackRate = a.playbackRate;
@@ -740,7 +741,7 @@ async function goTo(i, play) {
   V.idx = i; V.track = T; V.ab = null; p.wantPlay = !!play;
   p.a.pause(); p.a.removeAttribute('src'); p.a.load();
   build();
-  try { await load(V, T); } catch { /* shown without tags */ }
+  try { if (T.src) await load(V, T); } catch { /* shown without tags */ }
   if (P !== p || V.track !== T) return;
   p.wantPlay = false;
   setSrc(T, play);
@@ -1452,5 +1453,5 @@ async function sampleCover() {
 
 R.audio = { open, render, unmount, free, save, sample, playing, editable: true,
   /* pure, for tools/test.mjs */
-  probe, id3, id3v1, vorbis, flac, ogg, mp4, riffInfo, frameInfo, id3build, id3v1build, mp3Retag, wavRetag, wav, infoChunk, riff, lyricsOf, genreOf, clock, chunked };
+  probe, id3, id3v1, vorbis, flac, ogg, mp4, riffInfo, frameInfo, id3build, id3v1build, mp3Retag, wavRetag, wav, infoChunk, riff, lyricsOf, genreOf, clock, chunked, urlFor };
 })();
