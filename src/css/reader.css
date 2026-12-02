@@ -662,6 +662,8 @@ html[data-mode=light] .rail:not(:hover,:focus-within){opacity:.62}
 .ring-ic svg{width:24px;height:24px}
 .drop-o.on .ring-ic{animation:dropBob 1.6s var(--e-io) infinite}
 @keyframes dropBob{50%{transform:translateY(5px)}}
+@media (prefers-reduced-motion:reduce){.drop-o.on .ring-ic{animation:none}}
+html[data-int=min] .drop-o.on .ring-ic,html[data-int=min] .lgi{animation:none}
 
 /* the palette: the path of a file after its name */
 .pal .it>span:nth-child(2){white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
@@ -1173,6 +1175,8 @@ body.side-drag{cursor:col-resize;user-select:none}
 .hm-row{flex:none;display:grid;grid-template-columns:minmax(0,1.7fr) minmax(0,1fr);gap:16px}
 .hm-cont{display:flex;gap:22px;min-height:206px;padding:18px;border-radius:var(--r-l);background:var(--raise);border:1px solid var(--line)}
 .hm-cont .mini{width:146px;height:auto;min-height:170px;flex:none}
+/* a narrow window: the small page gives the file's name more room */
+@media (max-width:1000px){.hm-cont{gap:16px}.hm-cont .mini{width:104px;min-height:140px}}
 .hc-t{flex:1;min-width:0;display:flex;flex-direction:column;gap:6px}
 .hc-t small{font-size:var(--fs-cap);color:var(--faint)}
 .hc-t h2{display:flex;align-items:center;gap:10px;min-width:0;font:500 19px/1.25 var(--display);letter-spacing:-.02em}
