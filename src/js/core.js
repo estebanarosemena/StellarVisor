@@ -374,13 +374,19 @@ addEventListener('resize', R.placeToasts);
 
 /* ---------- small formatting helpers ---------- */
 /* decimals in the language's own way (R.num: 1,5 MB in Spanish, 1.5 MB in English) */
-R.bytes = b => { b = +b || 0; return b < 1024 ? `${b} B` : b < 1048576 ? `${Math.round(b / 1024)} KB` : b < 1073741824 ? `${R.num(b / 1048576, 1)} MB` : `${R.num(b / 1073741824, 1)} GB`; };
+/* a size that rounds up to the next unit is written in it ("1,0 MB", never "1024 KB") */
+R.bytes = b => {
+  b = +b || 0; if (b < 1024) return `${b} B`;
+  const kb = Math.round(b / 1024); if (kb < 1024) return `${kb} KB`;
+  return b / 1048576 < 1023.95 ? `${R.num(b / 1048576, 1)} MB` : `${R.num(b / 1073741824, 1)} GB`;
+};
 R.ago = ms => {
   if (!ms) return '';
   const s = (Date.now() - ms) / 1000;
   if (s < 60) return R.t('just now');
-  if (s < 3600) return R.t('{n} min ago', { n: Math.round(s / 60) });
-  if (s < 86400) return R.t('{n} h ago', { n: Math.round(s / 3600) });
+  /* (59 min 40 s is "59 min ago", not "60 min ago"; 23 h 50 min "23 h ago") */
+  if (s < 3600) return R.t('{n} min ago', { n: Math.min(59, Math.round(s / 60)) });
+  if (s < 86400) return R.t('{n} h ago', { n: Math.min(23, Math.round(s / 3600)) });
   const d = Math.round(s / 86400);
   if (d === 1) return R.t('yesterday');
   if (d < 7) return R.t('{n} days ago', { n: d });
