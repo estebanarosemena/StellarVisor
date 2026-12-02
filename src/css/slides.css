@@ -14,7 +14,8 @@ html[data-lite="1"] .sl-bar{-webkit-backdrop-filter:none;backdrop-filter:none;ba
 .sl-num{display:flex;align-items:center;gap:10px;font-size:12.5px;color:var(--faint)}
 .sl-num b{font:600 13px var(--text);color:var(--mute);font-variant-numeric:tabular-nums}
 .sl-num span{padding:1px 8px;border-radius:99px;background:var(--raise2);color:var(--mute)}
-.pg.sl-sheet{width:100%;max-width:none;padding:0;aspect-ratio:var(--sw) / var(--sh);overflow:hidden;cursor:zoom-in;background:#fff}
+/* (the narrow desk pads its sheets, reader.css: not a slide, whose scale is its sheet's width) */
+.pg.sl-sheet,.desk.narrow .pg.sl-sheet{width:100%;max-width:none;padding:0;aspect-ratio:var(--sw) / var(--sh);overflow:hidden;cursor:zoom-in;background:#fff}
 .sl-item.is-hidden .sl-sheet{opacity:.55}
 .sl{position:relative;overflow:hidden;transform-origin:0 0;transform:scale(var(--k,.5));color:#000;text-align:left;font-kerning:normal;
   -webkit-font-smoothing:antialiased;user-select:text;line-height:1.2;contain:layout paint}
