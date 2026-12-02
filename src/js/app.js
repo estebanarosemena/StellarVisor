@@ -267,7 +267,7 @@ async function thumbOf(path) {
 const thumbQ = [];
 let thumbBusy = 0;
 const thumbIO = 'IntersectionObserver' in window ? new IntersectionObserver(es => es.forEach(e => {
-  if (!e.isIntersecting) return; thumbIO.unobserve(e.target); thumbQ.push(e.target); pumpThumbs();
+  if (!e.isIntersecting) return; thumbIO.unobserve(e.target); thumbSeen.delete(e.target); thumbQ.push(e.target); pumpThumbs();
 }), { rootMargin: '200px' }) : null;
 function pumpThumbs() {
   while (thumbBusy < 4 && thumbQ.length) {
@@ -281,7 +281,14 @@ function pumpThumbs() {
     }, () => {}).finally(() => { thumbBusy--; pumpThumbs(); });
   }
 }
-function watchThumbs(box) { if (!NATIVE || !thumbIO) return; $$('.thumb.lazy', box).forEach(t => thumbIO.observe(t)); }
+/* a tile that never came into view stayed watched after its list was painted again (the observer kept every old grid
+   alive, folder after folder): the ones no longer on the page are let go first */
+const thumbSeen = new Set();
+function watchThumbs(box) {
+  if (!NATIVE || !thumbIO) return;
+  for (const el of thumbSeen) if (!el.isConnected) { thumbIO.unobserve(el); thumbSeen.delete(el); }
+  $$('.thumb.lazy', box).forEach(el => { thumbIO.observe(el); thumbSeen.add(el); });
+}
 /* the kinds read as bytes and shown, never edited as text */
 /* the kinds whose text can be edited and saved */
 const EDITABLE = k => k === 'md' || k === 'code' || k === 'json' || k === 'table' || k === 'diagram';
