@@ -230,7 +230,8 @@ async function toHtml(buf) {
         /* the empty piece before or after a break is the break itself, not an empty paragraph */
         if (!html && segs.length > 1 && (si === 0 || si === segs.length - 1)) continue;
         if (numId && numId !== '0' && !st.lv && si === first) {
-          const lvl = +(val(numPr, 'w:ilvl') || (sn && sn.lvl) || 0), def = (nums[numId] || {})[String(lvl)] || { fmt: 'bullet', start: 1 };
+          /* Word's levels are 0 to 8; a damaged one (not a number, or 4000) is held to them */
+          const lvl = Math.min(8, Math.max(0, +(val(numPr, 'w:ilvl') || (sn && sn.lvl) || 0) | 0)), def = (nums[numId] || {})[String(lvl)] || { fmt: 'bullet', start: 1 };
           const tag = def.fmt === 'bullet' || def.fmt === 'none' ? 'ul' : 'ol';
           const cnt = counters[numId] || (counters[numId] = {});
           cnt[lvl] = cnt[lvl] == null ? def.start : cnt[lvl] + 1;

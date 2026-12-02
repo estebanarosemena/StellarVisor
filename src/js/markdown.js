@@ -62,13 +62,16 @@ function inline(s, refs = {}) {
   s = keepEntities(esc(s));
   /* images and links: inline ( url "title" ) with balanced parentheses, or <url>; then references [text][ref], [ref] */
   const URL_RE = '(&lt;[^&]*?&gt;|(?:[^()\\s]|\\([^()\\s]*\\)){0,2000})(?:\\s+(?:&quot;[^&]*?&quot;|&#39;[^&]*?&#39;))?';
-  const href = u => safeUrl(u.replace(/^&lt;|&gt;$/g, '').replace(/&(?!amp;|lt;|gt;|quot;|#39;)/g, '&amp;'));
-  s = s.replace(new RegExp(`!\\[([^\\[\\]]{0,1000})\\]\\(\\s*${URL_RE}\\s*\\)`, 'g'), (_, a, u) => put(`<img alt="${a}" data-src="${href(u)}">`));
+  /* what goes inside an attribute (an address, a picture's description) is text: a piece kept aside there (a tag, code)
+     gives only its text, never its markup, whose quotes would end the attribute and start others */
+  const flat = v => v.replace(/\u0001(\d+)\u0001/g, (_, i) => keep[+i].replace(/<[^>]*>/g, ''));
+  const href = u => safeUrl(flat(u).replace(/^&lt;|&gt;$/g, '').replace(/&(?!amp;|lt;|gt;|quot;|#39;)/g, '&amp;'));
+  s = s.replace(new RegExp(`!\\[([^\\[\\]]{0,1000})\\]\\(\\s*${URL_RE}\\s*\\)`, 'g'), (_, a, u) => put(`<img alt="${flat(a)}" data-src="${href(u)}">`));
   s = s.replace(new RegExp(`\\[([^\\[\\]]{0,1000})\\]\\(\\s*${URL_RE}\\s*\\)`, 'g'), (_, t, u) => `${put(`<a href="${href(u)}" target="_blank" rel="noopener">`)}${t}${put('</a>')}`);
   const fns = refs.__fn || {};
   s = s.replace(/\[\^([^\]\s]{1,100})\]/g, (all, k) => { const f = fns[k.toLowerCase()]; if (!f) return all; if (!f.n) { refs.__fnN = (refs.__fnN || 0) + 1; f.n = refs.__fnN; } f.cites = (f.cites || 0) + 1; return put(`<sup class="fn" id="fnref-${f.id}${f.cites > 1 ? `-${f.cites}` : ''}"><a href="#fn-${f.id}">${f.n}</a></sup>`); });
   const ref = k => refs[k.toLowerCase().replace(/\s+/g, ' ').trim()];
-  s = s.replace(/!\[([^\[\]]{0,1000})\]\[([^\[\]]{0,300})\]/g, (all, a, k) => { const u = ref(k || a); return u ? put(`<img alt="${a}" data-src="${safeUrl(esc(u))}">`) : all; });
+  s = s.replace(/!\[([^\[\]]{0,1000})\]\[([^\[\]]{0,300})\]/g, (all, a, k) => { const u = ref(k || a); return u ? put(`<img alt="${flat(a)}" data-src="${safeUrl(esc(u))}">`) : all; });
   s = s.replace(/\[([^\[\]]{1,1000})\](?:\[([^\[\]]{0,300})\])?(?!\(|\u0001)/g, (all, t, k) => { const u = ref(k || t); return u ? `${put(`<a href="${safeUrl(esc(u))}" target="_blank" rel="noopener">`)}${t}${put('</a>')}` : all; });
   /* bare addresses become links */
   const inLink = []; { let open = -1; s.replace(/\u0001(\d+)\u0001/g, (t, n, at) => { const h = keep[+n]; if (h.startsWith('<a ') && !h.endsWith('</a>')) open = at; else if (h === '</a>' && open >= 0) { inLink.push([open, at]); open = -1; } return t; }); }
