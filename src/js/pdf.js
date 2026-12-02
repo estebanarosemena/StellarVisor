@@ -135,6 +135,9 @@ R.pdf.render = async (d, h) => {
 
 async function build(st) {
   const { pdf, h } = st, n = pdf.numPages;
+  /* the same document drawn again: the pages and watchers of the last drawing go first */
+  if (st.io) st.io.disconnect(); if (st.ro) st.ro.disconnect();
+  st.pages.forEach(p => { if (p.task) p.task.cancel(); if (p.cv) p.cv.width = 0; });
   const first = await getPage({ i: 0, st });
   if (S !== st) return;
   const vp = first.getViewport({ scale: 1 });
@@ -199,7 +202,10 @@ function fitNow(st) {
   if (Math.abs(k - st.k) > 1e-4) { st.k = k; st.want.forEach(queue); }
 }
 R.pdf.fit = () => { if (S && S.pages.length) fitNow(S); };
-matchMedia(`(resolution: ${dpr()}dppx)`).addEventListener?.('change', () => R.pdf.fit());
+/* the screen's pixel ratio changes (the window goes to another monitor, Windows' scale changes): drawn again, and the
+   query is made anew each time, since one only says when the ratio it was made for stops matching */
+const watchDpr = () => matchMedia(`(resolution: ${dpr()}dppx)`).addEventListener?.('change', () => { R.pdf.fit(); watchDpr(); }, { once: true });
+watchDpr();
 
 /* ---------- drawing the pages: nearest first, two at a time; far ones give their pixels back ---------- */
 function queue(p) { if (p.k === p.st.k && p.cv) return; p.st.q.add(p); pump(p.st); }
@@ -731,7 +737,7 @@ R.pdf.mode = edit => {
 R.pdf.undo = undo;
 
 /* ---------- the signature: drawn once in a small window, then placed on the pages ---------- */
-let sig = null, signBox = null;
+let sig = null, signBox = null, signKeys = null;
 function openSign() {
   if (signBox) return;
   const o = document.createElement('div'); o.className = 'overlay on pdf-sign';
@@ -772,13 +778,22 @@ function openSign() {
     }
     closeSign(); if (!sig && pref.tool === 'sign') setTool('select', true);
   });
-  o.addEventListener('keydown', e => { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); closeSign(); if (!sig && pref.tool === 'sign') setTool('select', true); } });
+  /* the keys while it is open, wherever the focus is (a click on the card leaves it on the page): Escape closes it, Tab
+     goes round its own buttons */
+  signKeys = e => {
+    if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); closeSign(); if (!sig && pref.tool === 'sign') setTool('select', true); return; }
+    if (e.key !== 'Tab') return;
+    const all = [...o.querySelectorAll('button:not(:disabled)')], i = all.indexOf(document.activeElement);
+    if (!all.length || (i >= 0 && !(e.shiftKey ? i === 0 : i === all.length - 1))) return;
+    e.preventDefault(); all[e.shiftKey ? all.length - 1 : 0].focus();
+  };
+  addEventListener('keydown', signKeys, true);
   R.anim(o.querySelector('.scrim'), [{ opacity: 0 }, { opacity: 1 }], { d: 260, e: R.EASE.out, fill: 'forwards' });
   R.anim(o.querySelector('.sg-card'), [{ opacity: 0, transform: 'translate3d(-50%,-46%,0) scale(.96)' }, { opacity: 1, transform: 'translate3d(-50%,-50%,0)' }], { d: 460, e: R.EASE.spring, clear: true });
   o.querySelector('[data-sg=cancel]').focus({ preventScroll: true });
   R.sound('panel_open');
 }
-function closeSign() { if (!signBox) return; signBox.remove(); signBox = null; R.sound('panel_close'); }
+function closeSign() { if (!signBox) return; removeEventListener('keydown', signKeys, true); signKeys = null; signBox.remove(); signBox = null; R.sound('panel_close'); }
 
 /* ---------- drawing the marks on a canvas (printing) ---------- */
 const inOrder = ms => [...ms.filter(m => m.type === 'retext').map(m => ({ ...m, type: 'cover' })), ...ms];  /* the covers under everything, as on screen */

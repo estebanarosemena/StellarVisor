@@ -11,6 +11,8 @@ const R = window.R = window.R || {};
 const t = (s, v) => R.t(s, v);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 const extOf = n => { const m = /\.([^.]+)$/.exec(n || ''); return m ? m[1].toLowerCase() : ''; };
+/* Undo's arrow (the PDF bar's), for the bulk changes */
+if (R.ICONS && !R.ICONS.undo) R.ICONS.undo = '<path d="M9.5 6.5 5 11l4.5 4.5"/><path d="M5 11h9.5a4.5 4.5 0 0 1 0 9H12"/>';
 
 /* ---------- the text of a file: UTF-8, UTF-16 (BOM or many zero bytes on one side) or Windows-1252 ---------- */
 function decode(buf) {
@@ -205,9 +207,9 @@ function render(d, ctx) {
       </div>
       ${ed ? `<div class="sb-tools">
         <div class="sb-tool"><b>${t('Shift all')}</b><label class="sb-num"><input type="number" step="0.1" min="0" data-sbshift value="${esc(ui.shift)}" aria-label="${t('Seconds')}"><span>s</span></label><button class="btn sec sm" data-sbop="earlier">${t('Earlier')}</button><button class="btn sec sm" data-sbop="later">${t('Later')}</button></div>
-        <div class="sb-tool"><b>${t('Sync')}</b><span class="sb-sync">${t('Cue {n} should start at {time}', { n: `<input class="sb-in n" data-sync="a" value="${ui.sa || 1}" inputmode="numeric" aria-label="${t('Cue number')}">`, time: `<input class="sb-in tm" data-sync="ta" value="${esc(ui.ta || stamp(S.cues[0] ? S.cues[0].start : 0))}" aria-label="${t('Start time')}">` })}</span>
-          <span class="sb-sync">${t('and cue {n} at {time}', { n: `<input class="sb-in n" data-sync="b" value="${ui.sb || S.cues.length}" inputmode="numeric" aria-label="${t('Cue number')}">`, time: `<input class="sb-in tm" data-sync="tb" value="${esc(ui.tb || stamp(S.cues.length ? S.cues[S.cues.length - 1].start : 0))}" aria-label="${t('Start time')}">` })}</span><button class="btn sec sm" data-sbop="sync">${t('Apply')}</button></div>
-        <div class="sb-tool plain"><button class="btn sec sm" data-sbop="fix"${over ? '' : ' disabled'}>${over ? t('Fix overlaps ({n})', { n: R.num(over) }) : t('No overlaps')}</button><button class="btn ghost sm" data-sbop="undo"${ui.undo.length ? '' : ' disabled'}>${R.ic ? R.ic('refresh') : ''}${t('Undo')}</button></div>
+        <div class="sb-tool"><b>${t('Sync')}</b><span class="sb-sync">${t('Cue {n} should start at {time}', { n: `<input class="sb-in n" data-sync="a" value="${esc(ui.sa || 1)}" inputmode="numeric" aria-label="${t('Cue number')}">`, time: `<input class="sb-in tm" data-sync="ta" value="${esc(ui.ta || stamp(S.cues[0] ? S.cues[0].start : 0))}" aria-label="${t('Start time')}">` })}</span>
+          <span class="sb-sync">${t('and cue {n} at {time}', { n: `<input class="sb-in n" data-sync="b" value="${esc(ui.sb || S.cues.length)}" inputmode="numeric" aria-label="${t('Cue number')}">`, time: `<input class="sb-in tm" data-sync="tb" value="${esc(ui.tb || stamp(S.cues.length ? S.cues[S.cues.length - 1].start : 0))}" aria-label="${t('Start time')}">` })}</span><button class="btn sec sm" data-sbop="sync">${t('Apply')}</button></div>
+        <div class="sb-tool plain"><button class="btn sec sm" data-sbop="fix"${over ? '' : ' disabled'}>${over ? t('Fix overlaps ({n})', { n: R.num(over) }) : t('No overlaps')}</button><button class="btn ghost sm" data-sbop="undo"${ui.undo.length ? '' : ' disabled'}>${R.ic ? R.ic('undo') : ''}${t('Undo')}</button></div>
       </div>` : ''}
       <div class="sb-tl" title="${t('The whole film: click to go there')}"><div class="sb-tl-in"></div><span class="sb-t0">0:00</span><span class="sb-t1"></span></div>
     </div>
@@ -228,7 +230,9 @@ function render(d, ctx) {
   });
   root.addEventListener('click', e => {
     const s = e.target.closest('[data-sbsave]'); if (s) { saveAs(d, ctx, s.dataset.sbsave); return; }
-    const o = e.target.closest('[data-sbop]'); if (o && !o.disabled) op(d, ctx, root, o.dataset.sbop);
+    /* a change draws the sheet again: the button keeps the focus in the new drawing (unless it has nothing left to do) */
+    const o = e.target.closest('[data-sbop]');
+    if (o && !o.disabled) { const f = document.activeElement === o; op(d, ctx, root, o.dataset.sbop); const n = f && ctx.body.querySelector(`[data-sbop="${o.dataset.sbop}"]`); if (n && !n.disabled) n.focus({ preventScroll: true }); }
   });
   root.addEventListener('input', e => {
     const el = e.target;

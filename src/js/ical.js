@@ -295,7 +295,14 @@ const loc = () => (R.i18n ? R.i18n.locale : 'en-US');
 function firstDay() { try { const l = new Intl.Locale(loc()), w = (l.getWeekInfo ? l.getWeekInfo() : l.weekInfo); if (w && w.firstDay) return w.firstDay % 7; } catch { /* the default below */ } return /^en-US|^ja|^zh|^pt-BR/.test(loc()) ? 0 : 1; }
 const sameDay = (a, b) => a.getFullYear() === b.getFullYear() && a.getMonth() === b.getMonth() && a.getDate() === b.getDate();
 const hm = ms => new Date(ms).toLocaleTimeString(loc(), { hour: 'numeric', minute: '2-digit' });
-const link = s => esc(s).replace(/\b(https?:\/\/[^\s<>"']+[^\s<>"'.,;:)\]])|\b(mailto:[^\s<>"']+)|([\w.+-]+@[\w-]+(?:\.[\w-]+)+)/g, (m, u, ml, mail) => `<a href="${u || ml || `mailto:${mail}`}" target="_blank" rel="noopener">${m}</a>`).replace(/\n/g, '<br>');
+/* addresses found in the text as it is, then each piece escaped: "<https://…>" (as Outlook and Teams write them) or a
+   quoted address keeps its link whole, without the brackets or quotes */
+const LINK = /\b(https?:\/\/[^\s<>"']+[^\s<>"'.,;:)\]])|\b(mailto:[^\s<>"']+)|([\w.+-]+@[\w-]+(?:\.[\w-]+)+)/g;
+const link = s => {
+  const str = String(s ?? ''); let out = '', at = 0;
+  for (const m of str.matchAll(LINK)) { out += `${esc(str.slice(at, m.index))}<a href="${esc(m[1] || m[2] || `mailto:${m[3]}`)}" target="_blank" rel="noopener">${esc(m[0])}</a>`; at = m.index + m[0].length; }
+  return (out + esc(str.slice(at))).replace(/\n/g, '<br>');
+};
 function render(d, ctx) {
   const cal = d.view, ui = d.ui || (d.ui = initUi(cal));
   const y = ui.y, m = ui.m, from = new Date(y, m, 1), to = new Date(y, m + 1, 1);
@@ -341,13 +348,17 @@ function render(d, ctx) {
   const root = ctx.body.querySelector('.ical-pg');
   /* the segmented control's indicator, once it has a size */
   requestAnimationFrame(() => { const seg = root.querySelector('.ic-seg'), on = seg && seg.querySelector('button.on'), ind = seg && seg.querySelector('.ind'); if (on && ind && on.offsetWidth) { ind.style.width = `${on.offsetWidth}px`; ind.style.transform = `translateX(${on.offsetLeft - 3}px)`; } });
+  /* every change draws the page again: a control that had the focus hands it to its twin in the new drawing (the nth of
+     its kind: an event over several days has a chip on each), so the keyboard carries on from where it was */
+  const keyed = b => document.activeElement === b;
+  const focusAgain = (sel, n = 0) => { const el = ctx.body.querySelectorAll(sel)[n] || ctx.body.querySelector(sel); if (el) el.focus({ preventScroll: true }); };
   root.addEventListener('click', e => {
     const nav = e.target.closest('[data-icnav]');
-    if (nav) { const k = +nav.dataset.icnav; if (k) { const x = new Date(ui.y, ui.m + k, 1); ui.y = x.getFullYear(); ui.m = x.getMonth(); } else { ui.y = today.getFullYear(); ui.m = today.getMonth(); } ui.sel = null; R.sound && R.sound('tab_switch'); ctx.redraw(); ctx.top(); return; }
-    const v = e.target.closest('[data-icview]'); if (v) { if (ui.view !== v.dataset.icview) { ui.view = v.dataset.icview; R.sound && R.sound('tab_switch'); ctx.redraw(); } return; }
-    const more = e.target.closest('[data-day]'); if (more) { ui.view = 'agenda'; R.sound && R.sound('tab_switch'); ctx.redraw(); requestAnimationFrame(() => ctx.jump(`ic-d-${more.dataset.day}`)); return; }
-    const oc = e.target.closest('[data-oc]'); if (oc) { const i = +oc.dataset.oc; ui.sel = ui.sel === i ? null : i; R.sound && R.sound(ui.sel == null ? 'panel_close' : 'panel_open'); ctx.redraw(); return; }
-    if (e.target.closest('[data-icclose]')) { ui.sel = null; R.sound && R.sound('panel_close'); ctx.redraw(); return; }
+    if (nav) { const f = keyed(nav), k = +nav.dataset.icnav; if (k) { const x = new Date(ui.y, ui.m + k, 1); ui.y = x.getFullYear(); ui.m = x.getMonth(); } else { ui.y = today.getFullYear(); ui.m = today.getMonth(); } ui.sel = null; R.sound && R.sound('tab_switch'); ctx.redraw(); ctx.top(); if (f) focusAgain(`[data-icnav="${nav.dataset.icnav}"]`); return; }
+    const v = e.target.closest('[data-icview]'); if (v) { if (ui.view !== v.dataset.icview) { const f = keyed(v); ui.view = v.dataset.icview; R.sound && R.sound('tab_switch'); ctx.redraw(); if (f) focusAgain(`[data-icview="${v.dataset.icview}"]`); } return; }
+    const more = e.target.closest('[data-day]'); if (more) { const f = keyed(more); ui.view = 'agenda'; R.sound && R.sound('tab_switch'); ctx.redraw(); requestAnimationFrame(() => { ctx.jump(`ic-d-${more.dataset.day}`); if (f) focusAgain(`#ic-d-${more.dataset.day} .ic-row`); }); return; }
+    const oc = e.target.closest('[data-oc]'); if (oc) { const f = keyed(oc), sel = `[data-oc="${oc.dataset.oc}"]`, n = [...root.querySelectorAll(sel)].indexOf(oc), i = +oc.dataset.oc; ui.sel = ui.sel === i ? null : i; R.sound && R.sound(ui.sel == null ? 'panel_close' : 'panel_open'); ctx.redraw(); if (f) focusAgain(sel, n); return; }
+    const x = e.target.closest('[data-icclose]'); if (x) { const f = keyed(x), was = ui.sel; ui.sel = null; R.sound && R.sound('panel_close'); ctx.redraw(); if (f && was != null) focusAgain(`[data-oc="${was}"]`); return; }
     if (e.target.closest('[data-icsave]')) { if (sel) saveEvent(d, ctx, sel.ev); return; }
     if (e.target.closest('[data-iccsv]')) { saveCsv(d, ctx); }
   });
@@ -416,5 +427,5 @@ function sample() {
   return new TextEncoder().encode(lines.join('\r\n') + '\r\n').buffer;
 }
 
-R.ical = { parse, open, occurrences, nextAfter, duration, toCsv, eventIcs, repeats, render, sample, zoneFor, toUtc, wall, rule, each };
+R.ical = { parse, open, occurrences, nextAfter, duration, toCsv, eventIcs, repeats, render, sample, zoneFor, toUtc, wall, rule, each, link };
 })();
