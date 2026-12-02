@@ -1489,11 +1489,12 @@ function sizeImgBox() {
 /* a picture opened from Windows: the window takes the picture's shape (as large as 90 % of the screen allows, never
    past the picture's own pixels) and is centred; going to the full app gives it back its own size */
 let winFit = false;
-async function fitWindowTo(iw, ih) {
-  if (!NATIVE || !md.iv || !iw || !ih) return;
+async function fitWindowTo(iw, ih, chrome) {
+  chrome = chrome || (md.iv && md.iv.chrome());               /* a picture's, or a video's (js/video.js) */
+  if (!NATIVE || !chrome || !iw || !ih) return;
   const scr = await N.win.screen(); if (!scr) return;
   const z = devicePixelRatio / scr.f;                       /* CSS pixels to the window's logical ones (the app's zoom) */
-  const ch = md.iv.chrome(), ox = ch.x * z, oy = ch.y * z;  /* what the window adds around the picture */
+  const ch = chrome, ox = ch.x * z, oy = ch.y * z;          /* what the window adds around the picture */
   const k = Math.min(1, (scr.w * .9 - ox) / (iw * z), (scr.h * .9 - oy) / (ih * z));
   const w = Math.max(640, Math.round(iw * z * k + ox)), h = Math.max(420, Math.round(ih * z * k + oy));
   await N.win.fitTo(Math.min(w, scr.w), Math.min(h, scr.h));
@@ -1710,7 +1711,9 @@ function viewCtx(d) {
     /* how far you are (0 to 1) when it is not the scroll: how much of a song or a film was played (Home's "pick up
        where you left off", the bar at the top) */
     progress: p => { if (md.doc !== d) return; d.seen = Math.max(0, Math.min(1, +p || 0)); requestAnimationFrame(spy); },
-    save: (bytes, name, filter, mime) => saveCopy(d, bytes, name, filter, mime) };
+    save: (bytes, name, filter, mime) => saveCopy(d, bytes, name, filter, mime),
+    /* a video opened from Windows: the window takes its shape, once (as a picture does) */
+    fitWindow: (w, h) => { if (winFit && focus && md.doc === d && R.video && R.video.chrome) { winFit = false; fitWindowTo(w, h, R.video.chrome()); } } };
 }
 function renderView() { const d = md.doc, r = VIEWS[d.kind].render(d, viewCtx(d)) || {}; md.stats = r.stats || []; md.toc = r.toc || []; }
 /* a file made from the document (a converted copy, an export): in the app the save dialog, next to the original but
@@ -2745,7 +2748,7 @@ async function boot() {
   if (NATIVE) { try { file = window.__SR_OPEN || await N.startup(); } catch { file = null; } }
   /* a version downloaded in the background installs now, on the start screen (js/update.js); the app comes back updated */
   if (!file && R.update && await R.update.atStart()) return;
-  if (file) { winFit = R.kindFor(file) === 'image'; await openPath(file, { focus: true, instant: true }); }
+  if (file) { winFit = R.kindFor(file) === 'image' || R.kindFor(file) === 'video'; await openPath(file, { focus: true, instant: true }); }
   /* Settings > General > When the app opens: Where I left off (the last document you had, if it is still there) */
   else if (R.settings.startView === 'last') { const last = recents().find(r => r.n && !r.n.dir && R.kindFor(r.n.name)); if (last) await openNode(last.n, { instant: true }); }
   else if (!NATIVE) { const s = new URLSearchParams(location.search).get('abrir'), sn = s && R.nodeByName(s); if (sn) { file = s; openNode(sn, { focus: true, instant: true }); } }
