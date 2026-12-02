@@ -1171,9 +1171,19 @@ function fitZoom() {
   const w = mdScroll.clientWidth; if (!w) return;
   /* the sheet narrows down to 560 px; below that the whole desk is scaled. The desk's own side padding (wider when the
      focus outline sits beside the sheet) is taken out of the room the sheet has */
-  const cs = getComputedStyle(desk), pad = (parseFloat(cs.paddingLeft) || 0) + (parseFloat(cs.paddingRight) || 0);
+  desk.style.paddingLeft = '';
+  const cs = getComputedStyle(desk);
+  let pad = (parseFloat(cs.paddingLeft) || 0) + (parseFloat(cs.paddingRight) || 0);
   const fixed = md.doc && (md.doc.kind === 'model' || md.doc.kind === 'comic' || md.doc.kind === 'image' || isMedia(md.doc.kind));  /* a comic sizes its own pages (js/comic.js), a picture zooms by itself (js/imgview.js) */
-  md.ez = fixed ? 1 : Math.min(md.zoom, w / (560 + pad)); desk.style.zoom = md.ez.toFixed(4);
+  /* the focus outline floating beside the sheet (--out, reader.css) keeps its room on screen at any scale: the desk's
+     padding is scaled back up, so a narrow window scales the sheet instead of sliding it under the outline */
+  const out = parseFloat(cs.getPropertyValue('--out')) || 0;
+  if (out && !fixed) {
+    const padR = parseFloat(cs.paddingRight) || 0;
+    md.ez = Math.max(.2, Math.min(md.zoom, (w - out) / (560 + padR))); desk.style.paddingLeft = `${(out / md.ez).toFixed(1)}px`;
+    pad = out / md.ez + padR;
+  } else md.ez = fixed ? 1 : Math.min(md.zoom, w / (560 + pad));
+  desk.style.zoom = md.ez.toFixed(4);
   desk.style.setProperty('--fh', `${mdScroll.clientHeight}px`);
   const avail = w / md.ez - pad;
   desk.style.setProperty('--avail', `${Math.floor(avail)}px`); desk.classList.toggle('narrow', avail < 860);

@@ -443,7 +443,7 @@ html[data-idle="1"] .lgi{animation-play-state:paused}
 .toc .ind{position:absolute;left:2px;right:2px;top:0;height:32px;opacity:0;border-radius:var(--r-s);background:var(--raise2);box-shadow:inset 0 0 0 1px var(--line);pointer-events:none;
   transition:transform calc(380ms*var(--f)) var(--e-snap),height calc(380ms*var(--f)) var(--e-snap),opacity calc(200ms*var(--f))}
 .toc .ind::before{content:"";position:absolute;left:0;top:8px;bottom:8px;width:2px;border-radius:2px;background:var(--accent)}
-.toc a{position:relative;z-index:1;display:block;padding:7px 10px 7px calc(12px + var(--lv,0)*14px);border-radius:var(--r-s);color:var(--mute);font-size:var(--fs-sm);
+.toc a{position:relative;text-decoration:none;z-index:1;display:block;padding:7px 10px 7px calc(12px + var(--lv,0)*14px);border-radius:var(--r-s);color:var(--mute);font-size:var(--fs-sm);
   white-space:nowrap;overflow:hidden;text-overflow:ellipsis;cursor:pointer;transition:color calc(160ms*var(--f))}
 .toc a:hover,.toc a.on{color:var(--ink)}
 .toc a.l1{font-weight:600}
@@ -560,7 +560,9 @@ body.focus .md-prog{bottom:auto;top:0}
 body.focus .md-doc .md-main{grid-template-columns:minmax(0,1fr) 0px}
 body.focus .md-scroll{background:none}
 body.focus .dtools{top:16px}
-body.focus .desk{padding-top:84px}
+/* the rail sits at the window's left edge: a narrow window keeps the sheet clear of it (a photo still takes the whole window) */
+body.focus .desk{padding-top:84px;padding-left:72px;padding-right:72px}
+body.focus .desk:has(>.pages>.imgv){padding-left:20px;padding-right:20px}
 body.focus .md-out{position:fixed;z-index:4;left:72px;top:84px;bottom:28px;width:250px;border:0;background:none;overflow:visible}
 body.focus .md-doc:not(.out-on) .md-out{display:none}
 body.focus .md-out-in{width:auto;padding:0}
@@ -594,7 +596,7 @@ body.focus .fmenu-o.on{display:block}
     background:var(--sheen),color-mix(in oklab,var(--deep) 94%,transparent);border:1px solid var(--line2);box-shadow:var(--rim),var(--lift-hi)}
   body.focus .md-out-in{max-height:calc(100vh - 140px)}
   /* the outline open beside the sheet: the sheet moves over instead of being covered */
-  body.focus .md-doc.out-on:is([data-kind=md],[data-kind=json],[data-kind=docx],[data-kind=epub]) .desk{padding-left:318px}
+  body.focus .md-doc.out-on:is([data-kind=md],[data-kind=json],[data-kind=docx],[data-kind=epub]) .desk{--out:318;padding-left:318px}
 }
 /* a narrow window: the floating tools step down below the window's buttons instead of going under them (js: lowTools) */
 body.focus.dt-low .dtools{top:54px}
