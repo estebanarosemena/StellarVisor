@@ -810,11 +810,14 @@ function openNode(n, o = {}) {
 /* the dock's Document and a module's Open with nothing open: the system's dialog in the app, a sample in the preview */
 const SAMPLE = { md: 'Welcome.md', code: 'main.rs', json: 'config.json', sheet: 'november-sales.csv', img: 'Nebula.png', pdf: 'Quarterly report.pdf', doc: 'Rental agreement.docx', book: 'Lighthouse tales.epub',
   mail: 'Invoice 0042.eml', zip: 'trip-photos.zip', font: 'Unbounded.woff2', '3d': 'gear.stl', sqlite: 'inventory.sqlite', log: 'server.log', mermaid: 'release-flow.mmd', subs: 'Night train.srt', ical: 'Team calendar.ics', vcard: 'Contacts.vcf',
-  audio: 'Night drive.mp3', video: 'Harbor timelapse.mp4' };
+  audio: 'Night drive.mp3', video: 'Harbor timelapse.mp4', diff: 'fix-login.patch', cert: 'example.org.crt', exe: 'installer.exe', evtx: 'Application.evtx',
+  mht: 'Saved article.mht', prof: 'page-load.cpuprofile', gcode: 'Vase.gcode', slides: 'Reading report Q4.pptx', notebook: 'reading-habits.ipynb',
+  bank: 'Statement Sep-Nov 2026.ofx', invoice: 'Invoice RE-2026-0412.xml' };
 function openSomething(modId) {
   if (md.doc && (!modId || (R.modFor(md.doc.name) || {}).id === modId)) return go('md');
   if (NATIVE) return pickFile();
-  openNode(R.nodeByName(SAMPLE[modId || 'md']));
+  /* a viewer without a sample named above: the first file of the sample disk it opens */
+  openNode(R.nodeByName(SAMPLE[modId || 'md']) || R.nodes.find(n => !n.dir && (R.modFor(n.name) || {}).id === modId && R.kindFor(n.name)));
 }
 function pickFile() {
   if (!NATIVE) return $('#picker').click();
