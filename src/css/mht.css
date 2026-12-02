@@ -1,0 +1,4 @@
+/* StellarVisor: web archives (.mht, .mhtml; js/mht.js). The page itself uses the e-mail reader's sheet (reader.css .ml-*):
+   only the header's labels need room for longer words ("Saved by" in every language). */
+.mh-meta{grid-template-columns:max-content minmax(0,1fr)}
+.mh-meta dt{white-space:nowrap}

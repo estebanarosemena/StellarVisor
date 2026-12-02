@@ -1,0 +1,71 @@
+/* StellarVisor · diffs and patches (js/diff.js): the commit, then each file with its lines side by side or unified, the
+   words that changed marked inside a line. Tokens only: the sheet's own (Night, Paper, Sepia) colour the changes. */
+.pg.diff-pg{width:min(var(--avail,1280px),1480px);padding:22px 24px 30px}
+.pg.diff-pg>.df-head{position:sticky;top:var(--stick,64px);z-index:3;display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin:-22px -24px 18px;padding:12px 24px;background:var(--sheet-bg);border-bottom:1px solid var(--line);border-radius:5px 5px 0 0}
+.df-seg button{height:28px;padding:0 14px}
+.df-sum{font-size:13px;color:var(--mute)}
+.df-head .btn svg{width:15px;height:15px}
+.df-n{display:inline-flex;gap:8px;font:600 12.5px 'Cascadia Mono',Consolas,monospace;font-variant-numeric:tabular-nums}
+.df-n i{font-style:normal}
+.df-n .add{color:var(--ok)}
+.df-n .del{color:var(--bad)}
+.df-bar{display:inline-flex;gap:2px;margin-left:2px}
+.df-bar i{width:8px;height:8px;border-radius:2px;background:var(--bad)}
+.df-bar i.add{background:var(--ok)}
+/* the commit (git format-patch, git log -p) */
+.df-commit{margin:0 0 16px;padding:16px 18px;border:1px solid var(--line);border-radius:var(--r-m);background:var(--raise)}
+.df-ch{display:flex;gap:12px;align-items:flex-start}
+.df-ch>svg{width:18px;height:18px;margin-top:4px;color:var(--accent2);flex:none}
+.df-ch>div{min-width:0}
+.df-commit h2{margin:0;font:500 18px/1.35 var(--display);letter-spacing:-.01em;color:var(--ink);overflow-wrap:anywhere}
+.df-cm{display:flex;flex-wrap:wrap;gap:4px 14px;margin:5px 0 0;font-size:13px;color:var(--mute)}
+.df-cm code{font:400 12px 'Cascadia Mono',Consolas,monospace;color:var(--faint);background:none;padding:0}
+.df-cb{margin:12px 0 0 30px;font-size:14px;line-height:1.6;color:var(--ink);overflow-wrap:anywhere}
+.df-cb p{margin:0 0 .7em}.df-cb p:last-child{margin:0}.df-cb p.pre{white-space:pre-wrap}
+/* a file */
+.df-file{margin:0 0 14px;border:1px solid var(--line2);border-radius:var(--r-m);overflow:clip;scroll-margin-top:calc(var(--stick,64px) + 64px)}
+.df-fh{position:sticky;top:calc(var(--stick,64px) + 53px);z-index:2;display:flex;align-items:center;gap:8px;min-height:44px;padding:5px 12px 5px 6px;background:color-mix(in oklab,var(--sheet-bg) 96%,var(--ink) 4%);border-bottom:1px solid var(--line)}
+.df-file.folded .df-fh{border-bottom-color:transparent}
+.df-fold svg{transition:transform calc(180ms*var(--f)) var(--e-out);transform:rotate(90deg)}
+.df-file.folded .df-fold svg{transform:rotate(0)}
+.df-fh .fic{width:16px;height:16px;flex:none}
+.df-path{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font:500 13.5px 'Cascadia Mono',Consolas,monospace;color:var(--ink)}
+.df-path strong{font-weight:600}
+.df-dir,.df-from{color:var(--mute);font-weight:400}
+.df-st{flex:none;padding:2px 8px;border-radius:var(--r-pill);font-size:11.5px;font-weight:600;color:var(--mute);background:var(--raise2)}
+.df-st.added{color:var(--ok);background:color-mix(in oklab,var(--ok) 13%,transparent)}
+.df-st.deleted{color:var(--bad);background:color-mix(in oklab,var(--bad) 13%,transparent)}
+.df-st.renamed,.df-st.copied{color:var(--accent2);background:color-mix(in oklab,var(--accent2) 13%,transparent)}
+.df-empty{margin:0;padding:14px 18px;font-size:13.5px;color:var(--mute)}
+.df-wait{background:repeating-linear-gradient(180deg,transparent 0 21px,color-mix(in oklab,var(--line) 40%,transparent) 21px 22px)}
+/* the lines: a table, so a long line that wraps keeps both sides on the same row */
+.df-t{width:100%;border-collapse:collapse;table-layout:fixed;font:400 12.8px/1.62 'Cascadia Mono',Consolas,monospace;color:var(--ink);tab-size:4}
+.df-t col.c-ln{width:52px}
+.df-t col.c-sg{width:20px}
+.df-t td{padding:0;vertical-align:top;border:0}
+.df-t .ln{padding:0 8px 0 4px;text-align:right;color:var(--faint);font-size:12px;user-select:none}
+.df-t .ln::before{content:attr(data-n)}
+.df-t .sg{text-align:center;color:var(--faint);user-select:none}
+.df-t .sg::before{content:attr(data-s)}
+.df-t .cd{padding:0 12px 0 2px;white-space:pre-wrap;overflow-wrap:anywhere}
+.df-t.split .cd+.ln{border-left:1px solid var(--line)}
+/* added and removed lines, and their changed words */
+.df-t tr.add td,.df-t td.add{background:color-mix(in oklab,var(--ok) 11%,transparent)}
+.df-t tr.del td,.df-t td.del{background:color-mix(in oklab,var(--bad) 11%,transparent)}
+.df-t tr.add .ln,.df-t td.ln.add,.df-t tr.add .sg,.df-t td.sg.add{background:color-mix(in oklab,var(--ok) 17%,transparent);color:var(--ok)}
+.df-t tr.del .ln,.df-t td.ln.del,.df-t tr.del .sg,.df-t td.sg.del{background:color-mix(in oklab,var(--bad) 17%,transparent);color:var(--bad)}
+.df-t td.none{background:color-mix(in oklab,var(--raise2) 70%,transparent)}
+.df-t mark.dw{color:inherit;border-radius:2px;padding:1px 0}
+.df-t .add mark.dw,.df-t tr.add mark.dw{background:color-mix(in oklab,var(--ok) 30%,transparent)}
+.df-t .del mark.dw,.df-t tr.del mark.dw{background:color-mix(in oklab,var(--bad) 30%,transparent)}
+.df-eol{margin-left:4px;color:var(--bad);font-size:11px}
+/* a hunk's header: where it is, and the lines between it and the previous one */
+.df-t tr.df-hh td{padding:5px 12px;font-size:12px;color:var(--mute);background:color-mix(in oklab,var(--accent2) 7%,transparent);border-top:1px solid var(--line);border-bottom:1px solid var(--line)}
+.df-t tr.df-hh:first-child td{border-top:0}
+.df-hr{color:var(--accent2)}
+.df-hs{color:var(--mute)}
+.df-gap{float:right;color:var(--faint);font-family:var(--text)}
+.desk.narrow .pg.diff-pg{padding:16px 14px 24px}
+.desk.narrow .pg.diff-pg>.df-head{margin:-16px -14px 14px;padding:10px 14px}
+.desk.narrow .df-t col.c-ln{width:40px}
+.desk.narrow .df-bar{display:none}

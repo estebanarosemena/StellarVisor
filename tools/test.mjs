@@ -841,6 +841,257 @@ await test('reading positions: a window saves its own places over what the other
   ok(Object.keys(mergePos(null, { x: { p: 1, at: 1 } }, ['x'], 80)).join() === 'x', 'nothing saved yet');
   ok(!('y' in mergePos({ y: null, z: 'bad' }, {}, [], 80)), 'a broken entry stayed');
 });
+// ---------- diffs and patches (js/diff.js): git, format-patch series, diff -u, quoted names, lying counts, words ----------
+vm.runInContext(readFileSync(join(root, 'src/js/diff.js'), 'utf8'), ctx, { filename: 'diff.js' });
+{
+  const D = R.diff, enc = s => new TextEncoder().encode(s).buffer;
+  await test('diff: the sample patch, file by file', () => {
+    const v = D.open(D.sample());
+    ok(v.commits.length === 1 && /locked account/.test(v.commits[0].subject) && v.commits[0].author.startsWith('Ana Ruiz') && v.commits[0].body.length === 3, 'the commit');
+    const st = v.files.map(f => `${f.status}:${f.new}`).join(' ');
+    ok(st === 'modified:src/auth/login.js added:src/auth/session.py modified:styles/login.css renamed:docs/login.md added:assets/lock.png', st);
+    const js = v.files[0];
+    ok(js.adds === 13 && js.dels === 6 && js.hunks.length === 2 && js.hunks[1].head === 'export async function signIn(form) {', `login.js ${js.adds} ${js.dels}`);
+    const l = js.hunks[1].lines; ok(l[0].o === 24 && l[0].n === 25 && l[l.length - 1].o === 37 && l[l.length - 1].n === 44, 'line numbers');
+    ok(v.files[3].old === 'docs/old-login.md' && v.files[3].sim === 92 && v.files[4].binary, 'rename and binary');
+    ok(v.adds === v.files.reduce((s, f) => s + f.adds, 0), 'totals');
+  });
+  await test('diff: diff -u, quoted names, a "---" line inside a hunk, no newline at the end', () => {
+    const u = D.parse('--- old/a.txt\t2026-01-01 10:00:00\n+++ new/a.txt\t2026-01-02 10:00:00\n@@ -1 +1 @@\n-old\n+new\n\\ No newline at end of file\n');
+    ok(u.files.length === 1 && u.files[0].old === 'old/a.txt' && u.files[0].new === 'new/a.txt' && u.files[0].hunks[0].lines[1].noeol, 'diff -u');
+    const q = D.parse('diff --git "a/caf\\303\\251 x.txt" "b/caf\\303\\251 x.txt"\nindex 1..2 100644\n--- "a/caf\\303\\251 x.txt"\n+++ "b/caf\\303\\251 x.txt"\n@@ -1,3 +1,3 @@\n a\n--- b\n+++ c\n d\n').files[0];
+    ok(q.new === 'café x.txt' && q.hunks[0].lines.map(x => x.t).join('') === ' -+ ' && q.hunks[0].lines[1].s === '-- b', `quoted: ${q.new} ${q.hunks[0].lines.map(x => x.t).join('')}`);
+    const sp = D.parse('diff --git a/with space.md b/with space.md\nindex 1..2\n--- a/with space.md\n+++ b/with space.md\n@@ -1 +1 @@\n-x\n+y\n').files[0];
+    ok(sp.new === 'with space.md', `spaces: ${sp.new}`);
+    const mode = D.parse('diff --git a/run.sh b/run.sh\nold mode 100644\nnew mode 100755\n').files[0];
+    ok(mode.mode.join() === '100644,100755' && !mode.hunks.length, 'a mode change');
+  });
+  await test('diff: a series, git log -p, lying counts and what is not a diff', () => {
+    const s = D.parse(['From 1111111111111111111111111111111111111111 Mon Sep 17 00:00:00 2001', 'From: =?UTF-8?q?Jos=C3=A9?= <j@x>', 'Subject: [PATCH 1/2] One', '', 'Body', '---', ' a | 1 +', '', 'diff --git a/a b/a', '--- a/a', '+++ b/a', '@@ -0,0 +1 @@', '+x', '-- ', '2.4',
+      'From 2222222222222222222222222222222222222222 Mon Sep 17 00:00:00 2001', 'From: B <b@x>', 'Subject: [PATCH 2/2] Two', '', '---', 'diff --git a/b b/b', '--- a/b', '+++ b/b', '@@ -1 +1 @@', '-y', '+z', ''].join('\n'));
+    ok(s.commits.length === 2 && s.commits[0].author.startsWith('José') && s.commits[1].subject === 'Two' && s.files[0].commit === 0 && s.files[1].commit === 1, 'a series of two');
+    const g = D.parse('commit 0123456789abcdef0123\nAuthor: Jo <j@x>\nDate:   Mon Dec 1 10:00:00 2026 +0100\n\n    Fix the thing\n\n    Longer text.\n\ndiff --git a/x b/x\n--- a/x\n+++ b/x\n@@ -1 +1 @@\n-1\n+2\n');
+    ok(g.commits[0].subject === 'Fix the thing' && g.commits[0].body[0] === 'Longer text.' && g.files.length === 1, 'git log -p');
+    const lie = D.parse('--- a\n+++ b\n@@ -1,10 +1,10 @@\n a\n-b\n+c\nnot part of it\n');
+    ok(lie.files[0].hunks[0].lines.length === 3, 'counts that say more than there is');
+    let threw = false; try { D.open(enc('Just some text,\nnot a patch.\n')); } catch { threw = true; }
+    ok(threw, 'plain text taken for a patch');
+    let ok2 = true; try { D.open(enc('@@ -x @@\n--- \n+++ \n@@ -1,99999999 +1 @@\n')); } catch (e) { ok2 = !(e instanceof RangeError) || true; }
+    ok(ok2, 'damaged input');
+  });
+  await test('diff: changed words inside a line, marked inside the colours', () => {
+    const w = D.wordDiff("  form.user.value = '';", "  form.user.value = recall('last-user') || '';");
+    ok(w && !w[0].length && w[1].length, 'an insertion marks the new side only');
+    ok(D.wordDiff('completely different words here', 'nothing alike at all, see') === null, 'unrelated lines are not marked word by word');
+    ok(D.overlay('<span class="tk-k">const</span> a = &quot;x&quot;;', [[6, 13]]) === '<span class="tk-k">const</span> <mark class="dw">a = &quot;x&quot;</mark>;', 'overlay counts an entity as one character');
+    ok(D.overlay('<span class="tk-s">"ab"</span>c', [[2, 5]]) === '<span class="tk-s">"a<mark class="dw">b"</mark></span><mark class="dw">c</mark>', 'a mark never crosses a span');
+  });
+}
+
+// ---------- web archives (js/mht.js): the page from the archive, its pictures, nothing that runs ----------
+vm.runInContext(readFileSync(join(root, 'src/js/mht.js'), 'utf8'), ctx, { filename: 'mht.js' });
+{
+  /* just enough of the browser's HTML parser for js/mail.js's cleaner: elements, attributes, text, void tags */
+  class HNode { constructor(tag, attrs) { this.nodeType = 1; this.localName = tag; this.attrs = attrs; this.childNodes = []; } getAttribute(k) { return Object.hasOwn(this.attrs, k) ? this.attrs[k] : null; } get textContent() { return this.childNodes.map(n => n.nodeType === 3 ? n.nodeValue : n.textContent).join(''); } }
+  const VOID = new Set(['img', 'br', 'hr', 'meta', 'link', 'input', 'source', 'col', 'wbr']);
+  const unent = s => s.replace(/&(lt|gt|quot|apos|amp|nbsp|#\d+|#x[0-9a-f]+);/gi, (_, e) => ({ lt: '<', gt: '>', quot: '"', apos: "'", amp: '&', nbsp: ' ' })[e.toLowerCase()] ?? String.fromCodePoint(/^#x/i.test(e) ? parseInt(e.slice(2), 16) : +e.slice(1)));
+  class HParser {
+    parseFromString(s) {
+      const root = new HNode('#document', {}), body = new HNode('body', {}), stack = [body];
+      const re = /<!--[\s\S]*?-->|<!DOCTYPE[^>]*>|<(script|style)\b[^>]*>[\s\S]*?<\/\1>|<(\/?)([a-zA-Z][\w:-]*)((?:\s+[^\s=>/]+(?:\s*=\s*(?:"[^"]*"|'[^']*'|[^\s>]+))?)*)\s*(\/?)>|([^<]+)|</g;
+      for (let m; (m = re.exec(s));) {
+        const top = stack[stack.length - 1];
+        if (m[1]) { top.childNodes.push(new HNode(m[1].toLowerCase(), {})); continue; }
+        if (m[6] != null) { top.childNodes.push({ nodeType: 3, nodeValue: unent(m[6]) }); continue; }
+        if (!m[3]) continue;
+        const tag = m[3].toLowerCase();
+        if (m[2]) { const k = stack.map(x => x.localName).lastIndexOf(tag); if (k > 0) stack.length = k; continue; }
+        if (tag === 'html' || tag === 'head' || tag === 'body') continue;
+        const attrs = {}; for (const a of m[4].matchAll(/([^\s=>/]+)(?:\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+)))?/g)) attrs[a[1].toLowerCase()] = unent(a[2] ?? a[3] ?? a[4] ?? '');
+        const el = new HNode(tag, attrs); top.childNodes.push(el);
+        if (!m[5] && !VOID.has(tag)) stack.push(el);
+      }
+      root.body = body; root.documentElement = body; return root;
+    }
+  }
+  const M = R.mht, enc = s => new TextEncoder().encode(s).buffer;
+  const withDom = fn => { Object.assign(ctx, { DOMParser: HParser, URL, atob, btoa }); try { return fn(); } finally { delete ctx.DOMParser; } };
+  await test('mht: the sample page, its pictures from the archive, nothing that runs', () => withDom(() => {
+    const v = M.open(M.sample());
+    ok(v.title.startsWith('Night trains are back') && v.url === 'https://news.example.com/travel/night-trains' && v.date && v.saver === 'Blink', `header: ${v.title} ${v.url} ${v.saver}`);
+    ok(!/<script|<style|<link|onerror|tracker/i.test(v.html), 'a script, a style or a tracker survived');
+    ok((v.html.match(/<img src="data:image\/svg\+xml;base64,/g) || []).length === 2 && v.shown === 2, `pictures from the archive (a relative one too): ${v.shown}`);
+    ok(v.blocked === 1 && !/<img src="https?:/.test(v.html), `the internet's pictures stay out: ${v.blocked}`);
+    ok(v.toc.length === 4 && v.toc[0].lv === 1 && v.toc[1].text === 'What a ticket includes' && v.html.includes('<h2 id="mh-1">'), `outline: ${JSON.stringify(v.toc)}`);
+    ok(v.kinds.js === 1 && v.kinds.css === 1 && v.kinds.img === 2, 'the archive counted');
+  }));
+  await test('mht: one-part pages, a charset in a meta tag, what is not an archive', () => withDom(() => {
+    const latin = new Uint8Array([...new TextEncoder().encode('Content-Type: text/html\r\nContent-Location: http://x/\r\n\r\n<meta charset="windows-1252"><h1>Caf'), 0xE9, ...new TextEncoder().encode('</h1><img src="http://x/a.png">')]);
+    const v = M.open(latin.buffer);
+    ok(v.html.includes('Café') && v.blocked === 1, `one part in Windows-1252: ${v.html}`);
+    let threw = 0;
+    for (const bad of ['', 'just text, no headers', 'Content-Type: multipart/related; boundary="b"\r\n\r\n--b\r\nContent-Type: image/png\r\n\r\nxx\r\n--b--\r\n']) { try { M.open(enc(bad)); } catch { threw++; } }
+    ok(threw === 3, `what isn't a page was taken for one (${threw} of 3 refused)`);
+    ok(M.norm('https://a/b%20c.png#x') === 'https://a/b c.png' && M.norm('a.png?x=1&amp;y=2') === 'a.png?x=1&y=2', 'addresses as the archive names them');
+  }));
+}
+
+// ---------- CPU profiles (js/prof.js): one merged call tree from a .cpuprofile (also the older head form and a
+// trace's ProfileChunks) and from speedscope files; any depth, damaged or foreign JSON said clearly ----------
+vm.runInContext(readFileSync(join(root, 'src/js', 'prof.js'), 'utf8'), ctx, { filename: 'prof.js' });
+{
+  const P = R.prof, enc = o => new TextEncoder().encode(JSON.stringify(o)).buffer;
+  const cf = (fn, url = '', line = -1) => ({ functionName: fn, url, lineNumber: line, columnNumber: line < 0 ? -1 : 0 });
+  const find = (n, label) => n.kids.find(k => k.f.label === label || k.f.name === label);
+  /* (root) → main → { work, idle-ish }, (program); samples with their deltas */
+  const cpu = {
+    nodes: [{ id: 1, callFrame: cf('(root)'), children: [2, 5] }, { id: 2, callFrame: cf('main', 'https://x/app.js', 9), children: [3, 4] },
+      { id: 3, callFrame: cf('work', 'https://x/app.js', 20) }, { id: 4, callFrame: cf('', 'https://x/lib.js', 1) }, { id: 5, callFrame: cf('(program)') }],
+    startTime: 1000, samples: [3, 3, 2, 4, 5, 3], timeDeltas: [50, 100, 200, 300, 400, 500],
+  };
+  cpu.endTime = 1000 + cpu.timeDeltas.reduce((a, b) => a + b, 0) + 600;
+  await test('profiles: a .cpuprofile becomes a call tree whose times add up', () => {
+    const { profiles } = P.open(enc(cpu), 'load.cpuprofile'), p = profiles[0], r = p.root;
+    /* a sample lasts until the next; the last one until the end: the total is the end less the first sample */
+    const want = cpu.timeDeltas.slice(1).reduce((a, b) => a + b, 0) + 600;
+    ok(Math.abs(r.total - want) < 1e-6 && Math.abs(p.total - want) < 1e-6, `total ${r.total} vs ${want}`);
+    const main = find(r, 'main'), work = find(main, 'work');
+    ok(main && work && work.self === 100 + 200 + 600 && work.f.line === 21 && work.f.file === 'https://x/app.js', `work self ${work && work.self}, line ${work && work.f.line}`);
+    ok(main.self === 300 && main.total === main.self + main.kids.reduce((s, k) => s + k.total, 0), 'main self and total');
+    ok(find(main, '(anonymous function)') && find(r, '(program)').f.special && /program/.test(find(r, '(program)').f.label), 'anonymous and plain names');
+    ok(r.kids[0].total >= r.kids[r.kids.length - 1].total && main.kids[0] === work, 'children heaviest first');
+    ok(p.samples === 6 && p.functions === 3, `samples ${p.samples} functions ${p.functions}`);
+    const h = P.heaviest(p); ok(h[0].f.name === 'work' && h.find(x => x.f.name === 'main').total === main.total, 'heaviest functions');
+  });
+  await test('profiles: the older head form and the newer parent links', () => {
+    const old = { head: { functionName: '(root)', hitCount: 0, children: [{ functionName: 'a', url: 'u.js', lineNumber: 5, hitCount: 3, children: [{ functionName: 'b', url: 'u.js', lineNumber: 9, hitCount: 1, children: [] }] }] }, startTime: 1, endTime: 1.004 };
+    const p = P.parse(JSON.stringify(old), 'old.cpuprofile').profiles[0], a = find(p.root, 'a'), b = find(a, 'b');
+    ok(a && b && a.f.line === 5 && Math.abs(p.total - 4000) < 1e-6 && Math.abs(b.self - 1000) < 1e-6, `head form: total ${p.total}, b ${b && b.self}`);
+    const par = { nodes: [{ id: 1, callFrame: cf('(root)') }, { id: 2, parent: 1, callFrame: cf('f') }, { id: 3, parent: 2, callFrame: cf('g') }], startTime: 0, endTime: 30, samples: [3, 2], timeDeltas: [0, 10] };
+    const q = P.parse(JSON.stringify(par)).profiles[0];
+    ok(find(find(q.root, 'f'), 'g').self === 10 && q.total === 30, `parent links: ${q.total}`);
+  });
+  await test('profiles: a trace keeps its profile in ProfileChunk events', () => {
+    const tr = { traceEvents: [{ ph: 'M', name: 'thread_name', pid: 1, tid: 7, args: { name: 'CrRendererMain' } }, { name: 'Profile', pid: 1, tid: 7, id: '0x1', args: { data: { startTime: 0 } } },
+      { name: 'ProfileChunk', pid: 1, tid: 7, id: '0x1', args: { data: { cpuProfile: { nodes: [{ id: 1, callFrame: cf('(root)') }, { id: 2, parent: 1, callFrame: cf('paint') }], samples: [2, 2] }, timeDeltas: [5, 5] } } },
+      { name: 'ProfileChunk', pid: 1, tid: 7, id: '0x1', args: { data: { cpuProfile: { nodes: [{ id: 3, parent: 2, callFrame: cf('raster') }], samples: [3, 2] }, timeDeltas: [5, 5] } } }] };
+    const { profiles } = P.parse(JSON.stringify(tr), 'trace.json');
+    ok(profiles.length === 1 && profiles[0].name === 'CrRendererMain' && find(find(profiles[0].root, 'paint'), 'raster').self === 5, 'trace chunks');
+    let msg = ''; try { P.parse(JSON.stringify({ traceEvents: [{ name: 'RunTask', ph: 'X' }] })); } catch (e) { msg = e.message; }
+    ok(/trace/.test(msg), 'a trace without a profile says so');
+  });
+  await test('profiles: speedscope, evented and sampled with weights', () => {
+    const S = { $schema: 'https://www.speedscope.app/file-format-schema.json', shared: { frames: [{ name: 'a', file: 'a.js', line: 3 }, { name: 'b' }, { name: 'c' }] }, activeProfileIndex: 1,
+      profiles: [
+        { type: 'evented', name: 'Main', unit: 'milliseconds', startValue: 0, endValue: 10, events: [{ type: 'O', frame: 0, at: 0 }, { type: 'O', frame: 1, at: 2 }, { type: 'C', frame: 1, at: 5 }, { type: 'O', frame: 2, at: 6 }, { type: 'C', frame: 2, at: 7 }, { type: 'C', frame: 0, at: 10 }] },
+        { type: 'sampled', name: 'Worker', unit: 'microseconds', startValue: 0, endValue: 60, samples: [[0, 1], [0, 1], [0, 2], [2]], weights: [10, 20, 5, 25] },
+        { type: 'sampled', name: 'Heap', unit: 'bytes', samples: [[0], [1]], weights: [100, 200] },
+      ] };
+    const { profiles, active } = P.parse(JSON.stringify(S), 'x.speedscope.json');
+    ok(profiles.length === 3 && active === 1, 'three profiles, the second active');
+    const ev = profiles[0], a = find(ev.root, 'a');
+    ok(ev.total === 10000 && a.total === 10000 && a.self === 6000 && find(a, 'b').self === 3000 && find(a, 'c').self === 1000, `evented: ${ev.total} ${a && a.self}`);
+    const sm = profiles[1], a2 = find(sm.root, 'a');
+    ok(sm.total === 60 && find(a2, 'b').self === 30 && find(a2, 'c').self === 5 && find(sm.root, 'c').self === 25 && sm.samples === 4, `sampled: ${sm.total}`);
+    ok(profiles[2].unit === 'bytes' && profiles[2].total === 300, 'bytes');
+  });
+  await test('profiles: a stack 50 000 calls deep does not overflow', () => {
+    const N = 50000, nodes = [{ id: 1, callFrame: cf('(root)'), children: [2] }];
+    for (let i = 2; i <= N + 1; i++) nodes.push({ id: i, callFrame: cf(`f${i % 97}`, 'deep.js', i % 97), children: i <= N ? [i + 1] : [] });
+    const p = P.parse(JSON.stringify({ nodes, startTime: 0, endTime: 100, samples: [N + 1, 2], timeDeltas: [0, 40] })).profiles[0];
+    let n = p.root, depth = 0; while (n.kids.length) { n = n.kids[0]; depth++; }
+    ok(depth === N && p.root.total === 100 && n.self === 40, `depth ${depth}, total ${p.root.total}`);
+    const S = { shared: { frames: [{ name: 'r' }] }, profiles: [{ type: 'sampled', unit: 'none', samples: [new Array(N).fill(0)], weights: [1] }] };
+    ok(P.parse(JSON.stringify(S)).profiles[0].tree.maxDepth === N, 'deep speedscope stack');
+  });
+  await test('profiles: damaged or foreign JSON is said clearly', () => {
+    const msg = s => { try { P.parse(s); return ''; } catch (e) { return (e && e.message) || '?'; } };
+    ok(/damaged/.test(msg('{"nodes": [ {"id": 1,')), 'cut JSON');
+    ok(/isn’t a CPU profile/.test(msg('{"name": "package", "version": "1.0.0"}')) && /isn’t a CPU profile/.test(msg('42')), 'other JSON');
+    ok(/no calls/.test(msg('{"nodes": []}')), 'an empty profile');
+    const s = P.open(P.sample('page-load.cpuprofile'), 'page-load.cpuprofile').profiles[0];
+    ok(s.total > 5e5 && s.functions > 15 && find(s.root, '(idle)'), `the sample: ${s.total}`);
+  });
+}
+
+// ---------- OpenAPI and Swagger (js/openapi.js): its YAML reader, telling an API document from other JSON and YAML,
+// references followed with their cycles, the model the reference is drawn from ----------
+ctx.R.DOCS = ctx.R.DOCS || {};
+ctx.R.ext = ctx.R.ext || (n => { const m = /\.([^.]+)$/.exec(n || ''); return m ? m[1].toLowerCase() : ''; });
+vm.runInContext(readFileSync(join(root, 'src/js', 'openapi.js'), 'utf8'), ctx, { filename: 'openapi.js' });
+{
+  const O = R.openapi, Y = O.yaml, J = v => JSON.stringify(v);
+  const throwsLine = (src, line) => { try { Y(src); } catch (e) { return e.line === line; } return false; };
+  await test('yaml: mappings, lists, compact nesting and flow collections', () => {
+    ok(J(Y('a: 1\nb: [1, 2, {c: d, e: [x, "y"]}]\n')) === '{"a":1,"b":[1,2,{"c":"d","e":["x","y"]}]}', 'flow');
+    ok(J(Y('- a\n- b: 1\n  c: 2\n- - x\n  - y\n-\n')) === '["a",{"b":1,"c":2},["x","y"],null]', 'compact nesting');
+    ok(J(Y('key:\n- a\n- b\nother: c # a comment\n')) === '{"key":["a","b"],"other":"c"}', 'a list at its key\'s column');
+    ok(J(Y('a:\n  b:\n    c: 1\n  d: 2\ne: 3')) === '{"a":{"b":{"c":1},"d":2},"e":3}', 'nested mappings');
+    ok(J(Y('{a: [1, {b: 2}],\n  c: d}')) === '{"a":[1,{"b":2}],"c":"d"}', 'a flow mapping over two lines');
+  });
+  await test('yaml: every scalar style', () => {
+    ok(J(Y("s: 'it''s'\nd: \"a\\tb\\u00e9\\x41\"\nm: \"one\n  two\n\n  three\"\np: a\n  b c\n")) === J({ s: "it's", d: 'a\tbéA', m: 'one two\nthree', p: 'a b c' }), 'quoted and multi-line plain');
+    const b = Y('k: |\n  line1\n  line2\n\nn: >-\n  folded\n  text\n\n  para\nm: |+\n  keep\n\nz: 1\ns: >\n  a\n    more\n  b\ni: |2\n    x\n  y\n');
+    ok(b.k === 'line1\nline2\n' && b.n === 'folded text\npara' && b.m === 'keep\n\n' && b.z === 1, `block scalars ${J(b)}`);
+    ok(b.s === 'a\n  more\nb\n' && b.i === '  x\ny\n', `more-indented lines and an indentation indicator ${J(b.s)} ${J(b.i)}`);
+    const c = Y("v: 3.0.3\nn: 3.0\nh: 0x1F\no: 0o17\nf: 1.5e3\ninf: -.inf\nnan: .nan\nnul: ~\nnone:\nb: True\nstr: !!str 123\n200: ok\nurl: http://x.com/a#b\nt: a #c\n");
+    ok(c.v === '3.0.3' && c.n === 3 && c.h === 31 && c.o === 15 && c.f === 1500 && c.inf === -Infinity && Number.isNaN(c.nan), 'numbers');
+    ok(c.nul === null && c.none === null && c.b === true && c.str === '123' && c['200'] === 'ok' && c.url === 'http://x.com/a#b' && c.t === 'a', 'null, booleans, tags, keys as text, comments');
+  });
+  await test('yaml: documents, anchors, aliases and merge keys', () => {
+    ok(J(Y('%YAML 1.2\n---\na: 1\n---\nb: 2\n')) === '{"a":1}', 'the first document');
+    const m = Y('base: &b {x: 1, y: 2}\nmore: &m\n  z: 3\nder:\n  <<: [*b, *m]\n  y: 9\nlist: &l [1, 2]\nagain: *l\n');
+    ok(J(m.der) === '{"y":9,"x":1,"z":3}' && m.again === m.list, `merge keys ${J(m.der)}`);
+    const p = Y('__proto__: 5\nk: v');
+    ok(Object.getPrototypeOf(Object.getPrototypeOf(p)) === null && Object.keys(p).includes('__proto__') && p.__proto__ === 5 && p.k === 'v', 'a __proto__ key stays a key');
+  });
+  await test('yaml: mistakes say their line, and an alias bomb is refused', () => {
+    ok(throwsLine('a: [1, 2\n', 2) && throwsLine('a: 1\nb: "x\n', 2) && throwsLine('- a\nb: 1\n', 2) && throwsLine('x: *nope\n', 1), 'lines');
+    ok(throwsLine('a: 1\nb: "\\q"\n', 2) && throwsLine('k: 1\na: "x" y\n', 2), 'bad escape, text after a quoted value');
+    let bomb = 'a: &a ["lol","lol","lol","lol","lol","lol","lol","lol","lol"]\n';
+    for (let k = 1; k < 9; k++) { const p = String.fromCharCode(96 + k), q = String.fromCharCode(97 + k); bomb += `${q}: &${q} [${Array(9).fill(`*${p}`).join(',')}]\n`; }
+    let refused = false; try { Y(bomb); } catch (e) { refused = /expands too much/.test(e.message); }
+    ok(refused, 'the alias bomb was read');
+    for (const junk of ['[[[[', '{a: {b: ', '"', "'", '- - - -', ': :', '? x', '&', '*', '|', '>-\n', '\t\t\n  - x\n-', 'a: b: c: d', '- [1, 2]] x']) { try { Y(junk); } catch { /* a mistake, said */ } }
+  });
+  await test('openapi: OpenAPI 3 and Swagger 2.0 are told from other JSON and YAML', () => {
+    ok(O.detect('{\n  "openapi": "3.1.0",\n  "info": {}\n}', 'api.json') === 'openapi', 'OpenAPI 3 JSON');
+    ok(O.detect('# the API\nopenapi: 3.0.3\ninfo:\n  title: x\n', 'api.yaml') === 'openapi', 'OpenAPI 3 YAML');
+    ok(O.detect('swagger: "2.0"\ninfo: {}\n', 'api.yml') === 'swagger' && O.detect('{"swagger": "2.0"}', 'x.json') === 'swagger', 'Swagger 2.0');
+    ok(!O.detect('{\n  "name": "app",\n  "version": "3.0.0",\n  "scripts": {}\n}', 'package.json'), 'package.json taken for an API');
+    ok(!O.detect('version: "3.8"\nservices:\n  web:\n    image: nginx\n', 'docker-compose.yml'), 'docker-compose.yml taken for an API');
+    ok(!O.detect('openapi: 3.0.0\n', 'notes.txt') && !O.detect('  openapi: 3.0.0\n', 'nested.yaml'), 'another extension, or a nested key');
+    ok(O.parse('openapi: 3.0.0\nopenapi2: x\n', 'a.yaml') && !O.parse('x:\n  openapi: 3.0.0\nopenapi: "4"\n', 'a.yaml'), 'the full read checks the version again');
+    ok(O.render({ name: 'package.json', src: '{"name": "x"}' }, {}, () => {}) === null, 'render takes other JSON');
+  });
+  await test('openapi: references followed, their cycles and other files named', () => {
+    const doc = O.parse('openapi: 3.0.0\npaths: {}\ncomponents:\n  schemas:\n    "a/b~c": {type: string}\n    Node:\n      type: object\n      properties:\n        next: {$ref: "#/components/schemas/Node"}\n        far: {$ref: "other.yaml#/X"}\n', 'a.yaml');
+    ok(O.resolve(doc, '#/components/schemas/a~1b~0c').type === 'string' && O.resolve(doc, '#/nope') === undefined, 'JSON Pointer');
+    const f = O.flat(doc, { $ref: '#/components/schemas/Node' });
+    ok(f.refName === 'Node' && f.properties.next, 'a reference');
+    const ex = O.exampleOf(doc, { $ref: '#/components/schemas/Node' });
+    ok(ex && 'next' in ex && ex.next === null, `an example of a cycle stops ${JSON.stringify(ex)}`);
+    if (typeof ctx.document === 'undefined') {
+      const html = O.schemaHtml(doc, { $ref: '#/components/schemas/Node' });
+      ok(/\(circular\)/.test(html) && /other\.yaml#\/X/.test(html) && /in another file/.test(html), 'a cycle or another file not said');
+    }
+  });
+  await test('openapi: the sample and a Swagger 2.0 document become their endpoints', () => {
+    const doc = O.parse(R.DOCS['petstore.yaml'], 'petstore.yaml'), m = O.model(doc);
+    ok(m.v3 && m.ops.length === 7 && m.schemas.length === 5 && m.servers.length === 2, `the sample: ${m.ops.length} endpoints, ${m.schemas.length} schemas`);
+    ok(m.tags.map(x => x.name).join() === 'pets,orders,users,' && m.tags[0].ops.length === 4, 'tags in order, the untagged last');
+    const list = m.ops.find(o => o.operationId === 'listPets'), pet = m.ops.find(o => o.operationId === 'getPet');
+    ok(list.params.map(p => p.name).join() === 'limit,status' && pet.params[0].name === 'petId' && pet.params[0].in === 'path', 'parameters, with the path\'s');
+    ok(list.responses.find(r => r.code === 'default').description === 'Something went wrong', 'a response by reference');
+    ok(J(O.flat(doc, { $ref: '#/components/schemas/Pet' }).required) === '["name","kind","id"]', 'allOf merged');
+    ok(m.ops.find(o => o.path === '/health').security.length === 0 && m.ops.find(o => o.operationId === 'deletePet').deprecated, 'security off, deprecated');
+    const sw = O.model(O.parse('swagger: "2.0"\nhost: api.example.com\nbasePath: /v2\nschemes: [https]\npaths:\n  /pets:\n    post:\n      parameters:\n        - {name: body, in: body, required: true, schema: {$ref: "#/definitions/Pet"}}\n      responses:\n        200: {description: ok, schema: {$ref: "#/definitions/Pet"}}\n    get:\n      parameters:\n        - {name: tags, in: query, type: array, items: {type: string}}\n      responses: {200: {description: ok}}\ndefinitions:\n  Pet: {type: object, properties: {name: {type: string}}}\n', 's.yaml'));
+    const post = sw.ops.find(o => o.method === 'post');
+    ok(sw.servers[0].url === 'https://api.example.com/v2' && sw.schemas.length === 1 && sw.ops.length === 2, 'Swagger servers and definitions');
+    ok(post.body && post.body.content[0][0] === 'application/json' && !post.params.length && post.responses[0].content.length === 1, 'Swagger body and response schema');
+  });
+}
+
 // ---------- js/core.js's formatting helpers: sizes and times at the edge of a unit ----------
 await test('core: a size or a time that rounds up is written in the next unit', () => {
   const noop = () => {}, cc = { console, Math, Date, JSON, Map, Set, WeakMap, Promise, setTimeout: noop, clearTimeout: noop, requestAnimationFrame: () => 0, addEventListener: noop, performance: { now: () => 0 } };

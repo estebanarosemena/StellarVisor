@@ -1,0 +1,107 @@
+/* StellarVisor · OpenAPI and Swagger documents as an API reference (js/openapi.js). Tokens only. */
+.pg.api-pg{width:min(var(--avail,1000px),1000px);padding:26px 30px 34px}
+.api-head{display:flex;align-items:flex-start;gap:14px;flex-wrap:wrap}
+.api-ht{flex:1;min-width:0}
+.api-pg .api-head h1{margin:0 0 8px;font:500 26px/1.2 var(--display);letter-spacing:-.01em;color:var(--ink);overflow-wrap:anywhere}
+.api-info{display:flex;flex-wrap:wrap;gap:6px}
+.api-head .btn svg,.api-off .btn svg,.api-moreops .btn svg{width:15px;height:15px}
+.api-ch{display:inline-flex;align-items:center;height:20px;padding:0 7px;border-radius:var(--r-pill);font:600 11px var(--text);color:var(--mute);background:var(--raise2);white-space:nowrap;text-decoration:none;vertical-align:middle}
+.api-ch.v{color:var(--accent2);background:var(--ice-soft)}
+.api-ch.bad{color:var(--bad);background:color-mix(in oklab,var(--bad) 14%,transparent)}
+a.api-ch:hover{color:var(--ink)}
+.api-desc{margin:14px 0 0;color:var(--ink)}
+.api-desc>:first-child{margin-top:0}.api-desc>:last-child{margin-bottom:0}
+.api-srv{display:flex;flex-direction:column;gap:4px;margin-top:14px;padding:10px 14px;border:1px solid var(--line);border-radius:var(--r-m);background:var(--raise)}
+.api-srv small,.api-hd small,.api-ex small{font:600 11px var(--text);letter-spacing:.04em;text-transform:uppercase;color:var(--faint)}
+.api-srv p{display:flex;align-items:center;gap:8px;margin:0;font-size:13px;color:var(--mute);overflow-wrap:anywhere}
+.api-srv p svg{width:14px;height:14px;flex:none;color:var(--faint)}
+.api-srv code{color:var(--ink)}
+/* the search, held under the sheet's top while the list scrolls */
+.api-bar{position:sticky;top:var(--stick,64px);z-index:2;display:flex;align-items:center;gap:10px;margin:18px -30px 6px;padding:10px 30px;background:var(--sheet-bg);border-bottom:1px solid var(--line)}
+.api-q{margin-left:0}
+.api-q input{width:260px}
+.api-found{font-size:12.5px;color:var(--faint)}
+/* a tag and its endpoints */
+.api-tag{margin-top:22px;scroll-margin-top:calc(var(--stick,64px) + 60px)}
+.api-tag[hidden],.api-op[hidden]{display:none}
+.api-pg .api-tag>h2{display:flex;align-items:center;gap:10px;margin:0 0 8px;padding:0;border:0;font:500 19px/1.3 var(--display);color:var(--ink)}
+.api-cnt{font:600 11.5px var(--text);color:var(--faint);padding:1px 7px;border-radius:var(--r-pill);background:var(--raise2)}
+.api-td{margin:-2px 0 10px;font-size:13.5px;color:var(--mute)}
+.api-td>*{margin:0}
+.api-ops{display:flex;flex-direction:column;gap:6px}
+.api-op,.api-sch{border:1px solid var(--line);border-radius:var(--r-m);background:var(--raise);scroll-margin-top:calc(var(--stick,64px) + 60px)}
+.api-op[open],.api-sch[open]{border-color:var(--line2)}
+.api-op>summary,.api-sch>summary{display:flex;align-items:center;gap:10px;min-height:40px;padding:6px 12px;cursor:pointer;list-style:none;border-radius:var(--r-m)}
+.api-op>summary::-webkit-details-marker,.api-sch>summary::-webkit-details-marker,.api-resp>summary::-webkit-details-marker{display:none}
+.api-op>summary:hover,.api-sch>summary:hover{background:var(--raise2)}
+.api-op>summary:focus-visible,.api-sch>summary:focus-visible,.api-resp>summary:focus-visible{outline:2px solid color-mix(in oklab,var(--accent) 70%,transparent);outline-offset:-2px}
+.api-op.dep .api-path{text-decoration:line-through;text-decoration-color:var(--faint)}
+/* the method, each in its colour */
+.api-m{flex:none;min-width:62px;padding:3px 0;border-radius:6px;text-align:center;font:700 11px 'Cascadia Mono',Consolas,monospace;letter-spacing:.03em;--c:var(--mute);color:var(--c);background:color-mix(in oklab,var(--c) 16%,transparent);box-shadow:inset 0 0 0 1px color-mix(in oklab,var(--c) 34%,transparent)}
+.api-m.m-get{--c:var(--accent2)}.api-m.m-post{--c:var(--ok)}.api-m.m-put{--c:var(--warn)}
+.api-m.m-patch{--c:color-mix(in oklab,var(--accent) 50%,var(--warn))}.api-m.m-delete{--c:var(--bad)}
+.api-m.m-head,.api-m.m-options,.api-m.m-trace{--c:color-mix(in oklab,var(--accent2) 45%,var(--mute))}
+.api-path{flex:none;max-width:48%;font:500 13.5px 'Cascadia Mono',Consolas,monospace;color:var(--ink);overflow-wrap:anywhere}
+.api-pp{font-style:normal;color:var(--accent)}
+.api-sum{flex:1;min-width:0;font-size:13.5px;color:var(--mute);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.api-oid{flex:none;max-width:22%;font-size:11.5px;color:var(--faint);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.api-ob{padding:4px 16px 14px;border-top:1px solid var(--line)}
+.api-ob:empty{display:none}
+.api-pg .api-ob h4{margin:16px 0 8px;font:600 13px var(--text);letter-spacing:.02em;color:var(--ink)}
+.api-p{margin:0 0 8px;font-size:13.5px;color:var(--mute)}
+.api-none{font-style:italic;color:var(--faint)}
+.api-sec{display:flex;align-items:center;gap:8px;margin:12px 0 0;font-size:13px;color:var(--mute)}
+.api-sec svg{width:14px;height:14px;flex:none;color:var(--faint)}
+.api-sec i{font-style:normal;color:var(--faint)}
+/* parameters */
+.api-tw{overflow-x:auto}
+.api-pg table.api-pt{width:100%;margin:0;border-collapse:collapse;font-size:13px}
+.api-pg .api-pt th{padding:6px 10px;text-align:left;font:600 11.5px var(--text);color:var(--faint);border-bottom:1px solid var(--line2);background:none}
+.api-pg .api-pt td{padding:8px 10px;vertical-align:top;border-bottom:1px solid var(--line);color:var(--mute);background:none}
+.api-pg .api-pt tr:last-child td{border-bottom:0}
+.api-pt td:first-child{white-space:nowrap}
+.api-pn{font:600 13px 'Cascadia Mono',Consolas,monospace;color:var(--ink)}
+.api-req{font-style:normal;margin-left:2px;color:var(--bad)}
+.api-in{font-size:12px;color:var(--accent2)}
+.api-pe{margin-top:4px;font-size:12px;color:var(--faint)}
+/* bodies, responses, examples */
+.api-ct{margin:6px 0 10px}
+.api-mt{display:inline-block;margin-bottom:6px;font:600 11.5px 'Cascadia Mono',Consolas,monospace;color:var(--accent2)}
+.api-resp{margin:0 0 6px;border:1px solid var(--line);border-radius:var(--r-s)}
+.api-resp>summary{display:flex;align-items:center;gap:10px;padding:6px 10px;cursor:pointer;list-style:none;font-size:13.5px;color:var(--mute);border-radius:var(--r-s)}
+.api-resp>summary:hover{background:var(--raise2)}
+.api-rb{padding:2px 12px 8px}
+.api-st{flex:none;min-width:44px;padding:2px 6px;border-radius:5px;text-align:center;font:700 12px 'Cascadia Mono',Consolas,monospace;--c:var(--mute);color:var(--c);background:color-mix(in oklab,var(--c) 15%,transparent)}
+.api-st.s-ok{--c:var(--ok)}.api-st.s-rd,.api-st.s-i{--c:var(--accent2)}.api-st.s-warn{--c:var(--warn)}.api-st.s-bad{--c:var(--bad)}
+.api-hd{margin:6px 0}
+.api-hd p{margin:2px 0;font-size:12.5px;color:var(--mute)}
+.api-ex{margin-top:8px}
+.api-pg pre.api-code{margin:4px 0 0;max-height:360px;overflow:auto;padding:10px 12px;border-radius:var(--r-s);background:color-mix(in oklab,var(--sheet-bg) 70%,var(--raise2));font:400 12.5px/1.55 'Cascadia Mono',Consolas,monospace;white-space:pre}
+.api-pg pre.api-code code{background:none;padding:0;font:inherit;color:var(--ink)}
+/* a schema as a tree: one row per property, indented by its depth */
+.api-schema{display:flex;flex-direction:column;border-left:2px solid var(--line);padding-left:2px}
+.api-sr{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 8px;padding:4px 8px 4px calc(8px + var(--d,0) * 18px);font-size:13px;color:var(--mute)}
+.api-sr:hover{background:color-mix(in oklab,var(--raise2) 60%,transparent)}
+.api-ty{font:500 12px 'Cascadia Mono',Consolas,monospace;color:var(--ok)}
+.api-ty.ref{color:var(--accent2)}
+.api-cyc{font-size:12px;font-style:italic;color:var(--faint)}
+.api-lim{font-size:12px;color:var(--faint)}
+.api-enum{display:inline-flex;flex-wrap:wrap;gap:4px}
+.api-enum code{font-size:11.5px}
+.api-sd{flex-basis:100%;font-size:12.5px;color:var(--faint)}
+.api-alt{font-weight:600;color:var(--ink)}
+.api-more{font-style:italic;color:var(--faint)}
+.api-schemas .api-sch{margin-bottom:6px}
+.api-sch .api-ob{padding-top:10px}
+.api-moreops{margin:12px 0 0;text-align:center}
+/* the tree or the text of an OpenAPI document: a bar back to its reference */
+.api-off{display:flex;align-items:center;gap:10px;margin:0 0 14px;padding:8px 12px;border-radius:var(--r-m);background:var(--ice-soft);color:var(--ink);font-size:13.5px}
+.api-off>svg{width:16px;height:16px;flex:none;color:var(--accent2)}
+.api-off>span{flex:1;min-width:0}
+@media (max-width:980px){
+  .pg.api-pg{padding:20px 18px 26px}
+  .api-bar{margin-left:-18px;margin-right:-18px;padding-left:18px;padding-right:18px}
+  .api-q input{width:180px}
+  .api-oid{display:none}
+  .api-path{max-width:60%}
+}
