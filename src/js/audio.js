@@ -26,6 +26,10 @@ const clock = s => { s = Math.max(0, Math.floor(+s || 0)); const h = Math.floor(
 const clockT = s => { s = Math.max(0, +s || 0); const w = Math.floor(s), d = Math.floor((s - w) * 10); return `${clock(w)}${(0.5).toLocaleString(loc())[1] || '.'}${d}`; };
 const rateTxt = r => (+r || 1).toLocaleString(loc(), { maximumFractionDigits: 2 });
 const LIMIT_WHOLE = 60 * 1048576, CHUNK = 1048576, NP = 2000;
+/* a lossy song decodes to some twenty times its size (50 minutes of MP3 at 128 kbps: 48 MB on disk, 1 GB of samples
+   and 3.5 GB while the engine decodes it whole; in pieces it stays near 1 GB):
+   past 16 MB its peaks are read in pieces too */
+const LOSSY_WHOLE = 16 * 1048576, LOSSY = /^(MP[123]|AAC|Ogg Vorbis|Opus)$/;
 
 /* ================= bytes ================= */
 const u8 = x => (x instanceof Uint8Array ? x : new Uint8Array(x || 0));
@@ -726,7 +730,7 @@ async function goTo(i, play) {
     return;
   }
   const s = V.list[i]; if (!s) return;
-  stopJob(V.track); V.track.buf = null;
+  stopJob(V.track); V.track.buf = null; if (V.track.rd) V.track.rd.drop();
   const T = track(s.name, s.path === V.first.path ? V.first.src : urlFor(V, s.path), s.path, s.size);
   V.idx = i; V.track = T; V.ab = null;
   p.a.pause(); p.a.removeAttribute('src'); p.a.load();
@@ -748,7 +752,7 @@ function startWave(T) {
   (async () => {
     try {
       const size = T.size || T.rd.size;
-      if (size && size >= LIMIT_WHOLE) await chunked(T, alive);
+      if (size && (size >= LIMIT_WHOLE || (size >= LOSSY_WHOLE && LOSSY.test((T.I && T.I.fmt) || '')))) await chunked(T, alive);
       else {
         const buf = await decodeAll(T); if (!alive()) return;
         T.buf = buf; if (!T.dur) T.dur = buf.duration;
@@ -793,10 +797,12 @@ async function chunked(T, alive) {
   if (f === 'FLAC' && I.info) { prefix = concat([ascii('fLaC'), I.info]); prefix[4] |= 0x80; for (let k = 4 + 4 + 13; k < 4 + 4 + 34; k++) prefix[k] = k < 4 + 4 + 18 ? prefix[k] & (k === 4 + 4 + 13 ? 0xF0 : 0) : 0; }
   else if (/^Ogg|^Opus/.test(f)) prefix = await T.rd.read(0, I.headEnd || 0);
   const N = Math.min(320, Math.ceil(len / CHUNK)), piece = Math.min(CHUNK, Math.floor(len / N));
+  /* a WAV's piece starts on a whole frame, or its samples would be read from the middle of one (noise) */
+  const frame = isWav ? Math.max(1, (I.ch || 1) * I.bits / 8) : 1;
   let fails = 0;
   for (let k = 0; k < N; k++) {
     if (!alive()) return;
-    const off = start + Math.floor(k * len / N), from = Math.floor(k * NP / N), to = Math.max(from + 1, Math.floor((k + 1) * NP / N));
+    const off = start + Math.floor(Math.floor(k * len / N) / frame) * frame, from = Math.floor(k * NP / N), to = Math.max(from + 1, Math.floor((k + 1) * NP / N));
     let b = await T.rd.read(off, piece); if (!alive()) return;
     if (isWav) { wavPeaks(b, I, T.pk, from, to); if (k % 4 === 3) { paintWave(); await idle(); } continue; }
     try {
@@ -834,9 +840,13 @@ function stats(T) {
 const tagsOf = T => (T.edit ? T.edit : (T.I ? T.I.tags : blank()));
 const canTag = T => !!(T.I && /^(MP3|WAV)$/.test(T.I.fmt));
 const titleOf = T => tagsOf(T).title || stemOf(T.name);
+/* the cover on screen as a URL; only the current one is kept (a folder played through, or covers tried one after another
+   while editing, would otherwise keep every picture) */
 function coverUrl(T) {
   const pic = tagsOf(T).pic; if (!pic || !pic.data) return '';
   const have = P.urls.get(pic); if (have) return have;
+  for (const u of P.urls.values()) URL.revokeObjectURL(u);
+  P.urls.clear();
   const u = URL.createObjectURL(new Blob([pic.data], { type: pic.mime || 'image/jpeg' })); P.urls.set(pic, u); return u;
 }
 
@@ -1422,5 +1432,5 @@ async function sampleCover() {
 
 R.audio = { open, render, unmount, free, save, sample, playing, editable: true,
   /* pure, for tools/test.mjs */
-  probe, id3, id3v1, vorbis, flac, ogg, mp4, riffInfo, frameInfo, id3build, id3v1build, mp3Retag, wavRetag, wav, infoChunk, riff, lyricsOf, genreOf, clock };
+  probe, id3, id3v1, vorbis, flac, ogg, mp4, riffInfo, frameInfo, id3build, id3v1build, mp3Retag, wavRetag, wav, infoChunk, riff, lyricsOf, genreOf, clock, chunked };
 })();
