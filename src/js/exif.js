@@ -149,7 +149,9 @@ const orientationTiff = o => writeTiff({ ifd0: [[0x0112, 3, o]] });
 const app1 = tiff => { const n = tiff.length + 8, seg = new U8(n + 2); seg.set([0xFF, 0xE1, n >> 8, n & 255]); seg.set(EXIF_HEAD, 4); seg.set(tiff, 10); return seg; };
 
 /* ---------- XMP: the fields that can say who, where and with what ---------- */
-const unent = s => s.replace(/&(lt|gt|amp|quot|apos|#\d+|#x[0-9a-f]+);/gi, (m, e) => ({ lt: '<', gt: '>', amp: '&', quot: '"', apos: "'" })[e.toLowerCase()] ?? (e[1] === 'x' || e[1] === 'X' ? String.fromCodePoint(parseInt(e.slice(2), 16)) : String.fromCodePoint(+e.slice(1))));
+/* a numeric reference past Unicode's last code point is the replacement character (String.fromCodePoint would throw) */
+const cp = n => (n >= 0 && n <= 0x10FFFF ? String.fromCodePoint(n) : '�');
+const unent = s => s.replace(/&(lt|gt|amp|quot|apos|#\d+|#x[0-9a-f]+);/gi, (m, e) => ({ lt: '<', gt: '>', amp: '&', quot: '"', apos: "'" })[e.toLowerCase()] ?? (e[1] === 'x' || e[1] === 'X' ? cp(parseInt(e.slice(2), 16)) : cp(+e.slice(1))));
 const reEsc = s => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 function xmpGet(x, name) {
   const out = [], n = reEsc(name);
@@ -254,7 +256,7 @@ function readJpeg(b, info) {
     else if (s.m === 0xFE) { const c = clean(text(b.subarray(s.d, s.end))); if (c) info.comments.push(c); info.parts.push(['comment', s.len + 2]); }
     else if (s.m === 0xE2 && name.startsWith('ICC_PROFILE')) { info.icc = true; }
     else if (s.m === 0xE2 && name.startsWith('MPF')) { info.mpf = true; info.parts.push(['mpf', s.len + 2]); }
-    else if (s.m === 0xE0 && name.startsWith('JFIF')) { if (b[s.d + 12] && b[s.d + 13]) info.jfifThumb = true; }
+    else if (s.m === 0xE0 && name.startsWith('JFIF')) { if (b[s.d + 12] && b[s.d + 13]) { info.jfifThumb = true; if (s.len > 16) info.parts.push(['thumb', s.len - 16]); } }
     else if (s.m >= 0xE0 && s.m <= 0xEF && s.m !== 0xEE) info.parts.push(['app', s.len + 2]);
   }
   if (J.eoi < b.length) info.trailer = b.length - J.eoi;
@@ -483,7 +485,7 @@ function cleanJpeg(b, orient) {
     if (s.m === 0xE0 && name.startsWith('JFIF\0') && !jfif) {
       jfif = true;
       /* JFIF without its thumbnail: 16 bytes, the density kept */
-      if (s.len > 16) { const j = new U8(18); j.set(b.subarray(s.o, s.o + 18)); j[3] = 16; j[16] = 0; j[17] = 0; keep.push(j); } else keep.push(seg);
+      if (s.len > 16) { const j = new U8(18); j.set(b.subarray(s.o, s.o + 18)); j[2] = 0; j[3] = 16; j[16] = 0; j[17] = 0; keep.push(j); } else keep.push(seg);
       if (orient > 1 && orient <= 8) keep.push(app1(orientationTiff(orient)));
       continue;
     }
@@ -494,7 +496,9 @@ function cleanJpeg(b, orient) {
   }
   if (!jfif && orient > 1 && orient <= 8) keep.splice(1, 0, app1(orientationTiff(orient)));
   keep.push(b.subarray(J.sos, J.eoi));
-  return cat(keep);
+  /* the copy must still be a JPEG this reader can walk (a broken one would also read as "nothing left") */
+  const out = cat(keep), C = jpegSegments(out); if (!C || C.sos < 0) throw new Error('bad_jpeg');
+  return out;
 }
 const CRC = (() => { const t = new Uint32Array(256); for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320 ^ (c >>> 1) : c >>> 1; t[n] = c >>> 0; } return t; })();
 const crc32 = (b, c = 0xFFFFFFFF) => { for (let i = 0; i < b.length; i++) c = CRC[(c ^ b[i]) & 255] ^ (c >>> 8); return (c ^ 0xFFFFFFFF) >>> 0; };
@@ -610,7 +614,8 @@ function nearest(lat, lon) {
   for (const c of cityList()) { const d = km(lat, lon, c[2], c[3]); if (!best || d < best.km) best = { city: c[0], cc: c[1], km: d }; }
   return best;
 }
-const toDms = (v, pos, neg) => { const a = Math.abs(v), d = Math.floor(a), mf = (a - d) * 60, m = Math.floor(mf), s = (mf - m) * 60; return `${d}° ${String(m).padStart(2, '0')}′ ${s.toFixed(1).padStart(4, '0')}″ ${v < 0 ? neg : pos}`; };
+/* rounded to a tenth of a second first, so 59.96″ carries over (never 60.0″) */
+const toDms = (v, pos, neg) => { const ts = Math.round(Math.abs(v) * 36000), d = Math.floor(ts / 36000), m = Math.floor(ts / 600) % 60, s = (ts % 600) / 10; return `${d}° ${String(m).padStart(2, '0')}′ ${s.toFixed(1).padStart(4, '0')}″ ${v < 0 ? neg : pos}`; };
 
 R.exif = { read, strip, canClean, formatOf, readTiff, writeTiff, jpegSegments, pngChunks, webpChunks, crc32, sampleJpeg, sampleSpec, nearest, km, toDms, xmpCoord };
 })();

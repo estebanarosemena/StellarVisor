@@ -595,6 +595,19 @@ vm.runInContext(readFileSync(join(root, 'src/js', 'exif.js'), 'utf8'), ctx, { fi
     ok((out[20] & 0x0C) === 0 && (out[20] & 0x20) === 0x20, `VP8X flags ${out[20].toString(16)}`);
     const v = cs.find(c => c.type === 'VP8L'); ok(out.slice(v.o, v.end).every((x, i) => x === vp8l[i]), 'VP8L changed');
   });
+  await test('exif: a JFIF thumbnail over 255 bytes, an XMP entity past Unicode, seconds that round up', async () => {
+    /* a 10 × 10 thumbnail makes the JFIF segment 316 bytes long: the clean copy's 16 must not keep the old high byte */
+    const big = seg(0xE0, cat(enc('JFIF\0'), new Uint8Array([1, 1, 1, 0, 72, 0, 72, 10, 10]), new Uint8Array(300).fill(9)));
+    const p = cat(new Uint8Array([0xFF, 0xD8]), big, tables, scans);
+    const I = await X.read(p); ok(I.extras.jfifThumb && I.metaBytes === 300 && I.level !== 'none', `the JFIF thumbnail counts (${I.metaBytes}, ${I.level})`);
+    const out = X.strip(p, 1).bytes, J = X.jpegSegments(out);
+    ok(J && J.sos > 0 && J.segs[0].m === 0xE0 && J.segs[0].len === 16, 'the clean copy is a broken JPEG');
+    ok(sos(out).every((v, i) => v === sos(p)[i]), 'SOS to EOI changed');
+    const xmp = seg(0xE1, cat(enc('http://ns.adobe.com/xap/1.0/\0'), enc('<x><dc:title><rdf:Alt><rdf:li>a &#99999999; &#x41; b</rdf:li></rdf:Alt></dc:title></x>')));
+    const W = await X.read(cat(new Uint8Array([0xFF, 0xD8]), xmp, tables, scans));
+    ok(W.words && W.words.title[0] === 'a � A b', `XMP title ${W.words && W.words.title}`);
+    ok(X.toDms(47.999999, 'N', 'S') === '48° 00′ 00.0″ N' && X.toDms(-10.0166666, 'E', 'W') === '10° 01′ 00.0″ W', `${X.toDms(47.999999, 'N', 'S')} ${X.toDms(-10.0166666, 'E', 'W')}`);
+  });
   await test('exif: damaged files never throw', async () => {
     for (let n = 0; n < photo.length; n += 37) { const cut = photo.slice(0, n); await X.read(cut); try { X.strip(cut, 1); } catch (e) { ok(/bad_jpeg/.test(e.message), `strip threw ${e.message}`); } }
     const I = await X.read(new Uint8Array([0xFF, 0xD8, 0xFF, 0xE1, 0, 10, 0x45, 0x78, 0x69, 0x66, 0, 0, 0x49, 0x49])); ok(I.level === 'low' || I.level === 'none', 'a broken EXIF');
