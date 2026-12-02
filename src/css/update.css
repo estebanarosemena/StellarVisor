@@ -20,7 +20,8 @@ html[data-int=min] .su-logo .mk-glint{animation:none;display:none}
 .su-v{height:22px;padding:0 9px;border-radius:var(--r-s);display:inline-flex;align-items:center;font:500 var(--fs-sm) var(--text);background:var(--raise2);color:var(--mute)}
 .su-v.new{background:color-mix(in oklab,var(--accent2) 16%,transparent);color:var(--accent2)}
 .su-x{position:absolute;top:14px;right:14px;width:30px;height:30px;border-radius:var(--r-s);display:grid;place-items:center;color:var(--faint);transition:background-color calc(150ms*var(--f)),color calc(150ms*var(--f))}
-.su-x:hover{background:var(--raise2);color:var(--ink)}
+.su-x:hover:not(:disabled){background:var(--raise2);color:var(--ink)}
+.su-x:disabled{opacity:.35;cursor:default}
 .su-x svg{width:var(--ic-m);height:var(--ic-m)}
 .su-body{flex:1;min-height:0;overflow:auto;padding:0 22px}
 .su-notes{padding:14px 16px;border-radius:var(--r-m);background:color-mix(in oklab,var(--raise) 70%,transparent);font-size:var(--fs-sm);line-height:1.55;color:var(--mute);overflow-wrap:anywhere}
@@ -88,4 +89,10 @@ html[data-int=min] .su-spin{animation-duration:2.4s}
 .su-new .btn{flex:none}
 /* the start screen while a staged update installs ("Updating to 1.17.0…") */
 #boot .bt-say{font-size:13px;opacity:.72;min-height:18px}
+/* reduced motion: what turns or runs for ever rests, as at Minimum (var(--f) doesn't follow the system setting) */
+@media (prefers-reduced-motion:reduce){
+  .su-logo .mk-glint{animation:none;display:none}
+  .su-bar.indet span{animation:none;transform:none;width:100%;opacity:.45}
+  .su-spin{animation-duration:2.4s}
+}
 @media (max-width:560px){.su-acts .btn[data-su=skip]{margin-right:0}.su-step{width:64px}}
