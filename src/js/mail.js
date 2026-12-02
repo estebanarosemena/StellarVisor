@@ -68,7 +68,8 @@ function clean(html, cidUrl) {
         const src = n.getAttribute('src') || '', alt = n.getAttribute('alt') || '';
         const w = +n.getAttribute('width') || 0, h = +n.getAttribute('height') || 0;
         if (/^cid:/i.test(src)) { const u = cidUrl(src.slice(4)); if (u) { out += `<img src="${u}" alt="${esc(alt)}" draggable="false">`; continue; } }
-        if (/^https?:/i.test(src)) { if (w > 2 && h > 2 || !w) { blocked++; out += `<span class="img-off" title="${esc(src)}"><span>${esc(alt || R.t('Image from the internet'))}</span></span>`; } continue; }
+        /* a tracking pixel (one side of 1 or 2) goes without a word; any other picture leaves its place */
+        if (/^https?:/i.test(src)) { if (!(w && w <= 2) && !(h && h <= 2)) { blocked++; out += `<span class="img-off" title="${esc(src)}"><span>${esc(alt || R.t('Image from the internet'))}</span></span>`; } continue; }
         continue;
       }
       if (tag === 'a') {
@@ -103,7 +104,7 @@ function open(buf) {
   const blob = p => { const u = URL.createObjectURL(new Blob([p.data], { type: p.type })); urls.push(u); return u; };
   const byCid = new Map(all.filter(p => p.cid).map(p => [p.cid, p]));
   const usedCid = new Set();
-  const cidUrl = id => { const p = byCid.get(id); if (!p || !/^image\//.test(p.type)) return null; usedCid.add(p); return blob(p); };
+  const cidUrl = id => { let p = byCid.get(id); if (!p) { try { p = byCid.get(decodeURIComponent(id)); } catch { /* not encoded */ } } if (!p || !/^image\//.test(p.type)) return null; usedCid.add(p); return blob(p); };
   const htmls = all.filter(p => p.type === 'text/html' && !p.attach && !p.name), texts = all.filter(p => p.type === 'text/plain' && !p.attach && !p.name);
   let body = '', blocked = 0;
   if (htmls.length) for (const p of htmls) { const c = clean(decodeText(p.data, p.charset), cidUrl); body += c.html; blocked += c.blocked; }
