@@ -98,7 +98,7 @@ other people make is coming.
 - **Home** is a start page: where you left off and how far you read, a place to drop files, and your recent files with
   a small picture of each. Folders open in its explorer.
 - **Focus mode** leaves only the sheet. A file opened from Windows (a double click, *Open with*) opens in it, without
-  the start sound; the bar's full-screen button enters it too, and the rail's button opens the full app. Every window
+  the start sound (which plays only the first time StellarVisor opens after an update); the bar's full-screen button enters it too, and the rail's button opens the full app. Every window
   opens the size and in the place you left the last one.
 
 ## 🌍 Languages

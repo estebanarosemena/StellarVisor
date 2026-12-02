@@ -2760,7 +2760,10 @@ async function boot() {
     } else assemble(mdBody, 120, 26, '.pg:first-child .pg-in > *, .pg.cont > *, .pg.wide, .imgv, .pdfv');
     setTimeout(() => $$('#drives .bar>span').forEach(s => s.style.setProperty('--v', s.dataset.v)), 520);
     layoutInds(true); R.placeToasts();
-    if (!file) sound('app_start');
+    /* the start sound: once per version, the first time it opens after an update (opening one photo after another
+       stays quiet) */
+    let heard = null; try { heard = localStorage.getItem('sr.startSound'); } catch { heard = null; }
+    if (heard !== R.VERSION) { sound('app_start'); try { localStorage.setItem('sr.startSound', R.VERSION); } catch { /* next time */ } }
     if (R.update) R.update.boot();  /* its own updates: the first check 3.5 s from now, then every 6 hours */
     requestAnimationFrame(() => R.sound.preload(['click', 'app_exit', 'hover', 'hover_soft', 'navigate', 'navigate_swoosh_1', 'tab_switch', 'panel_open', 'panel_close', 'toast', 'success', 'toggle_on', 'toggle_off', 'palette_open', 'key_type', 'focus_move', 'dropdown']));
   }, Math.max(0, 500 - (performance.now() - t0)));
