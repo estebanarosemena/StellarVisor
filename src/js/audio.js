@@ -724,7 +724,8 @@ function seek(s, rel) {
 async function step(dir, auto) {
   const V = P.d.view; if (V.list.length < 2) { if (!auto) toast(t('No other songs in this folder'), { sound: 'unavailable' }); return; }
   const i = (V.idx + dir + V.list.length) % V.list.length;
-  goTo(i, auto || playing());
+  /* N pressed again while the next song is still being read: it was playing, so this one plays too */
+  goTo(i, auto || playing() || !!P.wantPlay);
 }
 async function goTo(i, play) {
   const p = P, V = p.d.view, ctx = p.ctx;
@@ -736,11 +737,12 @@ async function goTo(i, play) {
   const s = V.list[i]; if (!s) return;
   stopJob(V.track); V.track.buf = null; if (V.track.rd) V.track.rd.drop();
   const T = track(s.name, s.path === V.first.path ? V.first.src : urlFor(V, s.path), s.path, s.size);
-  V.idx = i; V.track = T; V.ab = null;
+  V.idx = i; V.track = T; V.ab = null; p.wantPlay = !!play;
   p.a.pause(); p.a.removeAttribute('src'); p.a.load();
   build();
   try { await load(V, T); } catch { /* shown without tags */ }
   if (P !== p || V.track !== T) return;
+  p.wantPlay = false;
   setSrc(T, play);
   build();
 }
