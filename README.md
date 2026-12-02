@@ -4,7 +4,7 @@
 
 **A very light reader and editor for your files.**
 Markdown on a real sheet, Word documents you can edit, PDF, books, e-mails, archives, databases, code, logs, fonts, subtitles,
-calendars, contacts, diagrams, 3D models, your images, your music and your videos: twenty kinds of file in one calm window.
+calendars, contacts, diagrams, 3D models, your images, your music and your videos: twenty-six kinds of file in one calm window.
 
 [![License: GPL v3](https://img.shields.io/badge/license-GPLv3-FF7A66.svg)](LICENSE)
 ![Windows | Linux](https://img.shields.io/badge/Windows%20%7C%20Linux-9ED6FF.svg)
@@ -20,7 +20,7 @@ calendars, contacts, diagrams, 3D models, your images, your music and your video
 </tr>
 <tr>
 <td align="center"><sub>Home: where you left off, a place to drop files, your recent files</sub></td>
-<td align="center"><sub>The Viewer store: the twenty viewers, all included</sub></td>
+<td align="center"><sub>The Viewer store: the twenty-six viewers, all included</sub></td>
 </tr>
 <tr>
 <td colspan="2"><img src="docs/img/light.png" alt="Light mode: editing a Word document over StellarHub's daylight sky" width="100%"></td>
@@ -64,7 +64,7 @@ moment.
 | **Markdown** | `.md` `.markdown` `.txt` | Read it as GitHub shows it (lists with code inside, tables, inline HTML, footnotes, alerts) on a sheet (one endless sheet or A4 pages, Paper, Sepia or Night), edit it with one click (`Ctrl E`) and a format bar, tick tasks from the reading view, outline that follows you |
 | **Code** | 16 languages and plain text | Colours for each language, line numbers, edit and save |
 | **Diagrams** | `.mmd` `.mermaid` | Mermaid diagrams (flowcharts, sequence, class, state, ER, Gantt, pie, mind maps, timelines and more) drawn on the sheet in its colours; Edit puts the text beside the diagram, redrawn as you type, with a mistake shown where it is; save in place; save any diagram as SVG or PNG. ` ```mermaid ` blocks in Markdown are drawn too, each with its source a click away |
-| **JSON and data** | `.json` `.jsonc` `.yaml` `.toml` `.xml` | JSON as a tree you can fold, the rest with colours |
+| **JSON and data** | `.json` `.jsonc` `.yaml` `.toml` `.xml` | JSON as a tree you can fold, the rest with colours; an OpenAPI or Swagger document as an API reference (endpoints by tag, parameters, schemas, examples) with a switch back |
 | **Tables** | `.csv` `.tsv` | A table with a fixed header, sorted by any column |
 | **PDF** | `.pdf` | Every page drawn on the sheet, sharp at any zoom: select and find the text (`Ctrl F`), its bookmarks in the outline, its links, print. Edit: highlight, text boxes, pen, your signature, undo; saved as a new copy ("name (edited).pdf"), never over the original |
 | **Word** | `.docx` | A4 pages with headings, lists, tables, images and the outline; edit the basics and save a copy |
@@ -81,8 +81,14 @@ moment.
 | **Music** | `.mp3` `.m4a` `.aac` `.wav` `.flac` `.ogg` `.oga` `.opus` `.weba` | Streamed from the disk, never read whole. The waveform (click to go there), speed, an A-B loop, the song's tags and cover art, synced lyrics from a `.lrc` beside it, the rest of the folder as a playlist. Edit: the tags, and a trimmed piece saved as a WAV copy, never over the original |
 | **Videos** | `.mp4` `.m4v` `.mov` `.webm` `.mkv` `.ogv` | Streamed from the disk (a film of several GB starts at once), with controls of its own: speed, frame by frame, an A-B loop, subtitles from a `.srt`, `.vtt` or `.ass` beside it, the frame you see saved as PNG, picture in picture, and it picks up where you left off. What WebView2 plays: H.264, VP8, VP9 and AV1, and HEVC where Windows has its codec (on Linux, what GStreamer's installed plugins play); a format it can't play is said clearly |
 | **Images** | `.png` `.jpg` `.webp` `.gif` `.svg` `.avif` `.bmp` `.ico` | Fit, zoom, the next and previous picture in the folder. Edit: pencil, pen, marker, highlighter, shapes, arrows and text that stay movable; light, colour and effects (exposure, contrast, highlights, shadows, saturation, vibrance, warmth, tint, hue, sharpen, blur, vignette, grain, fade) live on the GPU; 12 filters; crop with ratios, straighten, rotate and flip; undo, redo and hold-to-compare; saved as a new copy ("name (edited).png", PNG, JPEG or WebP at the size you choose), never over the original. Privacy: what a photo reveals (where it was taken, as coordinates and the nearest city with no map and nothing online; when; the camera, lens and their serial numbers; the author, owner, people tagged and contacts; the hidden thumbnail), read from EXIF, XMP and IPTC; *Save a clean copy* writes "name (clean).jpg" with all of it removed and the picture's bytes untouched (JPEG, PNG, WebP) |
+| **Diffs and patches** | `.diff` `.patch` | Every file a patch changes, side by side or unified, in the colours of its language, the changed words marked inside a line; the commit's author, date and message; fold a file, jump between files from the outline. Read only |
+| **Certificates** | `.cer` `.crt` `.der` `.pem` `.p7b` `.p7c` `.csr` `.pub` `.key` | Who it belongs to and who issued it, valid / expired / not yet valid at a glance, its key, names (SANs), usages, extensions, SHA-1 and SHA-256 fingerprints and the chain in order; signing requests and public keys too. A private key is never shown: only that it is one, and its type |
+| **Programs** | `.exe` `.dll` `.sys` `.ocx` `.scr` `.cpl` | Looked into, never run: version, company and icon, 32 or 64 bits, when it was built, who signed it and whether it changed since, imports, exports, sections with their entropy, the manifest. Not a trust check: Windows still decides that |
+| **Event logs** | `.evtx` | Windows' events as a table (time, level, source, ID, details), filters by level, source and ID, search, CSV, and what the most common events mean in plain words; damaged chunks are skipped and counted |
+| **Web archives** | `.mht` `.mhtml` | A page saved by Edge, Chrome or Internet Explorer, with its own pictures, shown like an e-mail: no scripts, nothing loaded from the internet |
+| **Profiles** | `.cpuprofile` `.speedscope.json` | A CPU profile from Chrome, Edge or Node.js as a flame graph: zoom into a call, search a function, the time of each call and the heaviest functions |
 
-The **Viewer store** shows all twenty, each with what it does today and what comes next for it (7z and RAR, Outlook
+The **Viewer store** shows all twenty-six, each with what it does today and what comes next for it (7z and RAR, Outlook
 `.msg`, SQL queries, glTF, logs of several GB). Official viewers come with the app; *Viewers > Community* lists viewers
 other people make, from a public catalog on GitHub: each download is checked against the catalog and runs in a
 sandbox of its own.
