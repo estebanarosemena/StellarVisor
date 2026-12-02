@@ -306,7 +306,7 @@ function open(buf, fileName) {
   const step = budget => { const t0 = now(); while (i < L.chunks.length && now() - t0 < budget) { const [off, len] = L.chunks[i++]; chunk(u8, off, len, V); V.done = i; } };
   step(40);
   V.ready = (async () => {
-    while (i < L.chunks.length) { await tick(); step(12); if (V.notify) V.notify(); }
+    while (i < L.chunks.length) { await tick(); if (V.stopped) return V; step(12); if (V.notify) V.notify(); }
     V.finished = true; if (V.notify) V.notify();
     return V;
   })();
@@ -755,5 +755,7 @@ function sample() {
   return out.buffer;
 }
 
-R.evtx = { layout, parse: parseAll, parseChunk: chunk, open, render, sample, toCsv, summary, noteOf, provKey, idsOf, dataText };
+/* the document closed (js/app.js freeDoc): the reading in the background stops and lets the file's bytes go */
+function free(d) { const V = d && d.view; if (V) { V.stopped = true; V.notify = null; } }
+R.evtx = { layout, parse: parseAll, parseChunk: chunk, open, render, free, sample, toCsv, summary, noteOf, provKey, idsOf, dataText };
 })();

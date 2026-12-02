@@ -1122,6 +1122,14 @@ vm.runInContext(readFileSync(join(root, 'src/js', 'evtx.js'), 'utf8'), ctx, { fi
     const csv = E.toCsv(V.events);
     ok(csv.startsWith('﻿Date and time,Level,Source,ID') && csv.trim().split('\r\n').length === 38, 'CSV');
   });
+  await test('evtx: a log closed while it is still being read stops reading', async () => {
+    const n = 400, big = new Uint8Array(4096 + 65536 * n); big.set(S.subarray(0, 4096));
+    for (let i = 0; i < n; i++) big.set(S.subarray(4096, 4096 + 65536), 4096 + 65536 * i);
+    const V = E.open(big.buffer, 'big.evtx'), at = V.done;
+    ok(at < n, `read whole at once (${at} of ${n})`);
+    E.free({ view: V }); await V.ready;
+    ok(!V.finished && V.done === at && V.notify === null, `still read after it closed: ${V.done} of ${n}`);
+  });
   await test('evtx: a chunk with a bad signature is skipped and counted', () => {
     const b = copy(); b.set([88, 88, 88, 88], 4096);
     const r = E.parse(b); ok(r.damaged === 1 && r.events.length === 13, `damaged ${r.damaged}, events ${r.events.length}`);
