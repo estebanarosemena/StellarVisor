@@ -621,6 +621,102 @@
         "name": "StellarVisor.ContactsX",
         "mimeType": "text/x-vcard",
         "role": "Viewer"
+      },
+      {
+        "ext": [
+          "mht",
+          "mhtml"
+        ],
+        "name": "StellarVisor.WebArchive",
+        "description": "Archivo web",
+        "mimeType": "multipart/related",
+        "role": "Viewer"
+      },
+      {
+        "ext": [
+          "diff",
+          "patch"
+        ],
+        "name": "StellarVisor.Patch",
+        "description": "Parche",
+        "mimeType": "text/x-patch",
+        "role": "Viewer"
+      },
+      {
+        "ext": [
+          "evtx"
+        ],
+        "name": "StellarVisor.Events",
+        "description": "Registro de eventos de Windows",
+        "mimeType": "application/x-ms-evtx",
+        "role": "Viewer"
+      },
+      {
+        "ext": [
+          "cer",
+          "crt",
+          "der",
+          "pem",
+          "p7b",
+          "p7c",
+          "csr"
+        ],
+        "name": "StellarVisor.Certificate",
+        "description": "Certificado",
+        "mimeType": "application/pkix-cert",
+        "role": "Viewer"
+      },
+      {
+        "ext": [
+          "mht",
+          "mhtml"
+        ],
+        "name": "StellarVisor.WebArchiveX",
+        "mimeType": "application/x-mimearchive",
+        "role": "Viewer"
+      },
+      {
+        "ext": [
+          "diff"
+        ],
+        "name": "StellarVisor.PatchDiff",
+        "mimeType": "text/x-diff",
+        "role": "Viewer"
+      },
+      {
+        "ext": [
+          "crt",
+          "cer",
+          "der"
+        ],
+        "name": "StellarVisor.CertificateX",
+        "mimeType": "application/x-x509-ca-cert",
+        "role": "Viewer"
+      },
+      {
+        "ext": [
+          "pem"
+        ],
+        "name": "StellarVisor.CertificatePem",
+        "mimeType": "application/x-pem-file",
+        "role": "Viewer"
+      },
+      {
+        "ext": [
+          "p7b",
+          "p7c"
+        ],
+        "name": "StellarVisor.CertificateP7",
+        "mimeType": "application/x-pkcs7-certificates",
+        "role": "Viewer"
+      },
+      {
+        "ext": [
+          "csr"
+        ],
+        "name": "StellarVisor.CertificateCsr",
+        "mimeType": "application/pkcs10",
+        "role": "Viewer"
       }
     ],
     "windows": {

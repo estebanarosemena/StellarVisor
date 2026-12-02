@@ -52,6 +52,7 @@
 ;                          work too. Without /FILES: the previous choice, or pdf,docx,md on a first install.)
 ;   The kinds: pdf docx md txt epub eml ics mermaid (documents), csv json yaml toml xml log sqlite zip (data), images
 ;   audio video fonts 3d subs vcf.
+;   Developer and system files: mht (documents), diff evtx (data), cert (media and more).
 
 #ifndef AppVersion
   #error Pass the version: ISCC /DAppVersion=x.y.z /DAppExeSrc=<path of stellarvisor.exe> StellarVisor.iss
@@ -268,6 +269,14 @@ english.KindCalendar=Calendars
 english.KindContacts=Contacts
 english.KindAudio=Music and audio
 english.KindVideo=Videos
+english.TypePatch=Patch (diff)
+english.TypeCertificate=Certificate
+english.TypeEvents=Windows event log
+english.TypeWebArchive=Web archive (MHT)
+english.KindPatch=Diffs and patches
+english.KindCertificate=Certificates
+english.KindEvents=Event logs
+english.KindWebArchive=Web archives
 
 spanish.AppTagline=Un lector y editor muy ligero para tus archivos
 spanish.InfoInstalls=Instala StellarVisor. Si Windows aún no tiene Microsoft Edge WebView2 Runtime, también lo descarga de Microsoft y lo instala.
@@ -331,6 +340,14 @@ spanish.KindCalendar=Calendarios
 spanish.KindContacts=Contactos
 spanish.KindAudio=Música y audio
 spanish.KindVideo=Vídeos
+spanish.TypePatch=Parche (diff)
+spanish.TypeCertificate=Certificado
+spanish.TypeEvents=Registro de eventos de Windows
+spanish.TypeWebArchive=Archivo web (MHT)
+spanish.KindPatch=Diffs y parches
+spanish.KindCertificate=Certificados
+spanish.KindEvents=Registros de eventos
+spanish.KindWebArchive=Archivos web
 
 portuguese.AppTagline=Um leitor e editor muito leve para os seus arquivos
 portuguese.InfoInstalls=Instala o StellarVisor. Se o Windows ainda não tiver o Microsoft Edge WebView2 Runtime, ele também é baixado da Microsoft e instalado.
@@ -394,6 +411,14 @@ portuguese.KindCalendar=Calendários
 portuguese.KindContacts=Contatos
 portuguese.KindAudio=Música e áudio
 portuguese.KindVideo=Vídeos
+portuguese.TypePatch=Patch (diff)
+portuguese.TypeCertificate=Certificado
+portuguese.TypeEvents=Log de eventos do Windows
+portuguese.TypeWebArchive=Arquivo da web (MHT)
+portuguese.KindPatch=Diffs e patches
+portuguese.KindCertificate=Certificados
+portuguese.KindEvents=Logs de eventos
+portuguese.KindWebArchive=Arquivos da web
 
 italian.AppTagline=Un lettore ed editor leggerissimo per i tuoi file
 italian.InfoInstalls=Installa StellarVisor. Se Windows non ha ancora Microsoft Edge WebView2 Runtime, viene scaricato da Microsoft e installato.
@@ -457,6 +482,14 @@ italian.KindCalendar=Calendari
 italian.KindContacts=Contatti
 italian.KindAudio=Musica e audio
 italian.KindVideo=Video
+italian.TypePatch=Patch (diff)
+italian.TypeCertificate=Certificato
+italian.TypeEvents=Registro eventi di Windows
+italian.TypeWebArchive=Archivio web (MHT)
+italian.KindPatch=Diff e patch
+italian.KindCertificate=Certificati
+italian.KindEvents=Registri eventi
+italian.KindWebArchive=Archivi web
 
 french.AppTagline=Un lecteur et éditeur très léger pour vos fichiers
 french.InfoInstalls=Installe StellarVisor. Si Windows n'a pas encore Microsoft Edge WebView2 Runtime, il est aussi téléchargé depuis Microsoft et installé.
@@ -520,6 +553,14 @@ french.KindCalendar=Calendriers
 french.KindContacts=Contacts
 french.KindAudio=Musique et audio
 french.KindVideo=Vidéos
+french.TypePatch=Patch (diff)
+french.TypeCertificate=Certificat
+french.TypeEvents=Journal d'événements Windows
+french.TypeWebArchive=Archive web (MHT)
+french.KindPatch=Diffs et patchs
+french.KindCertificate=Certificats
+french.KindEvents=Journaux d'événements
+french.KindWebArchive=Archives web
 
 chinesesimplified.AppTagline=一款非常轻巧的文件阅读器和编辑器
 chinesesimplified.InfoInstalls=安装 StellarVisor。如果 Windows 尚未安装 Microsoft Edge WebView2 Runtime，也会从 Microsoft 下载并安装。
@@ -583,6 +624,14 @@ chinesesimplified.KindCalendar=日历
 chinesesimplified.KindContacts=联系人
 chinesesimplified.KindAudio=音乐和音频
 chinesesimplified.KindVideo=视频
+chinesesimplified.TypePatch=补丁 (diff)
+chinesesimplified.TypeCertificate=证书
+chinesesimplified.TypeEvents=Windows 事件日志
+chinesesimplified.TypeWebArchive=网页存档 (MHT)
+chinesesimplified.KindPatch=差异和补丁
+chinesesimplified.KindCertificate=证书
+chinesesimplified.KindEvents=事件日志
+chinesesimplified.KindWebArchive=网页存档
 
 japanese.AppTagline=ファイルのためのとても軽いリーダー兼エディター
 japanese.InfoInstalls=StellarVisor をインストールします。Windows に Microsoft Edge WebView2 Runtime がまだない場合は、Microsoft からダウンロードしてインストールします。
@@ -646,6 +695,14 @@ japanese.KindCalendar=カレンダー
 japanese.KindContacts=連絡先
 japanese.KindAudio=音楽とオーディオ
 japanese.KindVideo=ビデオ
+japanese.TypePatch=パッチ (diff)
+japanese.TypeCertificate=証明書
+japanese.TypeEvents=Windows イベント ログ
+japanese.TypeWebArchive=Web アーカイブ (MHT)
+japanese.KindPatch=差分とパッチ
+japanese.KindCertificate=証明書
+japanese.KindEvents=イベント ログ
+japanese.KindWebArchive=Web アーカイブ
 
 russian.AppTagline=Очень лёгкая программа для чтения и правки ваших файлов
 russian.InfoInstalls=Устанавливает StellarVisor. Если в Windows ещё нет Microsoft Edge WebView2 Runtime, он тоже будет скачан с сайта Microsoft и установлен.
@@ -709,6 +766,14 @@ russian.KindCalendar=Календари
 russian.KindContacts=Контакты
 russian.KindAudio=Музыка и аудио
 russian.KindVideo=Видео
+russian.TypePatch=Патч (diff)
+russian.TypeCertificate=Сертификат
+russian.TypeEvents=Журнал событий Windows
+russian.TypeWebArchive=Веб-архив (MHT)
+russian.KindPatch=Диффы и патчи
+russian.KindCertificate=Сертификаты
+russian.KindEvents=Журналы событий
+russian.KindWebArchive=Веб-архивы
 
 [Files]
 ; the file-type icons (tools/make_installer_assets.py): the ProgIDs of the ticked kinds point at them, and the options
@@ -835,6 +900,15 @@ Root: HKA; Subkey: "Software\Classes\StellarVisor.{#Kind}\shell\open\command"; V
 #expr Type("subs", "Subtitles", "subtitles", 2, "srt vtt ass ssa sbv lrc")
 #expr KindLines
 #expr Type("vcf", "Contacts", "contacts", 2, "vcf")
+#expr KindLines
+; developer and system files (never programs or libraries: .exe, .dll and the like keep opening as Windows runs them)
+#expr Type("mht", "WebArchive", "webarchive", 0, "mht mhtml")
+#expr KindLines
+#expr Type("diff", "Patch", "patch", 1, "diff patch")
+#expr KindLines
+#expr Type("evtx", "Events", "events", 1, "evtx")
+#expr KindLines
+#expr Type("cert", "Certificate", "certificate", 2, "cer crt der pem p7b p7c csr")
 #expr KindLines
 ; PDF thumbnails in File Explorer, with the PDF kind only (see the header); removed with it in [Code] (RemovePdfThumbs)
 Root: HKA; Subkey: "Software\Classes\CLSID\{#ThumbClsid}"; ValueType: string; ValueName: ""; ValueData: "StellarVisor PDF thumbnails"; Flags: uninsdeletekey; Check: WantPdfThumbs

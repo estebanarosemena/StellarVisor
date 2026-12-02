@@ -395,6 +395,11 @@ KINDS = {
     "contacts": "#1E9E86",  # teal
     "audio": "#B8457E",     # raspberry, the music note
     "video": "#E0592A",     # flame, the screen with its play button
+    # developer and system files
+    "webarchive": "#0E7C9A", # deep cyan, the globe of a saved page
+    "patch": "#5D9C2E",     # olive green, a plus over a minus
+    "events": "#D06A2C",    # amber, the pulse of Windows' event logs
+    "certificate": "#7A55C8", # violet, a card with its seal
 }
 ICO_SIZES = (16, 20, 24, 32, 40, 48, 64, 256)
 WHITE = (255, 255, 255)
@@ -542,6 +547,30 @@ PIXELS = {
                      "###wwww###",
                      "###ww#####",
                      "##########"]),
+    "webarchive": (2, 3, ["..#####..",
+                          ".###w###.",
+                          "##w#w#w##",
+                          "#wwwwwww#",
+                          "##w#w#w##",
+                          ".###w###.",
+                          "..#####.."]),
+    "patch": (2, 3, [".#.......",
+                     "###.#####",
+                     ".#.......",
+                     "....+++++",
+                     "###.#####",
+                     "....+++++"]),
+    "events": (2, 4, ["...#......",
+                      "..#.#.....",
+                      "##...#..##",
+                      "......#.#.",
+                      ".......#.."]),
+    "certificate": (2, 3, ["##########",
+                           "#wwwww####",
+                           "##########",
+                           "#www##ooo#",
+                           "######ooo#",
+                           "......o.o."]),
 }
 
 # the badge below 12 px, pixel by pixel: N navy, L / C / c the lit, middle and shaded coral sheet, F its folded corner,
@@ -786,6 +815,29 @@ def _mark(kind, p, col, tier):
                 p.rect(x, 6.1, x + 1.8, 7.3, t, r=.4)
                 p.rect(x, 17.2, x + 1.8, 18.4, t, r=.4)
         p.poly([(9.3, 8.3), (9.3, 16.2), (16.2, 12.25)], w)
+    elif kind == "webarchive":  # a globe: its meridian and equator in white
+        p.ellipse(3, 3, 21, 21, c)
+        p.ellipse(8, 3.6, 16, 20.4, w)
+        p.ellipse(9.8, 5, 14.2, 19, c)
+        p.line([(3.8, 12), (20.2, 12)], 1.6, w, cap=False)
+        p.line([(12, 3.6), (12, 20.4)], 1.6, w, cap=False)
+    elif kind == "patch":  # a plus over a minus, beside the lines they change
+        p.line([(3, 8), (10, 8)], sw + .3, c)
+        p.line([(6.5, 4.5), (6.5, 11.5)], sw + .3, c)
+        p.line([(3, 16.5), (10, 16.5)], sw + .3, c)
+        for y, x1, col_ in ((6, 21, c), (10.5, 19, t), (15, 21, c), (19.5, 17.5, t)):
+            p.line([(13.5, y), (x1, y)], sw, col_)
+    elif kind == "events":  # a pulse across a log's lines
+        p.line([(4, 19.5), (20, 19.5)], sw, t)
+        p.line([(2.5, 12.5), (7, 12.5), (9.5, 6), (13.5, 17.5), (16, 11), (17.5, 12.5), (21.5, 12.5)], sw + .2, c)
+    elif kind == "certificate":  # a card with two lines and its seal on a ribbon
+        p.rect(1.5, 4, 22.5, 16.5, c, r=2)
+        p.rect(4.2, 7, 14, 8.8, w, r=.8)
+        p.rect(4.2, 11, 11, 12.8, t, r=.8)
+        p.poly([(15.2, 16), (17.4, 16), (17.4, 21.5), (16.3, 20.4), (15.2, 21.5)], dk)
+        p.poly([(18.6, 16), (20.8, 16), (20.8, 21.5), (19.7, 20.4), (18.6, 21.5)], dk)
+        p.ellipse(14, 9.5, 22, 17.5, dk)
+        p.ellipse(15.8, 11.3, 20.2, 15.7, t)
 
 
 def _sheet_poly(x0, y0, x1, y1, r, f, d=0.0):
