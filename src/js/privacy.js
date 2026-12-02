@@ -102,7 +102,7 @@ function body(d, I) {
   if (I.who) {
     const w = I.who;
     out.push(sec('person', t('People and rights'), row(t('Author'), w.artist, { risk: 1 }) + row(t('Owner'), w.owner, { risk: 1 }) + row(t('People tagged'), w.people, { risk: 1 })
-      + row(t('Contact'), w.contact, { risk: 1 }) + row(t('Credit'), w.credit) + row(t('Copyright'), w.copyright)));
+      + row(R.tc('photo', 'Contact'), w.contact, { risk: 1 }) + row(t('Credit'), w.credit) + row(t('Copyright'), w.copyright)));
   }
   if (I.words) {
     const w = I.words;

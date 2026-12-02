@@ -159,5 +159,6 @@
   "Change the tags, or drag across the waveform to choose a part to keep.": "タグを変更するか、波形の上をドラッグして残す部分を選んでください。",
   "Preparing the sample video…": "サンプル動画を準備しています…",
   "Preparing the sample song…": "サンプル曲を準備しています…",
-  "Only the first time: it is made right here.": "初回のみ: この場で作成されます。"
+  "Only the first time: it is made right here.": "初回のみ: この場で作成されます。",
+  "speed|Normal": "標準"
 }

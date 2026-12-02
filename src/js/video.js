@@ -777,7 +777,7 @@ function closeMenu(p) {
 function paintMenu(p) {
   const S = p.S, m = p.$('.vp-menu');
   if (p.menu === 'speed') {
-    m.innerHTML = `<h6>${esc(t('Speed'))}</h6>${SPEEDS.map(s => `<button role="menuitemradio" aria-checked="${Math.abs(p.v.playbackRate - s) < 1e-3}" data-m="rate" data-x="${s}"><span>${s === 1 ? esc(t('Normal')) : `${rateText(s)}×`}</span>${Math.abs(p.v.playbackRate - s) < 1e-3 ? ic('check') : ''}</button>`).join('')}`;
+    m.innerHTML = `<h6>${esc(t('Speed'))}</h6>${SPEEDS.map(s => `<button role="menuitemradio" aria-checked="${Math.abs(p.v.playbackRate - s) < 1e-3}" data-m="rate" data-x="${s}"><span>${s === 1 ? esc(R.tc('speed', 'Normal')) : `${rateText(s)}×`}</span>${Math.abs(p.v.playbackRate - s) < 1e-3 ? ic('check') : ''}</button>`).join('')}`;
     return;
   }
   const item = (i, label, sub) => `<button role="menuitemradio" aria-checked="${S.track === i}" data-m="track" data-x="${i}"><span><b>${esc(label)}</b>${sub ? `<small>${esc(sub)}</small>` : ''}</span>${S.track === i ? ic('check') : ''}</button>`;
