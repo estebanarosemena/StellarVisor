@@ -171,22 +171,24 @@ function render(d, ctx) {
       <button class="btn sec sm" data-vccsv>${ICON('down')}${t('Export as CSV')}</button>
       ${V.contacts.length > 1 ? `<button class="btn sec sm" data-vcsplit title="${t('Save each contact as its own .vcf file')}">${ICON('folder')}${t('One file per contact')}</button>` : ''}
     </header>
-    <div class="vc-body"><div class="vc-grid" role="list"></div>${sel ? `<aside class="vc-detail" aria-label="${t('Contact details')}">${detail(sel, ui)}</aside>` : ''}</div>
+    <div class="vc-body"><div class="vc-grid"></div>${sel ? `<aside class="vc-detail" aria-label="${t('Contact details')}">${detail(sel, ui)}</aside>` : ''}</div>
   </div>`;
   const root = ctx.body.querySelector('.vcard-pg');
   paint(d, ctx, root);
   const q = root.querySelector('.vc-q input'); let qt = 0;
   q.addEventListener('input', () => { clearTimeout(qt); qt = setTimeout(() => { ui.q = q.value; paint(d, ctx, root); ctx.top(); }, 80); });
+  /* a card or the close button draws the page again: the focus goes on to the card in the new drawing, so the keyboard
+     carries on from where it was */
+  const focusCard = i => { const el = ctx.body.querySelector(`[data-vc="${i}"]`); if (el) el.focus({ preventScroll: true }); };
   root.addEventListener('click', e => {
     const card = e.target.closest('[data-vc]');
-    if (card) { const i = +card.dataset.vc; ui.sel = ui.sel === i ? null : i; ui.qr = false; R.sound && R.sound(ui.sel == null ? 'panel_close' : 'panel_open'); ctx.redraw(); return; }
-    if (e.target.closest('[data-vcclose]')) { ui.sel = null; R.sound && R.sound('panel_close'); ctx.redraw(); return; }
+    if (card) { const f = document.activeElement === card, i = +card.dataset.vc; ui.sel = ui.sel === i ? null : i; ui.qr = false; R.sound && R.sound(ui.sel == null ? 'panel_close' : 'panel_open'); ctx.redraw(); if (f) focusCard(i); return; }
+    const x = e.target.closest('[data-vcclose]'); if (x) { const f = document.activeElement === x, was = ui.sel; ui.sel = null; R.sound && R.sound('panel_close'); ctx.redraw(); if (f && was != null) focusCard(was); return; }
     if (e.target.closest('[data-vcqr]')) { ui.qr = !ui.qr; R.sound && R.sound(ui.qr ? 'toggle_on' : 'toggle_off'); const box = root.querySelector('.vc-detail'); if (box && sel) box.innerHTML = detail(sel, ui); return; }
     if (e.target.closest('[data-vcone]')) { if (sel) ctx.save(new TextEncoder().encode(sel.raw), `${fileName(sel.name) || t('Contact')}.vcf`, { name: 'vCard', extensions: ['vcf'] }, 'text/vcard'); return; }
     if (e.target.closest('[data-vccsv]')) { ctx.save(new TextEncoder().encode(toCsv(sorted)), `${d.name.replace(/\.[^.]+$/, '')}.csv`, { name: 'CSV', extensions: ['csv'] }, 'text/csv'); return; }
     if (e.target.closest('[data-vcsplit]')) splitAll(d, ctx, sorted);
   });
-  root.addEventListener('keydown', e => { if ((e.key === 'Enter' || e.key === ' ') && e.target.matches('[data-vc]')) { e.preventDefault(); e.target.click(); } });
   const letters = [...new Set(sorted.map(letterOf))];
   const nPhones = V.contacts.filter(c => c.tels.length).length;
   const ver = V.version ? `vCard ${V.version}` : 'vCard';
@@ -204,8 +206,8 @@ function paint(d, ctx, root) {
     /* the first card of each letter is where the outline's letter leads */
     const l = letterOf(c), id = l !== last && !fq ? ` id="vc-l-${l === '#' ? 'num' : l}"` : ''; last = l;
     const sub = [c.title, c.org].filter(Boolean).join(' · ');
-    html += `<div class="vc-card${ui.sel === c.i ? ' on' : ''}"${id} data-vc="${c.i}" role="listitem" tabindex="0">${avatar(c)}<span class="vc-t"><b>${esc(c.name || t('(No name)'))}</b>${sub ? `<small>${esc(sub)}</small>` : ''}
-      ${c.tels[0] ? `<span class="vc-line">${ICON('phone')}${esc(c.tels[0].v)}</span>` : ''}${c.emails[0] ? `<span class="vc-line">${ICON('mail')}${esc(c.emails[0].v)}</span>` : ''}</span></div>`;
+    html += `<button class="vc-card${ui.sel === c.i ? ' on' : ''}"${id} data-vc="${c.i}" aria-pressed="${ui.sel === c.i}">${avatar(c)}<span class="vc-t"><b>${esc(c.name || t('(No name)'))}</b>${sub ? `<small>${esc(sub)}</small>` : ''}
+      ${c.tels[0] ? `<span class="vc-line">${ICON('phone')}${esc(c.tels[0].v)}</span>` : ''}${c.emails[0] ? `<span class="vc-line">${ICON('mail')}${esc(c.emails[0].v)}</span>` : ''}</span></button>`;
   }
   const grid = root.querySelector('.vc-grid');
   grid.innerHTML = html || (V.contacts.length ? `<div class="es es-sm"><b>${t('No contacts')}</b><p>${t('No contact matches the search.')}</p></div>` : `<div class="es es-sm"><b>${t('No contacts')}</b><p>${t('This file has no contacts StellarVisor can read.')}</p></div>`);
