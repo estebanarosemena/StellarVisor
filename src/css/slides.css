@@ -4,7 +4,8 @@
    own parts. */
 .pages.sl-pages{align-self:stretch}
 .sl-wrap{display:flex;flex-direction:column;align-items:center;gap:26px;width:min(var(--avail,1100px),1100px);margin:0 auto}
-.sl-bar{position:sticky;top:var(--stick,64px);z-index:3;display:flex;flex-wrap:wrap;align-items:center;gap:8px;width:100%;padding:10px 14px;border:1px solid var(--line);border-radius:var(--r-m);background:color-mix(in oklab,var(--sheet-bg) 92%,transparent);backdrop-filter:blur(10px);box-shadow:var(--rim)}
+.sl-bar{position:sticky;top:var(--stick,64px);z-index:3;display:flex;flex-wrap:wrap;align-items:center;gap:8px;width:100%;padding:10px 14px;border:1px solid var(--line);border-radius:var(--r-m);background:color-mix(in oklab,var(--deep) 90%,transparent);-webkit-backdrop-filter:blur(14px) saturate(1.2);backdrop-filter:blur(14px) saturate(1.2);box-shadow:var(--rim),0 16px 36px -18px color-mix(in srgb,var(--shade) 90%,transparent)}
+html[data-lite="1"] .sl-bar{-webkit-backdrop-filter:none;backdrop-filter:none;background:var(--deep)}
 .sl-bar .btn svg,.sl-seg svg{width:15px;height:15px}
 .sl-count{font-size:12.5px;color:var(--faint)}
 
