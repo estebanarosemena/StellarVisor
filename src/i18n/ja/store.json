@@ -18,7 +18,7 @@
  "See more": "さらに表示",
  "Featured {n}": "おすすめ {n}",
  "All viewers": "すべてのビューアー",
- "All fourteen at a glance": "14 個すべてを一目で",
+ "All {n} at a glance": "{n} 個すべてを一目で",
  "For programmers": "プログラマー向け",
  "16 languages, one reader": "16 の言語を 1 つのリーダーで",
  "Python, Rust, TypeScript, Go, C#, SQL and more, each with its own colors and line numbers. Switch to editing with one click and save with Ctrl S.": "Python、Rust、TypeScript、Go、C#、SQL など、それぞれ独自の配色と行番号で表示します。クリック 1 回で編集に切り替え、Ctrl S で保存できます。",

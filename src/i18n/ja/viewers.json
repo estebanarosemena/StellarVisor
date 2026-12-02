@@ -200,7 +200,7 @@
  "An editor for every language": "あらゆる言語に対応するエディター",
  "16 languages with their colors and line numbers, plus text, logs and configuration.": "16 の言語を色分けと行番号付きで表示。テキスト、ログ、構成ファイルにも対応します。",
  "Your PDFs, without heavy software": "重いソフトウェアなしで PDF を",
- "Open them instantly, search, rotate and print, with the viewer your system already has.": "システムに備わっているビューアーで、すぐに開いて検索、回転、印刷ができます。",
+ "Open them instantly, search, highlight, sign and print, all drawn by StellarVisor itself.": "すぐに開いて検索、ハイライト、署名、印刷ができます。表示はすべて StellarVisor 自身が描きます。",
  "Word without Word": "Word なしで Word を",
  "Read .docx as A4 pages and edit the basics (size, color, styles, margins) on the same sheet.": ".docx を A4 ページで読み、同じシート上で基本的な編集 (サイズ、色、スタイル、余白) ができます。",
  "Your books, right where you left them": "書籍を前回の続きから",

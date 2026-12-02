@@ -18,7 +18,7 @@
  "See more": "查看更多",
  "Featured {n}": "精选 {n}",
  "All viewers": "所有查看器",
- "All fourteen at a glance": "一览全部十四个",
+ "All {n} at a glance": "一览全部 {n} 个",
  "For programmers": "面向程序员",
  "16 languages, one reader": "16 种语言，一个阅读器",
  "Python, Rust, TypeScript, Go, C#, SQL and more, each with its own colors and line numbers. Switch to editing with one click and save with Ctrl S.": "Python、Rust、TypeScript、Go、C#、SQL 等，各有专属配色和行号。一键切换到编辑，按 Ctrl S 保存。",
