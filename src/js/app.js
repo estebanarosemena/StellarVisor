@@ -366,8 +366,10 @@ $('#recents').addEventListener('click', e => { const b = e.target.closest('.rc')
 $('#recents').addEventListener('contextmenu', e => { const b = e.target.closest('.rc'); if (!b) return; const n = nodeOf(b.dataset.id); if (!n) return; e.preventDefault(); openCtx(...ctxPoint(e, b), n); });
 $('#hmCont').addEventListener('click', async e => {
   const b = e.target.closest('[data-cont]'); if (!b) return;
-  await openNode(nodeOf(b.dataset.cont));
-  if (b.dataset.edit) setTimeout(() => setMode('edit'), 420);
+  const n = nodeOf(b.dataset.cont); await openNode(n);
+  /* Edit only if this file is the one on screen (it may be gone from the disk, or another opened meanwhile: the
+     document already open went into Edit instead) */
+  if (b.dataset.edit) setTimeout(() => { if (view === 'md' && md.doc && md.doc.node === n) setMode('edit'); }, 420);
 });
 /* Home shows the start page, or the explorer when you open a folder (a place, a pinned folder, Abrir carpeta) */
 let hmMode = 'dash';
@@ -2687,6 +2689,8 @@ ctx.addEventListener('keydown', e => {
 addEventListener('pointerdown', e => { if (!ctx.hidden && !e.target.closest('#ctx')) closeCtx(); }, true);
 addEventListener('wheel', () => closeCtx(), { passive: true });
 addEventListener('blur', () => closeCtx());
+/* a menu left where the window was before it changed size could sit half outside it */
+addEventListener('resize', () => closeCtx());
 /* the webview's own menu (Back, Reload, Inspect) is not StellarVisor's: only text keeps it (copy) */
 addEventListener('contextmenu', e => { if (NATIVE && !e.target.closest('input, textarea, .md-body')) e.preventDefault(); });
 
