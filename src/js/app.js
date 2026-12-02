@@ -1167,7 +1167,7 @@ async function openDoc(n, kind, o = {}) {
     try {
       /* streamed from the disk by the engine (src-tauri/src/media.rs), never read whole; stat first, so a file that is
          gone says so here as the others do */
-      if (isMedia(kind)) { const st = await N.stat(n.path); if (tok === openTok) view = await MEDIA(kind).open(N.mediaUrl(n.path), n.name, { path: n.path, size: st.size, dir: n.parent ? n.parent.path : parentPath(n.path) }); }
+      if (isMedia(kind)) { const st = await N.stat(n.path); if (tok === openTok) view = await MEDIA(kind).open(N.mediaUrl(n.path), n.name, { path: n.path, size: st.size, dir: n.parent ? n.parent.path : parentPath(n.path), url: N.mediaUrl }); }
       else if (kind === 'community') cvBuf = await N.bytes(n.path);
       else if (kind === 'docx') docx = await R.docx.toHtml(await N.bytes(n.path));
       else if (kind === 'zip') zip = await openZip(await N.bytes(n.path));

@@ -1,0 +1,209 @@
+/* StellarVisor · music (js/audio.js): the song as a card on the desk (its cover, its names, the waveform that is the
+   seek bar, the controls), its lyrics and its folder as panes below, and the tag form while editing. Tokens only, so
+   light and dark, Dusk and Eclipse carry through; the cover's blurred light is the only colour of its own. */
+.au{width:min(var(--avail,1000px),1000px);display:flex;flex-direction:column;gap:18px;padding-bottom:24px;
+  --au-ice:color-mix(in oklab,var(--accent2) 78%,var(--ink));--au-dim:color-mix(in oklab,var(--ink) 46%,transparent)}
+html[data-mode=light] .au{--au-ice:color-mix(in oklab,var(--accent2) 45%,var(--ink));--au-dim:color-mix(in oklab,var(--ink) 40%,transparent)}
+
+/* ---------- the card ---------- */
+.au-card{position:relative;isolation:isolate;padding:30px 32px 20px;border-radius:var(--r-l);
+  background:var(--sheen),color-mix(in oklab,var(--deep) 84%,transparent);border:1px solid var(--line2);
+  box-shadow:var(--rim),var(--lift-hi)}
+.au-amb{position:absolute;inset:0;z-index:-1;overflow:hidden;border-radius:inherit;pointer-events:none}
+.au-amb>img,.au-amb>svg{position:absolute;left:-25%;top:-60%;width:150%;height:180%;object-fit:cover;filter:blur(72px) saturate(1.5);opacity:.42;transform:translateZ(0)}
+.au-amb::after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,transparent 10%,color-mix(in oklab,var(--deep) 72%,transparent) 78%)}
+html[data-mode=light] .au-amb>img,html[data-mode=light] .au-amb>svg{opacity:.24;filter:blur(72px) saturate(1.2)}
+html[data-lite="1"] .au-amb>img,html[data-lite="1"] .au-amb>svg{filter:none;opacity:.12}
+
+.au-top{display:flex;gap:28px;align-items:flex-end}
+.au-art{position:relative;flex:none;width:212px;height:212px;border-radius:var(--r-m);overflow:hidden;background:var(--raise2);
+  box-shadow:0 26px 54px -24px color-mix(in srgb,var(--shade) 92%,transparent),0 0 0 1px var(--line);transition:transform calc(500ms*var(--f)) var(--e-snap)}
+.au-art>img,.au-art>.au-gen{display:block;width:100%;height:100%;object-fit:cover}
+.au.playing .au-art{transform:scale(1.015)}
+/* Edit: the cover's own buttons, on a dark glass pill at its foot */
+.au-art-ed{position:absolute;left:50%;bottom:10px;transform:translateX(-50%);display:flex;gap:2px;padding:3px;border-radius:var(--r-pill);
+  background:rgba(8,10,20,.58);box-shadow:0 0 0 1px rgba(255,255,255,.14),0 8px 20px -10px rgba(0,0,0,.8);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px)}
+.au-art-ed:empty{display:none}
+.au-artb{width:34px;height:34px;border-radius:50%;display:grid;place-items:center;color:var(--paper);transition:background-color calc(140ms*var(--f)),transform calc(160ms*var(--f)) var(--e-snap)}
+.au-artb:hover{background:rgba(255,255,255,.18)}
+.au-artb:active{transform:scale(.9)}
+.au-artb svg{width:18px;height:18px}
+
+.au-id{flex:1;min-width:0;padding-bottom:4px}
+.au-facts{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:14px}
+.au-facts span{height:22px;display:inline-flex;align-items:center;gap:5px;padding:0 9px;border-radius:var(--r-pill);font-size:var(--fs-cap);color:var(--mute);background:var(--raise2);border:1px solid var(--line);font-variant-numeric:tabular-nums;white-space:nowrap}
+.au-facts span.fmt{color:var(--accent);background:var(--acc-soft);border-color:var(--acc-line);font-weight:600;letter-spacing:.02em}
+.au-facts span.lyr{color:var(--au-ice);background:var(--ice-soft);border-color:var(--ice-line)}
+.au-facts svg{width:13px;height:13px}
+.au-title{margin:0 0 8px;font:600 32px/1.14 var(--display);letter-spacing:-.015em;color:var(--ink);overflow-wrap:anywhere;
+  display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.au-artist{margin:0 0 5px;font-size:18px;font-weight:500;color:var(--ink)}
+.au-artist.none{color:var(--faint);font-weight:400}
+.au-album,.au-extra{margin:0 0 2px;font-size:14px;color:var(--mute)}
+.au-extra{font-size:13px;color:var(--faint)}
+.au-album i,.au-extra i{font-style:normal;margin:0 7px;color:var(--faint)}
+.au-cmt{margin:9px 0 0;font-size:13px;font-style:italic;color:var(--faint);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+
+.au-errbox{display:flex;gap:10px;align-items:flex-start;margin:22px 0 0;padding:12px 14px;border-radius:var(--r-s);font-size:13.5px;line-height:1.5;color:var(--ink);
+  background:color-mix(in oklab,var(--bad) 11%,transparent);border:1px solid color-mix(in oklab,var(--bad) 36%,transparent)}
+.au-errbox[hidden]{display:none}
+.au-errbox svg{flex:none;width:18px;height:18px;margin-top:1px;color:var(--bad)}
+
+/* ---------- the waveform: the seek bar ---------- */
+.au-wave{position:relative;height:116px;margin:30px 0 0;cursor:pointer;touch-action:none;outline:none;border-radius:var(--r-s);user-select:none}
+.au-wave:focus-visible{box-shadow:0 0 0 2px var(--acc-line)}
+.au-wave canvas{position:absolute;inset:0;width:100%;height:100%}
+.au.err .au-wave{height:24px;margin-top:18px;cursor:default;opacity:.55}
+/* while the peaks are worked out: a line that shimmers where the bars will be */
+.au-ld{position:absolute;left:0;right:0;top:calc(68% - 2px);height:3px;border-radius:2px;overflow:hidden;background:var(--raise3);pointer-events:none}
+.au-ld[hidden]{display:none}
+.au-ld i{position:absolute;top:0;bottom:0;width:30%;border-radius:2px;background:linear-gradient(90deg,transparent,var(--accent2),transparent);animation:auLd 1.4s ease-in-out infinite}
+@keyframes auLd{from{left:-30%}to{left:100%}}
+.au-wn{position:absolute;left:0;right:0;bottom:2px;margin:0;text-align:center;font-size:12px;color:var(--faint);pointer-events:none}
+.au-wn[hidden]{display:none}
+.au-ph{position:absolute;top:2px;bottom:2px;width:2px;margin-left:-1px;border-radius:1px;background:var(--ink);pointer-events:none;
+  box-shadow:0 0 12px color-mix(in oklab,var(--accent) 80%,transparent)}
+.au-ph[hidden]{display:none}
+.au-hov{position:absolute;top:0;bottom:0;width:1px;background:color-mix(in oklab,var(--ink) 40%,transparent);pointer-events:none}
+.au-hov[hidden]{display:none}
+.au-hov span{position:absolute;bottom:calc(100% + 6px);left:50%;transform:translateX(-50%);padding:3px 8px;border-radius:var(--r-pill);background:var(--ink);color:var(--deep);
+  font-size:11.5px;font-weight:600;font-variant-numeric:tabular-nums;white-space:nowrap;box-shadow:0 6px 16px -8px color-mix(in srgb,var(--shade) 80%,transparent)}
+/* the A-B loop: the part between in ice, a flag at each end that you drag */
+.au-abr{position:absolute;top:0;bottom:0;border-radius:6px;background:color-mix(in oklab,var(--accent2) 13%,transparent);pointer-events:none}
+.au-abr[hidden]{display:none}
+.au-mk{position:absolute;top:0;bottom:0;width:2px;margin-left:-1px;background:var(--accent2);font-size:0;cursor:ew-resize;z-index:2}
+.au-mk[hidden]{display:none}
+.au-mk::before{content:attr(data-mk);position:absolute;top:-9px;left:50%;transform:translateX(-50%);width:18px;height:17px;border-radius:5px;display:grid;place-items:center;
+  font:700 10.5px/1 var(--text);text-transform:uppercase;color:var(--deep);background:var(--accent2);box-shadow:0 4px 10px -4px color-mix(in srgb,var(--shade) 80%,transparent)}
+.au-mk::after{content:"";position:absolute;inset:0 -7px}
+/* the part to keep (Edit): coral, with a handle at each end */
+.au-sel{position:absolute;top:-5px;bottom:-5px;border-radius:9px;border:1.5px solid var(--accent);background:color-mix(in oklab,var(--accent) 13%,transparent);pointer-events:none;z-index:1}
+.au-sel[hidden]{display:none}
+.au-hd{position:absolute;top:50%;width:10px;height:34px;margin-top:-17px;border-radius:5px;background:var(--accent);pointer-events:auto;cursor:ew-resize;
+  box-shadow:0 0 0 2px var(--deep),0 6px 14px -6px color-mix(in srgb,var(--shade) 80%,transparent)}
+.au-hd[data-hd=a]{left:-6px}
+.au-hd[data-hd=b]{right:-6px}
+
+.au-times{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:8px;font-size:12.5px;color:var(--mute);font-variant-numeric:tabular-nums}
+.au-cur{color:var(--ink);font-weight:500;min-width:44px}
+.au-dur{min-width:44px;text-align:right}
+.au-abt{display:inline-flex;align-items:center;gap:6px;height:22px;padding:0 9px;border-radius:var(--r-pill);font-size:var(--fs-cap);color:var(--au-ice);background:var(--ice-soft);border:1px solid var(--ice-line)}
+.au-abt svg{width:13px;height:13px}
+
+/* ---------- the controls: loop and A-B, the transport, speed and volume ---------- */
+.au-ctl{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);align-items:center;gap:10px;margin-top:8px}
+.au-side{display:flex;align-items:center;gap:4px;min-width:0}
+.au-side.r{justify-content:flex-end}
+.au-mid-c{display:flex;align-items:center;gap:8px}
+.au-ctl .tb{width:40px;height:40px}
+.au-ctl .tb svg{width:21px;height:21px}
+.au-ctl .tb[disabled]{opacity:.32;pointer-events:none}
+.au-abb.half{color:var(--au-ice);background:var(--ice-soft)}
+.au-loop.on::after,.au-abb.on::after{content:"";position:absolute;bottom:5px;left:50%;width:4px;height:4px;margin-left:-2px;border-radius:50%;background:currentColor}
+.au-play{position:relative;width:62px;height:62px;margin:0 6px;border-radius:50%;display:grid;place-items:center;color:var(--on-accent);flex:none;
+  background:linear-gradient(180deg,color-mix(in oklab,var(--accent) 84%,#fff),var(--accent) 62%);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.3),0 16px 32px -14px color-mix(in oklab,var(--accent) 75%,transparent),0 2px 6px -3px color-mix(in srgb,var(--shade) 50%,transparent);
+  transition:transform calc(180ms*var(--f)) var(--e-snap),filter calc(150ms*var(--f))}
+.au-play:hover{filter:brightness(1.06);transform:scale(1.05)}
+.au-play:active{transform:scale(.93)}
+.au-play svg{width:27px;height:27px}
+.au-play:not(.on) svg{margin-left:3px}
+.au.err .au-play{filter:grayscale(1);opacity:.45}
+svg.i.fill{fill:currentColor;stroke:none}
+/* waiting for the disk: a ring around the button */
+.au.wait.playing .au-play::after{content:"";position:absolute;inset:-5px;border-radius:50%;border:2px solid transparent;border-top-color:var(--accent);animation:auSpin .9s linear infinite}
+@keyframes auSpin{to{transform:rotate(1turn)}}
+.au-spd{position:relative}
+.tb.au-rate{width:auto;min-width:50px;padding:0 10px;border-radius:var(--r-pill);font-size:13px;font-weight:600;font-variant-numeric:tabular-nums;color:var(--mute)}
+.tb.au-rate.on{color:var(--accent)}
+.au-pop{position:absolute;z-index:6;bottom:calc(100% + 8px);left:50%;transform:translateX(-50%);display:flex;flex-direction:column;gap:1px;padding:5px;border-radius:14px;
+  background:var(--sheen),color-mix(in oklab,var(--deep) 94%,transparent);border:1px solid var(--line2);box-shadow:var(--rim),var(--lift-hi);
+  -webkit-backdrop-filter:blur(14px) saturate(1.2);backdrop-filter:blur(14px) saturate(1.2)}
+.au-pop[hidden]{display:none}
+.au-pop button{height:30px;min-width:74px;padding:0 14px;border-radius:9px;font-size:13px;color:var(--mute);font-variant-numeric:tabular-nums;text-align:center}
+.au-pop button:hover{background:var(--raise2);color:var(--ink)}
+.au-pop button[aria-checked=true]{color:var(--accent);font-weight:600;background:var(--acc-soft)}
+input.au-vol{-webkit-appearance:none;appearance:none;width:104px;height:22px;margin:0 4px 0 2px;background:transparent;cursor:pointer;--v:100%}
+input.au-vol:focus-visible{outline:none}
+input.au-vol::-webkit-slider-runnable-track{height:4px;border-radius:2px;background:linear-gradient(90deg,var(--ink) var(--v),var(--raise3) var(--v))}
+input.au-vol::-webkit-slider-thumb{-webkit-appearance:none;width:13px;height:13px;margin-top:-4.5px;border-radius:50%;background:var(--ink);border:0;
+  box-shadow:0 1px 5px color-mix(in srgb,var(--shade) 55%,transparent);transition:transform calc(150ms*var(--f)) var(--e-snap)}
+input.au-vol:hover::-webkit-slider-thumb,input.au-vol:focus-visible::-webkit-slider-thumb{transform:scale(1.2)}
+input.au-vol::-moz-range-track{height:4px;border-radius:2px;background:var(--raise3)}
+input.au-vol::-moz-range-progress{height:4px;border-radius:2px;background:var(--ink)}
+input.au-vol::-moz-range-thumb{width:13px;height:13px;border:0;border-radius:50%;background:var(--ink)}
+
+/* ---------- trimming (Edit) ---------- */
+.au-trim{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-top:14px;padding:7px 8px 7px 14px;border-radius:var(--r-m);font-size:13px;color:var(--mute);
+  background:var(--raise);border:1px solid var(--line)}
+.au-trim>svg{width:17px;height:17px;color:var(--accent)}
+.au-trim b{font-weight:600;color:var(--ink);font-variant-numeric:tabular-nums}
+.au-trim-t{flex:1 1 200px;min-width:0;font-variant-numeric:tabular-nums}
+.au-trim .sp{flex:1}
+.au-trim .btn svg{width:15px;height:15px}
+.au-trim .btn[disabled]{opacity:.42;pointer-events:none}
+.au.editing .au-wave{cursor:crosshair}
+
+/* ---------- the panes: lyrics, the folder, the tags ---------- */
+.au-cols{display:grid;grid-template-columns:minmax(0,1fr);gap:18px}
+.au-cols.two{grid-template-columns:minmax(0,1.45fr) minmax(0,1fr)}
+.au-pane{min-width:0;padding:16px 18px 18px;border-radius:var(--r-l);background:var(--sheen),color-mix(in oklab,var(--deep) 88%,transparent);border:1px solid var(--line);box-shadow:var(--rim),var(--lift)}
+.au-pane>header{display:flex;align-items:center;gap:9px;margin-bottom:8px;color:var(--mute)}
+.au-pane>header>svg{width:17px;height:17px;color:var(--au-ice)}
+.au-pane>header b{font-weight:600;font-size:14px;color:var(--ink)}
+.au-pane>header small{font-size:12px;color:var(--faint);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.au-pane .sp{flex:1}
+.au-pane>header .btn svg{width:15px;height:15px}
+/* karaoke: the line being sung lit in the accents, the panel following it */
+.au-lines{position:relative;max-height:340px;overflow-x:hidden;overflow-y:auto;padding:28px 2px 140px;scrollbar-width:thin;scrollbar-color:var(--line2) transparent;
+  -webkit-mask-image:linear-gradient(180deg,transparent,#000 12%,#000 78%,transparent);mask-image:linear-gradient(180deg,transparent,#000 12%,#000 78%,transparent)}
+.au-ln{margin:0;padding:6px 12px;border-radius:var(--r-s);font:600 21px/1.35 var(--text);letter-spacing:-.005em;color:var(--au-dim);cursor:pointer;transform-origin:0 50%;
+  transition:color calc(300ms*var(--f)),opacity calc(300ms*var(--f)),transform calc(420ms*var(--f)) var(--e-snap),background-color calc(140ms*var(--f))}
+.au-ln:hover{background:var(--raise)}
+.au-ln.past{opacity:.6}
+.au-ln.on{color:var(--ink);transform:scale(1.035)}
+@supports (-webkit-background-clip:text){.au-ln.on{background-image:linear-gradient(90deg,var(--ink),color-mix(in oklab,var(--accent) 60%,var(--ink)));-webkit-background-clip:text;background-clip:text;color:transparent}.au-ln.on:hover{background-color:transparent}}
+.au-lines.plain{padding:4px 2px 8px;-webkit-mask-image:none;mask-image:none}
+.au-lines.plain p{margin:0;font-size:15px;line-height:1.75;color:var(--ink)}
+/* the folder */
+.au-songs{list-style:none;margin:0;padding:0;max-height:340px;overflow-y:auto;scrollbar-width:thin;scrollbar-color:var(--line2) transparent}
+.au-song{width:100%;height:38px;display:grid;grid-template-columns:26px minmax(0,1fr) auto;align-items:center;gap:10px;padding:0 10px;border-radius:var(--r-s);text-align:left;font-size:13.5px;color:var(--ink);
+  transition:background-color calc(140ms*var(--f))}
+.au-song:hover{background:var(--raise2)}
+.au-song.on{background:var(--acc-soft);color:var(--accent);font-weight:500}
+.au-song .n{font-size:12px;color:var(--faint);text-align:right;font-variant-numeric:tabular-nums}
+.au-song .nm{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.au-song .sz{font-size:11.5px;color:var(--faint);font-variant-numeric:tabular-nums}
+.eq{display:inline-flex;align-items:flex-end;gap:2px;height:12px}
+.eq b{width:3px;height:35%;border-radius:1px;background:var(--accent)}
+.eq.run b{animation:auEq .8s ease-in-out infinite alternate}
+.eq.run b:nth-child(2){animation-delay:-.35s}
+.eq.run b:nth-child(3){animation-delay:-.6s}
+@keyframes auEq{from{height:20%}to{height:100%}}
+/* the tags (Edit) */
+.au-tags{grid-column:1/-1}
+.au-form{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px 14px;margin-top:4px}
+.au-f{display:flex;flex-direction:column;gap:5px;min-width:0;font-size:12px;color:var(--mute)}
+.au-f.wide{grid-column:span 2}
+.au-f input,.au-f textarea{width:100%;height:36px;padding:0 11px;border-radius:var(--r-s);border:1px solid var(--line);background:var(--raise);outline:none;font:400 14px var(--text);color:var(--ink);
+  transition:border-color calc(140ms*var(--f)),background-color calc(140ms*var(--f))}
+.au-f textarea{height:auto;min-height:36px;padding:8px 11px;resize:vertical;line-height:1.45}
+.au-f input:hover,.au-f textarea:hover{border-color:var(--line2)}
+.au-f input:focus,.au-f textarea:focus{border-color:var(--acc-line);background:var(--raise2)}
+.au-f input::placeholder{color:var(--faint)}
+.au-f :disabled{opacity:.5;pointer-events:none}
+.au-note{display:flex;gap:10px;align-items:flex-start;margin:4px 0 12px;padding:10px 13px;border-radius:var(--r-s);font-size:13px;line-height:1.5;color:var(--ink);background:var(--ice-soft);border:1px solid var(--ice-line)}
+.au-note svg{flex:none;width:17px;height:17px;margin-top:1px;color:var(--au-ice)}
+.au-hint{margin:12px 0 0;font-size:12px;color:var(--faint)}
+
+/* ---------- narrow windows ---------- */
+.desk.narrow .au-card{padding:22px 20px 16px}
+.desk.narrow .au-top{gap:18px}
+.desk.narrow .au-art{width:132px;height:132px}
+.desk.narrow .au-title{font-size:24px}
+.desk.narrow .au-cols.two{grid-template-columns:minmax(0,1fr)}
+.desk.narrow .au-form{grid-template-columns:repeat(2,minmax(0,1fr))}
+.desk.narrow .au-ctl{grid-template-columns:auto auto auto}
+.desk.narrow input.au-vol{display:none}
+.desk.narrow .au-mid-c{gap:2px}
+@media (prefers-reduced-motion:reduce){.au-ld i,.eq.run b,.au.wait.playing .au-play::after{animation:none}}
