@@ -928,7 +928,7 @@ function build() {
       ${lyr ? `<section class="au-pane au-lyr"><header>${IC.lyr}<b>${t('Lyrics')}</b><span class="sp"></span><small>${lyr.src === 'lrc' ? esc(lyr.file || '.lrc') : t('From the tags')}</small></header>
         <div class="au-lines${lyr.cues ? '' : ' plain'}">${lyr.cues ? lyr.cues.map((c, i) => `<p class="au-ln" data-ln="${i}">${esc(c.text)}</p>`).join('') : `<p>${esc(lyr.plain).replace(/\n/g, '<br>')}</p>`}</div></section>` : ''}
       ${many ? `<section class="au-pane au-list"><header>${IC.list}<b>${t('In this folder')}</b><span class="sp"></span><small>${V.list.length === 1 ? t('{n} song', { n: 1 }) : t('{n} songs', { n: num(V.list.length) })}</small></header>
-        <ol class="au-songs">${V.list.map((s, i) => `<li><button class="au-song${i === V.idx ? ' on' : ''}" data-song="${i}"><span class="n">${i === V.idx ? '<i class="eq"><b></b><b></b><b></b></i>' : i + 1}</span><span class="nm">${esc(stemOf(s.name))}</span><span class="sz">${s.size ? R.bytes(s.size) : ''}</span></button></li>`).join('')}</ol></section>` : ''}
+        <ol class="au-songs">${V.list.map((s, i) => `<li><button class="au-song${i === V.idx ? ' on' : ''}" data-song="${i}"${i === V.idx ? ' aria-current="true"' : ''}><span class="n">${i === V.idx ? '<i class="eq"><b></b><b></b><b></b></i>' : i + 1}</span><span class="nm">${esc(stemOf(s.name))}</span><span class="sz">${s.size ? R.bytes(s.size) : ''}</span></button></li>`).join('')}</ol></section>` : ''}
       ${ed ? tagForm(T) : ''}
     </div>` : ''}
   </div>`;
