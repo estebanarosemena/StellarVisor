@@ -226,6 +226,65 @@ await test('qr: sizes, capacity and the fixed patterns', () => {
   ok(/^<svg class="qr" viewBox="0 0 \d+ \d+"/.test(R.qr.svg('x')), 'svg');
 });
 
+// ---------- the video player's pure parts (js/video.js): times, sidecar subtitles, cues, frame rate, MP4 chapters, WebM length ----------
+vm.runInContext(readFileSync(join(root, 'src/js/video.js'), 'utf8'), ctx, { filename: 'video.js' });
+await test('video: times, sidecar subtitles and the cues on screen', () => {
+  const V = R.video;
+  ok(V.clock(0) === '0:00' && V.clock(247.9) === '4:07' && V.clock(3723) === '1:02:03' && V.clock(-4) === '0:00' && V.clock(Infinity) === '--:--', 'clock');
+  ok(V.fileClock(754) === '12m34s' && V.fileClock(3723) === '1h02m03s' && !/[:\\/]/.test(V.fileClock(99999)), 'a time for a file name');
+  const dir = ['Film.mkv', 'Film.srt', 'film.es.srt', 'Film.en.forced.ass', 'Film.pt-BR.vtt', 'Film 2.srt', 'Film.directors.cut.srt', 'Film.es.txt', 'Filmography.srt', 'Film_fr.sbv'].map(name => ({ name, path: `C:\\v\\${name}` }));
+  dir.push({ name: 'Film.de.srt', path: 'C:\\v\\Film.de.srt', dir: true });
+  const s = V.sidecars('Film.mkv', dir);
+  ok(s.map(x => x.name).join() === 'Film.srt,Film.en.forced.ass,film.es.srt,Film_fr.sbv,Film.pt-BR.vtt', `sidecars ${s.map(x => x.name)}`);
+  ok(s[0].lang === '' && s[1].lang === 'en' && s[1].flags.join() === 'forced' && s[3].lang === 'fr' && s[4].lang === 'pt-br', 'languages and flags');
+  const cues = [{ start: 0, end: 10000, text: 'long' }, { start: 1000, end: 2000, text: 'a' }, { start: 1500, end: 3000, text: 'b' }, { start: 5000, end: 6000, text: 'c' }];
+  ok(V.cuesAt(cues, 1600).map(c => c.text).join() === 'long,a,b', 'overlapping cues');
+  ok(V.cuesAt(cues, 2000).map(c => c.text).join() === 'long,b', 'a cue ends where it ends');
+  ok(V.cuesAt(cues, 12000).length === 0 && V.cuesAt([], 5).length === 0, 'nothing after the end');
+  ok(V.cueHTML('<i>Hi</i> &amp; <font color="red">bye</font> <script>x</script>\n{\\an8}<v Ana>2 &lt; 3') === '<i>Hi</i> &amp; bye x<br>2 &lt; 3', `cue text ${V.cueHTML('<i>Hi</i> &amp; <font color="red">bye</font> <script>x</script>\n{\\an8}<v Ana>2 &lt; 3')}`);
+});
+await test('video: the frame rate from the times between frames', () => {
+  const V = R.video, at = (f, n, drop = 0) => Array.from({ length: n }, (_, i) => (i % 9 === 0 && drop ? 2 / f : 1 / f));
+  ok(V.fpsFrom(at(23.976, 40, 1)) === 23.976 && V.fpsFrom(at(25, 40)) === 25 && V.fpsFrom(at(59.94, 40, 1)) === 59.94 && V.fpsFrom(at(30, 40)) === 30, 'usual rates');
+  ok(V.fpsFrom(at(12.5, 40)) === 12.5 && V.fpsFrom([0.04, 0.04]) === 0, 'an unusual rate, too few frames');
+});
+await test('video: MP4 chapters (Nero chpl and a QuickTime chapter track)', () => {
+  const V = R.video, be = (n, w) => { const b = new Uint8Array(w); for (let i = w - 1; i >= 0; i--) { b[i] = n % 256; n = Math.floor(n / 256); } return b; };
+  const cat = (...a) => { const o = new Uint8Array(a.reduce((s, x) => s + x.length, 0)); let p = 0; for (const x of a) { o.set(x, p); p += x.length; } return o; };
+  const box = (type, ...a) => { const body = cat(...a); return cat(be(body.length + 8, 4), enc8(type), body); };
+  const enc8 = s => new TextEncoder().encode(s);
+  const nero = cat(new Uint8Array([1, 0, 0, 0]), be(0, 4), new Uint8Array([2]), be(0, 8), new Uint8Array([5]), enc8('Intro'), be(905 * 1e7, 8), new Uint8Array([7]), enc8('Capítul'.slice(0, 7)));
+  const m1 = V.parseMoov(box('moov', box('mvhd', new Uint8Array(100)), box('udta', box('chpl', nero))));
+  ok(Array.isArray(m1) && m1.length === 2 && m1[0].title === 'Intro' && m1[1].start === 905 && m1[0].start === 0, `chpl ${JSON.stringify(m1)}`);
+  const tkhd = id => box('tkhd', new Uint8Array(4), be(0, 4), be(0, 4), be(id, 4), new Uint8Array(68));
+  const mdhd = box('mdhd', new Uint8Array(4), be(0, 4), be(0, 4), be(1000, 4), be(9000, 4), new Uint8Array(4));
+  const stbl = box('stbl', box('stts', new Uint8Array(4), be(2, 4), be(2, 4), be(3000, 4), be(1, 4), be(3000, 4)),
+    box('stsz', new Uint8Array(4), be(0, 4), be(3, 4), be(9, 4), be(9, 4), be(12, 4)),
+    box('stsc', new Uint8Array(4), be(2, 4), be(1, 4), be(2, 4), be(1, 4), be(2, 4), be(1, 4), be(1, 4)),
+    box('stco', new Uint8Array(4), be(2, 4), be(5000, 4), be(8000, 4)));
+  const video = box('trak', tkhd(1), box('tref', box('chap', be(2, 4))), box('mdia', box('mdhd', new Uint8Array(24))));
+  const text = box('trak', tkhd(2), box('mdia', mdhd, box('minf', stbl)));
+  const m2 = V.parseMoov(box('moov', video, text));
+  ok(m2 && m2.qt && m2.qt.times.join() === '0,3,6' && m2.qt.offsets.join() === '5000,5009,8000' && m2.qt.sizes.join() === '9,9,12', `QuickTime chapters ${JSON.stringify(m2)}`);
+  ok(V.parseMoov(box('moov', box('mvhd', new Uint8Array(100)))) === null && V.parseMoov(new Uint8Array([0, 0, 0, 40, 109, 111, 111, 118, 1])) === null, 'no chapters, a cut file');
+  ok(V.qtText(cat(be(5, 2), enc8('Hello'), enc8('encd'))) === 'Hello' && V.qtText(cat(be(6, 2), new Uint8Array([0xFE, 0xFF, 0, 0x41, 0, 0xF1]))) === 'Añ' && V.qtText(new Uint8Array([0])) === '', 'chapter titles');
+});
+await test('video: a recorded WebM gets its length', () => {
+  const V = R.video;
+  const head = new Uint8Array([0x1A, 0x45, 0xDF, 0xA3, 0x84, 0x42, 0x86, 0x81, 0x01]);
+  const info = new Uint8Array([0x15, 0x49, 0xA9, 0x66, 0x89, 0x2A, 0xD7, 0xB1, 0x83, 0x0F, 0x42, 0x40, 0xEC, 0x80]);  /* TimecodeScale 1000000, a Void */
+  const cluster = new Uint8Array([0x1F, 0x43, 0xB6, 0x75, 0x83, 0xE7, 0x81, 0x00]);
+  const seg = new Uint8Array([0x18, 0x53, 0x80, 0x67, 0x01, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF]);  /* unknown size, as MediaRecorder writes */
+  const file = new Uint8Array([...head, ...seg, ...info, ...cluster]);
+  const out = V.webmDuration(file, 10250);
+  ok(out.length === file.length + 7 + 11, `length ${out.length}`);
+  const i = out.indexOf(0x44, head.length + seg.length);
+  ok(out[i + 1] === 0x89 && out[i + 2] === 0x88 && new DataView(out.buffer, i + 3, 8).getFloat64(0) === 10250, 'Duration in ms');
+  ok(out.slice(out.length - cluster.length).every((x, k) => x === cluster[k]), 'the clusters are kept');
+  ok(V.webmDuration(out, 5).length === out.length, 'one that has a length is left alone');
+  ok(V.webmDuration(new Uint8Array([1, 2, 3]), 5).length === 3, 'not a WebM');
+});
+
 // ---------- its own updates (js/update.js's rules; tools/release-sign.mjs, what the release workflow signs with) ----------
 vm.runInContext(readFileSync(join(root, 'src/js', 'update.js'), 'utf8'), ctx, { filename: 'update.js' });
 await test('update: what changed between two versions', () => {
