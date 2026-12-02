@@ -36,8 +36,57 @@ function parseObj(buf) {
   if (!out.length) throw new Error('bad_model');
   return new Float32Array(out.slice(0, out.length - out.length % 9));
 }
+/* 3MF (3D printing's own format): a ZIP (R.zip, js/docx.js) whose 3D/3dmodel.model holds each object's vertices and
+   triangles; the build's items place them (and components made of other objects, also in other model files of the
+   package, as Bambu Studio and OrcaSlicer write them), each with its transform; sizes in the file's unit, read in mm.
+   Read asynchronously: open() returns a promise for these. */
+const UNIT = { micron: .001, millimeter: 1, centimeter: 10, inch: 25.4, foot: 304.8, meter: 1000 };
+async function read3mf(buf) {
+  const z = await R.zip.open(buf), attrs = s => { const o = {}; for (const m of s.matchAll(/([\w:]+)\s*=\s*"([^"]*)"/g)) o[m[1].replace(/^\w+:/, '')] = m[2]; return o; };
+  let main = '3D/3dmodel.model';
+  const rels = await z.text('_rels/.rels'); if (rels) { const m = /Target="\/?([^"]+)"[^>]*Type="[^"]*3dmodel"|Type="[^"]*3dmodel"[^>]*Target="\/?([^"]+)"/.exec(rels); if (m) main = m[1] || m[2]; }
+  const files = new Map(), out = [];
+  const load = async path => {
+    path = path.replace(/^\//, ''); if (files.has(path)) return files.get(path);
+    const xml = await z.text(path); if (xml == null) throw new Error('bad_model');
+    const unit = UNIT[(/<model\b[^>]*\bunit="(\w+)"/.exec(xml) || [])[1]] || 1, objs = new Map();
+    for (const m of xml.matchAll(/<object\b([^>]*)>([\s\S]*?)<\/object>/g)) {
+      const a = attrs(m[1]), body = m[2], v = [];
+      for (const x of body.matchAll(/<(?:\w+:)?vertex\b([^>]*)\/?>/g)) { const p = attrs(x[1]); v.push(+p.x * unit, +p.y * unit, +p.z * unit); }
+      const tri = [];
+      for (const x of body.matchAll(/<(?:\w+:)?triangle\b([^>]*)\/?>/g)) { const p = attrs(x[1]); tri.push(+p.v1, +p.v2, +p.v3); }
+      const comps = [...body.matchAll(/<(?:\w+:)?component\b([^>]*)\/?>/g)].map(x => attrs(x[1]));
+      objs.set(a.id, { v, tri, comps, unit });
+    }
+    const build = [...xml.matchAll(/<(?:\w+:)?item\b([^>]*)\/?>/g)].map(x => attrs(x[1]));
+    const f = { objs, build }; files.set(path, f); return f;
+  };
+  /* "m00 m01 m02 m10 m11 m12 m20 m21 m22 m30 m31 m32": a row vector times this 4 × 3 matrix */
+  const ID = [1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0];
+  const mat = (s, unit) => { const m = String(s || '').trim().split(/\s+/).map(Number); return m.length === 12 && m.every(Number.isFinite) ? m.map((x, i) => (i >= 9 ? x * unit : x)) : ID; };
+  const mulM = (a, b) => [0, 1, 2].flatMap(c => [0, 1, 2].map(k => a[c * 3] * b[k] + a[c * 3 + 1] * b[3 + k] + a[c * 3 + 2] * b[6 + k])).concat([0, 1, 2].map(k => a[9] * b[k] + a[10] * b[3 + k] + a[11] * b[6 + k] + b[9 + k]));
+  const place = async (path, id, M, depth) => {
+    if (depth > 16 || out.length > 18e6) return;   /* two million triangles at most */
+    const f = await load(path), o = f.objs.get(id); if (!o) return;
+    const v = o.v, tri = o.tri;
+    for (let i = 0; i + 2 < tri.length; i += 3) for (let k = 0; k < 3; k++) {
+      const j = tri[i + k] * 3; if (!(j >= 0 && j + 2 < v.length)) { out.length -= out.length % 9; break; }
+      const x = v[j], y = v[j + 1], zz = v[j + 2];
+      out.push(x * M[0] + y * M[3] + zz * M[6] + M[9], x * M[1] + y * M[4] + zz * M[7] + M[10], x * M[2] + y * M[5] + zz * M[8] + M[11]);
+    }
+    for (const c of o.comps) await place(c.path || path, c.objectid, mulM(mat(c.transform, o.unit), M), depth + 1);
+  };
+  const root = await load(main), items = root.build.length ? root.build : [...root.objs.keys()].map(objectid => ({ objectid }));
+  const unit = (root.objs.values().next().value || { unit: 1 }).unit;
+  for (const it of items) await place(it.path || main, it.objectid, mat(it.transform, unit), 0);
+  if (!out.length) throw new Error('bad_model');
+  return new Float32Array(out.slice(0, out.length - out.length % 9));
+}
 function open(buf, name) {
-  const pos = /\.obj$/i.test(name) ? parseObj(buf) : parseStl(buf);
+  if (/\.3mf$/i.test(name)) return read3mf(buf).then(build, e => { throw /^(not_zip|bad_model|zip64)$/.test(e && e.message) ? new Error(R.t ? R.t("It isn't a valid 3MF model.") : "It isn't a valid 3MF model.") : e; });
+  return build(/\.obj$/i.test(name) ? parseObj(buf) : parseStl(buf));
+}
+function build(pos) {
   const tris = pos.length / 9;
   if (!tris) throw new Error('bad_model');
   const lo = [Infinity, Infinity, Infinity], hi = [-Infinity, -Infinity, -Infinity];
