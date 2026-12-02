@@ -1269,9 +1269,11 @@ function openMd(doc, o = {}) {
   if (view !== 'md') go('md', o.focus || focus || o.instant ? { instant: true, silent: true } : {});
   else if (!o.focus) sound('navigate');
   srcPg.hidden = true; mdBody.hidden = false; setOn($('#modeSeg'), $('[data-mode="read"]', $('#modeSeg')));
-  paintDocBar(); syncTools(); fitZoom(); renderDoc(true); mdScroll.scrollTop = 0; mdScroll.scrollLeft = 0;
-  /* back where you left it (the reading position of each file is kept) */
+  /* back where you left it (the reading position of each file is kept). Read before the sheet is drawn, and drawn from
+     the top: drawing reports where the reader is, and the last document's place is not this one's */
   const pos = doc.node && !doc.dirty && !/^(image|pdf|epub|comic|model|font|zip|audio|video)$/.test(doc.kind) ? posOf(doc.node) : null;
+  mdScroll.scrollTop = 0; mdScroll.scrollLeft = 0;
+  paintDocBar(); syncTools(); fitZoom(); renderDoc(true); mdScroll.scrollTop = 0; mdScroll.scrollLeft = 0;
   if (pos && pos.p > .01 && pos.p < .995) mdScroll.scrollTop = pos.p * (mdScroll.scrollHeight - mdScroll.clientHeight);
   trackOpen(doc); paintOpen(); treeFollow(doc.node); paintRecents(); paintDock();
   if (o.focus && !focus) setFocus(true, o);
