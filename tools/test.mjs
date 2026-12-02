@@ -482,6 +482,16 @@ vm.runInContext(readFileSync(join(root, 'src/js', 'audio.js'), 'utf8'), ctx, { f
     const off = [...T.pk].filter(v => Math.abs(v - .5) > .01);
     ok(I.dataLen % 4 === 0 && !off.length, `${off.length} of 2000 peaks are off (${off.slice(0, 3).map(v => v.toFixed(3))})`);
   });
+  await test('audio: the next song in the folder gets a URL the media scheme answers, or none', () => {
+    const a = 'C:\\Música\\a b.mp3', b = 'C:\\Música\\c#d.mp3', tok = 'http://media.localhost/T0K3N/';
+    ok(A.urlFor({ info: { url: p => `x:${p}` }, first: { path: a, src: '' } }, b) === `x:${b}`, 'the app\'s own way first');
+    ok(A.urlFor({ info: {}, first: { path: a, src: tok + encodeURIComponent(a) } }, b) === tok + encodeURIComponent(b), 'the first song\'s URL, its path swapped (with its token)');
+    const was = R.native; R.native = null;
+    ok(A.urlFor({ info: {}, first: { path: a, src: 'blob:x' } }, b) === '', 'no bare media.localhost URL without a token');
+    R.native = { mediaUrl: p => `${tok}${encodeURIComponent(p)}` };
+    ok(A.urlFor({ info: {}, first: { path: a, src: 'blob:x' } }, b) === tok + encodeURIComponent(b), 'R.native.mediaUrl last');
+    R.native = was;
+  });
 }
 
 // ---------- its own updates (js/update.js's rules; tools/release-sign.mjs, what the release workflow signs with) ----------

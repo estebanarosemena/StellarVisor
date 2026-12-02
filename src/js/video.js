@@ -8,7 +8,7 @@
    A frame can be saved as PNG, the place you stopped is remembered per file and offered when it opens again, and the
    facts (size, length, frame rate, format) and an MP4's chapters (Nero 'chpl' or a QuickTime chapter track, read with
    HTTP ranges, so a big file is never read whole) go to the reader's header and outline. Matroska chapters are not read.
-   The video streams from disk (media.localhost in the app, a blob in the preview); the preview's sample is drawn and
+   The video streams from disk (the app's media scheme, R.native.mediaUrl; a blob in the preview); the preview's sample is drawn and
    recorded here. The pure parts (times, sidecar names, cues, frame rate, MP4 chapters, WebM duration) are tested in
    tools/test.mjs. */
 'use strict';
@@ -406,7 +406,7 @@ const toc = S => S.chapters.map((c, i) => ({ lv: 1, id: `vch-${i}`, text: `${clo
 
 function render(d, ctx) {
   const S = d.view;
-  unmount(true);
+  unmount();
   ctx.body.className = 'pages vp-host';
   ctx.body.innerHTML = `<div class="vp paused" role="region" tabindex="-1" data-sub="${store.subSize()}" aria-label="${esc(t('Video player'))}">
     <video class="vp-v" preload="auto" playsinline></video>
@@ -433,8 +433,8 @@ function render(d, ctx) {
         <span class="vp-sp"></span>
         <button class="vp-b vp-txt vp-abb" data-v="ab" title="${esc(t('Repeat a part: set A, then B'))}" aria-label="${esc(t('Repeat a part: set A, then B'))}">A·B</button>
         <button class="vp-b" data-v="loop" title="${esc(t('Repeat the video'))}" aria-label="${esc(t('Repeat the video'))}" aria-pressed="false">${ic('loop')}</button>
-        <button class="vp-b vp-txt" data-v="speed" title="${esc(t('Speed'))} (&lt; &gt;)" aria-label="${esc(t('Speed'))}" aria-haspopup="menu">1×</button>
-        <button class="vp-b" data-v="cc" title="${esc(t('Subtitles'))} (C)" aria-label="${esc(t('Subtitles'))}" aria-haspopup="menu">${ic('cc')}</button>
+        <button class="vp-b vp-txt" data-v="speed" title="${esc(t('Speed'))} (&lt; &gt;)" aria-label="${esc(t('Speed'))}" aria-haspopup="menu" aria-expanded="false">1×</button>
+        <button class="vp-b" data-v="cc" title="${esc(t('Subtitles'))} (C)" aria-label="${esc(t('Subtitles'))}" aria-haspopup="menu" aria-expanded="false">${ic('cc')}</button>
         <button class="vp-b" data-v="shot" title="${esc(t('Save this frame as PNG'))}" aria-label="${esc(t('Save this frame as PNG'))}">${ic('shot')}</button>
         <button class="vp-b" data-v="pip" title="${esc(t('Picture in picture'))}" aria-label="${esc(t('Picture in picture'))}">${ic('pip')}</button>
         <button class="vp-b" data-v="full" title="${esc(t('Full screen'))} (F)" aria-label="${esc(t('Full screen'))}">${ic('full')}</button>
@@ -872,7 +872,7 @@ function onKey(e) {
 if (HAS_DOM) document.addEventListener('keydown', onKey);
 
 /* ---------- leaving: everything let go ---------- */
-function unmount(redraw) {
+function unmount() {
   const p = P; if (!p) return;
   const v = p.v;
   keepPos(p, true); clearTimeout(p.saveT);
@@ -902,7 +902,7 @@ function chrome() {
 const size = d => (d && d.view && d.view.w ? [d.view.w, d.view.h] : null);
 
 /* the document is closed: the player goes if it is on screen; the place you stopped stays in sr.video */
-function free(d) { if (P && P.d === d) unmount(false); if (d && d.view) { d.view.at = null; d.view.playing = null; } }
+function free(d) { if (P && P.d === d) unmount(); if (d && d.view) { d.view.at = null; d.view.playing = null; } }
 
 /* leaving the reader (Home, the store): a video nobody sees pauses (not one in picture in picture), and goes on when
    you come back to it within ten minutes */
@@ -910,7 +910,7 @@ function hide() { const p = P; if (!p || p.gone || p.v.paused || p.v.ended || (H
 function show() { const p = P; if (!p || p.gone || !p.hid) return; const fresh = Date.now() - p.hid < RESUME_MS; p.hid = 0; if (fresh && p.v.paused) playNow(p); }
 const playing = () => !!(P && !P.gone && !P.v.paused && !P.v.ended);
 
-R.video = { open, render, unmount: () => unmount(false), free, sample, size, chrome, hide, show, playing, editable: false,
+R.video = { open, render, unmount, free, sample, size, chrome, hide, show, playing, editable: false,
   /* the pure parts, for tools/test.mjs */
   clock, fileClock, sidecars, cuesAt, fpsFrom, cueHTML, langName, boxes, parseMoov, qtText, webmDuration };
 })();

@@ -176,8 +176,10 @@ document.addEventListener('click', e => {
   }
   if (act === 'clean' && panel) saveClean(panel._doc);
 });
-/* Esc closes the panel while it shows (not while the editor hides it, nor under a dialog, which takes its own Esc) */
-document.addEventListener('keydown', e => { if (e.key === 'Escape' && panel && !e.defaultPrevented && panel.getClientRects().length && !document.querySelector('.overlay.on')) { e.preventDefault(); e.stopPropagation(); close(); } }, true);
+/* Esc closes the panel while it shows (not while the editor hides it, nor under a dialog, a menu, the palette or
+   Settings, which take their own Esc first) */
+const above = () => !!document.querySelector('.overlay.on, .su-ov, .ctx:not([hidden]), #ctx:not([hidden]), .fmenu-o.on, #pal.on') || !!(R.settingsOpen && R.settingsOpen());
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && panel && !e.defaultPrevented && panel.getClientRects().length && !above()) { e.preventDefault(); e.stopPropagation(); close(); } }, true);
 
 /* ---------- the clean copy ---------- */
 const samePath = (a, b) => { const n = p => String(p).replace(/[\\/]+/g, '/').replace(/[. ]+$/, '').toLowerCase(); return n(a) === n(b); };
