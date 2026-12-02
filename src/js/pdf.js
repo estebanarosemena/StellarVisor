@@ -715,7 +715,7 @@ document.addEventListener('pointercancel', onUp);
 document.addEventListener('keydown', e => {
   const st = S; if (!st || !st.edit || !st.h.body.isConnected || st.h.body.hidden) return;
   /* only while the reader is the screen in view, with no dialog, menu or palette over it */
-  if (!document.querySelector('#v-md.is-on') || document.querySelector('.overlay.on, #ctx:not([hidden])')) return;
+  if (!document.querySelector('#v-md.is-on') || document.querySelector('.overlay.on, #ctx:not([hidden]), .fmenu-o.on')) return;
   if (document.querySelector('.pdf-sign')) return;
   if (e.target.closest && e.target.closest('input, textarea, select, [contenteditable="true"], [contenteditable="plaintext-only"]')) return;
   const mod = e.ctrlKey || e.metaKey;

@@ -202,7 +202,7 @@ function render(d, env) {
   show(false);
   if (pref.strip) paintStrip();
   paintTools();
-  if (back && !c.toasted) { c.toasted = true; R.toast(t("You're where you left off"), { sub: t('Page {n} of {total}', { n: c.at + 1, total: n }), sound: false, action: t('To the beginning'), onAction: () => { if (S && S.c === c) go(0); } }); }
+  if (back && !c.toasted) { c.toasted = true; R.toast(t("You're where you left off"), { sub: t('Page {n} of {total}', { n: R.num(c.at + 1), total: R.num(n) }), sound: false, action: t('To the beginning'), onAction: () => { if (S && S.c === c) go(0); } }); }
   const stats = [[R.num(n), n === 1 ? t('page') : t('pages')], [c.fmt, t('format'), c.fmt]];
   if (i.year && /^\d{4}$/.test(i.year)) stats.push([i.year, t('year'), i.year]);
   return { stats, toc: c.toc };
@@ -228,7 +228,7 @@ function wire() {
   sl.addEventListener('input', () => { S.num.textContent = label(+sl.value - 1); });
   sl.addEventListener('change', () => go(+sl.value - 1));
 }
-const label = page => { const s = S.slots[slotOf(page)] || [page], n = S.c.pages.length; return s.length > 1 ? t('{from}–{to} of {total}', { from: s[0] + 1, to: s[1] + 1, total: n }) : t('{n} of {total}', { n: s[0] + 1, total: n }); };
+const label = page => { const s = S.slots[slotOf(page)] || [page], n = S.c.pages.length; return s.length > 1 ? t('{from}–{to} of {total}', { from: R.num(s[0] + 1), to: R.num(s[1] + 1), total: R.num(n) }) : t('{n} of {total}', { n: R.num(s[0] + 1), total: R.num(n) }); };
 
 /* the slot on the desk: its pages sized by the fit and the zoom; the next ones read ahead */
 function show(animate, dir = 0) {
@@ -354,7 +354,7 @@ document.addEventListener('click', e => {
 const typing = e => e.target.closest && e.target.closest('input:not(.cmx-sl),textarea,select,[contenteditable]');
 addEventListener('keydown', e => {
   if (!live() || e.defaultPrevented || e.ctrlKey || e.metaKey || e.altKey || typing(e)) return;
-  if (document.querySelector('.overlay.on, .ctx:not([hidden]), .fmenu-o.on') || (R.settingsOpen && R.settingsOpen())) return;
+  if (document.querySelector('.overlay.on, #ctx:not([hidden]), .fmenu-o.on') || (R.settingsOpen && R.settingsOpen())) return;
   const k = e.key, rtl = S.c.rtl, sc = S.env.scroll;
   if ((k === ' ' || k === 'Enter') && e.target.closest('button, a, [role=button]')) return;   /* Space presses a focused button */
   const more = sc.scrollHeight - sc.clientHeight - sc.scrollTop > 2, less = sc.scrollTop > 2;

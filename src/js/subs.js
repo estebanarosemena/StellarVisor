@@ -163,7 +163,8 @@ function sync(cues, a, ta, b, tb) {
 }
 /* a cue that runs over the next one ends where the next starts; one that ends before it starts gets two seconds (or up
    to the next). Cues that start together (two lines placed apart, as ASS does) are left as they are */
-function overlaps(cues) { let n = 0; for (let i = 0; i + 1 < cues.length; i++) if (cues[i].end > cues[i + 1].start && cues[i + 1].start > cues[i].start) n++; return n; }
+const overAt = (cues, i) => { const c = cues[i], nx = cues[i + 1]; return !!(c && nx && c.end > nx.start && nx.start > c.start); };
+function overlaps(cues) { let n = 0; for (let i = 0; i + 1 < cues.length; i++) if (overAt(cues, i)) n++; return n; }
 function fixOverlaps(cues) {
   cues.sort((a, b) => a.start - b.start); let n = 0;
   cues.forEach((c, i) => {
@@ -249,7 +250,7 @@ function render(d, ctx) {
     if (!c) return;
     if (isNaN(v)) { el.value = stamp(c[el.dataset.k]); el.classList.add('bad'); setTimeout(() => el.classList.remove('bad'), 900); return; }
     c[el.dataset.k] = v; if (c.end < c.start) c.end = c.start;
-    el.value = stamp(v); ctx.dirty(); paintTimeline(d, root); ctx.meta({ stats: stats(S) });
+    el.value = stamp(v); ctx.dirty(); paintTimeline(d, root); paintOver(d, root, +row.dataset.i); ctx.meta({ stats: stats(S) });
   });
   /* Enter in a time field goes to the next one, as in a table */
   root.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.matches('.sb-tm')) { e.preventDefault(); e.target.dispatchEvent(new Event('change', { bubbles: true })); const all = [...root.querySelectorAll('.sb-tm')], i = all.indexOf(e.target); if (all[i + 1]) all[i + 1].focus(); } });
@@ -262,8 +263,8 @@ function paint(d, ctx, root) {
   let n = 0;
   const rows = S.cues.map((c, i) => {
     const hit = on(c); if (hit) n++;
-    const nx = S.cues[i + 1], ov = nx && c.end > nx.start && nx.start > c.start;
-    const meta = [c.style && c.style !== 'Default' ? `<span class="sb-st">${esc(c.style)}</span>` : '', c.actor ? `<span class="sb-st">${esc(c.actor)}</span>` : '', ov ? `<span class="sb-ovb" title="${t('Runs over the next cue')}">${t('Overlaps')}</span>` : ''].join('');
+    const ov = overAt(S.cues, i);
+    const meta = [c.style && c.style !== 'Default' ? `<span class="sb-st">${esc(c.style)}</span>` : '', c.actor ? `<span class="sb-st">${esc(c.actor)}</span>` : '', ov ? ovBadge() : ''].join('');
     return `<div class="sb-c${ov ? ' ov' : ''}" id="sb-${i}" data-i="${i}" role="listitem"${hit ? '' : ' hidden'}><span class="sb-n">${i + 1}</span>
       ${ed ? `<span class="sb-time"><input class="sb-tm" data-k="start" value="${stamp(c.start)}" aria-label="${t('Start time')}" spellcheck="false"><i>→</i><input class="sb-tm" data-k="end" value="${stamp(c.end)}" aria-label="${t('End time')}" spellcheck="false"></span>`
         : `<span class="sb-time"><span>${stamp(c.start)}</span><i>→</i><span>${stamp(c.end)}</span><small>${R.num((c.end - c.start) / 1000, 1)} s</small></span>`}
@@ -276,15 +277,28 @@ function paint(d, ctx, root) {
   paintTimeline(d, root);
   ctx.refind();
 }
+const ovBadge = () => `<span class="sb-ovb" title="${t('Runs over the next cue')}">${t('Overlaps')}</span>`;
+/* a time changed in Edit: the cue and the one before it may now run over (or no longer), and Fix counts them again */
+function paintOver(d, root, i) {
+  const S = d.view;
+  for (const k of [i - 1, i]) {
+    const row = root.querySelector(`#sb-${k}`); if (!row) continue;
+    const ov = overAt(S.cues, k), b = row.querySelector('.sb-ovb'); row.classList.toggle('ov', ov);
+    if (ov && !b) { let m = row.querySelector('.sb-meta'); if (!m) { m = document.createElement('span'); m.className = 'sb-meta'; row.append(m); } m.insertAdjacentHTML('beforeend', ovBadge()); }
+    else if (!ov && b) { const m = b.parentNode; b.remove(); if (!m.childElementCount) m.remove(); }
+  }
+  const fix = root.querySelector('[data-sbop="fix"]'), n = overlaps(S.cues);
+  if (fix) { fix.disabled = !n; fix.textContent = n ? t('Fix overlaps ({n})', { n: R.num(n) }) : t('No overlaps'); }
+}
 function paintTimeline(d, root) {
   const S = d.view, fq = fold((d.ui.q || '').trim()), len = S.cues.reduce((m, c) => Math.max(m, c.end), 0) || 1;
-  root.querySelector('.sb-tl-in').innerHTML = S.cues.map((c, i) => { const nx = S.cues[i + 1]; return `<i class="${fq && fold(c.text).includes(fq) ? 'hit' : ''}${nx && c.end > nx.start && nx.start > c.start ? ' ov' : ''}" style="left:${(c.start / len * 100).toFixed(3)}%;width:${Math.max(.12, (c.end - c.start) / len * 100).toFixed(3)}%"></i>`; }).join('');
+  root.querySelector('.sb-tl-in').innerHTML = S.cues.map((c, i) => `<i class="${fq && fold(c.text).includes(fq) ? 'hit' : ''}${overAt(S.cues, i) ? ' ov' : ''}" style="left:${(c.start / len * 100).toFixed(3)}%;width:${Math.max(.12, (c.end - c.start) / len * 100).toFixed(3)}%"></i>`).join('');
   root.querySelector('.sb-t1').textContent = clock(len);
 }
 /* the bulk changes: each one can be undone (the cues before it are kept) */
 function op(d, ctx, root, what) {
   const S = d.view, ui = d.ui, keep = () => { ui.undo.push(JSON.stringify(S.cues)); if (ui.undo.length > 30) ui.undo.shift(); };
-  if (what === 'undo') { const prev = ui.undo.pop(); if (!prev) return; S.cues = JSON.parse(prev); ctx.dirty(); ctx.redraw(); R.toast(t('Undone'), { sound: 'tab_switch' }); return; }
+  if (what === 'undo') { const prev = ui.undo.pop(); if (!prev) return; S.cues = JSON.parse(prev); ctx.dirty(); ctx.redraw(); R.toast(t('Undone'), { sound: 'undo' }); return; }
   if (what === 'earlier' || what === 'later') {
     const s = parseFloat(String(ui.shift).replace(',', '.')); if (!(s > 0)) { R.toast(t('Type how many seconds to move them'), { sound: 'unavailable' }); return; }
     keep(); shift(S.cues, (what === 'earlier' ? -1 : 1) * s * 1000); ctx.dirty(); ctx.redraw();
