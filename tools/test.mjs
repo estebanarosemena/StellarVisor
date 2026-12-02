@@ -73,6 +73,18 @@ await test('markdown renders as GitHub does', () => {
   ok((h('[ver https://a.com/x](https://b.com)').match(/<a /g) || []).length === 1, 'a link inside a link');
   const fn = h('Uno[^a] dos[^b].\n\n[^b]: Segunda.\n[^a]: Primera.');
   ok(/href="#fn-a">1</.test(fn) && /href="#fn-b">2</.test(fn) && fn.includes('class="footnotes"'), 'footnotes numbered by first use');
+  ok(h('***both*** and ***x***').includes('<strong><em>both</em></strong> and <strong><em>x</em></strong>'), `bold italic nests its tags: ${h('***both***')}`);
+  /* headings in any script have anchors of their own, as on GitHub (not one "section" anchor for all of them) */
+  const ids = R.md.render('# Установка\n## 使い方\n## Cómo funciona').toc.map(x => x.id);
+  ok(ids.join(' ') === 'h-установка h-使い方 h-como-funciona', `heading anchors: ${ids.join(' ')}`);
+});
+await test('a file is named by its own language', () => {
+  R.ext = R.ext || (n => (/\.([^.]+)$/.exec(String(n)) || [])[1]?.toLowerCase() || '');
+  const name = f => R.md.langName(R.md.langOf(f));
+  for (const [f, want] of [['a.yaml', 'YAML'], ['b.yml', 'YAML'], ['c.ts', 'TypeScript'], ['d.xml', 'XML'], ['e.toml', 'TOML'], ['f.rs', 'Rust'], ['g.cpp', 'C and C++'], ['.env', ''], ['h.constructor', '']])
+    ok(name(f) === want, `${f}: ${name(f)}`);
+  ok(R.md.render('```yaml\na: 1\n```').html.includes('>YAML<'), 'a yaml code block says TOML');
+  ok(R.md.highlight('a: 1 # c', R.md.langOf('x.yaml')).includes('tk-c'), 'a .yaml file lost its colours');
 });
 await test('markdown never hangs', () => {
   for (const [name, s] of [['spaces in a heading', '# a' + ' '.repeat(100000) + 'x'], ['a run of [', '['.repeat(100000)], ['a tag never closed', '<div ' + '<a'.repeat(50000)],
@@ -94,6 +106,16 @@ await test('zip checksum catches a damaged file', async () => {
   const i = buf.indexOf('c'.charCodeAt(0), 30); buf[i] = 'x'.charCodeAt(0);
   let threw = false; try { await (await R.zip.open(buf.buffer)).read('a.txt'); } catch (e) { threw = e.message === 'bad_crc'; }
   ok(threw, 'a damaged entry was read without error');
+});
+await test('zip stops unpacking a part larger than it says (a zip bomb with a small size in its header)', async () => {
+  const { deflateRawSync, crc32 } = await import('node:zlib');
+  const real = new Uint8Array(1 << 20), packed = new Uint8Array(deflateRawSync(real));
+  const buf = new Uint8Array(await R.zip.make([['big.bin', packed]])), dv = new DataView(buf.buffer);
+  /* the central directory: deflated, the real data's checksum, but 100 bytes once unpacked */
+  let c = buf.length - 22; while (dv.getUint32(c, true) !== 0x02014b50) c--;
+  dv.setUint16(c + 10, 8, true); dv.setUint32(c + 16, crc32(real) >>> 0, true); dv.setUint32(c + 24, 100, true);
+  let err = ''; try { await (await R.zip.open(buf.buffer)).read('big.bin'); } catch (e) { err = e.message; }
+  ok(err === 'bad_crc', `a part that unpacks past its size was read (${err || 'no error'})`);
 });
 
 // ---------- SQLite: the sample reads; damage never hangs ----------

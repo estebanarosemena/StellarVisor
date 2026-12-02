@@ -9,6 +9,8 @@ const x = s => String(s).replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\uFFFE\
 const W = 'xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" xmlns:wp="http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:pic="http://schemas.openxmlformats.org/drawingml/2006/picture"';
 const hex = c => { if (!c) return null; const m = /^#([0-9a-f]{6})$/i.exec(c.trim()); if (m) return m[1].toUpperCase(); const r = /rgba?\(\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d+)/i.exec(c); return r ? [r[1], r[2], r[3]].map(v => (+v).toString(16).padStart(2, '0')).join('').toUpperCase() : null; };
 const MARGINS = { normal: 1440, narrow: 720, wide: 2160 };
+/* the document's language (Word's spelling and grammar): the one StellarVisor is in */
+const langTag = () => { const l = R.i18n && R.i18n.locale; return /^[a-z]{2}-[A-Z]{2}$/.test(l || '') ? l : 'en-US'; };
 
 async function fromHtml(root, o = {}) {
   const rels = [], media = [];
@@ -33,11 +35,11 @@ async function fromHtml(root, o = {}) {
         const c = document.createElement('canvas'); c.width = im.naturalWidth || img.width || 600; c.height = im.naturalHeight || img.height || 400; c.getContext('2d').drawImage(im, 0, 0, c.width, c.height);
         data = new Uint8Array(await (await new Promise(r => c.toBlob(r, 'image/png'))).arrayBuffer());
       }
-      const name = `media/imagen${++picN}.${ext === 'svg' ? 'png' : ext}`; media.push([`word/${name}`, data]);
+      const name = `media/image${++picN}.${ext === 'svg' ? 'png' : ext}`; media.push([`word/${name}`, data]);
       const id = rel('image', name);
       const w = +img.getAttribute('width') || img.naturalWidth || img.width || 400, h = +img.getAttribute('height') || (img.naturalWidth ? Math.round(img.naturalHeight * w / img.naturalWidth) : 0) || img.height || 300, maxW = 6.0 * 914400;
       let cx = Math.round(w * 9525), cy = Math.round(h * 9525); if (cx > maxW) { cy = Math.round(cy * maxW / cx); cx = maxW; }
-      return `<w:r><w:drawing><wp:inline><wp:extent cx="${cx}" cy="${cy}"/><wp:docPr id="${picN}" name="${x(R.t('Image {n}', { n: picN }))}" descr="${x(img.alt || '')}"/><a:graphic><a:graphicData uri="http://schemas.openxmlformats.org/drawingml/2006/picture"><pic:pic><pic:nvPicPr><pic:cNvPr id="${picN}" name="Imagen ${picN}"/><pic:cNvPicPr/></pic:nvPicPr><pic:blipFill><a:blip r:embed="${id}"/><a:stretch><a:fillRect/></a:stretch></pic:blipFill><pic:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="${cx}" cy="${cy}"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></pic:spPr></pic:pic></a:graphicData></a:graphic></wp:inline></w:drawing></w:r>`;
+      return `<w:r><w:drawing><wp:inline><wp:extent cx="${cx}" cy="${cy}"/><wp:docPr id="${picN}" name="${x(R.t('Image {n}', { n: picN }))}" descr="${x(img.alt || '')}"/><a:graphic><a:graphicData uri="http://schemas.openxmlformats.org/drawingml/2006/picture"><pic:pic><pic:nvPicPr><pic:cNvPr id="${picN}" name="Picture ${picN}"/><pic:cNvPicPr/></pic:nvPicPr><pic:blipFill><a:blip r:embed="${id}"/><a:stretch><a:fillRect/></a:stretch></pic:blipFill><pic:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="${cx}" cy="${cy}"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></pic:spPr></pic:pic></a:graphicData></a:graphic></wp:inline></w:drawing></w:r>`;
     } catch { return ''; }
   };
   /* the inline content of a block */
@@ -88,7 +90,10 @@ async function fromHtml(root, o = {}) {
       if (/^h[1-6]$/.test(t)) { const lv = n.classList.contains('dx-title') ? 0 : Math.max(1, Math.min(6, +t[1] - (o.shift ? 1 : 0))); out += para(await inline(n), { style: lv ? `Heading${lv}` : 'Title', jc: align(n) }); continue; }
       if (t === 'p') { out += para(await inline(n), { style: quote || (n.classList.contains('dx-sub') ? 'Subtitle' : ''), jc: align(n) }); continue; }
       if (t === 'ul' || t === 'ol') {
-        const olId = t === 'ol' ? (lists.push(+n.getAttribute('start') || 1), ++listN) : 0;
+        /* a numbered list starts where it says, or where its first item says (a Word list that went on counting after a
+           paragraph came in as items with their own numbers, js/docx.js) */
+        const li0 = [...n.children].find(c => c.localName === 'li' && !c.classList.contains('dx-nest'));
+        const olId = t === 'ol' ? (lists.push(+n.getAttribute('start') || (li0 && +li0.getAttribute('value')) || 1), ++listN) : 0;
         for (const li of [...n.children].filter(c => c.localName === 'li')) {
           const nested = [...li.children].filter(c => c.localName === 'ul' || c.localName === 'ol');
           const clone = li.cloneNode(true); clone.querySelectorAll(':scope > ul, :scope > ol').forEach(c => c.remove());
@@ -130,10 +135,10 @@ async function fromHtml(root, o = {}) {
 
   let body = await blocks(root);
   if (/<\/w:tbl>$/.test(body)) body += '<w:p/>';
-  const mar = MARGINS[o.margins] || MARGINS.normal;
+  const mar = MARGINS[o.margins] || MARGINS.normal, lang = langTag();
   const doc = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:document ${W}><w:body>${body || '<w:p/>'}<w:sectPr><w:pgSz w:w="11906" w:h="16838"/><w:pgMar w:top="${mar}" w:right="${mar}" w:bottom="${mar}" w:left="${mar}" w:header="708" w:footer="708" w:gutter="0"/></w:sectPr></w:body></w:document>`;
   const heading = (id, name, sz, extra = '') => `<w:style w:type="paragraph" w:styleId="${id}"><w:name w:val="${name}"/><w:basedOn w:val="Normal"/><w:next w:val="Normal"/><w:qFormat/><w:pPr><w:keepNext/><w:spacing w:before="240" w:after="80"/>${extra}</w:pPr><w:rPr><w:b/><w:sz w:val="${sz}"/></w:rPr></w:style>`;
-  const styles = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:styles xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:docDefaults><w:rPrDefault><w:rPr><w:rFonts w:ascii="Calibri" w:hAnsi="Calibri" w:cs="Calibri"/><w:sz w:val="22"/><w:lang w:val="es-ES"/></w:rPr></w:rPrDefault><w:pPrDefault><w:pPr><w:spacing w:after="160" w:line="276" w:lineRule="auto"/></w:pPr></w:pPrDefault></w:docDefaults>
+  const styles = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:styles xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:docDefaults><w:rPrDefault><w:rPr><w:rFonts w:ascii="Calibri" w:hAnsi="Calibri" w:cs="Calibri"/><w:sz w:val="22"/><w:lang w:val="${lang}"${/^(zh|ja)/.test(lang) ? ` w:eastAsia="${lang}"` : ''}/></w:rPr></w:rPrDefault><w:pPrDefault><w:pPr><w:spacing w:after="160" w:line="276" w:lineRule="auto"/></w:pPr></w:pPrDefault></w:docDefaults>
 <w:style w:type="paragraph" w:default="1" w:styleId="Normal"><w:name w:val="Normal"/><w:qFormat/></w:style>
 <w:style w:type="paragraph" w:styleId="Title"><w:name w:val="Title"/><w:basedOn w:val="Normal"/><w:qFormat/><w:rPr><w:sz w:val="52"/></w:rPr></w:style>
 <w:style w:type="paragraph" w:styleId="Subtitle"><w:name w:val="Subtitle"/><w:basedOn w:val="Normal"/><w:qFormat/><w:rPr><w:color w:val="595959"/><w:sz w:val="28"/></w:rPr></w:style>
