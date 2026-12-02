@@ -1,0 +1,76 @@
+/* StellarVisor · bank statements (js/bank.js): the account's figures in cards, its transactions in a table, money in
+   and out per month in bars, where it went in long bars. Tokens only. */
+.pg.bank-pg{width:min(var(--avail,1100px),1100px);padding:0 28px 30px}
+.bk-head{position:sticky;top:var(--stick,64px);z-index:2;display:flex;flex-direction:column;gap:10px;margin:0 -28px 18px;padding:14px 28px 12px;background:var(--sheet-bg);border-bottom:1px solid var(--line);border-radius:5px 5px 0 0}
+.bk-row{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+.bk-name{display:inline-flex;align-items:center;gap:8px;font:600 15px var(--text);color:var(--ink)}
+.bk-name svg,.bk-head .btn svg{width:15px;height:15px}
+.bk-name svg{color:var(--accent2)}
+.bk-acct{max-width:280px}
+.bk-q{margin-left:0}
+.bk-q input{width:240px}
+.bk-count,.bk-fmt{font-size:12.5px;color:var(--faint)}
+.bk-ord{display:inline-flex;align-items:center;gap:6px;font-size:13px;color:var(--mute)}
+.bk-faint{color:var(--faint)}
+.bank-pg .pos{color:var(--ok)}
+.bank-pg .neg{color:var(--bad)}
+
+.bk-sum{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-bottom:20px}
+.bk-card{display:flex;flex-direction:column;gap:3px;padding:12px 14px;border:1px solid var(--line);border-radius:var(--r-m);background:var(--raise);min-width:0}
+.bk-card small{font-size:12px;color:var(--faint)}
+.bk-card b{font:500 20px/1.25 var(--display);color:var(--ink);font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.bk-card b.sm{font:500 14px/1.4 var(--text)}
+.bk-card b.pos{color:var(--ok)}.bk-card b.neg{color:var(--bad)}
+
+/* the transactions */
+.bk-tw{overflow-x:auto}
+.md-body .bk-t{font-size:14px;font-variant-numeric:tabular-nums}
+.md-body .bk-t th,.md-body .bk-t td{padding:8px 10px;vertical-align:top}
+.md-body .bk-t thead th{position:sticky;top:0;font-size:12.5px;white-space:nowrap}
+.bk-t .r{text-align:right;white-space:nowrap}
+.bk-t .dt{white-space:nowrap;color:var(--mute)}
+.bk-t .py b{display:block;font-weight:500;color:var(--ink);overflow-wrap:anywhere}
+.bk-t .py small{display:block;font-size:12.5px;color:var(--mute);overflow-wrap:anywhere}
+.bk-t .bl{color:var(--mute)}
+.bk-chip{display:inline-block;padding:1px 8px;border-radius:99px;font-size:12px;color:var(--mute);background:var(--raise2);white-space:nowrap;max-width:200px;overflow:hidden;text-overflow:ellipsis}
+.bk-sort{all:unset;cursor:pointer;display:inline-flex;align-items:center;gap:4px;border-radius:4px}
+.bk-sort:focus-visible,.bk-link:focus-visible{outline:2px solid color-mix(in oklab,var(--accent) 70%,transparent);outline-offset:2px}
+.bk-sort.asc::after{content:'↑';color:var(--accent2)}
+.bk-sort.desc::after{content:'↓';color:var(--accent2)}
+.bk-more{display:flex;align-items:center;justify-content:center;gap:12px;margin:16px 0 0;font-size:13px;color:var(--faint)}
+.bk-link{all:unset;cursor:pointer;color:var(--ink);font-weight:500;border-radius:4px}
+.bk-link:hover{color:var(--accent2);text-decoration:underline}
+
+/* the months: two bars a month */
+.bk-chart{display:flex;align-items:stretch;gap:6px;height:180px;padding:8px 4px 0;border-bottom:1px solid var(--line2);overflow-x:auto}
+.bk-col{flex:1 0 34px;display:flex;flex-direction:column;align-items:center;gap:4px;min-width:34px}
+.bk-bars{flex:1;width:100%;display:flex;align-items:flex-end;justify-content:center;gap:3px}
+.bk-bars i{width:min(16px,40%);min-height:1px;border-radius:3px 3px 0 0}
+.bk-bars i.in,.bk-legend i.in,.bk-wb i.in{background:var(--ok)}
+.bk-bars i.out,.bk-legend i.out,.bk-wb i.out{background:var(--bad)}
+.bk-col small{font-size:11.5px;color:var(--faint);padding-bottom:4px}
+.md-body .bk-legend{display:flex;align-items:center;gap:6px;margin:10px 0 18px;font-size:12.5px;color:var(--mute)}
+.bk-legend i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-left:8px}
+.bk-legend i:first-child{margin-left:0}
+
+/* where it went */
+.bk-by{display:flex;gap:8px;margin-bottom:14px}
+.bk-two{display:grid;grid-template-columns:1fr 1fr;gap:26px}
+.md-body .bk-two h3{margin:0 0 10px;font-size:16px}
+.md-body .bk-where{list-style:none;padding:0;margin:0;display:flex;flex-direction:column;gap:9px}
+.bk-where li{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(60px,1fr) auto;align-items:center;gap:10px;font-size:13.5px}
+.bk-wl{display:flex;flex-direction:column;min-width:0}
+.bk-wl b{font-weight:500;color:var(--ink);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.bk-wl small{font-size:11.5px;color:var(--faint)}
+.bk-wb{height:8px;border-radius:99px;background:var(--raise2);overflow:hidden}
+.bk-wb i{display:block;height:100%;border-radius:99px}
+.bk-wv{text-align:right;font-variant-numeric:tabular-nums;color:var(--ink);white-space:nowrap}
+.bk-wv small{display:block;font-size:11.5px;color:var(--faint)}
+.bk-rest b{color:var(--mute)}
+
+@media (max-width:1000px){
+  .pg.bank-pg{padding:0 18px 24px}
+  .bk-head{margin:0 -18px 16px;padding:12px 18px 10px}
+  .bk-q input{width:180px}
+  .bk-two{grid-template-columns:minmax(0,1fr)}
+}

@@ -1,0 +1,56 @@
+/* StellarVisor · Jupyter notebooks (js/ipynb.js): cells down a sheet, code in the Code viewer's colours with its
+   execution count in the margin, outputs under it, terminal colours for errors. Tokens only. */
+.pg.nb-pg{width:min(var(--avail,1000px),1000px);padding:0 40px 40px}
+.nb-head{position:sticky;top:var(--stick,64px);z-index:2;display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin:0 -40px 22px;padding:12px 40px;background:var(--sheet-bg);border-bottom:1px solid var(--line);border-radius:5px 5px 0 0}
+.nb-lang{display:inline-flex;align-items:center;gap:7px;font:600 14px var(--text);color:var(--ink)}
+.nb-lang svg,.nb-head .btn svg{width:15px;height:15px}
+.nb-lang svg{color:var(--accent2)}
+.nb-faint{font-size:12.5px;color:var(--faint)}
+
+.nb-cell{position:relative;margin:0 0 14px;--gut:62px}
+.nb-mdc{padding-left:var(--gut)}
+.nb-mdc .nb-md>:first-child{margin-top:0}
+.nb-md>:last-child{margin-bottom:0}
+.md-body .nb-mdc h1{font-size:30px}
+.md-body .nb-mdc h2{margin-top:26px}
+/* code: the count in the margin, the source in a quiet box */
+.nb-i{display:grid;grid-template-columns:var(--gut) minmax(0,1fr);align-items:start}
+.nb-p{font:500 12.5px/1.6 'Cascadia Mono',Consolas,monospace;color:var(--accent2);padding:9px 10px 0 0;text-align:right;white-space:pre}
+.nb-p.out{color:var(--accent)}
+.md-body pre.nb-src{margin:0;padding:9px 14px;border:1px solid var(--line);border-radius:var(--r-s);background:var(--raise);font:400 13.5px/1.6 'Cascadia Mono',Consolas,monospace;white-space:pre;overflow-x:auto;tab-size:4}
+.md-body pre.nb-src code{padding:0;background:none;font:inherit;color:var(--ink);border-radius:0}
+.nb-code.hide-in .nb-i{display:none}
+.nb-code.hide-in .nb-outs{margin-top:0}
+.nb-outs{margin-top:6px;display:flex;flex-direction:column;gap:6px}
+.nb-o{display:grid;grid-template-columns:var(--gut) minmax(0,1fr);align-items:start}
+.nb-ob{min-width:0;overflow-x:auto}
+.nb-outs>pre.nb-text{margin-left:var(--gut)}
+.md-body pre.nb-text{margin:0;padding:4px 0;border:0;background:none;box-shadow:none;font:400 13px/1.55 'Cascadia Mono',Consolas,monospace;color:var(--ink);white-space:pre-wrap;overflow-wrap:anywhere;max-height:620px;overflow:auto}
+.md-body pre.nb-text.err{background:color-mix(in oklab,var(--bad) 7%,transparent);padding:4px 10px;border-radius:var(--r-s)}
+.md-body pre.nb-err{padding:8px 12px;border-radius:var(--r-s);background:color-mix(in oklab,var(--bad) 8%,transparent);white-space:pre;overflow-x:auto}
+.nb-raw pre.nb-text{padding-left:var(--gut);color:var(--mute)}
+/* pictures sit on white, as a plot is drawn for it */
+.nb-img{display:block;max-width:100%;height:auto;border-radius:3px;background:var(--paper)}
+.nb-pic{display:inline-flex;align-items:center;gap:6px;padding:2px 8px;border-radius:var(--r-s);background:var(--raise);color:var(--mute);font-size:13px}
+.nb-pic svg{width:14px;height:14px}
+.nb-html{font-size:13.5px;color:var(--ink)}
+.md-body .nb-html table{width:auto;font-size:13px;font-variant-numeric:tabular-nums}
+.md-body .nb-html th,.md-body .nb-html td{padding:5px 10px;text-align:right}
+.md-body .nb-html tbody tr:nth-child(odd){background:color-mix(in oklab,var(--raise) 60%,transparent)}
+.nb-note{font-size:13px;color:var(--faint);font-style:italic}
+
+/* the terminal's colours, readable on both sheets */
+.a-k{color:var(--faint)}.a-r{color:var(--bad)}.a-g{color:var(--ok)}.a-y{color:var(--warn)}.a-b{color:var(--accent2)}.a-bold{font-weight:700}
+.a-m{color:color-mix(in oklab,var(--accent) 55%,var(--accent2))}.a-c{color:var(--accent2)}.a-w{color:var(--mute)}
+.a-k2{color:var(--mute)}.a-r2{color:var(--bad)}.a-g2{color:var(--ok)}.a-y2{color:var(--warn)}.a-b2{color:var(--accent2)}.a-m2{color:var(--accent)}.a-c2{color:var(--accent2)}.a-w2{color:var(--ink)}
+.a-it{font-style:italic}.a-un{text-decoration:underline}
+[class*=a-bg-]{border-radius:2px}
+.a-bg-r,.a-bg-r2{background:color-mix(in oklab,var(--bad) 22%,transparent)}.a-bg-g,.a-bg-g2{background:color-mix(in oklab,var(--ok) 22%,transparent)}
+.a-bg-y,.a-bg-y2{background:color-mix(in oklab,var(--warn) 22%,transparent)}.a-bg-b,.a-bg-b2,.a-bg-c,.a-bg-c2{background:color-mix(in oklab,var(--accent2) 20%,transparent)}
+.a-bg-m,.a-bg-m2{background:color-mix(in oklab,var(--accent) 20%,transparent)}.a-bg-k,.a-bg-k2,.a-bg-w,.a-bg-w2{background:var(--raise2)}
+
+@media (max-width:1000px){
+  .pg.nb-pg{padding:0 20px 28px}
+  .nb-head{margin:0 -20px 18px;padding:10px 20px}
+  .nb-cell{--gut:44px}
+}
