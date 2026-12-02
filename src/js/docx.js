@@ -11,6 +11,21 @@ const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;'
    refused (a "zip bomb" cannot take the window down) */
 const PART_MAX = 200 * 1048576;
 const norm = n => n.replace(/\\/g, '/').replace(/^\//, '').toLowerCase();
+/* a part unpacked piece by piece, and stopped as soon as it is larger than the archive says it is: the size the archive
+   gives is checked before, but only the unpacking itself can tell that it lied */
+async function inflate(data, max) {
+  const rd = new Blob([data]).stream().pipeThrough(new DecompressionStream('deflate-raw')).getReader(), parts = [];
+  let n = 0;
+  for (;;) {
+    const { done, value } = await rd.read(); if (done) break;
+    n += value.length;
+    if (n > max) { rd.cancel().catch(() => {}); throw new Error('bad_crc'); }
+    parts.push(value);
+  }
+  const out = new Uint8Array(n); let o = 0;
+  for (const p of parts) { out.set(p, o); o += p.length; }
+  return out;
+}
 async function unzip(buf) {
   const b = new Uint8Array(buf), dv = new DataView(b.buffer, b.byteOffset, b.byteLength);
   let e = b.length - 22;
@@ -38,7 +53,7 @@ async function unzip(buf) {
     if (f.locked) throw new Error('locked');
     const start = f.off + 30 + dv.getUint16(f.off + 26, true) + dv.getUint16(f.off + 28, true), data = b.subarray(start, start + f.size);
     if (f.method !== 0 && f.method !== 8) throw new Error('zip_method');
-    const out = f.method === 0 ? data : new Uint8Array(await new Response(new Blob([data]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).arrayBuffer());
+    const out = f.method === 0 ? data : await inflate(data, f.full);
     /* a damaged archive is caught here instead of giving damaged files */
     if (crc32(out) !== f.crc) throw new Error('bad_crc');
     return out;

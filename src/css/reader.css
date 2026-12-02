@@ -592,6 +592,11 @@ body.focus .fmenu-o.on{display:block}
   /* the outline open beside the sheet: the sheet moves over instead of being covered */
   body.focus .md-doc.out-on:is([data-kind=md],[data-kind=json],[data-kind=docx],[data-kind=epub]) .desk{padding-left:318px}
 }
+/* a narrow window: the floating tools step down below the window's buttons instead of going under them (js: lowTools) */
+body.focus.dt-low .dtools{top:54px}
+body.focus.dt-low .desk{padding-top:124px}
+body.focus.dt-low .findbar{top:104px}
+body.focus.dt-low .md-out{top:116px}
 .rail{position:fixed;z-index:50;left:12px;top:50%;transform:translateY(-50%);flex-direction:column;align-items:center;gap:4px;padding:6px;border-radius:var(--r-pill);
   background:color-mix(in oklab,var(--deep) 82%,transparent);border:1px solid var(--line);box-shadow:var(--rim),var(--lift);opacity:.32;transition:opacity calc(320ms*var(--f))}
 .rail:hover,.rail:focus-within{opacity:1}
@@ -714,14 +719,15 @@ html[data-mode=light] .rail:not(:hover,:focus-within){opacity:.62}
 .jv-err small{font-size:var(--fs-sm);color:var(--mute)}
 .json-pg{padding:32px 40px 36px 26px}
 .jt-root{font:400 13.5px/1.8 'Cascadia Mono',Consolas,monospace;color:var(--ink)}
-.jt>summary{display:flex;align-items:center;gap:4px;list-style:none;cursor:pointer;border-radius:5px;padding:0 6px 0 0;transition:background-color calc(150ms*var(--f))}
+.jt>summary{display:flex;align-items:center;gap:0;list-style:none;cursor:pointer;border-radius:5px;padding:0 6px 0 0;transition:background-color calc(150ms*var(--f))}
 .jt>summary::-webkit-details-marker{display:none}
 .jt>summary::before{content:"";width:6px;height:6px;margin:0 7px 0 3px;flex:none;border-right:1.5px solid var(--faint);border-bottom:1.5px solid var(--faint);transform:rotate(-45deg);transition:transform calc(220ms*var(--f)) var(--e-snap)}
 .jt[open]>summary::before{transform:rotate(45deg)}
 .jt>summary:hover{background:var(--raise)}
 .jt-c{margin-left:8px;padding-left:16px;border-left:1px solid var(--line)}
 .jt-l{padding-left:20px;white-space:pre-wrap;overflow-wrap:anywhere}
-.jt-b{color:var(--faint);font-size:12px;margin-left:2px}
+.jt-b{color:var(--faint);font-size:12px;margin-left:.6em}
+.jt>summary>.jt-b:first-child{margin-left:0}
 .jt-p{color:var(--faint)}
 .flash{animation:flash calc(1400ms*var(--f)) ease-out}
 @keyframes flash{from{background:var(--ice-soft)}to{background:transparent}}
@@ -740,6 +746,12 @@ html[data-mode=light] .rail:not(:hover,:focus-within){opacity:.62}
 .tv tbody tr:hover td{background:var(--raise)}
 .tv .rn{width:1%;text-align:right;color:var(--faint);font-variant-numeric:tabular-nums}
 .tv-cut td{text-align:center;color:var(--faint);padding:16px}
+.tv th:focus-visible,.toc a:focus-visible{outline-offset:-2px;border-radius:var(--r-xs)}
+/* the header that stays (a table's, a log's filters): at the top of the reader, where the tools are in the bar; under
+   the floating tools in focus mode */
+body:not(.focus) :is(.tv th,.lg-bar){top:0}
+body.focus.dt-low .tv th{top:100px}
+body.focus.dt-low .lg-bar{top:106px}
 .pages:has(.imgv){align-self:stretch}
 .imgv{width:100%;display:grid;place-items:center;min-height:calc(100vh - 250px)}
 .imgv img{display:block;border-radius:6px;background:repeating-conic-gradient(var(--raise2) 0 25%,transparent 0 50%) 0 0/16px 16px;
@@ -854,6 +866,11 @@ mark.hit.cur{background:var(--accent);color:var(--on-accent);box-shadow:0 0 0 2p
 .tb.ft svg{width:15px;height:15px}
 .tb.ft i{font-family:Georgia,serif;font-size:15px}
 @container (max-width:860px){.dtools.editing .fmt-tools [data-fmt=quote],.dtools.editing .fmt-tools [data-fmt=code]{display:none}}
+/* a narrow reader while editing: the tools keep one row with full screen and close (zoom stays on Ctrl + and Ctrl −,
+   the outline comes back when reading) */
+@container (max-width:700px){
+  .dtools.editing :is(.zoom,[data-t=toc]),.dtools.editing .wfmt :is([data-w=justifyLeft],[data-w=justifyCenter]){display:none!important}
+}
 
 /* the 3D model's frame (.pdfv: the class the old PDF view had) fills the desk under the floating tools */
 .pdfv{width:min(var(--avail,1100px),1240px);height:max(420px,calc(var(--fh,800px) - 112px));border-radius:var(--r-m);overflow:hidden;border:1px solid var(--line);box-shadow:var(--lift);background:var(--deep)}
@@ -863,7 +880,7 @@ mark.hit.cur{background:var(--accent);color:var(--on-accent);box-shadow:0 0 0 2p
 /* Word documents on the sheet: their own colours (a dark one gives way on the Night sheet), highlights, tabs, tables */
 .docx .dx-c{color:var(--c)}
 .desk[data-paper=night] .docx .dx-c.dx-dk{color:inherit}
-.docx mark{background:color-mix(in oklab,var(--hl) 55%,transparent);color:inherit;border-radius:2px;padding:0 1px}
+.docx mark:not(.hit){background:color-mix(in oklab,var(--hl) 55%,transparent);color:inherit;border-radius:2px;padding:0 1px}
 .docx .dx-tab{display:inline-block;width:2.2em}
 .docx .dx-title{font-size:2.3em;margin-bottom:.2em}
 .docx .dx-sub{color:var(--mute);font-size:1.12em;margin-top:0}
@@ -991,7 +1008,7 @@ mark.hit.cur{background:var(--accent);color:var(--on-accent);box-shadow:0 0 0 2p
 
 /* logs: a line per row, its level's colour on the left and in its text */
 .pg.log-pg{width:min(var(--avail,1100px),1240px);padding:0 0 18px}
-.lg-bar{position:sticky;top:64px;z-index:2;display:flex;flex-wrap:wrap;align-items:center;gap:6px;padding:12px 14px;border-bottom:1px solid var(--line);background:var(--deep)}
+.lg-bar{position:sticky;top:64px;z-index:2;display:flex;flex-wrap:wrap;align-items:center;gap:6px;padding:12px 14px;border-bottom:1px solid var(--line);border-radius:5px 5px 0 0;background:var(--deep)}
 .lg-f{display:flex;align-items:center;gap:7px;height:30px;padding:0 11px;border-radius:var(--r-pill);border:1px solid var(--line);font:500 12.5px var(--text);color:var(--faint);transition:color calc(140ms*var(--f)),background-color calc(140ms*var(--f)),opacity calc(140ms*var(--f))}
 .lg-f i{width:8px;height:8px;border-radius:50%;background:var(--lc)}
 .lg-f em{font-style:normal;color:var(--faint);font-variant-numeric:tabular-nums}
