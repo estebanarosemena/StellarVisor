@@ -94,7 +94,6 @@ function attach(box, img, o = {}) {
   box.addEventListener('pointercancel', onUp);
   box.addEventListener('dblclick', onDbl);
   ro.observe(box);
-  if (img.complete && img.naturalWidth) ready(); else img.addEventListener('load', ready, { once: true });
 
   const view = {
     box,
@@ -113,6 +112,9 @@ function attach(box, img, o = {}) {
       box.removeEventListener('pointerup', onUp); box.removeEventListener('pointercancel', onUp); box.removeEventListener('dblclick', onDbl);
     },
   };
+  /* a picture already loaded (Edit back to Read) is measured once this call has returned, so the caller already
+     holds the view when it is first told of the zoom */
+  if (img.complete && img.naturalWidth) queueMicrotask(ready); else img.addEventListener('load', ready, { once: true });
   return view;
 }
 R.imgview = { attach };

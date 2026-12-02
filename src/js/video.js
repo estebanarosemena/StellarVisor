@@ -496,8 +496,8 @@ function render(d, ctx) {
     else if (a === 'mute') { v.muted = !v.muted; if (!v.muted && !v.volume) v.volume = .5; }
     else if (a === 'ab') ab(p);
     else if (a === 'loop') { v.loop = S.loop = !v.loop; paintLoop(p); osd(p, v.loop ? t('Repeat on') : t('Repeat off')); R.sound && R.sound(v.loop ? 'toggle_on' : 'toggle_off'); }
-    else if (a === 'speed') menu(p, 'speed', b);
-    else if (a === 'cc') menu(p, 'cc', b);
+    else if (a === 'speed') menu(p, 'speed', b, !e.detail);
+    else if (a === 'cc') menu(p, 'cc', b, !e.detail);
     else if (a === 'shot') snapshot(p);
     else if (a === 'pip') pip(p);
     else if (a === 'full') full(p);
@@ -544,7 +544,7 @@ function step(p, dir) {
 function speed(p, dir) {
   const v = p.v, i = SPEEDS.findIndex(x => x >= v.playbackRate - 1e-3), j = clamp((i < 0 ? 3 : i) + dir, 0, SPEEDS.length - 1);
   v.playbackRate = SPEEDS[j]; osd(p, t('Speed {n}×', { n: rateText(SPEEDS[j]) }));
-  if (p.menu === 'speed') paintMenu(p);
+  if (p.menu === 'speed') repaintMenu(p, null);
 }
 function volume(p, dv) {
   const v = p.v; v.muted = false; v.volume = clamp(Math.round((v.volume + dv) * 100) / 100, 0, 1);
@@ -610,6 +610,8 @@ function showError(p) {
   const path = p.S.info && p.S.info.path;
   c.innerHTML = `<span class="vp-ei">${ic('warn')}</span><b>${esc(title)}</b><p>${esc(hint)}</p>${R.native && path ? `<div class="vp-cb"><button class="btn sec" data-e="reveal">${ic('folder')}${esc(t('Show in folder'))}</button></div><small>${esc(t("From there, open it with the system's player."))}</small>` : ''}`;
   c.hidden = false; p.root.classList.add('err'); p.$('.vp-spin').hidden = true; p.$('.vp-big').hidden = true;
+  /* an error while it plays leaves the element unpaused: the bar would keep showing Pause */
+  if (!v.paused) { try { v.pause(); } catch { /* gone */ } } else paintPlay(p);
   c.onclick = ev => { if (ev.target.closest('[data-e=reveal]')) R.native.reveal(path).catch(() => {}); };
 }
 
@@ -759,25 +761,39 @@ function volBar(p) {
 }
 
 /* ---------- menus: speed, and subtitles (the tracks, a file, the delay and the size) ---------- */
-function menu(p, kind, btn) {
+function menu(p, kind, btn, keys) {
   if (p.menu === kind) { closeMenu(p); return; }
+  if (p.menuBtn && p.menuBtn !== btn) p.menuBtn.setAttribute('aria-expanded', 'false');  /* the other menu's button */
   p.menu = kind; p.menuBtn = btn; paintMenu(p);
   const m = p.$('.vp-menu'); m.hidden = false;
   const r = btn.getBoundingClientRect(), box = p.root.getBoundingClientRect(), right = clamp(box.right - r.right - 6, 8, Math.max(8, box.width - m.offsetWidth - 8));
   m.style.right = `${right}px`;
   R.anim && R.anim(m, [{ opacity: 0, transform: 'translate3d(0,8px,0) scale(.97)' }, { opacity: 1, transform: 'none' }], { d: 260, e: R.EASE && R.EASE.out, clear: true });
   btn.setAttribute('aria-expanded', 'true');
+  /* opened from the keyboard: the focus goes in, on the choice that is on (the arrows walk the menu, Esc comes back) */
+  if (keys) { const on = m.querySelector('[aria-checked=true]') || menuItems(p)[0]; if (on) on.focus({ preventScroll: true }); }
   R.sound && R.sound('dropdown'); wake(p);
 }
+const menuItems = p => [...p.$('.vp-menu').querySelectorAll('button:not([disabled])')];
 function closeMenu(p) {
   if (!p.menu) return false;
-  p.menu = null; p.$('.vp-menu').hidden = true; if (p.menuBtn) p.menuBtn.setAttribute('aria-expanded', 'false'); wake(p);
+  const m = p.$('.vp-menu'), inside = m.contains(document.activeElement);
+  p.menu = null; m.hidden = true; if (p.menuBtn) p.menuBtn.setAttribute('aria-expanded', 'false'); wake(p);
+  if (inside && p.menuBtn && p.menuBtn.isConnected) p.menuBtn.focus({ preventScroll: true });   /* not lost with the menu */
   return true;
+}
+/* the menu drawn again (a delay, a size) keeps the focus on the button that was pressed */
+function repaintMenu(p, b) {
+  const m = p.$('.vp-menu'), had = m.contains(document.activeElement), k = b && b.dataset.m, x = b && b.dataset.x;
+  paintMenu(p);
+  if (!had) return;
+  const same = [...m.querySelectorAll('[data-m]')].find(e => e.dataset.m === k && e.dataset.x === x && !e.disabled);
+  const to = same || (k ? menuItems(p).find(e => e.dataset.m === k) : m.querySelector('[aria-checked=true]')) || menuItems(p)[0]; if (to) to.focus({ preventScroll: true });
 }
 function paintMenu(p) {
   const S = p.S, m = p.$('.vp-menu');
   if (p.menu === 'speed') {
-    m.innerHTML = `<h6>${esc(t('Speed'))}</h6>${SPEEDS.map(s => `<button role="menuitemradio" aria-checked="${Math.abs(p.v.playbackRate - s) < 1e-3}" data-m="rate" data-x="${s}"><span>${s === 1 ? esc(t('Normal')) : `${rateText(s)}×`}</span>${Math.abs(p.v.playbackRate - s) < 1e-3 ? ic('check') : ''}</button>`).join('')}`;
+    m.innerHTML = `<h6>${esc(t('Speed'))}</h6>${SPEEDS.map(s => `<button role="menuitemradio" aria-checked="${Math.abs(p.v.playbackRate - s) < 1e-3}" data-m="rate" data-x="${s}"><span>${s === 1 ? esc(R.tc('speed', 'Normal')) : `${rateText(s)}×`}</span>${Math.abs(p.v.playbackRate - s) < 1e-3 ? ic('check') : ''}</button>`).join('')}`;
     return;
   }
   const item = (i, label, sub) => `<button role="menuitemradio" aria-checked="${S.track === i}" data-m="track" data-x="${i}"><span><b>${esc(label)}</b>${sub ? `<small>${esc(sub)}</small>` : ''}</span>${S.track === i ? ic('check') : ''}</button>`;
@@ -796,8 +812,8 @@ function menuClick(p, e) {
   if (k === 'rate') { p.v.playbackRate = +x; closeMenu(p); return; }
   if (k === 'track') { S.track = +x; p.lastSub = null; paint(p); paintCC(p); closeMenu(p); return; }
   if (k === 'load') { closeMenu(p); p.$('.vp-file').click(); return; }
-  if (k === 'delay') { S.delay = +x ? S.delay + +x : 0; p.lastSub = null; paint(p); paintMenu(p); osd(p, t('Subtitle delay {n} s', { n: `${S.delay > 0 ? '+' : ''}${R.num(S.delay / 1000, 1)}` })); return; }
-  if (k === 'size') { R.save && R.save('sr.subsize', x); p.root.dataset.sub = x; paintMenu(p); }
+  if (k === 'delay') { S.delay = +x ? S.delay + +x : 0; p.lastSub = null; paint(p); repaintMenu(p, b); osd(p, t('Subtitle delay {n} s', { n: `${S.delay > 0 ? '+' : ''}${R.num(S.delay / 1000, 1)}` })); return; }
+  if (k === 'size') { R.save && R.save('sr.subsize', x); p.root.dataset.sub = x; repaintMenu(p, b); }
 }
 async function loadFile(p, input) {
   const f = input.files && input.files[0]; input.value = ''; if (!f) return;
@@ -821,6 +837,15 @@ function onKey(e) {
   if (e.ctrlKey || e.metaKey || e.altKey) return;
   const v = p.v, k = e.key, low = k.length === 1 ? k.toLowerCase() : k;
   if (k === 'Escape') { if (closeMenu(p)) { e.preventDefault(); e.stopPropagation(); } return; }
+  /* in a menu: the arrows go from choice to choice, Tab leaves it (closed, from its button) */
+  if (p.menu && at('.vp-menu')) {
+    if (k === 'Tab') { closeMenu(p); return; }
+    if (k === 'ArrowDown' || k === 'ArrowUp' || k === 'Home' || k === 'End') {
+      const it = menuItems(p), i = it.indexOf(document.activeElement), j = k === 'Home' ? 0 : k === 'End' ? it.length - 1 : (i + (k === 'ArrowDown' ? 1 : -1) + it.length) % it.length;
+      if (it[j]) it[j].focus({ preventScroll: true });
+      e.preventDefault(); e.stopPropagation(); wake(p); return;
+    }
+  }
   /* Space and Enter press the button that has the focus: its own menus and cards, or one outside the player */
   if ((k === 'Enter' || k === ' ') && (at('.vp-menu, .vp-card') || (at('button, a, [role=button]') && !p.root.contains(e.target)))) return;
   let ok = true;

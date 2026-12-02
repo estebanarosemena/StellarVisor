@@ -102,7 +102,7 @@ function body(d, I) {
   if (I.who) {
     const w = I.who;
     out.push(sec('person', t('People and rights'), row(t('Author'), w.artist, { risk: 1 }) + row(t('Owner'), w.owner, { risk: 1 }) + row(t('People tagged'), w.people, { risk: 1 })
-      + row(t('Contact'), w.contact, { risk: 1 }) + row(t('Credit'), w.credit) + row(t('Copyright'), w.copyright)));
+      + row(R.tc('photo', 'Contact'), w.contact, { risk: 1 }) + row(t('Credit'), w.credit) + row(t('Copyright'), w.copyright)));
   }
   if (I.words) {
     const w = I.words;
@@ -130,7 +130,9 @@ function body(d, I) {
 /* ---------- the panel ---------- */
 function close(quiet) {
   if (!panel) return;
-  const p = panel; panel = null; const b = document.querySelector('[data-pvt].pv-btn'); if (b) b.classList.remove('on');
+  const p = panel; panel = null; const b = document.querySelector('[data-pvt].pv-btn'); if (b) { b.classList.remove('on'); b.setAttribute('aria-expanded', 'false'); }
+  /* the focus was in the panel (its ×, Esc): back to the bar's button instead of lost with the panel */
+  if (b && p.contains(document.activeElement) && b.getClientRects().length) b.focus({ preventScroll: true });
   if (p.parentNode) p.parentNode.classList.remove('pv-on');
   if (p._thumb) URL.revokeObjectURL(p._thumb);
   if (!quiet) R.sound('panel_close');
@@ -154,7 +156,7 @@ function open() {
   const host = $('.md-read'); if (!host) return;
   const el = document.createElement('aside'); el.className = 'pv'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-label', t('Privacy'));
   host.appendChild(el); host.classList.add('pv-on'); panel = el;
-  const btn = $('.pv-btn'); if (btn) btn.classList.add('on');
+  const btn = $('.pv-btn'); if (btn) { btn.classList.add('on'); btn.setAttribute('aria-expanded', 'true'); }
   R.sound('panel_open');
   R.anim(el, [{ opacity: 0, transform: 'translate3d(24px,0,0) scale(.98)' }, { opacity: 1, transform: 'none' }], { d: 420, e: R.EASE.spring, clear: true });
   fillPanel(el, cur.d);
@@ -181,7 +183,13 @@ document.addEventListener('keydown', e => { if (e.key === 'Escape' && panel && !
 const samePath = (a, b) => { const n = p => String(p).replace(/[\\/]+/g, '/').replace(/[. ]+$/, '').toLowerCase(); return n(a) === n(b); };
 const ERR = { not_allowed: () => t('StellarVisor only saves where you choose or in what you opened.'), read_only: () => t('The file is read-only.'), bad_path: () => t('The path is not valid.') };
 const errText = e => { const m = (typeof e === 'string' ? e : e && e.message) || t('Unknown error'); return ERR[m] ? ERR[m]() : m; };
+let saving = false;   /* a second press while the copy is made or its dialog is open does nothing (two dialogs, two files) */
 async function saveClean(d) {
+  if (saving) return;
+  saving = true;
+  try { await saveCleanNow(d); } finally { saving = false; }
+}
+async function saveCleanNow(d) {
   let r; try { r = await scan(d); } catch (e) { R.toast(t("Couldn't read the photo"), { sub: errText(e), sound: 'error' }); return; }
   let out; try { out = R.exif.strip(r.bytes, r.info.orientation); } catch (e) { out = null; }
   if (!out) { R.toast(t("Couldn't make a clean copy"), { sub: t('A clean copy can be made of JPEG, PNG and WebP pictures.'), sound: 'error' }); return; }
@@ -239,7 +247,7 @@ function badge(I) {
 }
 R.privacy = {
   /* the button in the image viewer's bar (app.js puts it beside Fit) */
-  button: () => `<button class="tb pv-btn" data-pvt="1" data-k="image" title="${t('Privacy: what this photo reveals')}" aria-label="${t('Privacy')}">${ic('shieldEye')}<i></i></button>`,
+  button: () => `<button class="tb pv-btn" data-pvt="1" data-k="image" title="${t('Privacy: what this photo reveals')}" aria-label="${t('Privacy')}" aria-expanded="false">${ic('shieldEye')}<i></i></button>`,
   /* the preview's painted photos (js/imgedit.js R.imgedit.sample): two of them carry made-up metadata, as a phone's and
      a camera's would, to show the panel; the people, the place and the numbers are invented */
   sample(name, url, cv) {
@@ -252,7 +260,7 @@ R.privacy = {
   attach(d, h = {}) {
     cur = { d, h };
     badge(null);
-    const btn = $('[data-pvt].pv-btn'); if (btn) { btn.classList.remove('alert'); btn.classList.toggle('on', !!panel); }
+    const btn = $('[data-pvt].pv-btn'); if (btn) { btn.classList.remove('alert'); btn.classList.toggle('on', !!panel); btn.setAttribute('aria-expanded', String(!!panel)); }
     if (panel && panel._doc !== d) { if (d.url) fillPanel(panel, d); else close(true); }
     if (!d.url) return;
     scan(d).then(({ info }) => {

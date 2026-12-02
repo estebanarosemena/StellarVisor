@@ -181,3 +181,5 @@ html[data-lite="1"] .vp-ctl{-webkit-backdrop-filter:none;backdrop-filter:none;ba
 
 /* audio only (no picture): the stage stays, the frame preview goes */
 .vp.novid .vp-thumb{display:none}
+/* reduced motion: the signs over the picture and the cards appear without growing or sliding (the loading ring still turns) */
+@media (prefers-reduced-motion:reduce){.vp-pop.on,.vp-card{animation:none}.vp-osd,.vp-osd.on{transform:translate(-50%,0)}.vp-ctl{transition:opacity calc(260ms*var(--f))}}

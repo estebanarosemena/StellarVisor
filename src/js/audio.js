@@ -26,6 +26,10 @@ const clock = s => { s = Math.max(0, Math.floor(+s || 0)); const h = Math.floor(
 const clockT = s => { s = Math.max(0, +s || 0); const w = Math.floor(s), d = Math.floor((s - w) * 10); return `${clock(w)}${(0.5).toLocaleString(loc())[1] || '.'}${d}`; };
 const rateTxt = r => (+r || 1).toLocaleString(loc(), { maximumFractionDigits: 2 });
 const LIMIT_WHOLE = 60 * 1048576, CHUNK = 1048576, NP = 2000;
+/* a lossy song decodes to some twenty times its size (50 minutes of MP3 at 128 kbps: 48 MB on disk, 1 GB of samples
+   and 3.5 GB while the engine decodes it whole; in pieces it stays near 1 GB):
+   past 16 MB its peaks are read in pieces too */
+const LOSSY_WHOLE = 16 * 1048576, LOSSY = /^(MP[123]|AAC|Ogg Vorbis|Opus)$/;
 
 /* ================= bytes ================= */
 const u8 = x => (x instanceof Uint8Array ? x : new Uint8Array(x || 0));
@@ -673,7 +677,11 @@ function player(d) {
   a.addEventListener('ended', mine(() => { report(true, 1); keepPlace(p, true); ended(); }));
   a.addEventListener('error', mine(() => {
     const T = p.d.view.track; if (!a.getAttribute('src')) return;
-    T.err = cantPlay(T, a.error); paintErr();
+    T.err = cantPlay(T, a.error);
+    /* an error leaves the element "playing" (not paused): the button would show Pause over a ring that never stops */
+    if (!a.paused) a.pause();
+    if (p.root) p.root.classList.remove('wait');
+    paintErr();
   }));
   return p;
 }
@@ -716,7 +724,8 @@ function seek(s, rel) {
 async function step(dir, auto) {
   const V = P.d.view; if (V.list.length < 2) { if (!auto) toast(t('No other songs in this folder'), { sound: 'unavailable' }); return; }
   const i = (V.idx + dir + V.list.length) % V.list.length;
-  goTo(i, auto || playing());
+  /* N pressed again while the next song is still being read: it was playing, so this one plays too */
+  goTo(i, auto || playing() || !!P.wantPlay);
 }
 async function goTo(i, play) {
   const p = P, V = p.d.view, ctx = p.ctx;
@@ -726,13 +735,14 @@ async function goTo(i, play) {
     return;
   }
   const s = V.list[i]; if (!s) return;
-  stopJob(V.track); V.track.buf = null;
+  stopJob(V.track); V.track.buf = null; if (V.track.rd) V.track.rd.drop();
   const T = track(s.name, s.path === V.first.path ? V.first.src : urlFor(V, s.path), s.path, s.size);
-  V.idx = i; V.track = T; V.ab = null;
+  V.idx = i; V.track = T; V.ab = null; p.wantPlay = !!play;
   p.a.pause(); p.a.removeAttribute('src'); p.a.load();
   build();
   try { await load(V, T); } catch { /* shown without tags */ }
   if (P !== p || V.track !== T) return;
+  p.wantPlay = false;
   setSrc(T, play);
   build();
 }
@@ -748,7 +758,7 @@ function startWave(T) {
   (async () => {
     try {
       const size = T.size || T.rd.size;
-      if (size && size >= LIMIT_WHOLE) await chunked(T, alive);
+      if (size && (size >= LIMIT_WHOLE || (size >= LOSSY_WHOLE && LOSSY.test((T.I && T.I.fmt) || '')))) await chunked(T, alive);
       else {
         const buf = await decodeAll(T); if (!alive()) return;
         T.buf = buf; if (!T.dur) T.dur = buf.duration;
@@ -793,10 +803,12 @@ async function chunked(T, alive) {
   if (f === 'FLAC' && I.info) { prefix = concat([ascii('fLaC'), I.info]); prefix[4] |= 0x80; for (let k = 4 + 4 + 13; k < 4 + 4 + 34; k++) prefix[k] = k < 4 + 4 + 18 ? prefix[k] & (k === 4 + 4 + 13 ? 0xF0 : 0) : 0; }
   else if (/^Ogg|^Opus/.test(f)) prefix = await T.rd.read(0, I.headEnd || 0);
   const N = Math.min(320, Math.ceil(len / CHUNK)), piece = Math.min(CHUNK, Math.floor(len / N));
+  /* a WAV's piece starts on a whole frame, or its samples would be read from the middle of one (noise) */
+  const frame = isWav ? Math.max(1, (I.ch || 1) * I.bits / 8) : 1;
   let fails = 0;
   for (let k = 0; k < N; k++) {
     if (!alive()) return;
-    const off = start + Math.floor(k * len / N), from = Math.floor(k * NP / N), to = Math.max(from + 1, Math.floor((k + 1) * NP / N));
+    const off = start + Math.floor(Math.floor(k * len / N) / frame) * frame, from = Math.floor(k * NP / N), to = Math.max(from + 1, Math.floor((k + 1) * NP / N));
     let b = await T.rd.read(off, piece); if (!alive()) return;
     if (isWav) { wavPeaks(b, I, T.pk, from, to); if (k % 4 === 3) { paintWave(); await idle(); } continue; }
     try {
@@ -834,9 +846,13 @@ function stats(T) {
 const tagsOf = T => (T.edit ? T.edit : (T.I ? T.I.tags : blank()));
 const canTag = T => !!(T.I && /^(MP3|WAV)$/.test(T.I.fmt));
 const titleOf = T => tagsOf(T).title || stemOf(T.name);
+/* the cover on screen as a URL; only the current one is kept (a folder played through, or covers tried one after another
+   while editing, would otherwise keep every picture) */
 function coverUrl(T) {
   const pic = tagsOf(T).pic; if (!pic || !pic.data) return '';
   const have = P.urls.get(pic); if (have) return have;
+  for (const u of P.urls.values()) URL.revokeObjectURL(u);
+  P.urls.clear();
   const u = URL.createObjectURL(new Blob([pic.data], { type: pic.mime || 'image/jpeg' })); P.urls.set(pic, u); return u;
 }
 
@@ -914,7 +930,7 @@ function build() {
       ${lyr ? `<section class="au-pane au-lyr"><header>${IC.lyr}<b>${t('Lyrics')}</b><span class="sp"></span><small>${lyr.src === 'lrc' ? esc(lyr.file || '.lrc') : t('From the tags')}</small></header>
         <div class="au-lines${lyr.cues ? '' : ' plain'}">${lyr.cues ? lyr.cues.map((c, i) => `<p class="au-ln" data-ln="${i}">${esc(c.text)}</p>`).join('') : `<p>${esc(lyr.plain).replace(/\n/g, '<br>')}</p>`}</div></section>` : ''}
       ${many ? `<section class="au-pane au-list"><header>${IC.list}<b>${t('In this folder')}</b><span class="sp"></span><small>${V.list.length === 1 ? t('{n} song', { n: 1 }) : t('{n} songs', { n: num(V.list.length) })}</small></header>
-        <ol class="au-songs">${V.list.map((s, i) => `<li><button class="au-song${i === V.idx ? ' on' : ''}" data-song="${i}"><span class="n">${i === V.idx ? '<i class="eq"><b></b><b></b><b></b></i>' : i + 1}</span><span class="nm">${esc(stemOf(s.name))}</span><span class="sz">${s.size ? R.bytes(s.size) : ''}</span></button></li>`).join('')}</ol></section>` : ''}
+        <ol class="au-songs">${V.list.map((s, i) => `<li><button class="au-song${i === V.idx ? ' on' : ''}" data-song="${i}"${i === V.idx ? ' aria-current="true"' : ''}><span class="n">${i === V.idx ? '<i class="eq"><b></b><b></b><b></b></i>' : i + 1}</span><span class="nm">${esc(stemOf(s.name))}</span><span class="sz">${s.size ? R.bytes(s.size) : ''}</span></button></li>`).join('')}</ol></section>` : ''}
       ${ed ? tagForm(T) : ''}
     </div>` : ''}
   </div>`;
@@ -1134,13 +1150,15 @@ function abPress(which) {
 /* the speed menu: closed by a choice, a click elsewhere or Esc; its button says whether it is open */
 function closePop(quiet) {
   const pop = $('.au-pop'); if (!pop || pop.hidden) return false;
+  const inside = pop.contains(document.activeElement);
   pop.hidden = true; const b = $('.au-rate'); if (b) b.setAttribute('aria-expanded', 'false');
+  if (inside && b) b.focus({ preventScroll: true });   /* the focus was on a speed: back to its button, not lost */
   if (!quiet) snd('panel_close');
   return true;
 }
 if (typeof addEventListener === 'function') addEventListener('pointerdown', e => { if (P && P.root && !(e.target.closest && e.target.closest('.au-spd'))) closePop(true); }, true);
 function vol(v) { const a = P.a; a.volume = Math.max(0, Math.min(1, v)); if (a.volume > 0) a.muted = false; }
-function act(k, el) {
+function act(k, el, kb) {
   const a = P.a, V = P.d.view, T = V.track;
   if (k === 'play') toggle();
   else if (k === 'back') seek(-5, true);
@@ -1150,7 +1168,12 @@ function act(k, el) {
   else if (k === 'loop') cycleLoop();
   else if (k === 'ab') abPress();
   else if (k === 'mute') { a.muted = !a.muted; if (!a.muted && a.volume === 0) a.volume = 0.6; snd(a.muted ? 'toggle_off' : 'toggle_on'); }
-  else if (k === 'rate') { const pop = $('.au-pop'); if (!pop.hidden) closePop(); else { pop.hidden = false; el.setAttribute('aria-expanded', 'true'); snd('panel_open'); } }
+  else if (k === 'rate') {
+    const pop = $('.au-pop'); if (!pop.hidden) { closePop(); return; }
+    pop.hidden = false; el.setAttribute('aria-expanded', 'true'); snd('panel_open');
+    /* opened from the keyboard: the focus goes to the speed that is on (the arrows walk the menu, Esc comes back) */
+    if (kb) { const on = pop.querySelector('[aria-checked=true]') || pop.querySelector('button'); if (on) on.focus({ preventScroll: true }); }
+  }
   else if (k === 'selplay' && T.sel) { seek(T.sel.a); P.selEnd = T.sel.b; if (a.paused) toggle(); }
   else if (k === 'selclear') { T.sel = null; paintSel(); snd('toggle_off'); }
   else if (k === 'savetrim') saveTrim(P.d, P.ctx);
@@ -1161,7 +1184,7 @@ function act(k, el) {
 function bindView(root) {
   root.addEventListener('click', e => {
     const b = e.target.closest('[data-au]');
-    if (b && root.contains(b) && b.matches('button')) { if (!b.disabled) act(b.dataset.au, b); }
+    if (b && root.contains(b) && b.matches('button')) { if (!b.disabled) act(b.dataset.au, b, !e.detail); }
     const r = e.target.closest('[data-rate]'); if (r) { setRate(+r.dataset.rate); closePop(true); snd('tab_switch'); }
     const s = e.target.closest('[data-song]'); if (s) goTo(+s.dataset.song, true);
     const ln = e.target.closest('.au-ln'); if (ln) { const c = P.d.view.track.lyr.cues[+ln.dataset.ln]; if (c) { seek(c.start / 1000); P.lyrHold = 0; if (P.a.paused) toggle(); } }
@@ -1233,6 +1256,13 @@ if (typeof addEventListener === 'function') addEventListener('keydown', e => {
   if (document.querySelector('.overlay.on, .ctx:not([hidden]), #ctx:not([hidden]), .fmenu-o.on, #pal.on') || (R.settingsOpen && R.settingsOpen())) return;
   const k = e.key, a = P.a;
   if ((k === ' ' || k === 'Enter') && e.target.closest('button, a, [role=button]')) return;
+  /* in the speed menu: the arrows go from speed to speed, Tab leaves it (closed, from its button) */
+  const pop = e.target.closest('.au-pop');
+  if (pop && k === 'Tab') { closePop(true); return; }
+  if (pop && /^(ArrowUp|ArrowDown|Home|End)$/.test(k)) {
+    const it = [...pop.querySelectorAll('button')], i = it.indexOf(e.target), j = k === 'Home' ? 0 : k === 'End' ? it.length - 1 : (i + (k === 'ArrowDown' ? 1 : -1) + it.length) % it.length;
+    if (it[j]) it[j].focus({ preventScroll: true }); e.preventDefault(); return;
+  }
   if (k === ' ' || k === 'k' || k === 'K' || k === 'MediaPlayPause') toggle();
   else if (k === 'ArrowLeft' || k === 'j' || k === 'J') seek(e.shiftKey ? -15 : -5, true);
   else if (k === 'ArrowRight') seek(e.shiftKey ? 15 : 5, true);
@@ -1422,5 +1452,5 @@ async function sampleCover() {
 
 R.audio = { open, render, unmount, free, save, sample, playing, editable: true,
   /* pure, for tools/test.mjs */
-  probe, id3, id3v1, vorbis, flac, ogg, mp4, riffInfo, frameInfo, id3build, id3v1build, mp3Retag, wavRetag, wav, infoChunk, riff, lyricsOf, genreOf, clock };
+  probe, id3, id3v1, vorbis, flac, ogg, mp4, riffInfo, frameInfo, id3build, id3v1build, mp3Retag, wavRetag, wav, infoChunk, riff, lyricsOf, genreOf, clock, chunked };
 })();

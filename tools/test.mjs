@@ -471,6 +471,17 @@ vm.runInContext(readFileSync(join(root, 'src/js', 'audio.js'), 'utf8'), ctx, { f
     ok(A.genreOf('(13)') === 'Pop' && A.genreOf('(4)Disco!') === 'Disco!' && A.genreOf('52') === 'Electronic' && A.genreOf('Indie') === 'Indie', 'genres');
     ok(A.clock(3725) === '1:02:05' && A.clock(65) === '1:05', 'clock');
   });
+  await test('audio: the waveform of a big WAV is read from whole frames', async () => {
+    /* 16-bit stereo at ±0.5: a piece that started in the middle of a sample would read bytes of two (peaks near 0) */
+    const frames = 786435, data = new Uint8Array(frames * 4), dv = new DataView(data.buffer);
+    for (let i = 0; i < frames; i++) { const v = i % 2 ? 16383 : -16384; dv.setInt16(i * 4, v, true); dv.setInt16(i * 4 + 2, v, true); }
+    const w = A.riff([{ id: 'fmt ', data: cat(le(1, 2), le(2, 2), le(44100), le(44100 * 4), le(4, 2), le(16, 2)) }, { id: 'data', data }]);
+    const I = await A.probe(mem(w), w.length), T = { I, size: w.length, rd: { read: mem(w), size: w.length }, pk: new Float32Array(2000).fill(-1) };
+    ctx.setTimeout = setTimeout;
+    await A.chunked(T, () => true);
+    const off = [...T.pk].filter(v => Math.abs(v - .5) > .01);
+    ok(I.dataLen % 4 === 0 && !off.length, `${off.length} of 2000 peaks are off (${off.slice(0, 3).map(v => v.toFixed(3))})`);
+  });
 }
 
 // ---------- its own updates (js/update.js's rules; tools/release-sign.mjs, what the release workflow signs with) ----------
@@ -684,6 +695,18 @@ vm.runInContext(readFileSync(join(root, 'src/js', 'exif.js'), 'utf8'), ctx, { fi
     for (let n = 0; n < photo.length; n += 37) { const cut = photo.slice(0, n); await X.read(cut); try { X.strip(cut, 1); } catch (e) { ok(/bad_jpeg/.test(e.message), `strip threw ${e.message}`); } }
     const I = await X.read(new Uint8Array([0xFF, 0xD8, 0xFF, 0xE1, 0, 10, 0x45, 0x78, 0x69, 0x66, 0, 0, 0x49, 0x49])); ok(I.level === 'low' || I.level === 'none', 'a broken EXIF');
     ok(X.xmpCoord('41,24.5N') === 41 + 24.5 / 60 && X.xmpCoord('2,10,30W') < 0, 'XMP coordinates');
+  });
+  await test('exif: a camera without a clock has no date; a PNG text that unpacks to gigabytes is let go', async () => {
+    const noClock = X.sampleSpec({ make: 'Cam', model: 'X1', software: 'fw', date: '0000:00:00 00:00:00', f: 2, fl: 4, iso: 100 });
+    const I = await X.read(cat(new Uint8Array([0xFF, 0xD8]), exifSeg(noClock), tables, scans));
+    ok(I.camera && I.camera.make === 'Cam' && !I.taken && !I.modified, `a date made of zeros: ${I.taken && I.taken.raw}`);
+    const { deflateSync } = await import('node:zlib');
+    const chunk = (type, data) => { const o = new Uint8Array(12 + data.length), dv = new DataView(o.buffer); dv.setUint32(0, data.length); o.set(enc(type), 4); o.set(data, 8); dv.setUint32(8 + data.length, X.crc32(o.subarray(4, 8 + data.length))); return o; };
+    const png = cat(new Uint8Array([137, 80, 78, 71, 13, 10, 26, 10]), chunk('IHDR', new Uint8Array([0, 0, 0, 1, 0, 0, 0, 1, 8, 2, 0, 0, 0])),
+      chunk('zTXt', cat(enc('Comment  '), deflateSync(Buffer.alloc(16 * 1048576, 97)))), chunk('zTXt', cat(enc('Note  '), deflateSync(Buffer.from('hello')))),
+      chunk('IDAT', new Uint8Array([120, 156, 99, 0, 1, 0, 0, 5, 0, 1])), chunk('IEND', new Uint8Array(0)));
+    const P = await X.read(png), texts = P.words ? P.words.texts : [];
+    ok(texts.some(([k, v]) => k === 'Note' && v === 'hello') && !texts.some(([k]) => k === 'Comment') && P.metaBytes > 0, `texts ${texts.map(x => x[0])}`);
   });
 }
 
