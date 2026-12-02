@@ -24,7 +24,7 @@
 .nb-outs{margin-top:6px;display:flex;flex-direction:column;gap:6px}
 .nb-o{display:grid;grid-template-columns:var(--gut) minmax(0,1fr);align-items:start}
 .nb-ob{min-width:0;overflow-x:auto}
-.nb-outs>pre.nb-text{margin-left:var(--gut)}
+.md-body .nb-outs>pre.nb-text{margin-left:var(--gut)}
 .md-body pre.nb-text{margin:0;padding:4px 0;border:0;background:none;box-shadow:none;font:400 13px/1.55 'Cascadia Mono',Consolas,monospace;color:var(--ink);white-space:pre-wrap;overflow-wrap:anywhere;max-height:620px;overflow:auto}
 .md-body pre.nb-text.err{background:color-mix(in oklab,var(--bad) 7%,transparent);padding:4px 10px;border-radius:var(--r-s)}
 .md-body pre.nb-err{padding:8px 12px;border-radius:var(--r-s);background:color-mix(in oklab,var(--bad) 8%,transparent);white-space:pre;overflow-x:auto}

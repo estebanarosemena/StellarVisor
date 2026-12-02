@@ -1224,6 +1224,22 @@ function devApi(d, k) {
   if (r.stats) { md.stats = r.stats; md.toc = r.toc || []; }
   return true;
 }
+/* office, notebooks and money (js/slides.js, js/ipynb.js, js/bank.js, js/invoice.js): viewers in their own files
+   (VIEWS), read as bytes, with the sheet's tools; they free what they made (pictures as blob URLs) when the document
+   closes. An .xml that is an electronic invoice is drawn as the invoice, with a switch to its text (officeXml, from
+   renderDoc) */
+Object.defineProperties(VIEWS, Object.fromEntries([['slides', 'slides'], ['notebook', 'ipynb'], ['bank', 'bank'], ['invoice', 'invoice']].map(([k, m]) => [k, { get: () => R[m], enumerable: true }])));
+{
+  const add = (sel, kinds) => $$(sel, dtools).forEach(el => { el.dataset.k += ` ${kinds}`; });
+  add('.zoom, .papers, .dt-sep[data-k~="vcard"]', 'slides notebook bank invoice'); add('#tbToc', 'slides notebook bank invoice');
+}
+function officeXml(d, k) {
+  if (k !== 'code' || !R.invoice || !R.invoice.isInvoice(d)) return false;
+  if (!d.invXml) { const r = R.invoice.render(d, viewCtx(d)) || {}; md.stats = r.stats || []; md.toc = r.toc || []; return true; }
+  renderCode(d.src, R.md.langOf(d.name), R.invoice.backBar(d));
+  mdBody.querySelector('[data-invview]')?.addEventListener('click', () => { d.invXml = false; sound('tab_switch'); renderDoc(false); mdScroll.scrollTop = 0; });
+  return true;
+}
 function syncTools() {
   const k = md.doc ? md.doc.kind : 'md';
   dtools.dataset.kind = k; mdDoc.dataset.kind = k; document.body.dataset.kind = k;
@@ -1458,6 +1474,7 @@ function renderDoc(animate) {
     R.mmd.hydrate(mdBody, md.paged ? () => { if (md.doc === d && md.mode === 'read' && md.paged) renderDoc(false); } : null);  /* Mermaid blocks (js/diagram.js) */
     md.stats = [[R.num(r.words || 0), t('words')], [`${r.words ? Math.max(1, Math.round(r.words / 200)) : 0} min`, t('to read')], [r.toc.length, r.toc.length === 1 ? t('section') : t('sections')]];
   } else if (devApi(d, k)) { /* an OpenAPI document: its API reference, or the tree or text with a switch (js/openapi.js) */ }
+  else if (officeXml(d, k)) { /* an electronic invoice in XML: the invoice, or its text with a switch (js/invoice.js) */ }
   else if (k === 'code') renderCode(d.src, R.md.langOf(d.name));
   else if (k === 'json') renderJson(d.src);
   else if (k === 'table') renderTable(d.src);
@@ -1829,7 +1846,7 @@ async function fillFromBytes(doc, data) {
     return true;
   } catch (e) { toast(t("Couldn't read it"), { sub: `${base}: ${kind === 'font' ? fontErr(e) : docxErr(e)}`, sound: 'error' }); return false; }
 }
-const freeDoc = d => { if (isMedia(d.kind)) freeMedia(d); if (d.ie) R.imgedit.free(d); if (d.url) URL.revokeObjectURL(d.url); [d.docx, d.book, d.comic, d.mail].forEach(x => x && x.urls.forEach(u => URL.revokeObjectURL(u))); if (d.font && d.font.face) document.fonts.delete(d.font.face); };
+const freeDoc = d => { if (isMedia(d.kind)) freeMedia(d); if (d.view && !isMedia(d.kind) && VIEWS[d.kind] && VIEWS[d.kind].free) VIEWS[d.kind].free(d); if (d.ie) R.imgedit.free(d); if (d.url) URL.revokeObjectURL(d.url); [d.docx, d.book, d.comic, d.mail].forEach(x => x && x.urls.forEach(u => URL.revokeObjectURL(u))); if (d.font && d.font.face) document.fonts.delete(d.font.face); };
 /* a document something can still come back to: a draft, or a draft opened from it (its Back button returns to it) */
 const inUse = d => [...drafts.values(), ...opened.filter(e => e.doc)].some(x => { for (let c = x.doc, n = 0; c && n < 32; c = (c.inZip || c.inMail || {}).doc, n++) if (c === d) return true; return false; });
 async function openInZip(name, zd = md.doc) {

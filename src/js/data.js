@@ -123,6 +123,24 @@ R.MODS = [
     blurb: R.t('Where a program spends its time, as a flame graph.'),
     long: R.t('Opens CPU profiles saved by Chrome, Edge or Node.js (.cpuprofile) and speedscope files (.speedscope.json) as a flame graph: zoom into any call, search for a function and see how long it and what it calls took.'),
     feats: [R.t('Chrome, Edge and Node.js profiles'), R.t('speedscope files'), R.t('Zoom and search'), R.t('Time of each call')] },
+  /* office, notebooks and money (js/slides.js, js/ipynb.js, js/bank.js, js/invoice.js; their strings in
+     i18n/<lang>/office.json). An .xml file that is an invoice opens in the JSON viewer's place as the invoice */
+  { id: 'slides', name: R.t('Presentations'), short: R.t('Slides'), ic: 'slides', tone: 'coral', cat: 'docs', size: .2, ver: '1.0.0', builtin: true, hot: R.t('New'), ext: ['pptx', 'ppsx', 'potx', 'pptm', 'odp'], kind: R.t('Presentation'),
+    blurb: R.t('PowerPoint slides, without PowerPoint.'),
+    long: R.t('Opens PowerPoint (.pptx, .ppsx, .potx) and OpenDocument (.odp) presentations: every slide with its text, shapes, pictures, tables and charts in the theme’s colours and fonts, the speaker notes under it, the titles as the outline and a grid of thumbnails. Press F5 to present over the whole window. Read-only; macros never run.'),
+    feats: [R.t('Slides, notes and thumbnails'), R.t('Tables, charts and SmartArt'), R.t('Present with F5'), R.t('PowerPoint and OpenDocument')] },
+  { id: 'notebook', name: R.t('Jupyter notebooks'), short: R.t('Notebook'), ic: 'notebook', tone: 'sun', cat: 'code', size: .1, ver: '1.0.0', builtin: true, hot: R.t('New'), ext: ['ipynb'], kind: R.t('Jupyter notebook'),
+    blurb: R.t('Read a notebook with its charts, without running it.'),
+    long: R.t('Opens Jupyter notebooks (.ipynb) as they were saved: the text cells with their headings, the code in colour with its run number, and what it printed, from tables and charts to errors in their own colours. Nothing runs and nothing loads from the internet; the headings make the outline.'),
+    feats: [R.t('Text, code and outputs'), R.t('Tables, charts and errors'), R.t('Nothing runs'), R.t('The headings as the outline')] },
+  { id: 'bank', name: R.t('Bank statements'), short: R.t('Bank'), ic: 'bank', tone: 'mint', cat: 'data', size: .1, ver: '1.0.0', builtin: true, hot: R.t('New'), ext: ['ofx', 'qfx', 'qif'], kind: R.t('Bank statement'),
+    blurb: R.t('Where your money went, from your bank’s own file.'),
+    long: R.t('Opens the statements banks let you download (.ofx, .qfx, .qif) as a table of every transaction with its balance, the money in and out of each month and where it went by category or payee. Search it, and save it as CSV for a spreadsheet. The statement itself is never changed.'),
+    feats: [R.t('Every transaction and the balance'), R.t('In and out per month'), R.t('Where the money went'), R.t('Search and CSV')] },
+  { id: 'invoice', name: R.t('Electronic invoices'), short: R.t('Invoice'), ic: 'receipt', tone: 'amber', cat: 'data', size: .1, ver: '1.0.0', builtin: true, hot: R.t('New'), ext: ['xsig'], kind: R.t('Electronic invoice'),
+    blurb: R.t('An e-invoice as an invoice, with its sums checked.'),
+    long: R.t('Opens electronic invoices as the invoice they describe: UBL and XRechnung, Peppol, ZUGFeRD and Factur-X, Spain’s Facturae (.xsig and .xml) and Mexico’s CFDI. Its lines, taxes and totals are checked, and it says clearly when a sum doesn’t add up. Any .xml that is an invoice opens this way, with a switch back to its XML.'),
+    feats: [R.t('UBL, CII, Facturae and CFDI'), R.t('Every sum checked'), R.t('Lines as CSV'), R.t('A switch to the XML')] },
 ];
 
 /* ---------- the store: screenshots per viewer, categories, the hero carousel and the shelves ---------- */
@@ -154,6 +172,11 @@ const SHOTS = {
   evtx: [[R.t('Every event in a table'), 'evtx'], [R.t('What it means'), 'evtxNote']],
   mht: [[R.t('A saved page, safely'), 'mht']],
   prof: [[R.t('A flame graph'), 'flame']],
+  /* office, notebooks and money: drawn by js/office.js */
+  slides: [[R.t('Slides with their notes'), 'slides'], [R.t('Present with F5'), 'slidesShow']],
+  notebook: [[R.t('Code, tables and charts'), 'notebook']],
+  bank: [[R.t('Every transaction'), 'bank'], [R.t('Where the money went'), 'bankMonths']],
+  invoice: [[R.t('Every sum checked'), 'invoice'], [R.t('When a sum doesn’t add up'), 'invoiceBad']],
 };
 R.MODS.forEach(m => { m.shots = SHOTS[m.id] || []; });
 R.CAT = {
@@ -182,6 +205,9 @@ R.TOP = ['md', 'pdf', 'doc', 'code', 'img', 'audio', 'video', 'json', 'sheet', '
 /* developer and system files: on the shelves, after the others */
 R.SHELVES[0].ids.push('diff', 'cert', 'exe', 'evtx', 'mht', 'prof'); R.SHELVES[1].ids.push('mht'); R.SHELVES[2].ids.push('diff', 'cert', 'exe', 'evtx', 'prof');
 R.TOP.push('diff', 'cert', 'exe', 'evtx', 'mht', 'prof');
+/* office, notebooks and money: on the shelves, after the others */
+R.SHELVES[0].ids.push('slides', 'notebook', 'bank', 'invoice'); R.SHELVES[1].ids.push('slides'); R.SHELVES[2].ids.push('notebook', 'bank', 'invoice');
+R.TOP.push('slides', 'notebook', 'bank', 'invoice');
 R.modById = id => R.MODS.find(m => m.id === id);
 R.modFor = name => { const e = R.ext(name), n = String(name).toLowerCase(); return R.MODS.find(m => m.ext.includes(e)) || (n.startsWith('.') ? R.MODS.find(m => m.ext.includes(n.slice(1))) : null) || null; };
 R.BUILTIN = new Set(R.MODS.filter(m => m.builtin).map(m => m.id));
@@ -205,6 +231,7 @@ R.kindFor = name => {
   if (m.id === 'subs' || m.id === 'ical' || m.id === 'vcard') return m.id;
   if (m.id === 'audio' || m.id === 'video') return m.id;  /* streamed, never read as bytes (js/audio.js, js/video.js) */
   if (/^(diff|cert|exe|evtx|mht|prof)$/.test(m.id)) return m.id;  /* developer and system files, read as bytes by their own viewers */
+  if (/^(slides|notebook|bank|invoice)$/.test(m.id)) return m.id;  /* office, notebooks and money, read as bytes by their own viewers */
   if (m.id === 'sheet') return ['csv', 'tsv'].includes(e) ? 'table' : null;
   if (m.id === 'json') return e === 'json' || e === 'jsonc' ? 'json' : 'code';
   return 'code';
@@ -270,6 +297,13 @@ R.TREE = d('This PC', [
     f('Saved article.mht', '310 KB', A.thu()), f('page-load.cpuprofile', '880 KB', A.tue()));
   R.TREE.children.find(x => x.name === 'Documents').children[0].children[0].children.push(f('petstore.yaml', '5 KB', A.today()));
 }
+/* office, notebooks and money: their samples (R.slides.sample, R.ipynb.sample, R.bank.sample, R.invoice.sample; the
+   invoice in XML is in R.DOCS, js/office.js) */
+{
+  const at = name => R.TREE.children.find(x => x.name === name).children;
+  at('Documents').push(f('Reading report Q4.pptx', '1,2 MB', A.today()), f('Invoice RE-2026-0412.xml', '9 KB', A.mon()), f('Statement Sep-Nov 2026.ofx', '14 KB', A.yesterday()));
+  R.TREE.children.find(x => x.name === 'Documents').children[1].children.push(f('reading-habits.ipynb', '84 KB', A.tue()));
+}
 (function link(n, p) { n.parent = p; if (n.dir) n.children.forEach(c => link(c, n)); })(R.TREE, null);
 R.nodes = [];
 (function walk(n) { R.nodes.push(n); if (n.dir) n.children.forEach(walk); })(R.TREE);
@@ -329,6 +363,10 @@ Drag the edge of the left panel to make it narrower, and hide it with \`Ctrl B\`
 | Event logs | .evtx | Included: filters and plain words |
 | Web archives | .mht, .mhtml | Included: no scripts, no trackers |
 | Profiles | .cpuprofile | Included: as a flame graph |
+| Presentations | .pptx, .ppsx, .potx, .odp | Included: notes, thumbnails and F5 to present |
+| Jupyter notebooks | .ipynb | Included: code, tables and charts, nothing runs |
+| Bank statements | .ofx, .qfx, .qif | Included: months, categories and CSV |
+| Electronic invoices | .xml, .xsig | Included: UBL, CII, Facturae and CFDI, sums checked |
 
 ## Colored code
 

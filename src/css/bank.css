@@ -58,7 +58,7 @@
 .bk-two{display:grid;grid-template-columns:1fr 1fr;gap:26px}
 .md-body .bk-two h3{margin:0 0 10px;font-size:16px}
 .md-body .bk-where{list-style:none;padding:0;margin:0;display:flex;flex-direction:column;gap:9px}
-.bk-where li{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(60px,1fr) auto;align-items:center;gap:10px;font-size:13.5px}
+.bk-where li{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(60px,1fr) 104px;align-items:center;gap:10px;font-size:13.5px}
 .bk-wl{display:flex;flex-direction:column;min-width:0}
 .bk-wl b{font-weight:500;color:var(--ink);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .bk-wl small{font-size:11.5px;color:var(--faint)}
@@ -74,3 +74,4 @@
   .bk-q input{width:180px}
   .bk-two{grid-template-columns:minmax(0,1fr)}
 }
+.md-body .bk-months tbody th{background:none;font-weight:500}
