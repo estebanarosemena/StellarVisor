@@ -249,7 +249,7 @@
   "Series {n}": "Ряд {n}",
   "A picture in a format StellarVisor can't show ({format})": "Картинка в формате, который StellarVisor не умеет показывать ({format})",
   "A linked picture": "Связанная картинка",
-  "Chart": "Диаграмма",
+  "Chart": "График",
   "This slide is damaged and could not be read.": "Этот слайд повреждён, его не удалось прочитать.",
   "This is an old PowerPoint file (.ppt): StellarVisor reads .pptx.": "Это старый файл PowerPoint (.ppt): StellarVisor читает .pptx.",
   "It isn't a valid presentation (it may be damaged, or an old .ppt with another name).": "Это не корректная презентация (возможно, она повреждена или это старый .ppt под другим именем).",
