@@ -838,6 +838,8 @@ document.addEventListener('click', e => { const b = e.target.closest('[data-orig
 snav.addEventListener('click', e => { const b = e.target.closest('button[data-sp]'); if (!b) return; $('#stQ').value = ''; st.q = ''; if (st.origin !== 'official') { st.origin = 'official'; paintStFoot(); } storeShow(b.dataset.sp); });
 let sqT = 0;
 $('#stQ').addEventListener('input', () => { clearTimeout(sqT); sqT = setTimeout(() => { st.q = $('#stQ').value.trim(); st.q ? storeShow('search', { quick: true }) : storeShow(st.nav, { quick: true }); }, 80); });
+/* Esc empties the search, as in the explorer, and the section you were on comes back */
+$('#stQ').addEventListener('keydown', e => { if (e.key !== 'Escape' || !e.target.value) return; e.stopPropagation(); clearTimeout(sqT); e.target.value = ''; if (st.q) { st.q = ''; storeShow(st.nav, { quick: true }); } });
 
 /* the button: Abrir for what is included, Pronto for what is coming (nothing pretends to download) */
 const getBtn = (m, size = '') => inst.has(m.id) ? `<button class="get open ${size}" data-openmod="${m.id}">${R.tc('action', 'Open')}</button>` : `<button class="get soon ${size}" data-soon="${m.id}">${t('Soon')}</button>`;
@@ -2634,7 +2636,7 @@ function openGuide() {
   openMd({ name: t('Welcome.md'), node: NATIVE ? null : R.nodeByName('Welcome.md'), kind: 'md', key: 'guide', src: R.guideText() }, { focus });
 }
 /* ================= the palette (Ctrl K) ================= */
-let palOpen = false, palIdx = 0, palList = [];
+let palOpen = false, palIdx = 0, palList = [], palRecent = false;
 const palO = $('#palO'), palQ = $('#palQ'), palRes = $('#palRes');
 function palItems(q) {
   const nq = norm(q.trim());
@@ -2656,7 +2658,8 @@ function palItems(q) {
   const mods = R.MODS.map(m => ({ g: t('Viewers'), t: m.name, path: m.blurb, ic: m.ic, small: inst.has(m.id) ? t('Included') : t('Soon'), run: () => { setFocus(false, { instant: true }); openDetail(m); } }));
   const rec = recents().filter(r => r.n).map(r => file(r.n, t('Recent'), r.when));
   const unsavedDocs = [...drafts.entries()].map(([k, d]) => ({ g: t('Unsaved'), t: d.doc.name, path: docWhere(d.doc), fi: R.fileIcon(d.doc.name), small: t('Unsaved changes'), run: () => reopenDraft(k) }));
-  if (!nq) return [...unsavedDocs, ...rec.slice(0, 5), ...acts.slice(0, 5)];
+  /* Home's "See all": every recent file (the first five otherwise; it showed fewer than Home itself) */
+  if (!nq) return [...unsavedDocs, ...(palRecent ? rec : rec.slice(0, 5)), ...acts.slice(0, 5)];
   const here = NATIVE ? ((ex.cur && ex.cur.children) || []).filter(n => !n.dir).map(n => file(n, t('In this folder'))) : R.nodes.filter(n => !n.dir).map(n => file(n));
   const found = [...unsavedDocs, ...rec, ...here, ...mods, ...acts].filter(i => norm(`${i.t} ${i.path || ''}`).includes(nq));
   const seen = new Set(), uniq = found.filter(i => { const k = `${i.t}|${i.path}`; if (seen.has(k)) return false; seen.add(k); return true; }).slice(0, 40);
@@ -2686,12 +2689,12 @@ function palHL(instant) {
   if (top < palRes.scrollTop + 30) palRes.scrollTop = top - 30; else if (bot > palRes.scrollTop + palRes.clientHeight) palRes.scrollTop = bot - palRes.clientHeight + 8;
 }
 let palFrom = null;
-function openPal() {
+function openPal(o = {}) {
   if (palOpen) return; closeCtx(); closeFmenu(true);
   /* Settings would cover it (the palette opened half hidden under the sheet): it closes first */
   if (R.settingsOpen && R.settingsOpen()) R.closeSettings();
   palFrom = document.activeElement;
-  palOpen = true; palQ.value = ''; palIdx = 0; palO.classList.add('on'); paintPal(); sound('palette_open');
+  palOpen = true; palRecent = !!o.recent; palQ.value = ''; palIdx = 0; palO.classList.add('on'); paintPal(); sound('palette_open');
   anim($('.scrim', palO), [{ opacity: 0 }, { opacity: 1 }], { d: 220 });
   anim($('.pal', palO), [{ opacity: 0, transform: 'translate3d(0,-10px,0) scale(.98)' }, { opacity: 1, transform: 'none' }], { d: 460, e: EASE.spring });
   setTimeout(() => palQ.focus(), 10);
@@ -2717,7 +2720,7 @@ palQ.addEventListener('keydown', e => {
 palRes.addEventListener('click', e => { const b = e.target.closest('.it'); if (b) palRun(+b.dataset.i); });
 palRes.addEventListener('pointermove', e => { const b = e.target.closest('.it'); if (b && +b.dataset.i !== palIdx) { palIdx = +b.dataset.i; palHL(); } });
 $('.scrim', palO).addEventListener('click', () => closePal());
-$('#searchBtn').addEventListener('click', openPal);
+$('#searchBtn').addEventListener('click', () => openPal());
 
 /* ================= files dragged onto the window, the system's dialog ================= */
 const dropO = $('#dropO'); let dragN = 0;
@@ -2778,7 +2781,7 @@ document.addEventListener('click', e => {
   if (a === 'picker') pickFile();
   else if (a === 'new') newDoc();
   else if (a === 'store') go('store');
-  else if (a === 'palette') openPal();
+  else if (a === 'palette') openPal({ recent: true });
   else if (a === 'focus') setFocus(true);
   else if (a === 'closeDoc') { if (md.doc) closeOpen(docKey(md.doc)); else go('home'); }
   else if (a === 'folder') pickFolder(n => { openFolder(n); setTreeRoot(n); });
