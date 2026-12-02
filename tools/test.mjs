@@ -1,7 +1,8 @@
 // Unit tests for the readers that do not need a browser, run by CI after the interface checks and locally with
 // `node tools/test.mjs`: the Markdown renderer's sanitizer, the SQLite reader (also on damaged files), the 3D model
 // parsers, the ZIP reader and writer (with their checksum), the photo metadata reader and cleaner (a clean copy keeps
-// the picture's bytes), the subtitle, calendar and contact readers and writers, and the QR encoder. The modules are
+// the picture's bytes), the subtitle, calendar and contact readers and writers, the QR encoder, and the music
+// player's tag readers and writers. The modules are
 // loaded as the page loads them, into a context with a `window`.
 import { readFileSync } from 'node:fs';
 import { join, dirname } from 'node:path';
@@ -225,6 +226,132 @@ await test('qr: sizes, capacity and the fixed patterns', () => {
   ok(Array.from({ length: n - 16 }, (_, i) => m[6][8 + i] === ((8 + i) % 2 === 0)).every(Boolean) && m[n - 8][8], 'timing pattern and the dark module');
   ok(/^<svg class="qr" viewBox="0 0 \d+ \d+"/.test(R.qr.svg('x')), 'svg');
 });
+
+// ---------- music (js/audio.js): tags read from synthetic files, written back, and never a throw on junk ----------
+ctx.atob = atob; ctx.btoa = btoa;
+vm.runInContext(readFileSync(join(root, 'src/js', 'audio.js'), 'utf8'), ctx, { filename: 'audio.js' });
+{
+  const A = R.audio, te = s => new TextEncoder().encode(s), lat = s => Uint8Array.from(s, c => c.charCodeAt(0));
+  const cat = (...p) => { const o = new Uint8Array(p.reduce((n, x) => n + x.length, 0)); let i = 0; for (const x of p) { o.set(x, i); i += x.length; } return o; };
+  const be = (v, n = 4) => Uint8Array.from({ length: n }, (_, i) => (v / 2 ** (8 * (n - 1 - i))) & 255), le = (v, n = 4) => be(v, n).reverse();
+  const ss = v => Uint8Array.of((v >> 21) & 127, (v >> 14) & 127, (v >> 7) & 127, v & 127);
+  const mem = b => (s, n) => Promise.resolve(b.subarray(s, s + n));
+  const JPEG = Uint8Array.from({ length: 40 }, (_, i) => (i === 0 ? 0xFF : i === 1 ? 0xD8 : i));
+  const MP3 = cat(Uint8Array.of(0xFF, 0xFB, 0x90, 0x64), new Uint8Array(400));
+  const u16 = s => { const o = [0xFF, 0xFE]; for (const c of s) { const k = c.charCodeAt(0); o.push(k & 255, k >> 8); } return Uint8Array.from(o); };
+  const f23 = (id, d) => cat(lat(id), be(d.length), Uint8Array.of(0, 0), d);
+  const v1 = (title, track, genre) => { const b = new Uint8Array(128); b.set(lat('TAG')); b.set(lat(title), 3); b.set(lat('Old Artist'), 33); b.set(lat('1999'), 93); b[126] = track; b[127] = genre; return b; };
+  const id3v23 = frames => { const body = cat(...frames, new Uint8Array(64)); return cat(lat('ID3'), Uint8Array.of(3, 0, 0), ss(body.length), body); };
+  const song23 = cat(id3v23([
+    f23('TIT2', cat(Uint8Array.of(1), u16('Canción'), Uint8Array.of(0, 0))), f23('TPE1', cat(Uint8Array.of(0), lat('Ana'))), f23('TALB', cat(Uint8Array.of(0), lat('Mar'))),
+    f23('TYER', cat(Uint8Array.of(0), lat('2019'))), f23('TRCK', cat(Uint8Array.of(0), lat('3/12'))), f23('TCON', cat(Uint8Array.of(0), lat('(17)'))), f23('TPE2', cat(Uint8Array.of(0), lat('Band'))),
+    f23('COMM', cat(Uint8Array.of(0), lat('eng'), lat('iTunNORM'), Uint8Array.of(0), lat(' 0000'))), f23('COMM', cat(Uint8Array.of(0), lat('eng'), Uint8Array.of(0), lat('Nice one'))),
+    f23('USLT', cat(Uint8Array.of(0), lat('eng'), Uint8Array.of(0), lat('[00:01.00]Hola\n[00:03.50]Adios'))),
+    f23('APIC', cat(Uint8Array.of(0), lat('image/jpeg'), Uint8Array.of(0, 3), lat('front'), Uint8Array.of(0), JPEG)),
+  ]), MP3, v1('Old title', 7, 13));
+
+  await test('audio: ID3v2.3 and ID3v1 from an MP3', async () => {
+    const I = await A.probe(mem(song23), song23.length), T = I.tags;
+    ok(I.fmt === 'MP3' && I.rate === 44100 && I.ch === 2, `stream ${I.fmt} ${I.rate} ${I.ch}`);
+    ok(T.title === 'Canción' && T.artist === 'Ana' && T.album === 'Mar' && T.year === '2019' && T.track === '3/12' && T.genre === 'Rock', `text frames ${JSON.stringify(T.title)} ${T.genre}`);
+    ok(T.comment === 'Nice one', 'the iTunes comment is skipped');
+    ok(T.pic && T.pic.mime === 'image/jpeg' && T.pic.data.length === JPEG.length, 'the cover');
+    ok(I.v1 && I.id3.ver === 3, 'both tags seen');
+    const L = A.lyricsOf(I, ''); ok(L && L.cues && L.cues.length === 2 && L.cues[1].start === 3500 && L.cues[0].end === 3500, 'LRC text in USLT is synced lyrics');
+    const only1 = cat(MP3, v1('Just v1', 4, 8)), J = await A.probe(mem(only1), only1.length);
+    ok(J.tags.title === 'Just v1' && J.tags.track === '4' && J.tags.genre === 'Jazz' && J.tags.artist === 'Old Artist', 'ID3v1 alone');
+  });
+  await test('audio: ID3v2.2, unsynchronisation and a v2.4 tag with plain sizes', async () => {
+    const f22 = (id, d) => cat(lat(id), be(d.length, 3), d);
+    const b22 = cat(Uint8Array.of(0), lat('Twenty two')), body22 = cat(f22('TT2', b22), f22('PIC', cat(Uint8Array.of(0), lat('PNG'), Uint8Array.of(3, 0), Uint8Array.of(0x89, 0x50, 0x4E, 0x47), new Uint8Array(30))), new Uint8Array(10));
+    const t22 = A.id3(cat(lat('ID3'), Uint8Array.of(2, 0, 0), ss(body22.length), body22)).tags;
+    ok(t22.title === 'Twenty two' && t22.pic && t22.pic.mime === 'image/png', 'v2.2');
+    /* a 2.3 tag with the whole-tag unsync flag: FF bytes in the cover are followed by 00 on disk */
+    const pic = Uint8Array.of(0xFF, 0xD8, 0xFF, 0xE0, ...new Array(30).fill(7)), apic = f23('APIC', cat(Uint8Array.of(0), lat('image/jpeg'), Uint8Array.of(0, 3, 0), pic));
+    const raw = cat(f23('TIT2', cat(Uint8Array.of(0), lat('Sync'))), apic), us = []; for (const x of raw) { us.push(x); if (x === 0xFF) us.push(0); }
+    const t23 = A.id3(cat(lat('ID3'), Uint8Array.of(3, 0, 0x80), ss(us.length), Uint8Array.from(us))).tags;
+    ok(t23.title === 'Sync' && t23.pic && t23.pic.data.length === pic.length && t23.pic.data[2] === 0xFF && t23.pic.data[3] === 0xE0, 'unsynchronised tag');
+    const plain = (id, d) => cat(lat(id), be(d.length), Uint8Array.of(0, 0), d), long = 'x'.repeat(200);
+    const body24 = cat(plain('TIT2', cat(Uint8Array.of(3), te(long))), plain('TPE1', cat(Uint8Array.of(3), te('After'))));
+    const t24 = A.id3(cat(lat('ID3'), Uint8Array.of(4, 0, 0), ss(body24.length), body24)).tags;
+    ok(t24.title === long && t24.artist === 'After', 'a 2.4 tag written with plain sizes');
+  });
+  await test('audio: ID3v2.4 written and read back, the audio bytes untouched', async () => {
+    const T = { title: 'Ñandú 🎵', artist: 'Zoë', album: 'Ü', year: '2024-05-01', track: '2/9', genre: 'Lo-Fi', comment: 'Hi', pic: { mime: 'image/jpeg', data: JPEG } };
+    const tag = A.id3build(T, { sylt: [{ start: 1000, text: 'one' }, { start: 2500, text: 'two' }] }), r = A.id3(tag);
+    ok(r.ver === 4 && r.tags.title === T.title && r.tags.artist === 'Zoë' && r.tags.year === '2024-05-01' && r.tags.genre === 'Lo-Fi' && r.tags.comment === 'Hi' && r.tags.pic.data.length === JPEG.length, 'fields');
+    ok(r.tags.sylt.length === 2 && r.tags.sylt[1].start === 2500 && r.tags.sylt[1].text === 'two', 'SYLT');
+    const I = await A.probe(mem(song23), song23.length), out = A.mp3Retag(song23, Object.assign({}, I.tags, { title: 'New title', genre: 'Jazz' }), I);
+    const J = await A.probe(mem(out), out.length);
+    ok(J.id3.ver === 4 && J.tags.title === 'New title' && J.tags.genre === 'Jazz' && J.tags.artist === 'Ana' && J.tags.pic && J.tags.lyrics.includes('Adios'), 'retagged');
+    ok(J.id3.frames.some(f => f.id === 'TPE2'), 'a frame we do not edit is kept');
+    const s = J.id3.size, audio = out.subarray(s, out.length - 128);
+    ok(audio.length === MP3.length && audio.every((x, i) => x === MP3[i]), 'the audio is byte for byte the same');
+    ok(new TextDecoder('latin1').decode(out.subarray(out.length - 128, out.length - 118)).startsWith('TAGNew'), 'ID3v1 rewritten');
+  });
+  await test('audio: FLAC blocks, Vorbis comments and the picture', async () => {
+    const vc = list => cat(le(6), lat('vendor'), le(list.length), ...list.map(s => { const b = te(s); return cat(le(b.length), b); }));
+    const picBlock = cat(be(3), be(10), lat('image/jpeg'), be(0), be(1), be(1), be(24), be(0), be(JPEG.length), JPEG);
+    const si = new Uint8Array(34); si[10] = 0x0A; si[11] = 0xC4; si[12] = 0x42; si[13] = 0xF0;  /* 44100 Hz, 2 channels, 16 bits */
+    const blk = (type, d, last) => cat(Uint8Array.of((last ? 128 : 0) | type), be(d.length, 3), d);
+    const b64pic = Buffer.from(picBlock).toString('base64');
+    const f = cat(lat('fLaC'), blk(0, si), blk(4, vc(['TITLE=Río', 'ARTIST=Uno', 'ARTIST=Dos', 'TRACKNUMBER=5', 'TRACKTOTAL=10', 'DATE=2001', 'GENRE=Ambient', 'LYRICS=plain words'])), blk(6, picBlock, true), new Uint8Array(100));
+    const I = await A.probe(mem(f), f.length);
+    ok(I.fmt === 'FLAC' && I.rate === 44100 && I.ch === 2 && I.bits === 16, `stream ${I.rate} ${I.ch} ${I.bits}`);
+    ok(I.tags.title === 'Río' && I.tags.artist === 'Uno / Dos' && I.tags.track === '5/10' && I.tags.year === '2001', 'comments');
+    ok(I.tags.pic && I.tags.pic.data.length === JPEG.length, 'the picture block');
+    const L = A.lyricsOf(I, '[00:02.00]From the file'); ok(L.src === 'lrc' && L.cues[0].start === 2000, 'a .lrc beside it wins');
+    ok(A.lyricsOf(I, '').plain === 'plain words', 'plain lyrics');
+    /* Ogg Vorbis with the picture in METADATA_BLOCK_PICTURE, the comment packet spanning pages */
+    /* one page holding whole packets, each laced in 255-byte segments */
+    const page = (packets, cont, seq) => { packets = [].concat(packets); const segs = []; for (const p of packets) { let n = p.length; while (n >= 255) { segs.push(255); n -= 255; } segs.push(n); } return cat(lat('OggS'), Uint8Array.of(0, cont ? 1 : 0), new Uint8Array(8), le(77), le(seq), new Uint8Array(4), Uint8Array.of(segs.length), Uint8Array.from(segs), ...packets); };
+    const idh = cat(Uint8Array.of(1), lat('vorbis'), le(0), Uint8Array.of(2), le(48000), new Uint8Array(13));
+    const com = cat(Uint8Array.of(3), lat('vorbis'), vc(['TITLE=Ogg song', `METADATA_BLOCK_PICTURE=${b64pic}`]), Uint8Array.of(1));
+    const setup = cat(Uint8Array.of(5), lat('vorbis'), new Uint8Array(20));
+    const og = cat(page(idh, false, 0), page([com, setup], false, 1), new Uint8Array(200));
+    const O = await A.probe(mem(og), og.length);
+    ok(O.fmt === 'Ogg Vorbis' && O.rate === 48000 && O.ch === 2 && O.tags.title === 'Ogg song' && O.tags.pic && O.tags.pic.data.length === JPEG.length, `ogg ${O.fmt} ${O.tags.title}`);
+    const op = cat(page(cat(lat('OpusHead'), Uint8Array.of(1, 1), new Uint8Array(9)), false, 0), page(cat(lat('OpusTags'), vc(['ARTIST=Opus band'])), false, 1));
+    const Q = await A.probe(mem(op), op.length); ok(Q.fmt === 'Opus' && Q.rate === 48000 && Q.ch === 1 && Q.tags.artist === 'Opus band', 'opus');
+  });
+  await test('audio: MP4 atoms with the moov at the end', async () => {
+    const atom = (type, ...k) => { const body = cat(...k); return cat(be(8 + body.length), lat(type), body); };
+    const data = (kind, v) => atom('data', be(kind), be(0), v);
+    const ilst = atom('ilst', atom('©nam', data(1, te('Ánimo'))), atom('©ART', data(1, te('Pepa'))), atom('trkn', data(0, Uint8Array.of(0, 0, 0, 4, 0, 11, 0, 0))), atom('gnre', data(0, Uint8Array.of(0, 10))), atom('covr', data(13, JPEG)));
+    const meta = atom('meta', be(0), atom('hdlr', new Uint8Array(25)), ilst);
+    const entry = cat(be(36), lat('mp4a'), new Uint8Array(6), Uint8Array.of(0, 1), new Uint8Array(8), Uint8Array.of(0, 2, 0, 16), new Uint8Array(4), Uint8Array.of(0xAC, 0x44, 0, 0));
+    const trak = atom('trak', atom('mdia', atom('minf', atom('stbl', atom('stsd', be(0), be(1), entry)))));
+    const f = cat(atom('ftyp', lat('M4A '), be(0)), atom('mdat', new Uint8Array(5000)), atom('moov', trak, atom('udta', meta)));
+    const I = await A.probe(mem(f), f.length);
+    ok(I.fmt === 'M4A (AAC)' && I.rate === 44100 && I.ch === 2, `stream ${I.fmt} ${I.rate} ${I.ch}`);
+    ok(I.tags.title === 'Ánimo' && I.tags.artist === 'Pepa' && I.tags.track === '4/11' && I.tags.genre === 'Metal' && I.tags.pic && I.tags.pic.data.length === JPEG.length, 'ilst');
+  });
+  await test('audio: a WAV written with its tags, retagged with its samples untouched', async () => {
+    const ch = [Float32Array.from({ length: 1000 }, (_, i) => Math.sin(i / 10)), Float32Array.from({ length: 1000 }, (_, i) => Math.cos(i / 10))];
+    const w = A.wav(ch, 22050, { title: 'Té', artist: 'Ana', album: '', year: '2020', track: '1', genre: 'Pop', comment: '', pic: { mime: 'image/jpeg', data: JPEG } }, { a: 100, b: 600, sylt: [{ start: 0, text: 'la' }] });
+    const I = await A.probe(mem(w), w.length);
+    ok(I.fmt === 'WAV' && I.rate === 22050 && I.ch === 2 && I.bits === 16 && I.dataLen === 500 * 4, `stream ${I.rate} ${I.ch} ${I.bits} ${I.dataLen}`);
+    ok(I.tags.title === 'Té' && I.tags.artist === 'Ana' && I.tags.genre === 'Pop' && I.tags.pic && I.tags.sylt && I.tags.sylt[0].text === 'la', 'INFO and the id3 chunk');
+    const r = A.wavRetag(w, Object.assign({}, I.tags, { title: 'Other', pic: null }), I.id3.frames), J = await A.probe(mem(r), r.length);
+    ok(J.tags.title === 'Other' && J.tags.artist === 'Ana' && !J.tags.pic && J.tags.sylt && J.dataLen === I.dataLen, 'retagged, its synced lyrics kept');
+    ok(r.subarray(J.dataAt, J.dataAt + J.dataLen).every((x, i) => x === w[I.dataAt + i]), 'samples untouched');
+    ok(new DataView(r.buffer).getUint32(4, true) === r.length - 8, 'RIFF size');
+  });
+  await test('audio: junk never throws', async () => {
+    let seed = 1; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+    const bases = [song23, A.id3build({ title: 'x', pic: { mime: 'image/png', data: JPEG } }), lat('fLaC'), lat('OggS'), lat('RIFF\0\0\0\0WAVE'), cat(be(20), lat('ftyp'), new Uint8Array(12), be(1), lat('moov'))];
+    for (let k = 0; k < 300; k++) {
+      const b = bases[k % bases.length].slice(0, 4 + Math.floor(rnd() * 900));
+      for (let j = 0; j < 1 + k % 6; j++) b[Math.floor(rnd() * b.length)] = Math.floor(rnd() * 256);
+      const I = await A.probe(mem(b), b.length);
+      ok(I && typeof I.tags === 'object' && !I.err, `case ${k}: ${I && I.err}`);
+      A.id3(b); A.vorbis(b); A.riffInfo(b);
+    }
+    const huge = cat(lat('ID3'), Uint8Array.of(4, 0, 0, 127, 127, 127, 127)); ok((await A.probe(mem(huge), huge.length)).tags.title === '', 'a tag that claims 256 MB');
+    ok(A.genreOf('(13)') === 'Pop' && A.genreOf('(4)Disco!') === 'Disco!' && A.genreOf('52') === 'Electronic' && A.genreOf('Indie') === 'Indie', 'genres');
+    ok(A.clock(3725) === '1:02:05' && A.clock(65) === '1:05', 'clock');
+  });
+}
 
 // ---------- its own updates (js/update.js's rules; tools/release-sign.mjs, what the release workflow signs with) ----------
 vm.runInContext(readFileSync(join(root, 'src/js', 'update.js'), 'utf8'), ctx, { filename: 'update.js' });
