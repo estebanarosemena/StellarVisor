@@ -4,7 +4,7 @@
 
 **A very light reader and editor for your files.**
 Markdown on a real sheet, Word documents you can edit, PDF, books, e-mails, archives, databases, code, logs, fonts, subtitles,
-calendars, contacts, 3D models and your images: seventeen kinds of file in one calm window.
+calendars, contacts, 3D models, your images, your music and your videos: nineteen kinds of file in one calm window.
 
 [![License: GPL v3](https://img.shields.io/badge/license-GPLv3-FF7A66.svg)](LICENSE)
 ![Windows | Linux](https://img.shields.io/badge/Windows%20%7C%20Linux-9ED6FF.svg)
@@ -20,7 +20,7 @@ calendars, contacts, 3D models and your images: seventeen kinds of file in one c
 </tr>
 <tr>
 <td align="center"><sub>Home: where you left off, a place to drop files, your recent files</sub></td>
-<td align="center"><sub>The Viewer store: the seventeen viewers, all included</sub></td>
+<td align="center"><sub>The Viewer store: the nineteen viewers, all included</sub></td>
 </tr>
 <tr>
 <td colspan="2"><img src="docs/img/light.png" alt="Light mode: editing a Word document over StellarHub's daylight sky" width="100%"></td>
@@ -78,9 +78,11 @@ moment.
 | **Contacts** | `.vcf` | vCard 2.1, 3.0 and 4.0 as cards with their photo or initials, search, a contact's phones, e-mails, addresses, birthday and notes, a QR code to scan with a phone; all of them as CSV, or one `.vcf` per contact in a folder you pick |
 | **SQLite** | `.sqlite` `.db` | Its tables and rows, sortable, read only |
 | **Archives** | `.zip` | Walk through it like a folder, open what is inside, save one file or extract everything |
+| **Music** | `.mp3` `.m4a` `.aac` `.wav` `.flac` `.ogg` `.oga` `.opus` `.weba` | Streamed from the disk, never read whole. The waveform (click to go there), speed, an A-B loop, the song's tags and cover art, synced lyrics from a `.lrc` beside it, the rest of the folder as a playlist. Edit: the tags, and a trimmed piece saved as a WAV copy, never over the original |
+| **Videos** | `.mp4` `.m4v` `.mov` `.webm` `.mkv` `.ogv` | Streamed from the disk (a film of several GB starts at once), with controls of its own: speed, frame by frame, an A-B loop, subtitles from a `.srt`, `.vtt` or `.ass` beside it, the frame you see saved as PNG, picture in picture, and it picks up where you left off. What WebView2 plays: H.264, VP8, VP9 and AV1, and HEVC where Windows has its codec; a format it can't play is said clearly |
 | **Images** | `.png` `.jpg` `.webp` `.gif` `.svg` `.avif` `.bmp` | Fit, zoom, the next and previous picture in the folder. Edit: pencil, pen, marker, highlighter, shapes, arrows and text that stay movable; light, colour and effects (exposure, contrast, highlights, shadows, saturation, vibrance, warmth, tint, hue, sharpen, blur, vignette, grain, fade) live on the GPU; 12 filters; crop with ratios, straighten, rotate and flip; undo, redo and hold-to-compare; saved as a new copy ("name (edited).png", PNG, JPEG or WebP at the size you choose), never over the original. Privacy: what a photo reveals (where it was taken, as coordinates and the nearest city with no map and nothing online; when; the camera, lens and their serial numbers; the author, owner, people tagged and contacts; the hidden thumbnail), read from EXIF, XMP and IPTC; *Save a clean copy* writes "name (clean).jpg" with all of it removed and the picture's bytes untouched (JPEG, PNG, WebP) |
 
-The **Viewer store** shows all seventeen, each with what it does today and what comes next for it (7z and RAR, Outlook
+The **Viewer store** shows all nineteen, each with what it does today and what comes next for it (7z and RAR, Outlook
 `.msg`, SQL queries, glTF, logs of several GB). Official viewers come with the app; a Community section for viewers
 other people make is coming.
 
@@ -204,7 +206,8 @@ chose to extract into); the recent files list and your settings stay on your PC.
 - **Engine**: Rust with [Tauri 2](https://tauri.app) (`src-tauri/`): folders and drives, reading and saving (through a
   temporary file and a rename, so a crash never leaves half a file; BOM, line ends and attributes kept), the save and
   folder dialogs and the list of places it may write to, search, the file it was opened with, one focus-mode window
-  per file opened while it runs. A content security policy keeps the window to its own files.
+  per file opened while it runs, and the `media` scheme (`src-tauri/src/media.rs`) that streams music and films to the
+  players by HTTP ranges, so a big film is never read whole. A content security policy keeps the window to its own files.
 - **Readers**: each format is read in the app, with no library: Markdown (`js/markdown.js`), Word (`js/docx.js`, and
   `js/docxw.js` to write it), books (`js/epub.js`, and `js/ebook.js` for FictionBook), e-mails (`js/mail.js`), SQLite
   (`js/sqlite.js`), fonts (`js/font.js`), 3D models (`js/model.js`); ZIP is read and written in `js/docx.js`. PDF

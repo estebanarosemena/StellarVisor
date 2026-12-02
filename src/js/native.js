@@ -9,9 +9,12 @@ const W = T.window && T.window.getCurrentWindow ? T.window.getCurrentWindow() : 
 const WV = T.webviewWindow && T.webviewWindow.getCurrentWebviewWindow ? T.webviewWindow.getCurrentWebviewWindow() : null;
 const FILTERS = [
   { name: R.t('Everything StellarVisor opens'), extensions: ['md', 'markdown', 'mdown', 'mkd', 'txt', 'json', 'yaml', 'yml', 'toml', 'xml', 'csv', 'tsv', 'png', 'jpg', 'jpeg', 'webp', 'gif', 'svg', 'avif', 'bmp', 'ico', 'pdf', 'docx', 'zip', 'jsonc', 'epub', 'mobi', 'azw3', 'azw', 'fb2', 'fbz', 'cbz', 'cbr', 'cb7', 'cbt', 'ttf', 'otf', 'woff', 'woff2', 'ttc', 'eml', 'stl', 'obj', 'sqlite', 'sqlite3', 'db', 'db3',
-    'rs', 'py', 'js', 'ts', 'c', 'cpp', 'h', 'cs', 'java', 'go', 'html', 'css', 'sql', 'sh', 'ps1', 'lua', 'php', 'kt', 'swift', 'rb', 'log', 'ini', 'cfg', 'conf', 'mmd', 'mermaid', 'srt', 'vtt', 'ass', 'ssa', 'sbv', 'lrc', 'ics', 'ical', 'icalendar', 'vcf', 'vcard'] },
+    'rs', 'py', 'js', 'ts', 'c', 'cpp', 'h', 'cs', 'java', 'go', 'html', 'css', 'sql', 'sh', 'ps1', 'lua', 'php', 'kt', 'swift', 'rb', 'log', 'ini', 'cfg', 'conf', 'mmd', 'mermaid', 'srt', 'vtt', 'ass', 'ssa', 'sbv', 'lrc', 'ics', 'ical', 'icalendar', 'vcf', 'vcard',
+    'mp3', 'm4a', 'aac', 'wav', 'flac', 'ogg', 'oga', 'opus', 'weba', 'mp4', 'm4v', 'mov', 'webm', 'mkv', 'ogv'] },
   { name: R.t('All files'), extensions: ['*'] },
 ];
+/* WebView2 (Windows) serves a custom scheme as http://<scheme>.localhost; WebKit as <scheme>://localhost */
+const MEDIA_BASE = /Windows/.test(navigator.userAgent) ? 'http://media.localhost' : 'media://localhost';
 let winFitted = false;  /* the window is shaped like a picture opened from Windows (win.fitTo) */
 R.native = {
   places: () => invoke('places'),
@@ -19,6 +22,10 @@ R.native = {
   stat: path => invoke('stat', { path }),
   read: path => invoke('read_text', { path }),
   bytes: path => invoke('read_bytes', { path }),
+  /* music and films are never read whole: a URL of the engine's media scheme (src-tauri/src/media.rs) that <audio>,
+     <video> and fetch() read by ranges. Absolute paths of audio, video, subtitle, lyrics and picture files only; it
+     answers the app's pages with CORS, so a <video crossorigin="anonymous"> can be drawn on a canvas */
+  mediaUrl: path => `${MEDIA_BASE}/${encodeURIComponent(path)}`,
   write: (path, text, bom = false, crlf = false) => invoke('write_text', { path, text, bom, crlf }),
   /* bytes go as the raw body (no JSON array of numbers); the path as an ASCII header */
   writeBytes: (path, bytes, replace = false) => invoke('write_bytes', bytes, { headers: { 'x-path': encodeURIComponent(path), 'x-replace': replace ? '1' : '0' } }),

@@ -278,6 +278,58 @@ await test('markdown leaves a mermaid block to js/diagram.js, as escaped text', 
   ok((html.match(/data-mmd/g) || []).length === 1, 'another block taken for a diagram');
 });
 
+// ---------- music and films: one list of extensions everywhere (the catalog, the engine's media scheme, the Open
+// dialog, the file associations, the installer), and a CSP that lets the players stream ----------
+{
+  const dctx = { console, Math, Date, Map, Set };
+  dctx.window = dctx;
+  dctx.R = { t: ctx.R.t, num: ctx.R.num, esc: ctx.R.esc, i18n: ctx.R.i18n, ext: n => { const s = String(n).toLowerCase(), i = s.lastIndexOf('.'); return i > 0 ? s.slice(i + 1) : ''; } };
+  vm.createContext(dctx);
+  vm.runInContext(readFileSync(join(root, 'src/js', 'data.js'), 'utf8'), dctx, { filename: 'data.js' });
+  const D = dctx.R, mod = id => D.modById(id), same = (a, b) => [...a].sort().join() === [...b].sort().join();
+  await test('media: the catalog maps music and films to their players', () => {
+    for (const id of ['audio', 'video']) {
+      const m = mod(id); ok(m && m.builtin && m.cat === 'media' && m.ext.length, `no ${id} viewer`);
+      for (const e of m.ext) ok(D.kindFor(`x.${e}`) === id && D.kindFor(`X.${e.toUpperCase()}`) === id, `.${e} is not ${id}`);
+      ok(D.TOP.includes(id) && D.SHELVES[0].ids.includes(id), `${id} is not on the shelves`);
+    }
+    ok(D.kindFor('a.srt') === 'subs' && D.kindFor('a.lrc') === 'subs', 'subtitles and lyrics changed kind');
+    const names = new Set(); (function walk(n) { names.add(n.name); (n.children || []).forEach(walk); })(D.TREE);
+    ok(names.has('Night drive.mp3') && names.has('Harbor timelapse.mp4'), 'the sample disk has no song or film');
+  });
+  await test('media: the engine serves the same extensions as the catalog', () => {
+    const rs = readFileSync(join(root, 'src-tauri/src/media.rs'), 'utf8');
+    const served = new Map([...rs.matchAll(/\("([a-z0-9]+)", "([a-z]+)\/[^"]*"\)/g)].map(m => [m[1], m[2]]));
+    for (const [id, type] of [['audio', 'audio'], ['video', 'video']]) {
+      const exts = mod(id).ext, mine = [...served].filter(([, t]) => t === type).map(([e]) => e);
+      ok(same(exts, mine), `media.rs ${type}: ${mine} vs data.js: ${exts}`);
+    }
+    for (const e of ['srt', 'vtt', 'ass', 'lrc', 'jpg', 'png']) ok(served.has(e), `media.rs does not serve .${e}`);
+    ok(/register_asynchronous_uri_scheme_protocol\("media"/.test(readFileSync(join(root, 'src-tauri/src/main.rs'), 'utf8')), 'main.rs does not register the media scheme');
+  });
+  await test('media: the Open dialog, the associations, the installer and the CSP know them', () => {
+    const all = [...mod('audio').ext, ...mod('video').ext];
+    const nat = readFileSync(join(root, 'src/js/native.js'), 'utf8');
+    for (const e of all) ok(nat.includes(`'${e}'`), `the Open dialog misses .${e}`);
+    ok(/mediaUrl: path =>/.test(nat) && nat.includes("'http://media.localhost'") && nat.includes("'media://localhost'"), 'R.native.mediaUrl');
+    const conf = JSON.parse(readFileSync(join(root, 'src-tauri/tauri.conf.json'), 'utf8'));
+    const fa = name => (conf.bundle.fileAssociations.find(a => a.name === name) || {}).ext || [];
+    ok(same(fa('StellarVisor.Audio'), mod('audio').ext) && same(fa('StellarVisor.Video'), mod('video').ext), 'tauri.conf.json fileAssociations');
+    const csp = Object.fromEntries(conf.app.security.csp.split(';').map(d => d.trim().split(/\s+/)).map(([k, ...v]) => [k, v]));
+    for (const d of ['media-src', 'connect-src', 'img-src']) ok(csp[d].includes('http://media.localhost') && csp[d].includes('media:'), `${d} does not allow the media scheme`);
+    ok(csp['media-src'].includes('blob:'), 'media-src does not allow blob:');
+    const iss = readFileSync(join(root, 'packaging/StellarVisor.iss'), 'utf8');
+    for (const [id, kind] of [['audio', 'Audio'], ['video', 'Video']]) {
+      const m = new RegExp(`#expr Type\\("${id}", "${kind}", "${id}", \\d, "([a-z0-9 ]+)"\\)`).exec(iss);
+      ok(m && same(m[1].split(' '), mod(id).ext), `StellarVisor.iss ${id}`);
+      for (const lang of ['english', 'spanish', 'portuguese', 'italian', 'french', 'chinesesimplified', 'japanese', 'russian']) {
+        ok(iss.includes(`\n${lang}.Type${kind}=`) && iss.includes(`\n${lang}.Kind${kind}=`), `StellarVisor.iss: ${lang} has no ${kind} messages`);
+      }
+    }
+    ok(/"audio": "#[0-9A-F]{6}"/.test(readFileSync(join(root, 'tools/make_installer_assets.py'), 'utf8')), 'the installer draws no audio icon');
+  });
+}
+
 // ---------- photo privacy (js/exif.js): what a photo says is read; the clean copy keeps the picture's bytes ----------
 vm.runInContext(readFileSync(join(root, 'src/js', 'exif.js'), 'utf8'), ctx, { filename: 'exif.js' });
 {

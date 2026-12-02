@@ -277,10 +277,32 @@ function watchThumbs(box) { if (!NATIVE || !thumbIO) return; $$('.thumb.lazy', b
 const EDITABLE = k => k === 'md' || k === 'code' || k === 'json' || k === 'table' || k === 'diagram';
 /* viewers in their own files, read from bytes and drawn by themselves (open, sample, render; save when they edit):
    subtitles (js/subs.js), calendars (js/ical.js), contacts (js/vcard.js) */
-const VIEWS = { subs: R.subs, ical: R.ical, vcard: R.vcard };
+/* music and films (js/audio.js, js/video.js) are streamed, never read as bytes: their player gets a URL it can read by
+   ranges (R.native.mediaUrl in the app; a blob URL for a dropped file, a file inside an archive or a sample). A player:
+   open(url, name, { path, size, dir }) -> its view (doc.view); sample(name) -> a URL; render(d, ctx) -> { stats, toc }
+   (ctx: viewCtx); unmount() stops playback (called whenever another document is drawn or this one goes); free(d)
+   (optional) lets a document's resources go; editable, and save(d, ctx) for Ctrl S, as VIEWS. Looked up when used, so
+   the reader still works while a player is missing. */
+const MEDIA = k => k === 'audio' ? R.audio : k === 'video' ? R.video : null;
+const isMedia = k => k === 'audio' || k === 'video';
+const VIEWS = { subs: R.subs, ical: R.ical, vcard: R.vcard, get audio() { return R.audio; }, get video() { return R.video; } };
 const CAN_EDIT = k => EDITABLE(k) || k === 'docx' || k === 'pdf' || k === 'image' || !!(VIEWS[k] && VIEWS[k].editable);
-const BIN = k => k === 'community' || k === 'image' || k === 'pdf' || k === 'docx' || k === 'zip' || k === 'epub' || k === 'comic' || k === 'font' || k === 'mail' || k === 'model' || k === 'db' || k in VIEWS;
-const mimeOf = name => ({ pdf: 'application/pdf', png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', webp: 'image/webp', gif: 'image/gif', avif: 'image/avif', bmp: 'image/bmp', svg: 'image/svg+xml', ico: 'image/x-icon' })[R.ext(name)] || 'application/octet-stream';
+const BIN = k => k === 'community' || k === 'image' || k === 'pdf' || k === 'docx' || k === 'zip' || k === 'epub' || k === 'comic' || k === 'font' || k === 'mail' || k === 'model' || k === 'db' || (k in VIEWS && !isMedia(k));
+/* not text: how much of it you have seen ("Viewed", not "Read") */
+const SEEN = k => BIN(k) || isMedia(k);
+const mimeOf = name => ({ pdf: 'application/pdf', png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', webp: 'image/webp', gif: 'image/gif', avif: 'image/avif', bmp: 'image/bmp', svg: 'image/svg+xml', ico: 'image/x-icon',
+  mp3: 'audio/mpeg', m4a: 'audio/mp4', aac: 'audio/aac', wav: 'audio/wav', flac: 'audio/flac', ogg: 'audio/ogg', oga: 'audio/ogg', opus: 'audio/ogg', weba: 'audio/webm',
+  mp4: 'video/mp4', m4v: 'video/mp4', mov: 'video/quicktime', webm: 'video/webm', mkv: 'video/x-matroska', ogv: 'video/ogg' })[R.ext(name)] || 'application/octet-stream';
+/* playback stops: another document is drawn, or the one playing goes */
+const stopMedia = () => { for (const k of ['audio', 'video']) { const M = MEDIA(k); if (M && M.unmount) { try { M.unmount(); } catch { /* already stopped */ } } } };
+/* a song or a film let go: its player frees it, and stops unless it is showing another document of its kind */
+function freeMedia(d) {
+  const M = MEDIA(d.kind); if (!M) return;
+  if (M.free) { try { M.free(d); } catch { /* nothing held */ } }
+  if (M.unmount && !(md.doc && md.doc !== d && md.doc.kind === d.kind)) { try { M.unmount(); } catch { /* already stopped */ } }
+}
+/* a player that is not there (yet): said, and nothing opened */
+const noPlayer = kind => { const m = R.modById(kind); toast(t('Coming soon: {name}', { name: m ? m.name : kind }), { sound: 'unavailable' }); };
 
 /* ================= Home: the start page (and the explorer, for a folder you pick) ================= */
 /* how far you read each file: Home's "where you left off", and the document opens there again */
@@ -300,7 +322,7 @@ function savePos(p) {
 function miniOf(n) {
   const k = R.kindFor(n.name) || '';
   if (k === 'image') return `<span class="mini img">${iconOf(n, 'xl')}</span>`;
-  const cls = k === 'table' || k === 'db' || k === 'ical' ? 'grid' : k === 'epub' || k === 'comic' ? 'cover' : /^(zip|font|mail|model|vcard)$/.test(k) || !k ? 'solo' : 'page';
+  const cls = k === 'table' || k === 'db' || k === 'ical' ? 'grid' : k === 'epub' || k === 'comic' ? 'cover' : /^(zip|font|mail|model|vcard|audio|video)$/.test(k) || !k ? 'solo' : 'page';
   const inner = cls === 'solo' ? fic(R.fileIcon(n.name)) : cls === 'grid' ? '<i></i>'.repeat(15) : cls === 'cover' ? '<b></b><i></i><i></i>' : '<b></b><i></i><i></i><i></i><u></u><i></i><i></i>';
   return `<span class="mini ${cls} k-${k || 'x'}"><span class="mp">${inner}</span></span>`;
 }
@@ -319,8 +341,8 @@ function paintCont(r) {
   }
   const { n, when } = r, pos = posOf(n), p = pos ? pos.p : 0, kind = R.kindFor(n.name) || '';
   box.innerHTML = `${miniOf(n)}<div class="hc-t"><small>${t('Pick up where you left off')}</small><h2>${fic(R.fileIcon(n.name))}<span>${esc(n.name)}</span></h2><p>${esc(where(n) || '')}${when ? ` · ${esc(when)}` : ''}</p><span class="hc-sp"></span>
-    <div class="hc-p"><span>${p > .01 ? (BIN(kind) ? t('Viewed') : R.tc('progress', 'Read')) : t('Not started')}</span><span>${p > .01 ? `${Math.round(p * 100)} %` : ''}</span></div><i class="bar"><span style="--v:${p.toFixed(3)}"></span></i>
-    <div class="hc-acts"><button class="btn pri sm" data-cont="${esc(n.id)}">${p > .01 ? t('Continue reading') : R.tc('action', 'Open')}</button>${CAN_EDIT(kind) ? `<button class="btn ghost sm" data-cont="${esc(n.id)}" data-edit="1">${t('Edit')}</button>` : ''}</div></div>`;
+    <div class="hc-p"><span>${p > .01 ? (SEEN(kind) ? t('Viewed') : R.tc('progress', 'Read')) : t('Not started')}</span><span>${p > .01 ? `${Math.round(p * 100)} %` : ''}</span></div><i class="bar"><span style="--v:${p.toFixed(3)}"></span></i>
+    <div class="hc-acts"><button class="btn pri sm" data-cont="${esc(n.id)}">${p > .01 ? (isMedia(kind) ? t('Continue playing') : t('Continue reading')) : R.tc('action', 'Open')}</button>${CAN_EDIT(kind) ? `<button class="btn ghost sm" data-cont="${esc(n.id)}" data-edit="1">${t('Edit')}</button>` : ''}</div></div>`;
   watchThumbs(box);
 }
 $('#recents').addEventListener('click', e => { const b = e.target.closest('.rc'); if (b) openNode(nodeOf(b.dataset.id)); });
@@ -540,6 +562,7 @@ function closeOpen(k, force) {
 function closeDocView() {
   const d = md.doc; if (!d) return;
   if (d.book) saveBookPos();
+  stopMedia();
   setFocus(false, { instant: true });
   go('home');
   md.doc = null; md.dirty = false; md.toc = []; md.stats = [];
@@ -723,7 +746,8 @@ function openNode(n, o = {}) {
 }
 /* the dock's Document and a module's Open with nothing open: the system's dialog in the app, a sample in the preview */
 const SAMPLE = { md: 'Welcome.md', code: 'main.rs', json: 'config.json', sheet: 'november-sales.csv', img: 'Nebula.png', pdf: 'Quarterly report.pdf', doc: 'Rental agreement.docx', book: 'Lighthouse tales.epub',
-  mail: 'Invoice 0042.eml', zip: 'trip-photos.zip', font: 'Unbounded.woff2', '3d': 'gear.stl', sqlite: 'inventory.sqlite', log: 'server.log', mermaid: 'release-flow.mmd', subs: 'Night train.srt', ical: 'Team calendar.ics', vcard: 'Contacts.vcf' };
+  mail: 'Invoice 0042.eml', zip: 'trip-photos.zip', font: 'Unbounded.woff2', '3d': 'gear.stl', sqlite: 'inventory.sqlite', log: 'server.log', mermaid: 'release-flow.mmd', subs: 'Night train.srt', ical: 'Team calendar.ics', vcard: 'Contacts.vcf',
+  audio: 'Night drive.mp3', video: 'Harbor timelapse.mp4' };
 function openSomething(modId) {
   if (md.doc && (!modId || (R.modFor(md.doc.name) || {}).id === modId)) return go('md');
   if (NATIVE) return pickFile();
@@ -1068,7 +1092,7 @@ dtools.innerHTML = `<div class="seg" id="modeSeg" data-k="md code json table doc
     .map(([k, label, g]) => `<button class="tb ft" data-w="${k}" title="${label}" aria-label="${label}"><i class="wi wi-${g}"></i></button>`).join('')}
     <select class="wsel" data-wsel="margins" title="${t('Page margins')}" aria-label="${t('Page margins')}"><option value="normal">${R.tc('margins', 'Normal')}</option><option value="narrow">${R.tc('margins', 'Narrow')}</option><option value="wide">${R.tc('margins', 'Wide')}</option></select></span>
   <span class="dt-sep" data-k="md code json table docx epub"></span>
-  <button class="tb" data-t="toc" data-k="md json docx epub comic pdf subs ical vcard" id="tbToc" title="${t('Contents')}" aria-label="${t('Contents')}">${ic('toc')}</button>
+  <button class="tb" data-t="toc" data-k="md json docx epub comic pdf subs ical vcard audio video" id="tbToc" title="${t('Contents')}" aria-label="${t('Contents')}">${ic('toc')}</button>
   <button class="tb" data-t="zipback" id="tbZip" title="${t('Back to the archive')}" aria-label="${t('Back to the archive')}">${ic('zip')}</button>
   <button class="tb" data-t="reveal" id="tbReveal" title="${t('Show in folder')}" aria-label="${t('Show in folder')}">${ic('folder')}</button>
   <button class="tb save" data-t="save" data-k="md code json table docx pdf image diagram subs" id="tbSave" title="${t('Save (Ctrl S)')}" aria-label="${t('Save')}">${ic('save')}<i></i></button>
@@ -1077,6 +1101,8 @@ function syncTools() {
   const k = md.doc ? md.doc.kind : 'md';
   dtools.dataset.kind = k; mdDoc.dataset.kind = k;
   $$('[data-k]', dtools).forEach(el => { el.hidden = !el.dataset.k.split(' ').includes(k); });
+  /* a player that edits (tags, a trimmed copy) has Read / Edit and Save; one that only plays has neither */
+  if (isMedia(k)) { const ed = CAN_EDIT(k); $('#modeSeg').hidden = !ed; $('#tbSave').hidden = !ed; }
   $('#tbReveal').hidden = !(NATIVE && md.doc && md.doc.node && md.doc.node.real);
   $$('[data-t=prev], [data-t=next]', dtools).forEach(b => { if (md.doc && md.doc.kind === 'image' && !md.doc.node && !md.doc.inZip) b.hidden = true; });
   const parent = md.doc && (md.doc.inZip || md.doc.inMail), zb = $('#tbZip'); zb.hidden = !parent; if (parent) { zb.title = t('Back to {name}', { name: parent.doc.name }); zb.innerHTML = ic(md.doc.inMail ? 'mail' : 'zip'); }
@@ -1097,7 +1123,7 @@ function fitZoom() {
   /* the sheet narrows down to 560 px; below that the whole desk is scaled. The desk's own side padding (wider when the
      focus outline sits beside the sheet) is taken out of the room the sheet has */
   const cs = getComputedStyle(desk), pad = (parseFloat(cs.paddingLeft) || 0) + (parseFloat(cs.paddingRight) || 0);
-  const fixed = md.doc && (md.doc.kind === 'model' || md.doc.kind === 'comic' || md.doc.kind === 'image');  /* a comic sizes its own pages (js/comic.js), a picture zooms by itself (js/imgview.js) */
+  const fixed = md.doc && (md.doc.kind === 'model' || md.doc.kind === 'comic' || md.doc.kind === 'image' || isMedia(md.doc.kind));  /* a comic sizes its own pages (js/comic.js), a picture zooms by itself (js/imgview.js) */
   md.ez = fixed ? 1 : Math.min(md.zoom, w / (560 + pad)); desk.style.zoom = md.ez.toFixed(4);
   desk.style.setProperty('--fh', `${mdScroll.clientHeight}px`);
   const avail = w / md.ez - pad;
@@ -1133,12 +1159,16 @@ async function openDoc(n, kind, o = {}) {
   /* the document already open, with changes: shown as it is, never read again over them */
   if (md.doc && md.doc.node === n && md.dirty) { if (o.focus && !focus) setFocus(true, o); else if (view !== 'md') go('md'); return; }
   { const dr = drafts.get(n.id); if (dr && (dr.doc.docx || dr.doc.kind === 'pdf' || dr.doc.kind === 'image' || dr.doc.view)) { reopenDraft(n.id); return; } }
+  if (isMedia(kind) && !MEDIA(kind)) { noPlayer(kind); return; }
   const tok = ++openTok;
   let src = null, url = null, enc = null, pages = 0, docx = null, zip = null, book = null, comic = null, font = null, mail = null, model = null, db = null, cvBuf = null, view = null;
   const draft = drafts.get(n.id);
   if (n.real) {
     try {
-      if (kind === 'community') cvBuf = await N.bytes(n.path);
+      /* streamed from the disk by the engine (src-tauri/src/media.rs), never read whole; stat first, so a file that is
+         gone says so here as the others do */
+      if (isMedia(kind)) { const st = await N.stat(n.path); if (tok === openTok) view = await MEDIA(kind).open(N.mediaUrl(n.path), n.name, { path: n.path, size: st.size, dir: n.parent ? n.parent.path : parentPath(n.path) }); }
+      else if (kind === 'community') cvBuf = await N.bytes(n.path);
       else if (kind === 'docx') docx = await R.docx.toHtml(await N.bytes(n.path));
       else if (kind === 'zip') zip = await openZip(await N.bytes(n.path));
       else if (kind === 'epub') book = await R.epub.open(await N.bytes(n.path));
@@ -1157,8 +1187,12 @@ async function openDoc(n, kind, o = {}) {
       if (tok === openTok) toast(big ? t('The file is too large') : t("Couldn't open the file"), { sub: big ? t('StellarVisor opens texts up to 64 MB and images up to 256 MB.') : `${n.name}: ${kind === 'font' ? fontErr(e) : docxErr(e)}`, sound: 'error' });
       return;
     }
-    if (tok !== openTok) { freeDoc({ url, docx, book, comic, mail, font }); return; }
+    if (tok !== openTok) { freeDoc({ kind, url, docx, book, comic, mail, font, view }); return; }
     addRecent(n);
+  } else if (isMedia(kind)) {
+    /* the preview: the player makes its own sample (a URL of something it generated) */
+    try { url = await MEDIA(kind).sample(n.name); if (tok === openTok) view = await MEDIA(kind).open(url, n.name, {}); } catch (e) { if (url) URL.revokeObjectURL(url); toast(t("Couldn't open the file"), { sub: `${n.name}: ${errText(e)}`, sound: 'error' }); return; }
+    if (tok !== openTok) { freeDoc({ kind, url, view }); return; }
   } else if (kind === 'mail') { mail = R.mail.open(R.mail.sample()); }
   else if (VIEWS[kind]) { view = await VIEWS[kind].open(VIEWS[kind].sample(n.name), n.name); if (tok !== openTok) return; }
   else if (kind === 'model') { model = R.model.open(R.model.sample(), n.name); }
@@ -1178,7 +1212,13 @@ async function openBrowserFile(file, o = {}) {
   const kind = R.kindFor(file.name), tok = ++openTok;
   if (!kind) { const m = R.modFor(file.name); if (m) return openDetail(m, { file: { name: file.name } }); toast(t("StellarVisor doesn't open .{ext} files yet", { ext: R.ext(file.name) || '?' }), { sub: file.name, sound: 'unavailable' }); return; }
   const doc = { name: file.name, node: null, kind, real: true, key: `file:${file.name}` };
-  if (kind === 'db') { try { doc.db = R.sqlite.open(await file.arrayBuffer()); } catch (e) { toast(t("Couldn't read the database"), { sub: `${file.name}: ${docxErr(e)}`, sound: 'error' }); return; } }
+  if (isMedia(kind)) {
+    if (!MEDIA(kind)) { noPlayer(kind); return; }
+    /* the file itself, streamed by the webview: a blob URL (let go with the document, freeDoc) */
+    doc.url = URL.createObjectURL(file);
+    try { doc.view = await MEDIA(kind).open(doc.url, file.name, { size: file.size }); } catch (e) { URL.revokeObjectURL(doc.url); toast(t("Couldn't read the file"), { sub: `${file.name}: ${errText(e)}`, sound: 'error' }); return; }
+  }
+  else if (kind === 'db') { try { doc.db = R.sqlite.open(await file.arrayBuffer()); } catch (e) { toast(t("Couldn't read the database"), { sub: `${file.name}: ${docxErr(e)}`, sound: 'error' }); return; } }
   else if (kind === 'model') { try { doc.model = R.model.open(await file.arrayBuffer(), file.name); } catch (e) { toast(t("Couldn't read the model"), { sub: `${file.name}: ${docxErr(e)}`, sound: 'error' }); return; } }
   else if (kind === 'mail') { try { doc.mail = R.mail.open(await file.arrayBuffer()); } catch (e) { toast(t("Couldn't read the email"), { sub: `${file.name}: ${errText(e)}`, sound: 'error' }); return; } }
   else if (VIEWS[kind]) { try { doc.view = await VIEWS[kind].open(await file.arrayBuffer(), file.name); } catch (e) { toast(t("Couldn't read the file"), { sub: `${file.name}: ${errText(e)}`, sound: 'error' }); return; } }
@@ -1210,7 +1250,7 @@ function openMd(doc, o = {}) {
   srcPg.hidden = true; mdBody.hidden = false; setOn($('#modeSeg'), $('[data-mode="read"]', $('#modeSeg')));
   paintDocBar(); syncTools(); fitZoom(); renderDoc(true); mdScroll.scrollTop = 0; mdScroll.scrollLeft = 0;
   /* back where you left it (the reading position of each file is kept) */
-  const pos = doc.node && !doc.dirty && !/^(image|pdf|epub|comic|model|font|zip)$/.test(doc.kind) ? posOf(doc.node) : null;
+  const pos = doc.node && !doc.dirty && !/^(image|pdf|epub|comic|model|font|zip|audio|video)$/.test(doc.kind) ? posOf(doc.node) : null;
   if (pos && pos.p > .01 && pos.p < .995) mdScroll.scrollTop = pos.p * (mdScroll.scrollHeight - mdScroll.clientHeight);
   trackOpen(doc); paintOpen(); treeFollow(doc.node); paintRecents(); paintDock();
   if (o.focus && !focus) setFocus(true, o);
@@ -1237,6 +1277,7 @@ function renderDoc(animate) {
   if (view3d) { view3d.destroy(); view3d = null; }
   if (k !== 'pdf') R.pdf.close();
   R.imgedit.unmount();  /* the image editor is drawn again by Edit */
+  stopMedia();  /* a player draws itself again (render), from where it was */
   if (md.iv) { md.iv.destroy(); md.iv = null; }
   md.toc = []; md.stats = [];
   if (k === 'md') {
@@ -1532,7 +1573,13 @@ const zipPath = (zv, name) => name.split('/').filter(p => p && p !== '.' && p !=
 async function fillFromBytes(doc, data) {
   const kind = doc.kind, base = doc.name, buf = () => data.slice().buffer;
   try {
-    if (kind === 'docx') doc.docx = await R.docx.toHtml(buf());
+    if (isMedia(kind)) {
+      /* a song or a film inside an archive or an e-mail: its bytes as a blob URL the player streams */
+      if (!MEDIA(kind)) { noPlayer(kind); return false; }
+      doc.url = URL.createObjectURL(new Blob([data], { type: mimeOf(base) }));
+      try { doc.view = await MEDIA(kind).open(doc.url, base, { size: data.length }); } catch (e) { URL.revokeObjectURL(doc.url); doc.url = null; throw e; }
+    }
+    else if (kind === 'docx') doc.docx = await R.docx.toHtml(buf());
     else if (kind === 'font') doc.font = await R.font.open(buf(), base);
     else if (kind === 'epub') doc.book = await R.epub.open(buf());
     else if (kind === 'comic') doc.comic = await R.comic.open(buf(), base);
@@ -1546,7 +1593,7 @@ async function fillFromBytes(doc, data) {
     return true;
   } catch (e) { toast(t("Couldn't read it"), { sub: `${base}: ${kind === 'font' ? fontErr(e) : docxErr(e)}`, sound: 'error' }); return false; }
 }
-const freeDoc = d => { if (d.ie) R.imgedit.free(d); if (d.url) URL.revokeObjectURL(d.url); [d.docx, d.book, d.comic, d.mail].forEach(x => x && x.urls.forEach(u => URL.revokeObjectURL(u))); if (d.font && d.font.face) document.fonts.delete(d.font.face); };
+const freeDoc = d => { if (isMedia(d.kind)) freeMedia(d); if (d.ie) R.imgedit.free(d); if (d.url) URL.revokeObjectURL(d.url); [d.docx, d.book, d.comic, d.mail].forEach(x => x && x.urls.forEach(u => URL.revokeObjectURL(u))); if (d.font && d.font.face) document.fonts.delete(d.font.face); };
 /* a document something can still come back to: a draft, or a draft opened from it (its Back button returns to it) */
 const inUse = d => [...drafts.values(), ...opened.filter(e => e.doc)].some(x => { for (let c = x.doc, n = 0; c && n < 32; c = (c.inZip || c.inMail || {}).doc, n++) if (c === d) return true; return false; });
 async function openInZip(name, zd = md.doc) {
@@ -1660,6 +1707,9 @@ function viewCtx(d) {
     redraw: () => { if (md.doc === d) { renderDoc(false); } },
     meta: m => { if (md.doc !== d) return; if (m.stats) md.stats = m.stats; if (m.toc) md.toc = m.toc; paintStats(); paintToc(); paintInfo(); },
     jump: id => jumpTo(id), top: () => { mdScroll.scrollTop = 0; },
+    /* how far you are (0 to 1) when it is not the scroll: how much of a song or a film was played (Home's "pick up
+       where you left off", the bar at the top) */
+    progress: p => { if (md.doc !== d) return; d.seen = Math.max(0, Math.min(1, +p || 0)); requestAnimationFrame(spy); },
     save: (bytes, name, filter, mime) => saveCopy(d, bytes, name, filter, mime) };
 }
 function renderView() { const d = md.doc, r = VIEWS[d.kind].render(d, viewCtx(d)) || {}; md.stats = r.stats || []; md.toc = r.toc || []; }
@@ -2000,7 +2050,7 @@ function paintInfo() {
   const d = md.doc; if (!d) return;
   const editable = CAN_EDIT(d.kind);
   fInfo.innerHTML = `<div class="fi-file">${fic(R.fileIcon(d.name))}<span><b>${esc(d.name)}</b><small>${esc(docWhere(d))}</small></span></div>
-    <div class="fi-stats">${md.stats.map(([v, l]) => `<div><b>${esc(v)}</b><span>${esc(l)}</span></div>`).join('')}<div><b id="fPct">0 %</b><span>${BIN(d.kind) ? t('viewed') : t('read')}</span></div></div>
+    <div class="fi-stats">${md.stats.map(([v, l]) => `<div><b>${esc(v)}</b><span>${esc(l)}</span></div>`).join('')}<div><b id="fPct">0 %</b><span>${SEEN(d.kind) ? t('viewed') : t('read')}</span></div></div>
     <i class="bar fi-bar"><span id="fBar"></span></i>
     ${editable ? `<div class="fi-state${md.dirty ? ' dirty' : ''}">${md.dirty ? `${ic('edit')}<span>${t('Unsaved changes')}</span><button class="btn sm pri" data-t="save">${t('Save')}</button>` : `${ic('check')}<span>${d.node ? t('All saved') : t('No changes')}</span>`}</div>` : ''}
     <div class="fi-keys">${d.kind === 'image' ? `<span><kbd>← →</kbd>${t('Another image')}</span>` : d.kind === 'comic' ? `<span><kbd>← →</kbd>${t('Turn the page')}</span>` : d.kind === 'pdf' ? `<span><kbd>Ctrl F</kbd>${t('Find in the PDF')}</span>` : d.kind === 'model' ? `<span><kbd>${t('Double-click')}</kbd>${t('Reset view')}</span>` : editable ? `<span><kbd>Ctrl E</kbd>${t('Edit')}</span>` : `<span><kbd>Ctrl F</kbd>${t('Find in the document')}</span>`}<span><kbd>Ctrl K</kbd>${t('Find files')}</span><span><kbd>Ctrl +</kbd>${t('Zoom in')}</span></div>`;
@@ -2011,9 +2061,9 @@ let spyQ = false, spyLock = null;
 ['wheel', 'pointerdown', 'keydown', 'touchstart'].forEach(ev => mdScroll.addEventListener(ev, () => { if (spyLock) { spyLock = null; requestAnimationFrame(spy); } }, { passive: true }));
 function spy() {
   spyQ = false; if (!md.doc) return;
-  const top = mdScroll.scrollTop, max = mdScroll.scrollHeight - mdScroll.clientHeight, p = md.doc.kind === 'comic' ? R.comic.progress() : max > 0 ? top / max : (BIN(md.doc.kind) ? 1 : 0);
+  const top = mdScroll.scrollTop, max = mdScroll.scrollHeight - mdScroll.clientHeight, p = md.doc.kind === 'comic' ? R.comic.progress() : md.doc.seen != null ? md.doc.seen : max > 0 ? top / max : (BIN(md.doc.kind) ? 1 : 0);
   $('#mdProg').style.setProperty('--p', p.toFixed(4));
-  if (view === 'md' && md.mode === 'read' && (max > 0 || md.doc.kind === 'comic') && !focus) savePos(p);
+  if (view === 'md' && md.mode === 'read' && (max > 0 || md.doc.kind === 'comic' || md.doc.seen != null) && !focus) savePos(p);
   const pct = $('#fPct'); if (pct) { pct.textContent = `${Math.round(p * 100)} %`; $('#fBar').style.setProperty('--v', p.toFixed(3)); }
   if (md.mode !== 'read' || !md.toc.length) return;
   const st0 = mdScroll.getBoundingClientRect().top;

@@ -5,6 +5,7 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 mod community;
+mod media;
 mod sound;
 mod update;
 
@@ -609,6 +610,10 @@ fn main() {
         .manage(sound::Sounds::start())
         .manage(update::Updater::default())
         .register_uri_scheme_protocol("viewer", community::serve)
+        /* music and films, streamed by ranges (media.rs); each request is read on a thread of its own */
+        .register_asynchronous_uri_scheme_protocol("media", |_ctx, req, responder| {
+            let _ = tauri::async_runtime::spawn_blocking(move || responder.respond(media::serve(&req)));
+        })
         .invoke_handler(tauri::generate_handler![startup_file, places, list_dir, stat, read_text, read_bytes, write_text, write_bytes, pick_save, pick_folder, search, reveal, sound::play_sound, sound::preload_sounds, community::community_list, community::community_install, community::community_remove, update::update_check, update::update_download, update::update_state, update::update_cancel, update::update_staged, update::update_install, update::update_after])
         .setup(|app| {
             update::cleanup(app.handle().clone());

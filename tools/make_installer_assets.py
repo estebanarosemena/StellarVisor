@@ -393,6 +393,8 @@ KINDS = {
     "subtitles": "#C9961A", # gold
     "calendar": "#E8604C",  # coral red
     "contacts": "#1E9E86",  # teal
+    "audio": "#B8457E",     # raspberry, the music note
+    "video": "#E0592A",     # flame, the screen with its play button
 }
 ICO_SIZES = (16, 20, 24, 32, 40, 48, 64, 256)
 WHITE = (255, 255, 255)
@@ -526,6 +528,20 @@ PIXELS = {
                         "#########",
                         "#www#www#",
                         "#########"]),
+    "audio": (3, 3, ["...######",
+                     "...######",
+                     "...#....#",
+                     "...#....#",
+                     ".###..###",
+                     "####.####",
+                     ".##...##."]),
+    "video": (2, 3, ["##########",
+                     "###w######",
+                     "###www####",
+                     "###wwww###",
+                     "###www####",
+                     "###w######",
+                     "##########"]),
 }
 
 # the badge below 12 px, pixel by pixel: N navy, L / C / c the lit, middle and shaded coral sheet, F its folded corner,
@@ -756,6 +772,20 @@ def _mark(kind, p, col, tier):
         p.rect(3.8, 13.8, 10.6, 17.4, w, r=3)
         p.rect(12.6, 9.2, 19.6, 11.2, t, r=.9)
         p.rect(12.6, 13.4, 18, 15.4, t, r=.9)
+    elif kind == "audio":  # two notes joined by their beam
+        p.ellipse(2.8, 14.6, 9.8, 20, c)
+        p.ellipse(13.2, 12.6, 20.2, 18, c)
+        p.rect(7.9, 5.5, 9.8, 17.3, c)
+        p.rect(18.3, 3.5, 20.2, 15.3, c)
+        p.poly([(7.9, 5.5), (20.2, 3), (20.2, 6.6), (7.9, 9.1)], c)
+    elif kind == "video":  # a screen with its play button, a strip of film along its edges
+        p.rect(1.5, 5, 22.5, 19.5, c, r=2.5)
+        if tier == "L":
+            for i in range(6):
+                x = 3.2 + i * 3.4
+                p.rect(x, 6.1, x + 1.8, 7.3, t, r=.4)
+                p.rect(x, 17.2, x + 1.8, 18.4, t, r=.4)
+        p.poly([(9.3, 8.3), (9.3, 16.2), (16.2, 12.25)], w)
 
 
 def _sheet_poly(x0, y0, x1, y1, r, f, d=0.0):

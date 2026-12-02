@@ -40,6 +40,8 @@ R.ICONS = {
   cube: '<path d="m12 3.5 7.5 4.2v8.6L12 20.5l-7.5-4.2V7.7z"/><path d="m4.5 7.7 7.5 4.3 7.5-4.3M12 12v8.5"/>',
   font: '<path d="M4.5 19 10 5h1l5.5 14M6.6 14h7.8"/><path d="M18.5 11v8M16.5 13h4"/>',
   subs: '<rect x="3.5" y="5" width="17" height="14" rx="2.5"/><path d="M7 12.5h4M13.5 12.5h3.5M7 15.5h6.5M16 15.5h1"/>',
+  music: '<path d="M9 17.5V6.5l10-2.5v11.5"/><circle cx="6.5" cy="17.5" r="2.5"/><circle cx="16.5" cy="15.5" r="2.5"/>',
+  video: '<rect x="3.5" y="5.5" width="17" height="13" rx="2.5"/><path d="M10.2 9.3v5.4l4.6-2.7z"/>',
   cal: '<rect x="3.5" y="5" width="17" height="15" rx="2.5"/><path d="M3.5 9.5h17M8 3.5v3M16 3.5v3M7.5 13h2M11 13h2M14.5 13h2M7.5 16.5h2M11 16.5h2"/>',
   contact: '<rect x="3.5" y="4.5" width="17" height="15" rx="2.5"/><circle cx="9.5" cy="10.3" r="2.3"/><path d="M5.8 16.5c.6-1.9 2-2.9 3.7-2.9s3.1 1 3.7 2.9M14.8 9.5h2.7M14.8 12.5h2.7"/>',
   user: '<circle cx="12" cy="8.5" r="3.5"/><path d="M5 19.5c.9-3.6 3.6-5.5 7-5.5s6.1 1.9 7 5.5"/>',
@@ -100,8 +102,9 @@ R.fileIcon = (name, dir) => {
   const FI = R.FILE_ICONS || { ext: {}, names: {}, folders: {} }, n = String(name).toLowerCase();
   if (dir) return FI.folders[n] || FI.folders[n.replace(/\s+\d+$/, '')] || 'folder';
   if (FI.names[n]) return FI.names[n];
-  /* StellarVisor's own icons where the theme has none, or one for another kind (it draws .ics as an e-mail) */
-  const own = { ics: 'sv-calendar', ical: 'sv-calendar', icalendar: 'sv-calendar', vcf: 'sv-contacts', vcard: 'sv-contacts' }[n.slice(n.lastIndexOf('.') + 1)];
+  /* StellarVisor's own icons where the theme has none, or one for another kind (it draws .ics as an e-mail, .ogg as a
+     video: here it is music) */
+  const own = { ics: 'sv-calendar', ical: 'sv-calendar', icalendar: 'sv-calendar', vcf: 'sv-contacts', vcard: 'sv-contacts', ogg: 'audio', oga: 'audio' }[n.slice(n.lastIndexOf('.') + 1)];
   if (own && n.includes('.')) return own;
   const parts = n.split('.');
   for (let i = 1; i < parts.length; i++) { const e = parts.slice(i).join('.'); if (FI.ext[e]) return FI.ext[e]; }

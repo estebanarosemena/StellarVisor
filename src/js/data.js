@@ -30,6 +30,14 @@ R.MODS = [
     blurb: R.t('View your photos and edit them: draw, adjust, filter and crop.'),
     long: R.t('Opens photos instantly and moves between the ones in the same folder with the arrow keys. Press Edit to draw with a pencil, pen, marker or highlighter, add shapes, arrows and text you can move and recolor, adjust light and color (exposure, contrast, warmth, vibrance, sharpness, vignette, grain…), pick one of 12 filters, and crop, straighten, rotate or flip. Nothing changes until you save: a new copy (PNG, JPEG or WebP, at the size you choose) next to the original, which stays untouched.'),
     feats: [R.t('PNG, JPG, WebP, AVIF, GIF and SVG'), R.t('Pen, marker, shapes, arrows and text'), R.t('Light, color and 12 filters, live'), R.t('Crop, straighten, rotate and flip'), R.t('Saves an edited copy, the original untouched'), R.t('Previous and next with the arrow keys'), R.t('See what a photo reveals and save a clean copy')] },
+  { id: 'audio', name: R.t('Music'), short: R.t('Audio'), ic: 'music', tone: 'sun', cat: 'media', size: .1, ver: '1.0.0', builtin: true, hot: R.t('New'), ext: ['mp3', 'm4a', 'aac', 'wav', 'flac', 'ogg', 'oga', 'opus', 'weba'], kind: R.t('Audio'),
+    blurb: R.t('Play a song with its waveform, its cover and its lyrics.'),
+    long: R.t("Plays MP3, M4A and AAC, WAV, FLAC, Ogg, Opus and WebM audio with its waveform: click anywhere to go there, change the speed and loop the part between two points (A-B). It shows the song's tags and cover art and the synced lyrics of a .lrc file beside it, and plays the rest of the folder as a playlist. Press Edit to change the tags or trim the song and save the piece as a WAV copy; the original stays untouched."),
+    feats: [R.t('MP3, M4A, WAV, FLAC and Ogg'), R.t('Waveform, speed and A-B loop'), R.t('Tags, cover art and synced lyrics'), R.t('The folder as a playlist'), R.t('Trim a piece into a WAV copy')] },
+  { id: 'video', name: R.t('Videos'), short: R.t('Video'), ic: 'video', tone: 'coral', cat: 'media', size: .1, ver: '1.0.0', builtin: true, hot: R.t('New'), ext: ['mp4', 'm4v', 'mov', 'webm', 'mkv', 'ogv'], kind: R.t('Video'),
+    blurb: R.t('Watch a video with its subtitles, frame by frame if you like.'),
+    long: R.t("Plays MP4, MOV, WebM, MKV and Ogg videos with controls of its own: the speed, frame by frame and a loop between two points (A-B). Subtitles in a .srt, .vtt or .ass file beside the video show up by themselves. Save the frame you see as a PNG, keep watching in a small floating window (picture in picture) and pick up where you left off. A format your PC can't play tells you so clearly."),
+    feats: [R.t('MP4, MOV, WebM, MKV and Ogg'), R.t('Speed, frame by frame and A-B loop'), R.t('Subtitles from a file beside it'), R.t('A frame saved as PNG'), R.t('Picture in picture'), R.t('Pick up where you left off')] },
   { id: 'sheet', name: R.t('Tables'), ic: 'sheet', tone: 'sun', cat: 'data', size: .2, ver: '1.0.0', builtin: true, ext: ['csv', 'tsv', 'xlsx', 'xls', 'ods'], later: R.t('Excel and LibreOffice'), kind: R.t('Table'),
     blurb: R.t('CSV and TSV as a real table.'),
     long: R.t('Opens CSV and TSV as a table with a fixed header; sort by any column and edit the text if needed. Excel and LibreOffice (.xlsx, .xls, .ods) are coming in a future version.'),
@@ -107,6 +115,8 @@ const SHOTS = {
   sqlite: [[R.t('Your tables'), 'table'], [R.t("How it's built"), 'sql']],
   '3d': [[R.t('Rotate and zoom in'), 'model'], [R.t('Wireframe mode'), 'modelWire'], [R.t('Its dimensions'), 'modelMeasure']],
   font: [[R.t('Its characters'), 'font'], [R.t('Your own text'), 'fontText'], [R.t("A variable font's weights"), 'fontWeights']],
+  audio: [[R.t('Its waveform, its cover and its tags'), 'audio'], [R.t('Lyrics that follow the song'), 'audioLyrics']],
+  video: [[R.t('Controls of its own'), 'video'], [R.t('Subtitles beside it, shown by themselves'), 'videoSubs']],
   subs: [[R.t('Every cue, with its times'), 'subs'], [R.t('Shift and sync'), 'subsSync']],
   ical: [[R.t('The month at a glance'), 'cal'], [R.t('Every detail of an event'), 'calEvent']],
   vcard: [[R.t('Your contacts as cards'), 'contacts'], [R.t('A QR code for each'), 'contactQr']],
@@ -114,7 +124,7 @@ const SHOTS = {
 R.MODS.forEach(m => { m.shots = SHOTS[m.id] || []; });
 R.CAT = {
   docs: { t: R.t('Documents'), ic: 'doc', p: R.t('Read and edit documents, books and emails.') },
-  media: { t: R.t('Images and media'), ic: 'img', p: R.t('Photos, 3D models and fonts, instantly.') },
+  media: { t: R.t('Images and media'), ic: 'img', p: R.t('Photos, music, videos, 3D models and fonts, instantly.') },
   data: { t: R.t('Data'), ic: 'sheet', p: R.t('CSV tables, JSON, databases and archives.') },
   code: { t: R.t('Code'), ic: 'code', p: R.t('A lightweight editor and tools for developers.') },
 };
@@ -125,15 +135,16 @@ R.HERO = [
   { mod: 'doc', eyebrow: R.t('New · included'), title: R.t('Word without Word'), sub: R.t('Read .docx as A4 pages and edit the basics (size, color, styles, margins) on the same sheet.'), shot: 'doc' },
   { mod: 'book', eyebrow: R.t('New · included'), title: R.t('Your books, right where you left them'), sub: R.t('EPUB with book typography, in Night, Paper or Sepia, with its table of contents and its cover.'), shot: 'book' },
   { mod: 'mail', eyebrow: R.t('New · included'), title: R.t('Emails without trackers'), sub: R.t("Open a saved .eml with its attachments; images from the internet aren't loaded."), shot: 'mail' },
+  { mod: 'video', eyebrow: R.t('New · included'), title: R.t('Your music and your films, right here'), sub: R.t('A song with its waveform and its lyrics, a film with its subtitles: no other app needed.'), shot: 'video' },
   { mod: 'img', eyebrow: R.t('Included'), title: R.t('Your photos, instantly'), sub: R.t('PNG, JPG, WebP, AVIF and SVG. Move from one to the next with the arrow keys.'), shot: 'photo' },
 ];
 R.SHELVES = [
-  { t: R.t('Built-in'), p: R.t('Included with StellarVisor, ready to open'), ids: ['md', 'pdf', 'doc', 'book', 'mail', 'code', 'mermaid', 'log', 'json', 'sheet', 'sqlite', 'img', 'zip', 'font', '3d', 'subs', 'ical', 'vcard'] },
+  { t: R.t('Built-in'), p: R.t('Included with StellarVisor, ready to open'), ids: ['md', 'pdf', 'doc', 'book', 'mail', 'code', 'mermaid', 'log', 'json', 'sheet', 'sqlite', 'img', 'audio', 'video', 'zip', 'font', '3d', 'subs', 'ical', 'vcard'] },
   { t: R.t('For reading'), p: R.t('Documents, books and emails, on a real sheet'), ids: ['md', 'doc', 'pdf', 'book', 'mail'] },
   { t: R.t('Data and code'), p: R.t('For anyone who works with text files, tables and databases'), ids: ['code', 'mermaid', 'log', 'json', 'sheet', 'sqlite', 'zip', 'ical', 'vcard'] },
-  { t: R.t('Images and media'), p: R.t('Take a look before opening another app'), ids: ['img', '3d', 'font', 'subs'] },
+  { t: R.t('Images and media'), p: R.t('Take a look before opening another app'), ids: ['img', 'audio', 'video', '3d', 'font', 'subs'] },
 ];
-R.TOP = ['md', 'pdf', 'doc', 'code', 'img', 'json', 'sheet', 'zip', 'book', 'mail', 'mermaid', 'log', 'sqlite', 'font', '3d', 'subs', 'ical', 'vcard'];
+R.TOP = ['md', 'pdf', 'doc', 'code', 'img', 'audio', 'video', 'json', 'sheet', 'zip', 'book', 'mail', 'mermaid', 'log', 'sqlite', 'font', '3d', 'subs', 'ical', 'vcard'];
 R.modById = id => R.MODS.find(m => m.id === id);
 R.modFor = name => { const e = R.ext(name), n = String(name).toLowerCase(); return R.MODS.find(m => m.ext.includes(e)) || (n.startsWith('.') ? R.MODS.find(m => m.ext.includes(n.slice(1))) : null) || null; };
 R.BUILTIN = new Set(R.MODS.filter(m => m.builtin).map(m => m.id));
@@ -153,6 +164,7 @@ R.kindFor = name => {
   if (m.id === 'log') return 'log';
   if (m.id === 'mermaid') return 'diagram';
   if (m.id === 'subs' || m.id === 'ical' || m.id === 'vcard') return m.id;
+  if (m.id === 'audio' || m.id === 'video') return m.id;  /* streamed, never read as bytes (js/audio.js, js/video.js) */
   if (m.id === 'sheet') return ['csv', 'tsv'].includes(e) ? 'table' : null;
   if (m.id === 'json') return e === 'json' || e === 'jsonc' ? 'json' : 'code';
   return 'code';
@@ -204,6 +216,9 @@ R.TREE = d('This PC', [
   d('Pictures', [f('Beach sunset.jpg', '4,2 MB', A.sat()), f('Nebula.png', '7,9 MB', A.fri()), f('Mountains.heic', '2,6 MB', A.fri()),
     f('Logo.svg', '12 KB', A.thu()), f('Portrait.webp', '640 KB', A.wed()), f('City at night.jpg', '5,1 MB', A.tue()),
     f('IMG_20260814_193512.jpg', '3,8 MB', A.sat())], 'pics'),
+  /* the players make their own samples (R.audio.sample, R.video.sample): these files have no bytes */
+  d('Music', [f('Night drive.mp3', '8,4 MB', A.sun())]),
+  d('Videos', [f('Harbor timelapse.mp4', '64 MB', A.sat())]),
   d('Data (D:)', [d('Backup 2026', [f('october-backup.zip', '4,8 GB', A.oct()), f('list.txt', '1 KB', A.oct())]),
     f('Contacts.csv', '84 KB', A.sep()), f('Notes.md', '5 KB', A.sep())], 'drive'),
 ]);

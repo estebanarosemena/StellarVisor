@@ -77,7 +77,18 @@ R.MOCK = {
   calEvent: () => `<div class="mk-split w"><div class="mk-cal s">${Array.from({ length: 16 }, (_, i) => `<i class="${i === 6 ? 'td' : ''}">${[1, 6, 9, 12, 14].includes(i) ? `<b class="c${i % 3}"></b>` : ''}</i>`).join('')}</div><div class="mk-ev"><b>${R.t('Design review')}</b><p>${R.t('Thursday, 10:00 – 11:30')}</p><p>${R.t('Room Orion')}</p><span>${['A', 'L', 'M'].map((c, i) => `<i class="h${i}">${c}</i>`).join('')}</span></div></div>`,
   contacts: () => `<div class="mk-vc">${[['AR', 'Ana Ruiz'], ['LP', 'Luis Pérez'], ['MG', 'Marta Gil'], ['SL', 'Sam Lee'], ['CR', 'Chiara Rossi'], ['EN', 'Elena Novak']].map(([a, n], i) => `<p><i class="h${i % 6}">${a}</i><span><b>${n}</b>${L(70 - i * 6)}</span></p>`).join('')}</div>`,
   contactQr: () => `<div class="mk-split w2"><div class="mk-ev"><span><i class="h0 big">AR</i></span><b>Ana Ruiz</b><p>+34 600 123 456</p><p>ana@example.com</p></div><div class="mk-qr">${R.qr ? R.qr.svg('BEGIN:VCARD\nVERSION:3.0\nFN:Ana Ruiz\nTEL:+34600123456\nEND:VCARD') : ''}</div></div>`,
+  audio: () => `<div class="mk-au"><div class="mk-au-top">${ph(5, 'cv')}<div class="mk-au-t"><b>Night drive</b><small>Harbor Lights · 2026</small><span class="mk-au-tags"><em>MP3</em><em>320 kbps</em><em>${R.num(44.1, 1)} kHz</em></span></div></div>${wave(56, 22, true)}${auCtl()}</div>`,
+  audioLyrics: () => `<div class="mk-split w"><div class="mk-au">${ph(5, 'cv big')}${wave(22, 9)}</div><div class="mk-lrc">${[R.t('Headlights on an empty road'), R.t('the radio plays a song I know'), R.t('the city sleeps behind the hill'), R.t('and we keep driving, slow')].map((x, i) => `<p${i === 1 ? ' class="on"' : i === 0 ? ' class="past"' : ''}>${R.esc(x)}</p>`).join('')}</div></div>`,
+  video: () => `<div class="mk-vd">${ph(3, 'big')}${vdBar()}</div>`,
+  videoSubs: () => `<div class="mk-vd">${ph(1, 'big')}<p class="mk-vd-sub">${R.esc(R.t('The tide comes in at six. Wait for me at the pier.'))}</p>${vdBar()}</div>`,
 };
+/* a song's waveform: n bars, the first `played` lit, and an A-B loop over a part of it */
+function wave(n, played, ab) {
+  const bars = Array.from({ length: n }, (_, i) => `<i style="height:${Math.round(22 + 70 * Math.abs(Math.sin(i * .61) * Math.cos(i * .23)) + (i * 37) % 9)}%"${i < played ? ' class="on"' : ''}></i>`).join('');
+  return `<div class="mk-wave">${bars}${ab ? '<b class="ab" style="left:30%;width:28%"></b>' : ''}</div>`;
+}
+const auCtl = () => `<div class="mk-au-ctl"><span>1:24</span><i class="pl"></i><span>3:52</span><em>${R.num(1.25, 2)}×</em><em class="on">A-B</em></div>`;
+const vdBar = () => `<div class="mk-vd-bar"><i class="pl"></i><span class="tl"><u style="left:24%;width:30%"></u><b style="width:38%"></b></span><small>2:14 / 5:48</small><em>${R.num(1, 0)}×</em></div>`;
 function subRows(edit) {
   const s = [['00:00:02,000', R.t('Where does this train go at night?')], ['00:00:05,700', R.t('North, past the last town on the map.')], ['00:00:09,400', R.t('And then?')], ['00:00:12,200', R.t('Then it comes back. It always comes back.')]];
   return `<div class="mk-tl">${Array.from({ length: 26 }, (_, i) => `<i style="left:${i * 3.8}%;width:${2 + (i % 3)}%"${i === 5 || i === 13 ? ' class="ov"' : ''}></i>`).join('')}</div><div class="mk-subs">${s.map(([tm, x], i) => `<p${edit && i === 1 ? ' class="ed"' : ''}><b>${i + 1}</b><span>${tm}</span>${R.esc(x)}</p>`).join('')}</div>`;
