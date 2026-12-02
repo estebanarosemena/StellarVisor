@@ -387,7 +387,7 @@ function detail(cal, o) {
       <dt>${R.ic ? R.ic('clock') : ''}</dt><dd class="ic-when">${when}${o.allDay ? `<small>${t('All day')}</small>` : ''}${there ? `<small>${there}</small>` : ''}${ev.rule ? `<small>${esc(repeats(ev.rule))}</small>` : ''}</dd>
       ${ev.place ? `<dt>${R.ic ? R.ic('place') : ''}</dt><dd>${link(ev.place)}</dd>` : ''}
       ${ev.org ? `<dt>${R.ic ? R.ic('user') : ''}</dt><dd><small>${t('Organizer')}</small>${person(ev.org)}</dd>` : ''}
-      ${ev.who.length ? `<dt>${R.ic ? R.ic('users') : ''}</dt><dd><small>${ev.who.length === 1 ? t('{n} guest', { n: 1 }) : t('{n} guests', { n: ev.who.length })}</small><ul class="ic-who">${ev.who.map(p => `<li>${person(p)}${STATE[p.state] ? `<span class="ic-st s-${p.state.toLowerCase()}">${STATE[p.state]}</span>` : ''}</li>`).join('')}</ul></dd>` : ''}
+      ${ev.who.length ? `<dt>${R.ic ? R.ic('users') : ''}</dt><dd><small>${ev.who.length === 1 ? t('{n} guest', { n: 1 }) : t('{n} guests', { n: R.num(ev.who.length) })}</small><ul class="ic-who">${ev.who.map(p => `<li>${person(p)}${STATE[p.state] ? `<span class="ic-st s-${p.state.toLowerCase()}">${STATE[p.state]}</span>` : ''}</li>`).join('')}</ul></dd>` : ''}
       ${ev.url ? `<dt>${R.ic ? R.ic('link') : ''}</dt><dd>${link(ev.url)}</dd>` : ''}
       ${ev.cats ? `<dt>${R.ic ? R.ic('toc') : ''}</dt><dd>${esc(ev.cats)}</dd>` : ''}
     </dl>
