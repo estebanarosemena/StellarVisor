@@ -175,7 +175,7 @@
  "StellarVisor {v} is here": "StellarVisor {v} est là",
  "Your version": "Votre version",
  "New version": "Nouvelle version",
- "Later": "Plus tard",
+ "update|Later": "Plus tard",
  "Bug fixes and improvements.": "Corrections et améliorations.",
  "This copy runs from the source code, so it updates with git or a new download.": "Cette copie s'exécute depuis le code source : elle se met à jour avec git ou un nouveau téléchargement.",
  "The portable program doesn't replace itself: download the new one from its page.": "Le programme portable ne se remplace pas tout seul : téléchargez le nouveau depuis sa page.",

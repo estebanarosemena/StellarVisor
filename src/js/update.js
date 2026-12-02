@@ -100,7 +100,7 @@ function open(inf) {
       <span class="su-kick">${t('New version available')}</span>
       <h3 id="suTitle">${t('StellarVisor {v} is here', { v: esc(inf.latest) })}</h3>
       <div class="su-vers"><span class="su-v old" title="${esc(t('Your version'))}">${esc(inf.current)}</span>${ic('chev')}<span class="su-v new" title="${esc(t('New version'))}">${esc(inf.latest)}</span>${inf.date ? `<em>${esc(day(inf.date))}</em>` : ''}</div></div>
-      <button class="su-x" data-su="later" aria-label="${esc(t('Later'))}">${ic('x')}</button></div>
+      <button class="su-x" data-su="later" aria-label="${esc(R.tc('update', 'Later'))}">${ic('x')}</button></div>
     <div class="su-body"><div class="su-notes">${notesHTML(inf.notes) || `<p class="muted">${t('Bug fixes and improvements.')}</p>`}</div></div>
     <div class="su-foot">${footMain(inf)}</div></div>`;
   document.body.appendChild(box);
@@ -124,7 +124,7 @@ function footMain(inf) {
   const size = inf.size ? `${mb(inf.size)} · ` : '';
   return `<div class="su-meta">${ic('shield')}<span>${page ? size + (PAGE_WHY[inf.why] || PAGE_WHY.noasset)()
     : `${size}${t('Downloaded from GitHub and checked before installing.')}<br>${t('Your settings stay as they are. StellarVisor closes and opens again by itself.')}${inf.mode === 'uac' ? `<br>${t('Windows asks for permission, because StellarVisor is installed for all users.')}` : ''}`}</span></div>
-    <div class="su-acts"><button class="btn ghost" data-su="skip">${t('Skip this version')}</button><button class="btn sec" data-su="later">${t('Later')}</button>
+    <div class="su-acts"><button class="btn ghost" data-su="skip">${t('Skip this version')}</button><button class="btn sec" data-su="later">${R.tc('update', 'Later')}</button>
     ${page ? `<button class="btn pri" data-su="page">${ic('external')}${t('Open the download page')}</button>` : `<button class="btn pri" data-su="go">${ic('download')}${t('Update now')}</button>`}</div>`;
 }
 function close(now) {

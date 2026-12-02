@@ -175,7 +175,7 @@
  "StellarVisor {v} is here": "StellarVisor {v} が登場しました",
  "Your version": "現在のバージョン",
  "New version": "新しいバージョン",
- "Later": "後で",
+ "update|Later": "後で",
  "Bug fixes and improvements.": "バグ修正と改善。",
  "This copy runs from the source code, so it updates with git or a new download.": "このコピーはソース コードから実行されているため、git または新しいダウンロードで更新します。",
  "The portable program doesn't replace itself: download the new one from its page.": "ポータブル版は自動では置き換わりません。ページから新しいものをダウンロードしてください。",
