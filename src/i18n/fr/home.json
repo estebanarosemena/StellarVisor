@@ -1,7 +1,7 @@
 {
  "Open file": "Ouvrir un fichier",
  "New document": "Nouveau document",
- "Open folder": "Ouvrir le dossier",
+ "Open folder": "Ouvrir un dossier",
  "Drop a file here": "Déposez un fichier ici",
  "or click to choose one. Markdown, Word, PDF, EPUB, tables, images, code and more.": "ou cliquez pour en choisir un. Markdown, Word, PDF, EPUB, tableaux, images, code et plus encore.",
  "What you open will show up here.": "Ce que vous ouvrez apparaîtra ici.",
@@ -30,7 +30,7 @@
  "Type": "Type",
  "{n} item": "{n} élément",
  "{n} items": "{n} éléments",
- "Drive": "Lecteur",
+ "Drive": "Disque",
  "File": "Fichier",
  "Coming soon: {name}": "Bientôt : {name}",
  "And {n} more items. Use search to find them.": "Et {n} éléments de plus. Utilisez la recherche pour les trouver.",

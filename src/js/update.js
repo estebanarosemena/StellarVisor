@@ -92,7 +92,9 @@ const orb = R.mark('suMark', 'su-logo', true);
 const mb = n => n ? (n / 1048576 >= 10 ? Math.round(n / 1048576) : R.num(n / 1048576, 1)) + ' MB' : '';
 const day = d => { const v = Date.parse(d); return isNaN(v) ? '' : new Date(v).toLocaleDateString(R.i18n.locale, { day: 'numeric', month: 'long', year: 'numeric' }); };
 
+let back = null;
 function open(inf) {
+  if (!box) back = document.activeElement;
   info = inf; close(true);
   box = document.createElement('div'); box.className = 'su-ov';
   box.innerHTML = `<div class="su-box" role="dialog" aria-modal="true" aria-labelledby="suTitle">
@@ -100,7 +102,7 @@ function open(inf) {
       <span class="su-kick">${t('New version available')}</span>
       <h3 id="suTitle">${t('StellarVisor {v} is here', { v: esc(inf.latest) })}</h3>
       <div class="su-vers"><span class="su-v old" title="${esc(t('Your version'))}">${esc(inf.current)}</span>${ic('chev')}<span class="su-v new" title="${esc(t('New version'))}">${esc(inf.latest)}</span>${inf.date ? `<em>${esc(day(inf.date))}</em>` : ''}</div></div>
-      <button class="su-x" data-su="later" aria-label="${esc(t('Later'))}">${ic('x')}</button></div>
+      <button class="su-x" data-su="later" aria-label="${esc(R.tc('update', 'Later'))}">${ic('x')}</button></div>
     <div class="su-body"><div class="su-notes">${notesHTML(inf.notes) || `<p class="muted">${t('Bug fixes and improvements.')}</p>`}</div></div>
     <div class="su-foot">${footMain(inf)}</div></div>`;
   document.body.appendChild(box);
@@ -109,7 +111,7 @@ function open(inf) {
   $$('.su-notes > *', box).slice(0, 10).forEach((el, i) => R.anim(el, [{ opacity: 0, transform: 'translate3d(0,6px,0)' }, { opacity: 1, transform: 'none' }], { d: 380, delay: 120 + i * 30, e: R.EASE.spring }));
   box.addEventListener('click', onClick);
   addEventListener('keydown', onKey, true);
-  const go = $('[data-su="go"]', box); if (go) setTimeout(() => go.focus(), 60);
+  const go = $('[data-su="go"], [data-su="page"]', box); if (go) setTimeout(() => { if (go.isConnected) go.focus({ preventScroll: true }); }, 60);
 }
 /* why a release is only offered as its page */
 const PAGE_WHY = {
@@ -124,17 +126,30 @@ function footMain(inf) {
   const size = inf.size ? `${mb(inf.size)} · ` : '';
   return `<div class="su-meta">${ic('shield')}<span>${page ? size + (PAGE_WHY[inf.why] || PAGE_WHY.noasset)()
     : `${size}${t('Downloaded from GitHub and checked before installing.')}<br>${t('Your settings stay as they are. StellarVisor closes and opens again by itself.')}${inf.mode === 'uac' ? `<br>${t('Windows asks for permission, because StellarVisor is installed for all users.')}` : ''}`}</span></div>
-    <div class="su-acts"><button class="btn ghost" data-su="skip">${t('Skip this version')}</button><button class="btn sec" data-su="later">${t('Later')}</button>
+    <div class="su-acts"><button class="btn ghost" data-su="skip">${t('Skip this version')}</button><button class="btn sec" data-su="later">${R.tc('update', 'Later')}</button>
     ${page ? `<button class="btn pri" data-su="page">${ic('external')}${t('Open the download page')}</button>` : `<button class="btn pri" data-su="go">${ic('download')}${t('Update now')}</button>`}</div>`;
 }
 function close(now) {
   removeEventListener('keydown', onKey, true);
   const b = box; box = null; if (!b) return;
+  /* the focus goes back where it was before the window opened */
+  if (!now && b.contains(document.activeElement)) { if (back && back.isConnected && back !== document.body) back.focus({ preventScroll: true }); else document.activeElement.blur(); }
+  if (!now) back = null;
   if (now) { b.remove(); return; }
   const a = R.anim(b, [{ opacity: 1 }, { opacity: 0 }], { d: 180 });
   if (a) a.finished.then(() => b.remove(), () => b.remove()); else b.remove();
 }
-function onKey(e) { if (e.key === 'Escape' && box && !running) { e.stopPropagation(); close(); } }
+function onKey(e) {
+  if (!box) return;
+  if (e.key === 'Escape') { e.stopPropagation(); if (!running) close(); return; }
+  /* a dialog: Tab goes round its own buttons, never to the page behind it */
+  if (e.key === 'Tab' && !e.ctrlKey && !e.altKey) {
+    const f = $$('button:not([disabled])', box).filter(el => el.offsetParent !== null); if (!f.length) return;
+    const i = f.indexOf(document.activeElement);
+    if (e.shiftKey && i <= 0) { e.preventDefault(); f[f.length - 1].focus(); }
+    else if (!e.shiftKey && (i === -1 || i === f.length - 1)) { e.preventDefault(); f[0].focus(); }
+  }
+}
 async function onClick(e) {
   const b = e.target.closest('[data-su]');
   if (!b) { if (e.target === box && !running) close(); return; }
@@ -152,9 +167,10 @@ const STEPS = () => [['download', 'download', t('Download')], ['verify', 'shield
 function progressView() {
   $('.su-body', box).innerHTML = `<div class="su-prog">
     <div class="su-steps">${STEPS().map(([id, i, n]) => `<div class="su-step" data-st="${id}"><span>${ic(i)}</span><b>${n}</b></div>`).join('<i class="su-link"></i>')}</div>
-    <div class="su-bar"><span id="suBar"></span></div><div class="su-now" id="suNow">${t('Getting ready…')}</div></div>`;
+    <div class="su-bar"><span id="suBar"></span></div><div class="su-now" id="suNow" role="status">${t('Getting ready…')}</div></div>`;
   $('.su-foot', box).innerHTML = `<div class="su-meta">${ic('info')}<span id="suHint">${t('When it is installed, StellarVisor closes and opens again by itself.')}</span></div><div class="su-acts"><button class="btn ghost" data-su="cancel">${t('Cancel')}</button></div>`;
   R.anim($('.su-prog', box), [{ opacity: 0, transform: 'translate3d(0,10px,0)' }, { opacity: 1, transform: 'none' }], { d: 420, e: R.EASE.spring });
+  const c = $('[data-su="cancel"]', box); if (c) c.focus({ preventScroll: true });  /* the button that was pressed is gone: the focus stays in the window */
 }
 function stepTo(id) {
   const k = STEPS().findIndex(s => s[0] === id);
@@ -168,6 +184,7 @@ function failView(text) {
   R.sound('error');
   $('.su-body', box).innerHTML = `<div class="su-fail">${ic('alert')}<div><b>${t('The update could not be installed')}</b><span>${esc(text)}</span></div></div>`;
   $('.su-foot', box).innerHTML = `<div class="su-meta"></div><div class="su-acts"><button class="btn sec" data-su="page">${ic('external')}${t('Open the download page')}</button><button class="btn pri" data-su="close">${t('Close')}</button></div>`;
+  $('[data-su="close"]', box).focus({ preventScroll: true });
 }
 const WHY = {
   hash: () => t('The download did not match the fingerprint published with the release, so it was not installed. Try again later.'),
@@ -255,7 +272,7 @@ async function stageRun(r) {
 async function check(manual) {
   if (!invoke) { if (manual) R.toast(t('This only works inside the app.')); return null; }
   let r;
-  try { r = await ask(); } catch (e) { if (manual) R.toast(errText(e), { sound: 'error' }); return null; }
+  try { r = await ask(); } catch (e) { if (manual) R.toast(t("Couldn't reach GitHub. Check your connection and try again."), { sub: errText(e), sound: 'error' }); return null; }
   last = r; R.save(LAST, { at: Date.now(), ok: !!r.ok }); paintSettings();
   if (!r.ok) { if (manual) R.toast(t("Couldn't reach GitHub. Check your connection and try again."), { sound: 'error' }); return r; }
   if (!r.newer) { if (manual) R.toast(t('You are on the latest version.'), { sound: 'success' }); return r; }

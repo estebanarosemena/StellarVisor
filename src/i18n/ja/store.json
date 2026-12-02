@@ -71,7 +71,7 @@
  "Works without internet": "インターネットなしで動作",
  "Price": "価格",
  "Free": "無料",
- "Also in {name}": "{name} にも含まれます",
+ "Also in {name}": "{name} のほかのビューアー",
  "Languages": "プログラミング言語",
  "{name} arrives in an upcoming version": "{name} は今後のバージョンで追加されます",
  "It will show up here, included in StellarVisor, as soon as it's ready.": "準備ができしだい、StellarVisor に付属してここに表示されます。",
@@ -113,5 +113,5 @@
  "Community viewer": "コミュニティのビューアー",
   "Sort": "並べ替え",
   "Most popular": "人気順",
-  "Name (A–Z)": "名前（A–Z）"
+  "Name (A–Z)": "名前 (A–Z)"
 }

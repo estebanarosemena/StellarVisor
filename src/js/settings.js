@@ -38,7 +38,7 @@ const sysLight = matchMedia('(prefers-color-scheme: light)');
 const modeNow = () => S.mode === 'system' ? (sysLight.matches ? 'light' : 'dark') : S.mode;
 sysLight.addEventListener('change', () => { if (S.mode === 'system') apply(); });
 /* animation: StellarHub's intensity factors over the speed; lighter effects bring Maximum down to Normal */
-const FACT = { max: 1, normal: .72, min: .3 };
+const FACT = { max: 1, normal: .72, min: .3 }, ORBIT = { max: 1, normal: .55, min: 0 };
 const reducedQ = matchMedia('(prefers-reduced-motion: reduce)');
 const effInt = () => (S.lite && S.intensity === 'max' ? 'normal' : S.intensity);
 R.motion = () => (reducedQ.matches ? .05 : FACT[effInt()] / (S.animSpeed || 1));
@@ -54,8 +54,10 @@ function apply() {
   r.style.setProperty('--pa', String(S.panelAlpha)); r.style.setProperty('--neb', String(S.nebula)); r.dataset.neb = S.nebula > 1 ? 'hi' : 'lo';
   r.dataset.corners = S.corners; r.dataset.density = S.density; r.dataset.int = int;
   if (S.lite) r.dataset.lite = '1'; else delete r.dataset.lite;
-  if (R.sky) Object.assign(R.sky, { stars: S.stars, count: S.starCount, starSpeed: S.starSpeed, starBright: S.starBright,
-    shooting: S.shooting && int !== 'min', twinkle: S.twinkle && int !== 'min', parallax: S.parallax && int !== 'min' });
+  /* the sky as StellarHub's: Normal slows the drift (what its hint promises), Minimum stops it ("the stars stand still"),
+     lighter effects drop the twinkle and the mouse depth (a calmer starfield) */
+  if (R.sky) Object.assign(R.sky, { stars: S.stars, count: S.starCount, starSpeed: S.starSpeed * ORBIT[int], starBright: S.starBright,
+    shooting: S.shooting && int !== 'min', twinkle: S.twinkle && int !== 'min' && !S.lite, parallax: S.parallax && int !== 'min' && !S.lite });
   R.sound.volume();
   applyZoom();
 }
@@ -120,22 +122,26 @@ const SECTIONS = [['look', t('Appearance'), 'palette'], ['language', t('Language
   ['sound', t('Sound'), 'speaker'], ['reader', t('Reader'), 'doc'], ['general', t('General'), 'gear'], ['data', t('Data'), 'db'], ['keys', t('Shortcuts'), 'keyboard'], ['updates', t('Updates'), 'download'], ['about', t('About'), 'shield']];
 const O = document.createElement('div');
 O.className = 'overlay'; O.id = 'setO';
-O.innerHTML = `<div class="scrim"></div><div class="sheet" role="dialog" aria-label="${esc(t('Settings'))}"><nav id="setNav"><h2>${esc(t('Settings'))}</h2><i class="ind"></i></nav><div class="body" id="setBody"></div><button class="iconbtn x" data-set="close" aria-label="${esc(t('Close'))}">${ic('x')}</button></div>`;
+O.innerHTML = `<div class="scrim"></div><div class="sheet" role="dialog" aria-modal="true" aria-label="${esc(t('Settings'))}"><nav id="setNav"><h2>${esc(t('Settings'))}</h2><i class="ind"></i></nav><div class="body" id="setBody"></div><button class="iconbtn x" data-set="close" aria-label="${esc(t('Close'))}">${ic('x')}</button></div>`;
 document.body.appendChild(O);
 const sheet = $('.sheet', O), nav = $('#setNav'), body = $('#setBody');
 nav.insertAdjacentHTML('beforeend', SECTIONS.map(([id, n, i]) => `<button data-sec="${id}">${ic(i)}<span>${n}</span></button>`).join('') + `<span class="ver">StellarVisor ${R.VERSION}</span>`);
 let open = false, sec = 'look';
 
 const tog = (k, on) => `<button class="toggle${on ? ' on' : ''}" role="switch" aria-checked="${!!on}" data-tog="${k}"><i></i></button>`;
-const seg = (k, opts, v) => `<div class="seg" data-seg="${k}"><i class="ind"></i>${opts.map(([val, n]) => `<button data-v="${val}" class="${String(v) === String(val) ? 'on' : ''}">${n}</button>`).join('')}</div>`;
-const row = (label, sub, ctl) => `<div class="set inline"><div class="lbl"><div>${label}${sub ? `<span>${sub}</span>` : ''}</div></div>${ctl}</div>`;
-const block = (label, sub, ctl) => `<div class="set"><div class="lbl"><div>${label}${sub ? `<span>${sub}</span>` : ''}</div></div>${ctl}</div>`;
+const seg = (k, opts, v) => `<div class="seg" role="group" data-seg="${k}"><i class="ind"></i>${opts.map(([val, n]) => { const on = String(v) === String(val); return `<button data-v="${val}" class="${on ? 'on' : ''}" aria-pressed="${on}">${n}</button>`; }).join('')}</div>`;
+/* a switch or a group of choices is named by its label (its title only, not the line under it), so a screen reader
+   says "Twinkle, switch, on" and not just "switch, on" */
+let uid = 0;
+const named = (label, ctl) => { const id = `sl${++uid}`; return [`<i class="alt" id="${id}">${label}</i>`, ctl.replace(/^(\s*<(?:button|div) class="(?:toggle|seg)[^"]*")/, `$1 aria-labelledby="${id}"`)]; };
+const row = (label, sub, ctl) => { const [l, c] = named(label, ctl); return `<div class="set inline"><div class="lbl"><div>${l}${sub ? `<span>${sub}</span>` : ''}</div></div>${c}</div>`; };
+const block = (label, sub, ctl) => { const [l, c] = named(label, ctl); return `<div class="set"><div class="lbl"><div>${l}${sub ? `<span>${sub}</span>` : ''}</div></div>${c}</div>`; };
 /* a slider: the value beside the label, live while it moves */
 const pct = v => `${Math.round(v * 100)} %`;
 const RNG_FMT = { panelAlpha: v => pct(v - 1), starCount: v => (+v === 0 ? t('none') : R.num(v)), starSpeed: v => `${R.num(v, 1)}×`, starBright: pct, nebula: pct, animSpeed: v => `${R.num(v, 1)}×`, volume: pct };
 const rng = (k, label, sub, step) => { const [min, max] = RANGE[k], v = S[k];
   return `<div class="set"><div class="lbl"><div>${label}${sub ? `<span>${sub}</span>` : ''}</div><b class="rv" data-rv="${k}">${RNG_FMT[k](v)}</b></div>
-    <input type="range" class="rng" data-rng="${k}" min="${min}" max="${max}" step="${step}" value="${v}" style="--p:${(v - min) / (max - min) * 100}%"></div>`; };
+    <input type="range" class="rng" data-rng="${k}" min="${min}" max="${max}" step="${step}" value="${v}" aria-label="${esc(label)}" aria-valuetext="${esc(RNG_FMT[k](v))}" style="--p:${(v - min) / (max - min) * 100}%"></div>`; };
 const INT_HINT = { max: t('Everything moves: the stars, the warp between screens and full transitions.'), normal: t('Shorter animations and slower stars.'), min: t('Brief transitions. The stars stand still.') };
 /* language: flags drawn as small SVGs (no emoji, which Windows shows as letters), as in StellarHub */
 const STAR = (cx, cy, r, rot = 0) => { let d = ''; for (let i = 0; i < 10; i++) { const a = rot - Math.PI / 2 + i * Math.PI / 5, rr = i % 2 ? r * .4 : r; d += (i ? 'L' : 'M') + (cx + rr * Math.cos(a)).toFixed(2) + ' ' + (cy + rr * Math.sin(a)).toFixed(2); } return d + 'Z'; };
@@ -155,12 +161,15 @@ function langPicker() {
   const L = R.i18n, cur = L.pref || 'auto';
   const sys = L.LANGS.find(l => l[0] === L.systemLang()) || L.LANGS[0];
   const tiles = [['auto', t('Automatic'), t('Same as Windows: {lang}', { lang: sys[1] })], ...L.LANGS.map(([c, own, eng]) => [c, own, t(eng)])];
-  return `<div class="langs">${tiles.map(([c, a, b]) => `<button class="lang${c === cur ? ' on' : ''}" data-lang="${c}">${flag(c)}<span><b>${esc(a)}</b><small>${esc(b)}</small></span>${ic('check')}</button>`).join('')}</div>`;
+  return `<div class="langs">${tiles.map(([c, a, b]) => `<button class="lang${c === cur ? ' on' : ''}" data-lang="${c}" aria-pressed="${c === cur}">${flag(c)}<span><b>${esc(a)}</b><small>${esc(b)}</small></span>${ic('check')}</button>`).join('')}</div>`;
 }
 const zoomNote = () => (R.native ? t('Now: {pct}%', { pct: Math.round(curZoom * 100) }) : t('In the app; the preview keeps the browser size.'));
 const KEYS = () => [['Ctrl K', t('Search files, viewers and actions')], ['Ctrl O', t('Open a file')], ['Ctrl N', t('New document')], ['Ctrl E', t('Read or edit')], ['Ctrl S', t('Save')],
   ['Ctrl F', t('Find in the document')], ['Ctrl P', t('Print or save as PDF')], ['Ctrl + / Ctrl −', t('Zoom the sheet in and out')], ['Ctrl B', t('Hide or show the left panel')],
-  ['↑ ↓ ← →', t('Move through the folder in the panel')], ['← / →', t('The previous or the next image')], ['Alt ← / Alt →', t('Back and forward in the explorer')], ['Ctrl ,', t('Settings')], ['Esc', t('Close a menu, the search or a dialog')]];
+  ['Ctrl 0', t('The sheet at its actual size')], ['↑ ↓ ← →', t('Move through the folder in the panel')], ['← / →', t('The previous or the next image')], ['Alt ← / Alt →', t('Back and forward in the explorer')],
+  ['Backspace', t('Up one folder in the explorer')], ['F5', t('Read the folder again')], ['Ctrl ,', t('Settings')], ['Esc', t('Close a menu, the search or a dialog')]];
+/* the About section's links (README.md, License and credits) */
+const LINKS = { github: 'https://github.com/estebanarosemena/StellarVisor', freesound: 'https://freesound.org/people/unfa/sounds/565131/', jcsounds: 'https://opengameart.org/content/jc-sounds-ui-utility-pack-vol-1' };
 function page(id) {
   const rd = R.reader ? R.reader.get() : { paper: 'paper', paged: false, out: false };
   const custom = !ACCENTS.some(([a, b]) => S.accent === a && S.accent2 === b);
@@ -169,8 +178,8 @@ function page(id) {
     ${block(t('Mode'), t('Match Windows follows the light or dark setting in Windows, and changes with it.'), seg('mode', [['system', t('Match Windows')], ['light', t('Light')], ['dark', t('Dark')]], S.mode))}
     ${block(t('Theme'), `<span class="dm-only">${t('Each theme has a light and a dark version. In light mode they are {a}, {b} and {c}.', { a: THEMES.deep[1], b: THEMES.dusk[1], c: THEMES.eclipse[1] })}</span><span class="lm-only">${t('Each theme has a light and a dark version. In dark mode they are {a}, {b} and {c}.', { a: THEMES.deep[0], b: THEMES.dusk[0], c: THEMES.eclipse[0] })}</span>`,
       seg('theme', [['deep', both('deep')], ['dusk', both('dusk')], ['eclipse', both('eclipse')]], S.theme))}
-    ${block(t('Colors'), `<span class="lm-only">${t('In light mode, colors are drawn a little deeper so text stays easy to read.')}</span>`, `<div class="sw-row">${ACCENTS.map(([a, b, n]) => `<button class="swatch${S.accent === a && S.accent2 === b ? ' on' : ''}" style="--s:${a};--s2:${b}" data-acc="${a}|${b}" aria-label="${esc(n)}" title="${esc(n)}"></button>`).join('')}
-      <button class="swatch custom${custom ? ' on' : ''}" data-set="custom" style="--s:${S.accent};--s2:${S.accent2}" aria-label="${esc(t('Custom colors'))}" title="${esc(t('Custom colors'))}"><span>${ic('plus')}</span></button></div>
+    ${block(t('Colors'), `<span class="lm-only">${t('In light mode, colors are drawn a little deeper so text stays easy to read.')}</span>`, `<div class="sw-row">${ACCENTS.map(([a, b, n]) => `<button class="swatch${S.accent === a && S.accent2 === b ? ' on' : ''}" aria-pressed="${S.accent === a && S.accent2 === b}" style="--s:${a};--s2:${b}" data-acc="${a}|${b}" aria-label="${esc(n)}" title="${esc(n)}"></button>`).join('')}
+      <button class="swatch custom${custom ? ' on' : ''}" aria-pressed="${custom}" data-set="custom" style="--s:${S.accent};--s2:${S.accent2}" aria-label="${esc(t('Custom colors'))}" title="${esc(t('Custom colors'))}"><span>${ic('plus')}</span></button></div>
       <div class="cpick-row" id="cpickRow"${custom ? '' : ' hidden'}><span>${t('Primary')}</span><input type="color" data-color="accent" value="${S.accent}" aria-label="${esc(t('Primary color'))}"><span>${t('Secondary')}</span><input type="color" data-color="accent2" value="${S.accent2}" aria-label="${esc(t('Secondary color'))}"></div>`)}
     ${block(t('Interface size'), `${t('Automatic picks the one that best fits your screen.')}<span class="zn">${zoomNote()}</span>`, seg('zoom', [['auto', t('Automatic')], ...ZOOMS], S.zoom))}
     ${block(t('Density'), '', seg('density', [['comfortable', t('Comfortable')], ['compact', t('Compact')]], S.density))}
@@ -226,8 +235,12 @@ function page(id) {
     <div class="keys">${KEYS().map(([k, n]) => `<div><kbd>${k}</kbd><span>${n}</span></div>`).join('')}</div></div>`;
   return `<div class="sec"><div class="about-h">${R.mark('aboutMark')}
     <div><h3>StellarVisor</h3><p>${t('Version {v}', { v: R.VERSION })} · ${R.native ? t('desktop app') : t('preview')}</p></div></div>
-    <p>${t('A very light reader and editor for your files, from the Stellar family: notes, code, data, PDF, Word, books, e-mails, archives, databases, logs, fonts, images and 3D models, offline. Made by Esteban Arosemena and Claude, with Rust and Tauri.')}</p>
-    <p class="set-note">${t('Free software (GPL-3.0). File icons: Material Icon Theme (MIT). Unbounded and Onest fonts (OFL). Orbital sounds from StellarHub.')}</p></div>`;
+    <p>${t('A very light reader and editor for your files, from the Stellar family: notes, code, data, PDF, Word, books, comics, e-mails, archives, databases, logs, fonts, images, music, videos, calendars, contacts and 3D models, offline.')}</p>
+    ${row(t('Created by'), t('Esteban Arosemena and Claude'), '')}
+    ${row(t('Source code'), `${t('Free software under the GNU GPLv3 license.')} github.com/estebanarosemena/StellarVisor`, `<button class="btn sec" data-url="${LINKS.github}">${ic('external')}${t('Open in GitHub')}</button>`)}
+    ${row(t('Built with'), t('Rust and Tauri, with pdf.js, pdf-lib, foliate-js, libarchive and Mermaid; file icons from Material Icon Theme (MIT); Unbounded and Onest fonts (OFL).'), '')}
+    ${row(t('Sounds'), t('Orbital, an original set made for StellarHub (CC0). The soft hover sound is based on “UI hover” by unfa on Freesound (CC0).'), `<button class="btn sec" data-url="${LINKS.freesound}">${ic('external')}Freesound</button>`)}
+    ${row(t('Notification sound'), t('The notification sound is “UI_Single_Set 2_01” from “UI Utility Pack Vol 1” by JC Sounds on OpenGameArt, licensed under CC BY 4.0; trimmed, faded and loudness-normalized.'), `<button class="btn sec" data-url="${LINKS.jcsounds}">${ic('external')}OpenGameArt</button>`)}</div>`;
 }
 function placeNav(instant) {
   const on = $(`button[data-sec="${sec}"]`, nav), ind = $('.ind', nav); if (!on || !ind) return;
@@ -240,21 +253,37 @@ function placeSegs() {
 }
 function show(id, quiet) {
   sec = id;
-  $$('button[data-sec]', nav).forEach(b => b.classList.toggle('on', b.dataset.sec === id));
+  $$('button[data-sec]', nav).forEach(b => { const on = b.dataset.sec === id; b.classList.toggle('on', on); if (on) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current'); });
   body.innerHTML = page(id); placeNav(quiet); requestAnimationFrame(placeSegs);
   if (id === 'updates' && R.update && R.update.paintSettings) R.update.paintSettings($('#updState', body));
   if (!quiet) { sound('tab_switch'); assemble(body, 0, 30, '.sec > *'); }
 }
+/* a dialog: the keyboard moves inside it while it is open (Tab and Shift Tab go round), and goes back where it was */
+let back = null;
+const focusables = () => $$('button:not([disabled]), input:not([disabled]), select, [tabindex]:not([tabindex="-1"])', sheet).filter(el => el.offsetParent !== null);
+/* (also when the focus fell out of it, onto the page: a click on bare text, a section painted again) */
+document.addEventListener('keydown', e => {
+  if (!open || e.key !== 'Tab' || e.ctrlKey || e.altKey || document.querySelector('.su-ov')) return;
+  const f = focusables(); if (!f.length) return;
+  const i = f.indexOf(document.activeElement);
+  if (e.shiftKey && i <= 0) { e.preventDefault(); f[f.length - 1].focus(); }
+  else if (!e.shiftKey && (i === -1 || i === f.length - 1)) { e.preventDefault(); f[0].focus(); }
+});
 R.openSettings = (id = sec) => {
   if (open) return show(id); open = true;
+  back = document.activeElement;
   O.classList.add('on'); show(id, true); sound('panel_open');
   anim($('.scrim', O), [{ opacity: 0 }, { opacity: 1 }], { d: 240 });
   anim(sheet, [{ opacity: 0, transform: 'translate3d(36px,0,0) scale(.985)' }, { opacity: 1, transform: 'none' }], { d: 560, e: EASE.spring });
   assemble(body, 100, 30, '.sec > *');
   requestAnimationFrame(() => placeNav(true));
+  const on = $(`button[data-sec="${sec}"]`, nav); if (on) on.focus({ preventScroll: true });
 };
 function close() {
   if (!open) return; open = false; sound('panel_close');
+  if (sheet.contains(document.activeElement)) document.activeElement.blur();
+  if (back && back.isConnected && back !== document.body) back.focus({ preventScroll: true });
+  back = null;
   anim($('.scrim', O), [{ opacity: 1 }, { opacity: 0 }], { d: 200 });
   anim(sheet, [{ opacity: 1, transform: 'none' }, { opacity: 0, transform: 'translate3d(28px,0,0) scale(.99)' }], { d: 240, e: EASE.io })
     .finished.then(() => { if (!open) O.classList.remove('on'); }, () => {});
@@ -287,20 +316,26 @@ function importFrom(text) {
   for (const k in DEF) if (k in d.settings) S[k] = d.settings[k];
   for (const k in DEF) { const v = S[k], rg = RANGE[k]; if (!(typeof v === typeof DEF[k] && (!rg || (v >= rg[0] && v <= rg[1])) && (!/^accent/.test(k) || /^#[0-9a-f]{6}$/i.test(v)) && (!VALID[k] || VALID[k].includes(v)))) S[k] = DEF[k]; }
   R.saveSettings();
-  if (d.reader && typeof d.reader === 'object') READER_KEYS.forEach(k => { if (k in d.reader && d.reader[k] !== null) R.save(k, d.reader[k]); });
+  /* the reader's choices: only values it knows, and applied now (they were only stored, and the open reader then wrote
+     its old ones back over them) */
+  if (d.reader && typeof d.reader === 'object') {
+    const rd = d.reader, ok = { 'sr.sheet': v => ['paper', 'sepia', 'night'].includes(v), 'sr.paged': v => typeof v === 'boolean', 'sr.out2': v => typeof v === 'boolean', 'sr.zoom': v => typeof v === 'number' && v >= .25 && v <= 4 };
+    READER_KEYS.forEach(k => { if (k in rd && ok[k](rd[k])) R.save(k, rd[k]); });
+    if (R.reader) { if (ok['sr.sheet'](rd['sr.sheet'])) R.reader.set('paper', rd['sr.sheet']); if (ok['sr.paged'](rd['sr.paged'])) R.reader.set('paged', rd['sr.paged']); if (ok['sr.out2'](rd['sr.out2'])) R.reader.set('out', rd['sr.out2']); }
+  }
   const langChanged = d.language && R.i18n.CODES.concat('auto').includes(d.language) && d.language !== R.i18n.pref;
   if (langChanged) { R.i18n.remember(d.language); toast(t('Settings imported'), { sub: t('The window reloads in the new language.'), sound: 'success' }); setTimeout(() => location.reload(), 900); return; }
   apply(); if (R.onSetting) R.onSetting('import'); show(sec, true); toast(t('Settings imported'), { sound: 'success' });
 }
 function importSettings() {
   if (!R.native) { const i = document.createElement('input'); i.type = 'file'; i.accept = '.json,application/json'; i.onchange = () => { const f = i.files[0]; if (f) f.text().then(importFrom); }; i.click(); return; }
-  R.native.openDialog().then(p => { const path = Array.isArray(p) ? p[0] : p && typeof p === 'object' ? p.path : p; if (!path) return; return R.native.read(path).then(r => importFrom(r.text)); })
+  R.native.openDialog({ title: t('Import settings'), filters: [{ name: 'JSON', extensions: ['json'] }, { name: t('All files'), extensions: ['*'] }] }).then(p => { const path = Array.isArray(p) ? p[0] : p && typeof p === 'object' ? p.path : p; if (!path) return; return R.native.read(path).then(r => importFrom(r.text)); })
     .catch(e => toast(t('Could not import'), { sub: String(e && e.message || e), sound: 'error' }));
 }
 
 O.addEventListener('click', e => {
   const l = e.target.closest('[data-lang]'); if (l) { if (!l.classList.contains('on')) setLang(l.dataset.lang); return; }
-  const tgt = e.target.closest('[data-tog],[data-seg] button,[data-acc],[data-set]'); if (!tgt) return;
+  const tgt = e.target.closest('[data-tog],[data-seg] button,[data-acc],[data-set],[data-url]'); if (!tgt) return;
   const a = tgt.dataset.set;
   if (a === 'close') return close();
   if (tgt.dataset.tog) {
@@ -312,11 +347,12 @@ O.addEventListener('click', e => {
   }
   if (tgt.dataset.acc) {
     const [c1, c2] = tgt.dataset.acc.split('|'); set('accent', c1); set('accent2', c2);
-    $$('.swatch', O).forEach(s => s.classList.toggle('on', s === tgt)); $('#cpickRow').hidden = true; sound('tab_switch'); return;
+    $$('.swatch', O).forEach(s => { s.classList.toggle('on', s === tgt); s.setAttribute('aria-pressed', s === tgt); }); $('#cpickRow').hidden = true; sound('tab_switch'); return;
   }
-  if (a === 'custom') { $$('.swatch', O).forEach(s => s.classList.toggle('on', s === tgt)); $('#cpickRow').hidden = false; sound('tab_switch'); return; }
+  if (a === 'custom') { $$('.swatch', O).forEach(s => { s.classList.toggle('on', s === tgt); s.setAttribute('aria-pressed', s === tgt); }); $('#cpickRow').hidden = false; sound('tab_switch'); return; }
   if (a === 'sample') { R.sound('success', { gain: 1 }); return; }
   if (a === 'relnotes') { if (R.update) R.update.openNotes(); return; }
+  if (tgt.dataset.url) { if (R.native) R.native.openUrl(tgt.dataset.url).catch(() => {}); else window.open(tgt.dataset.url, '_blank', 'noopener'); return; }
   if (a === 'checkupd') {
     if (!R.update || tgt.disabled) return;
     const html = tgt.innerHTML; tgt.disabled = true; tgt.classList.add('su-busy'); tgt.innerHTML = `<span class="su-spin"></span>${t('Checking GitHub…')}`;
@@ -334,12 +370,12 @@ O.addEventListener('click', e => {
   }
   const sg = tgt.closest('[data-seg]'); if (!sg || tgt.classList.contains('on')) return;
   const k = sg.dataset.seg, v = tgt.dataset.v;
-  $$('button', sg).forEach(b => b.classList.toggle('on', b === tgt));
+  $$('button', sg).forEach(b => { b.classList.toggle('on', b === tgt); b.setAttribute('aria-pressed', b === tgt); });
   const ind = $('.ind', sg); ind.style.width = `${tgt.offsetWidth}px`; ind.style.transform = `translateX(${tgt.offsetLeft - 3}px)`;
   sound('tab_switch');
   if (k === 'paper' || k === 'paged') R.reader && R.reader.set(k, k === 'paged' ? v === 'true' : v);
   else set(k, v);
-  if (k === 'intensity') { const h = $('#intHint'); if (h) h.textContent = INT_HINT[v]; }
+  if (k === 'intensity') { const h = $('#intHint'); if (h) { h.textContent = INT_HINT[v]; anim(h, [{ opacity: 0, transform: 'translate3d(0,4px,0)' }, { opacity: 1, transform: 'none' }], { d: 260, clear: true }); } }
   if (k === 'zoom') setTimeout(() => { const n = $('.zn', body); if (n) n.textContent = zoomNote(); }, 300);
   /* the mode, the theme, corners and density change the sizes the indicators were measured with */
   if (k === 'corners' || k === 'density' || k === 'mode' || k === 'theme' || k === 'zoom') requestAnimationFrame(() => { placeSegs(); placeNav(true); });
@@ -352,6 +388,7 @@ O.addEventListener('input', e => {
   const k = r.dataset.rng, [min, max] = RANGE[k], v = +r.value;
   r.style.setProperty('--p', `${(v - min) / (max - min) * 100}%`);
   const out = $(`[data-rv="${k}"]`, O); if (out) out.textContent = RNG_FMT[k](v);
+  r.setAttribute('aria-valuetext', RNG_FMT[k](v));
   set(k, v);
 });
 O.addEventListener('change', e => { if (e.target.closest('[data-rng]')) sound(e.target.dataset.rng === 'volume' ? 'success' : 'toggle_on'); });

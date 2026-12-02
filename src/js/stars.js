@@ -15,7 +15,7 @@ const shooters = []; let nextShot = performance.now() + 4000;
 const warp = R.warp = new R.Spring(0, 70, 13);
 const mouse = { x: new R.Spring(0, 40, 12), y: new R.Spring(0, 40, 12) };
 const starAlpha = new R.Spring(0, 40, 12); starAlpha.t = 1;
-let starDirty = true, starAcc = 0;
+let starDirty = true, starAcc = 0, lastLook = '';
 function sizeStars() { DPR = Math.min(1.5, devicePixelRatio || 1); SW = innerWidth; SH_ = innerHeight; cv.width = Math.round(SW * DPR); cv.height = Math.round(SH_ * DPR); starDirty = true; }
 sizeStars(); addEventListener('resize', sizeStars);
 addEventListener('pointermove', e => { if (!(innerWidth > 0 && innerHeight > 0)) return; mouse.x.t = (e.clientX / innerWidth - .5) * 2; mouse.y.t = (e.clientY / innerHeight - .5) * 2; }, { passive: true });
@@ -157,6 +157,11 @@ R.tickers.add((dt, t) => {
   const moving = !reduced, par = S.parallax && moving ? 1 : 0;
   const fast = Math.abs(warp.v) > .02 || (par && (!mouse.x.idle || !mouse.y.idle)) || shooters.length > 0 || starAlpha.v < .99;
   starAcc += dt; if (t > nextShot && S.shooting && moving) starDirty = true;
+  /* a setting changed (Settings > Background, Animation): drawn again even when the sky is otherwise still */
+  const look = `${S.count}|${S.starBright}|${S.starSpeed}|${S.twinkle}|${S.parallax}`; if (look !== lastLook) { lastLook = look; starDirty = true; }
+  /* no drift and no twinkle (Minimum, a drift speed of 0, reduced motion): the stars stand still, so the canvas is
+     drawn only when something changes; redrawing it 25 times a second made the glass above it blur again for nothing */
+  if (!starDirty && !fast && !(moving && (S.starSpeed > 0 || S.twinkle))) { starAcc = 0; return; }
   /* nothing touched for a while: the sky holds still (a shooting star still crosses it now and then); every redraw
      would also make the glass panels above it blur again, which is what costs when nothing happens */
   /* a shooting star about to start counts as moving too, so the loop does not sleep on its first streak */
