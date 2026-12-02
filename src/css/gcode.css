@@ -1,0 +1,52 @@
+/* StellarVisor · 3D printing (js/gcode.js): a print's layers on a canvas seen from above, what the slicer says beside
+   it. The line colours come from the script (the data-viz palette's light or dark steps); the rest is tokens. */
+.pg.gc-pg{width:min(var(--avail,1240px),1240px);padding:22px 24px 26px}
+.pg.gc-pg>.gc-head{position:sticky;top:var(--stick,64px);z-index:2;display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:-22px -24px 16px;padding:12px 24px;background:var(--sheet-bg);border-bottom:1px solid var(--line);border-radius:5px 5px 0 0}
+body:not(.focus) .pg.gc-pg>.gc-head{top:0}
+.gc-head .btn svg{width:15px;height:15px}
+.gc-head .btn.on,.gc-key[aria-pressed=true]{border-color:var(--acc-line,color-mix(in oklab,var(--accent) 45%,transparent));background:var(--acc-soft,color-mix(in oklab,var(--accent) 10%,transparent))}
+.gc-range{display:flex;align-items:center;gap:10px;flex:1 1 220px;min-width:180px;max-width:420px;font-size:var(--fs-sm);color:var(--mute)}
+.gc-range span{white-space:nowrap}
+.gc-range b{font-weight:600;color:var(--ink);font-variant-numeric:tabular-nums}
+.gc-pg input[type=range]{flex:1;min-width:80px;accent-color:var(--accent)}
+.gc-body{display:grid;grid-template-columns:minmax(0,1fr) 260px;gap:18px;align-items:start}
+.gc-stage{position:relative;height:max(380px,calc(100vh - 290px));border-radius:var(--r-m);border:1px solid var(--line);background:var(--raise);overflow:hidden;cursor:grab;touch-action:none}
+.gc-stage.grab{cursor:grabbing}
+.gc-stage:focus-visible{outline:2px solid color-mix(in oklab,var(--accent) 70%,transparent);outline-offset:2px}
+.gc-stage canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
+.gc-hud{position:absolute;left:12px;top:12px;display:flex;flex-direction:column;gap:2px;padding:7px 11px;border-radius:var(--r-s);font-size:var(--fs-sm);color:var(--mute);font-variant-numeric:tabular-nums;
+  background:color-mix(in oklab,var(--sheet-bg) 80%,transparent);border:1px solid var(--line);pointer-events:none}
+.gc-hud b{color:var(--ink);font-weight:600}
+.gc-moves{position:absolute;left:12px;right:12px;bottom:10px;display:flex;align-items:center;gap:10px;padding:6px 12px;border-radius:var(--r-pill);font-size:var(--fs-sm);color:var(--mute);
+  background:color-mix(in oklab,var(--sheet-bg) 80%,transparent);border:1px solid var(--line);cursor:default}
+.gc-moves span{white-space:nowrap}
+.gc-side{display:flex;flex-direction:column;gap:14px;min-width:0}
+.gc-thumb{display:block;width:100%;max-height:220px;object-fit:contain;border-radius:var(--r-m);background:var(--raise);border:1px solid var(--line)}
+.gc-facts{display:grid;gap:0;margin:0;border:1px solid var(--line);border-radius:var(--r-m);overflow:hidden}
+.gc-facts div{display:flex;justify-content:space-between;gap:12px;padding:8px 12px;border-bottom:1px solid var(--line);font-size:var(--fs-sm)}
+.gc-facts div:last-child{border-bottom:0}
+.gc-facts dt{color:var(--mute)}
+.gc-facts dd{margin:0;color:var(--ink);text-align:right;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.gc-legend{display:flex;flex-wrap:wrap;gap:6px}
+.gc-key{display:inline-flex;align-items:center;gap:7px;height:28px;padding:0 10px;border-radius:var(--r-pill);font-size:var(--fs-sm);color:var(--ink);background:var(--raise);border:1px solid var(--line);transition:opacity calc(150ms*var(--f)),background-color calc(150ms*var(--f))}
+button.gc-key:hover{background:var(--raise2)}
+.gc-key.off{opacity:.55;color:var(--mute)}
+.gc-key.off .gc-sw{background:transparent;box-shadow:inset 0 0 0 2px var(--c)}
+.gc-key.static{cursor:default}
+.gc-sw{width:12px;height:12px;flex:none;border-radius:3px;background:var(--c)}
+.gc-note{margin:0;font-size:var(--fs-sm);color:var(--mute)}
+@media (max-width:1000px){
+  .gc-body{grid-template-columns:minmax(0,1fr)}
+  .gc-side{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-items:start}
+  .gc-side .gc-legend,.gc-side .gc-note{grid-column:1/-1}
+  .gc-stage{height:max(340px,calc(100vh - 330px))}
+}
+@media (max-width:640px){.gc-side{grid-template-columns:minmax(0,1fr)}}
+/* the store's picture of it (js/mocks.js) */
+.mk-gc{flex:1;min-height:0;width:100%;fill:none;stroke-linecap:round}
+.mk-gc .bed{fill:var(--raise2);stroke:var(--line2);stroke-width:.6}
+.mk-gc .sk{stroke:#00b894;stroke-width:1.2}
+.mk-gc .out{stroke:#f47230;stroke-width:1.5}
+.mk-gc .in{stroke:#f2a600;stroke-width:1.2}
+.mk-gc .fill{stroke:#ec4647;stroke-width:1.1}
+.mk-gc .tr{stroke:var(--mute);stroke-width:.7;stroke-dasharray:2 2}
