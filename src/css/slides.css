@@ -1,0 +1,67 @@
+/* StellarVisor · presentations (js/slides.js): each slide on a sheet at its own shape, the notes under it, a grid of
+   thumbnails, and the show over the whole window. A slide is drawn at its own size in pixels and scaled to the sheet
+   (--k); what is on it keeps the file's colours in both modes, as a printed page would. Tokens only for the reader's
+   own parts. */
+.pages.sl-pages{align-self:stretch}
+.sl-wrap{display:flex;flex-direction:column;align-items:center;gap:26px;width:min(var(--avail,1100px),1100px);margin:0 auto}
+.sl-bar{position:sticky;top:var(--stick,64px);z-index:3;display:flex;flex-wrap:wrap;align-items:center;gap:8px;width:100%;padding:10px 14px;border:1px solid var(--line);border-radius:var(--r-m);background:color-mix(in oklab,var(--sheet-bg) 92%,transparent);backdrop-filter:blur(10px);box-shadow:var(--rim)}
+.sl-bar .btn svg,.sl-seg svg{width:15px;height:15px}
+.sl-count{font-size:12.5px;color:var(--faint)}
+
+/* a slide */
+.sl-item{position:relative;width:100%;display:flex;flex-direction:column;gap:10px;scroll-margin-top:calc(var(--stick,64px) + 70px)}
+.sl-num{display:flex;align-items:center;gap:10px;font-size:12.5px;color:var(--faint)}
+.sl-num b{font:600 13px var(--text);color:var(--mute);font-variant-numeric:tabular-nums}
+.sl-num span{padding:1px 8px;border-radius:99px;background:var(--raise2);color:var(--mute)}
+.pg.sl-sheet{width:100%;max-width:none;padding:0;aspect-ratio:var(--sw) / var(--sh);overflow:hidden;cursor:zoom-in;background:#fff}
+.sl-item.is-hidden .sl-sheet{opacity:.55}
+.sl{position:relative;overflow:hidden;transform-origin:0 0;transform:scale(var(--k,.5));color:#000;text-align:left;font-kerning:normal;
+  -webkit-font-smoothing:antialiased;user-select:text;line-height:1.2;contain:layout paint}
+.sl *{box-sizing:border-box}
+.sl-o{position:absolute;transform-origin:50% 50%}
+.sl-gi{position:absolute;left:0;top:0;transform-origin:0 0}
+.sl-g{position:absolute;left:0;top:0;overflow:visible;pointer-events:none}
+.sl-tx{position:absolute;inset:0;display:flex;flex-direction:column;white-space:pre-wrap;overflow-wrap:break-word;word-break:normal}
+.sl-tx p,.sl-tbl p{margin:0;padding:0;line-height:1.2;white-space:inherit;text-wrap:wrap;color:inherit}
+.sl-bu{display:inline-block;text-indent:0;white-space:nowrap}
+.sl-pic img{display:block;max-width:none;user-select:none}
+.sl-pic.sl-miss,.sl-ph{display:grid;place-items:center;background:repeating-linear-gradient(135deg,rgba(128,128,128,.12) 0 10px,rgba(128,128,128,.04) 10px 20px);outline:1px dashed rgba(128,128,128,.6);outline-offset:-1px}
+.sl-ph span{padding:8px 12px;font:400 14px/1.35 'Segoe UI',sans-serif;color:rgba(0,0,0,.55);text-align:center}
+.sl-pic.sl-miss img{visibility:hidden}
+.sl-vid::after{content:'';position:absolute;left:50%;top:50%;width:64px;height:64px;margin:-32px 0 0 -32px;border-radius:50%;background:rgba(0,0,0,.55) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M9 6.5v11l9-5.5z' fill='white'/%3E%3C/svg%3E") center/34px no-repeat}
+.sl-tbl{border-collapse:collapse;table-layout:fixed;height:100%}
+.sl-tbl td{overflow:hidden;overflow-wrap:break-word}
+.sl-chart{position:absolute;inset:0;overflow:visible}
+.sl-bad{position:absolute;inset:0;display:grid;place-items:center;font:500 28px 'Segoe UI',sans-serif;color:#9a2a2a;background:#fdf1f1}
+
+/* the notes */
+.sl-notes{padding:14px 18px;border-radius:var(--r-m);background:var(--raise);border:1px solid var(--line);color:var(--ink);font-size:14.5px;line-height:1.55}
+.md-body .sl-notes h4{margin:0 0 6px;font-size:11.5px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--faint)}
+.md-body .sl-notes p{margin:0 0 8px}
+.md-body .sl-notes p:last-child{margin-bottom:0}
+
+/* the grid of thumbnails */
+.sl-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:18px;width:100%}
+.sl-th{all:unset;box-sizing:border-box;display:flex;flex-direction:column;gap:7px;cursor:pointer;border-radius:var(--r-s);padding:6px;scroll-margin-top:calc(var(--stick,64px) + 70px)}
+.sl-th:hover{background:var(--raise)}
+.sl-th:focus-visible{outline:2px solid color-mix(in oklab,var(--accent) 70%,transparent);outline-offset:2px}
+.sl-tf{display:block;width:100%;aspect-ratio:var(--sw) / var(--sh);overflow:hidden;border-radius:3px;background:#fff;box-shadow:0 0 0 1px var(--line2),0 6px 18px -10px color-mix(in srgb,var(--shade) 70%,transparent);pointer-events:none}
+.sl-th.is-hidden .sl-tf{opacity:.5}
+.sl-th small{display:flex;gap:7px;font-size:12.5px;color:var(--mute);overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.sl-th small b{color:var(--ink);font-variant-numeric:tabular-nums}
+
+/* the show: black around the slide, the controls only while the mouse moves */
+.sl-show{position:fixed;inset:0;z-index:10000;display:grid;place-items:center;background:#000;cursor:none;outline:none}
+.sl-show.awake{cursor:default}
+.sl-stage{position:relative;overflow:hidden}
+.sl-stage>.sl{position:absolute;left:0;top:0}
+.sl-end{position:absolute;inset:0;display:grid;place-items:center;color:rgba(255,255,255,.75);font:400 18px 'Segoe UI',sans-serif;text-align:center;padding:20px}
+.sl-hud{position:fixed;right:18px;bottom:16px;display:flex;align-items:center;gap:6px;padding:5px;border-radius:99px;background:rgba(20,22,30,.72);color:#fff;opacity:0;transition:opacity calc(200ms*var(--f,1))}
+.sl-show.awake .sl-hud,.sl-hud:focus-within{opacity:1}
+.sl-hb{all:unset;display:grid;place-items:center;width:34px;height:34px;border-radius:50%;cursor:pointer;color:#fff}
+.sl-hb:hover{background:rgba(255,255,255,.14)}
+.sl-hb:focus-visible{outline:2px solid #fff;outline-offset:1px}
+.sl-hb svg{width:17px;height:17px}
+.sl-hc{min-width:54px;text-align:center;font:500 13px 'Segoe UI',sans-serif;font-variant-numeric:tabular-nums}
+.sl-sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+@media (prefers-reduced-motion:reduce){.sl-hud{transition:none}}
