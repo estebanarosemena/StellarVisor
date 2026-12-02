@@ -122,6 +122,22 @@ const SHOTS = {
   ical: [[R.t('The month at a glance'), 'cal'], [R.t('Every detail of an event'), 'calEvent']],
   vcard: [[R.t('Your contacts as cards'), 'contacts'], [R.t('A QR code for each'), 'contactQr']],
 };
+/* photos, 3D printing and charts: iPhone photos (HEIC/HEIF, decoded by Windows itself) and camera RAW (the JPEG preview
+   the camera saved inside) open in Images (js/photo.js); .3mf in 3D models (js/model.js); G-code in its own viewer
+   (js/gcode.js); Tables draw charts of their columns (js/chart.js) */
+{
+  const by = id => R.MODS.find(m => m.id === id), img = by('img'), m3d = by('3d'), sheet = by('sheet');
+  img.ext.push('heic', 'heif', 'hif', 'cr2', 'cr3', 'nef', 'nrw', 'arw', 'srf', 'sr2', 'dng', 'orf', 'rw2', 'raf', 'pef', 'srw', 'x3f');
+  img.feats.push(R.t('iPhone photos (HEIC) and camera RAW previews'));
+  m3d.ext.push('3mf'); m3d.feats.push(R.t('3MF from your slicer'));
+  sheet.feats.push(R.t('Line, bar, dot and histogram charts'));
+  R.MODS.push({ id: 'gcode', name: R.t('3D printing'), short: 'G-code', ic: 'nozzle', tone: 'sun', cat: 'media', size: .1, ver: '1.0.0', builtin: true, hot: R.t('New'), ext: ['gcode', 'gco', 'g'], kind: R.t('G-code'),
+    blurb: R.t('See a print layer by layer before it starts.'),
+    long: R.t('Opens G-code from PrusaSlicer, OrcaSlicer, Bambu Studio, Cura and others as the printer will lay it down, layer by layer: walls, infill, supports, bridges and skirt in their own colors, travel moves if you want them, and a slider that follows the nozzle along a layer. Beside it, what the slicer wrote: its picture, print time, filament, layer height, nozzle, temperatures and printer. Read-only: the file is never changed.'),
+    feats: [R.t('Layer by layer, from above'), R.t('Colors by line type'), R.t('Print time and filament'), R.t('Follow the nozzle')] });
+  SHOTS.gcode = [[R.t('Layer by layer'), 'gcode'], [R.t('What the slicer says'), 'gcodeInfo']];
+  SHOTS.sheet.push([R.t('Charts of your columns'), 'chart']);
+}
 R.MODS.forEach(m => { m.shots = SHOTS[m.id] || []; });
 R.CAT = {
   docs: { t: R.t('Documents'), ic: 'doc', p: R.t('Read and edit documents, books and emails.') },
@@ -146,6 +162,8 @@ R.SHELVES = [
   { t: R.t('Images and media'), p: R.t('Take a look before opening another app'), ids: ['img', 'audio', 'video', '3d', 'font', 'subs'] },
 ];
 R.TOP = ['md', 'pdf', 'doc', 'code', 'img', 'audio', 'video', 'json', 'sheet', 'zip', 'book', 'mail', 'mermaid', 'log', 'sqlite', 'font', '3d', 'subs', 'ical', 'vcard'];
+/* 3D printing (js/gcode.js) on the shelves */
+R.SHELVES[0].ids.push('gcode'); R.SHELVES[3].ids.push('gcode'); R.TOP.push('gcode');
 R.modById = id => R.MODS.find(m => m.id === id);
 R.modFor = name => { const e = R.ext(name), n = String(name).toLowerCase(); return R.MODS.find(m => m.ext.includes(e)) || (n.startsWith('.') ? R.MODS.find(m => m.ext.includes(n.slice(1))) : null) || null; };
 R.BUILTIN = new Set(R.MODS.filter(m => m.builtin).map(m => m.id));
@@ -171,6 +189,11 @@ R.kindFor = name => {
   if (m.id === 'json') return e === 'json' || e === 'jsonc' ? 'json' : 'code';
   return 'code';
 };
+/* .3mf is a 3D model (js/model.js); G-code has its own viewer (js/gcode.js) */
+{
+  const before = R.kindFor;
+  R.kindFor = name => { const e = R.ext(name), m = R.modFor(name); return e === '3mf' ? 'model' : m && m.id === 'gcode' ? 'gcode' : before(name); };
+}
 
 /* the Code viewer's languages: [id, name, badge, size in MB, extensions] */
 R.LANGS = [
@@ -224,6 +247,9 @@ R.TREE = d('This PC', [
   d('Data (D:)', [d('Backup 2026', [f('october-backup.zip', '4,8 GB', A.oct()), f('list.txt', '1 KB', A.oct())]),
     f('Contacts.csv', '84 KB', A.sep()), f('Notes.md', '5 KB', A.sep())], 'drive'),
 ]);
+/* a camera RAW in Pictures and a print in Downloads (R.gcode.sample; the RAW is painted like the other pictures) */
+R.TREE.children.find(c => c.name === 'Pictures').children.push(f('DSC_0412.NEF', '24 MB', A.sat()));
+R.TREE.children.find(c => c.name === 'Downloads').children.push(f('Vase.gcode', '6,8 MB', A.mon()));
 (function link(n, p) { n.parent = p; if (n.dir) n.children.forEach(c => link(c, n)); })(R.TREE, null);
 R.nodes = [];
 (function walk(n) { R.nodes.push(n); if (n.dir) n.children.forEach(walk); })(R.TREE);
@@ -277,6 +303,8 @@ Drag the edge of the left panel to make it narrower, and hide it with \`Ctrl B\`
 | Diagrams | .mmd | Included: Mermaid, drawn as you type |
 | Calendars | .ics | Included: in your time zone |
 | Contacts | .vcf | Included: with a QR code for each |
+| 3D printing | .gcode | Included: layer by layer |
+| Camera photos | .heic, RAW | Included: in Images |
 
 ## Colored code
 
