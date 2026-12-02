@@ -428,7 +428,8 @@ const loc = () => (R.i18n ? R.i18n.locale : 'en-US');
 const ICON = n => (R.ic ? R.ic(n) : '');
 const shortProv = p => String(p || '').replace(/^Microsoft-Windows-/i, '') || '—';
 let FMT = null;
-const fmt = () => { if (!FMT || FMT.loc !== loc()) { FMT = { loc: loc(), row: new Intl.DateTimeFormat(loc(), { year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', second: '2-digit' }), day: new Intl.DateTimeFormat(loc(), { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }), full: new Intl.DateTimeFormat(loc(), { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', hour: '2-digit', minute: '2-digit', second: '2-digit' }) }; } return FMT; };
+const fmt = () => { if (!FMT || FMT.loc !== loc()) { FMT = { loc: loc(), row: new Intl.DateTimeFormat(loc(), { year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', second: '2-digit' }),
+    tm: new Intl.DateTimeFormat(loc(), { hour: '2-digit', minute: '2-digit', second: '2-digit' }), day: new Intl.DateTimeFormat(loc(), { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }), full: new Intl.DateTimeFormat(loc(), { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', hour: '2-digit', minute: '2-digit', second: '2-digit' }) }; } return FMT; };
 const when = e => (Number.isNaN(e.t) ? '—' : fmt().row.format(e.t));
 const dayKey = ms => { if (Number.isNaN(ms)) return 'x'; const d = new Date(ms); return `${d.getFullYear()}${String(d.getMonth() + 1).padStart(2, '0')}${String(d.getDate()).padStart(2, '0')}`; };
 /* "4624, 4625, 7000-7045": the IDs a filter asks for */
@@ -492,7 +493,7 @@ function render(d, ctx) {
   };
   const rowHtml = (i, day) => {
     const e = V.events[i], k = LV[e.k][0];
-    return `${day}<tr class="ev-r ev-${k}${ui.sel === i ? ' on' : ''}" data-ev="${i}" tabindex="-1" aria-selected="${ui.sel === i}"><td class="ev-t">${esc(when(e))}</td><td class="ev-l"><i></i>${lvName(e.k)}</td><td class="ev-s" title="${esc(e.prov)}">${esc(shortProv(e.prov))}</td><td class="ev-id">${e.id}</td><td class="ev-m">${esc(summary(e))}</td></tr>`;
+    return `${day}<tr class="ev-r ev-${k}${ui.sel === i ? ' on' : ''}" data-ev="${i}" tabindex="-1" aria-selected="${ui.sel === i}"><td class="ev-t" title="${esc(when(e))}">${Number.isNaN(e.t) ? '—' : esc(fmt().tm.format(e.t))}</td><td class="ev-l"><i></i>${lvName(e.k)}</td><td class="ev-s" title="${esc(e.prov)}">${esc(shortProv(e.prov))}</td><td class="ev-id">${e.id}</td><td class="ev-m">${esc(summary(e))}</td></tr>`;
   };
   let lastDay = '';
   const dayRow = i => { const e = V.events[i], k = dayKey(e.t); if (k === lastDay) return ''; lastDay = k; const label = Number.isNaN(e.t) ? t('No date') : fmt().day.format(e.t); ui.toc.push({ lv: 1, text: label, id: `ev-d-${k}` }); return `<tr class="ev-day" id="ev-d-${k}"><th colspan="5">${esc(label)}</th></tr>`; };

@@ -34,7 +34,7 @@
 .ev-tbl thead .ev-t:focus-visible{outline:2px solid color-mix(in oklab,var(--accent) 70%,transparent);outline-offset:-2px;border-radius:4px}
 .ev-tbl th .so{width:11px;height:11px;margin-left:5px;vertical-align:-1px;color:var(--accent);transform:rotate(180deg);transition:transform calc(220ms*var(--f)) var(--e-snap)}
 .ev-tbl th.asc .so{transform:none}
-.ev-tbl .ev-t{width:158px}.ev-tbl .ev-l{width:118px}.ev-tbl .ev-s{width:190px}.ev-tbl .ev-id{width:62px}
+.ev-tbl .ev-t{width:108px}.ev-tbl .ev-l{width:168px}.ev-tbl .ev-s{width:190px}.ev-tbl .ev-id{width:62px}
 .ev-tbl td{padding:7px 10px;border-bottom:1px solid var(--line);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--ink);user-select:text}
 .ev-tbl td.ev-t,.ev-tbl td.ev-id{font-variant-numeric:tabular-nums;color:var(--mute)}
 .ev-tbl td.ev-s{color:var(--mute)}
@@ -80,6 +80,6 @@
 .desk.narrow .has-sel .ev-body{grid-template-columns:minmax(0,1fr)}
 .desk.narrow .ev-detail{position:static;order:-1;max-height:none}
 .desk.narrow .ev-tbl .ev-s{width:130px}
-.desk.narrow .ev-tbl .ev-t{width:140px}
+.desk.narrow .ev-tbl .ev-t{width:96px}
 .desk.narrow .ev-q input{width:150px}
 .desk.narrow .ev-kvs{grid-template-columns:1fr}

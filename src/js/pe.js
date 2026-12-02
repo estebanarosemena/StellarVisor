@@ -432,7 +432,7 @@ function render(d, ctx) {
   } else if (!P.sig) P.bytes = null;
   const toc = [['pe-sum', t('Summary')], ['pe-sig', t('Signature')], ['pe-about', t('About it')], ['pe-prot', t('Protections')], M ? ['pe-man', t('What it asks Windows for')] : null, ['pe-sec', t('Sections')], ['pe-imp', t('What it uses')], P.exports.length ? ['pe-exp', t('What it offers')] : null].filter(Boolean);
   return {
-    stats: [[P.bits ? (P.bits === 64 ? t('64-bit') : t('32-bit')) : '—', t('architecture'), kindOf(P)], [R.num(imp.length), imp.length === 1 ? t('library') : t('libraries'), t('{n} functions from {k} libraries', { n: R.num(nFns), k: R.num(imp.length) })], [P.sig ? t('Signed') : t('Not signed'), t('signature')]],
+    stats: [[P.bits ? (P.bits === 64 ? t('64-bit') : t('32-bit')) : '—', t('architecture'), kindOf(P)], [R.num(imp.length), imp.length === 1 ? t('library') : t('libraries'), t('{n} functions from {k} libraries', { n: R.num(nFns), k: R.num(imp.length) })], [P.sig ? t('Signed') : t('Not signed'), t('signature'), P.sig ? t('Signed') : t('Not signed')]],
     toc: toc.map(([id, text]) => ({ lv: 1, text, id })),
   };
 }
