@@ -184,6 +184,10 @@ const afterSide = () => { R.placeToasts(); layoutInds(true); markSnav(true); if 
 function setSideHidden(off, quiet) {
   sideHidden = off; R.save('sr.sideOff', off);
   document.body.classList.toggle('side-off', off);
+  /* hidden is out of reach: it only slid away, and Tab still went through its search, its tree and its buttons unseen
+     (the keyboard on it goes to the button that brings it back) */
+  const side = $('#side'), had = side.contains(document.activeElement);
+  side.inert = off; if (off && had) $('#sideBtn').focus({ preventScroll: true });
   const b = $('#sideBtn'); b.title = off ? t('Show the panel (Ctrl B)') : t('Hide the panel (Ctrl B)'); b.setAttribute('aria-label', off ? t('Show the panel') : t('Hide the panel')); b.classList.toggle('on', off);
   if (!quiet) sound(off ? 'panel_close' : 'panel_open');
   setTimeout(afterSide, 380);
@@ -556,12 +560,19 @@ function trackOpen(doc) {
   while (opened.length > 14) { const k = opened.findIndex(x => !sameKey(x.key, key) && !drafts.has(x.key)); if (k < 0) break; const [gone] = opened.splice(k, 1); if (gone.doc && !inUse(gone.doc)) freeDoc(gone.doc); }
 }
 function paintOpen() {
-  const cur = md.doc ? docKey(md.doc) : null;
+  const cur = md.doc ? docKey(md.doc) : null, box = $('#openList');
+  /* the keyboard keeps its place: the row it was on (or its ×), or the row that took the place of the one closed (the
+     list is drawn again at every change, and the focus fell out of it onto the page) */
+  const a = document.activeElement, row = box.contains(a) && a.closest('.op'), fk = row ? row.dataset.k : null, onX = !!(row && a.closest('.op-x')), fi = row ? $$('.op', box).indexOf(row) : -1;
   $('#openN').textContent = opened.length || '';
-  $('#openList').innerHTML = opened.length ? opened.map(e => {
+  box.innerHTML = opened.length ? opened.map(e => {
     const on = cur != null && sameKey(e.key, cur), dirty = (on && md.dirty) || drafts.has(e.key);
-    return `<div class="si op${on ? ' on' : ''}" data-k="${esc(e.key)}" role="button" tabindex="0" title="${esc(e.node && e.node.real ? e.node.path : e.name)}">${fic(R.fileIcon(e.name))}<span class="si-t"><b>${esc(e.name)}</b></span>${dirty ? `<i class="op-dot" title="${t('Unsaved changes')}"></i>` : ''}<button class="op-x" data-close="${esc(e.key)}" aria-label="${t('Close {name}', { name: esc(e.name) })}" title="${t('Close')}">${ic('x')}</button></div>`;
+    return `<div class="si op${on ? ' on' : ''}" data-k="${esc(e.key)}" role="button" tabindex="0"${on ? ' aria-current="page"' : ''} title="${esc(e.node && e.node.real ? e.node.path : e.name)}">${fic(R.fileIcon(e.name))}<span class="si-t"><b>${esc(e.name)}</b></span>${dirty ? `<i class="op-dot" title="${t('Unsaved changes')}"></i>` : ''}<button class="op-x" data-close="${esc(e.key)}" aria-label="${t('Close {name}', { name: esc(e.name) })}" title="${t('Close')}">${ic('x')}</button></div>`;
   }).join('') : `<p class="sp-empty">${t('What you open will show up here.')}</p>`;
+  if (row) {
+    const rows = $$('.op', box), same = rows.find(x => x.dataset.k === fk), to = same || rows[Math.min(fi, rows.length - 1)];
+    if (to) (same && onX ? $('.op-x', to) : to).focus({ preventScroll: true });
+  }
 }
 function switchOpen(k) {
   const e = opened.find(x => sameKey(x.key, k)); if (!e) return;
@@ -652,6 +663,9 @@ const GRID_MAX = 600;
 function renderEx(animate, keepScroll) {
   if (!ex.cur) return;
   const y = grid.scrollTop;
+  /* the file the keyboard is on stays focused when the list is drawn again (a folder read again on coming back to the
+     window, a change of sort or view) */
+  const fa = document.activeElement, fid = grid.contains(fa) && fa.closest('.fi') ? fa.closest('.fi').dataset.id : null;
   thumbQ.length = 0;
   const all = exItems(), items = all.slice(0, GRID_MAX);
   grid.classList.toggle('list', ex.view === 'list');
@@ -659,6 +673,8 @@ function renderEx(animate, keepScroll) {
     : ex.searching ? `<div class="empty es es-sm"><b>${t('Searching…')}</b><p>${t('In your home folder and its subfolders.')}</p></div>`
     : `<div class="empty es es-sm"><b>${t('Nothing here')}</b><p>${ex.q ? t('No file is named “{q}”.', { q: esc(ex.q) }) : t('This folder is empty.')}</p></div>`;
   grid.scrollTop = keepScroll ? y : 0;
+  /* gone from the list (a folder opened with Enter): the first file of the new list, so the keyboard stays in it */
+  if (fid != null) { const all2 = $$('.fi', grid), el = all2.find(x => x.dataset.id === fid) || all2[0]; (el || grid).focus({ preventScroll: true }); }
   if (animate) assemble(grid, 0, 14, '.fi');
   watchThumbs(grid);
   $('#exBack').disabled = !ex.back.length; $('#exFwd').disabled = !ex.fwd.length; $('#exUp').disabled = !ex.cur.parent || !!ex.q;
