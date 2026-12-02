@@ -51,7 +51,7 @@ unsafe fn wic(bytes: &[u8]) -> Result<Vec<u8>, String> {
     use windows::core::HRESULT;
     use windows::Win32::Foundation::HGLOBAL;
     use windows::Win32::Graphics::Imaging::*;
-    use windows::Win32::System::Com::StructuredStorage::{CreateStreamOnHGlobal, IPropertyBag2, PROPBAG2};
+    use windows::Win32::System::Com::StructuredStorage::{CreateStreamOnHGlobal, IPropertyBag2};
     use windows::Win32::System::Com::{CoCreateInstance, CLSCTX_INPROC_SERVER, STREAM_SEEK_END, STREAM_SEEK_SET};
 
     /* WINCODEC_ERR_COMPONENTNOTFOUND: no decoder for this container on this PC */
@@ -66,7 +66,7 @@ unsafe fn wic(bytes: &[u8]) -> Result<Vec<u8>, String> {
     input.Write(bytes.as_ptr() as *const _, bytes.len() as u32, Some(&mut written as *mut u32)).ok().map_err(fail)?;
     input.Seek(0, STREAM_SEEK_SET, None).map_err(fail)?;
     let decoder = factory
-        .CreateDecoderFromStream(&input, None, WICDecodeMetadataCacheOnDemand)
+        .CreateDecoderFromStream(&input, std::ptr::null(), WICDecodeMetadataCacheOnDemand)
         .map_err(|e| if e.code() == NOT_FOUND { "no_heif".to_string() } else { codec(e) })?;
     let frame = decoder.GetFrame(0).map_err(codec)?;
     let (mut w, mut h) = (0u32, 0u32);
@@ -82,19 +82,13 @@ unsafe fn wic(bytes: &[u8]) -> Result<Vec<u8>, String> {
     conv.Initialize(&frame, &GUID_WICPixelFormat24bppBGR, WICBitmapDitherTypeNone, None, 0.0, WICBitmapPaletteTypeCustom).map_err(codec)?;
 
     let out = CreateStreamOnHGlobal(HGLOBAL::default(), true).map_err(fail)?;
-    let encoder = factory.CreateEncoder(&GUID_ContainerFormatJpeg, None).map_err(fail)?;
+    let encoder = factory.CreateEncoder(&GUID_ContainerFormatJpeg, std::ptr::null()).map_err(fail)?;
     encoder.Initialize(&out, WICBitmapEncoderNoCache).map_err(fail)?;
     let mut fe: Option<IWICBitmapFrameEncode> = None;
     let mut bag: Option<IPropertyBag2> = None;
     encoder.CreateNewFrame(&mut fe, &mut bag).map_err(fail)?;
     let fe = fe.ok_or_else(|| "wic:frame".to_string())?;
-    /* a high quality: the picture is shown, zoomed into and may be edited and saved again */
-    if let Some(bag) = &bag {
-        let name: Vec<u16> = "ImageQuality\0".encode_utf16().collect();
-        let opt = PROPBAG2 { pstrName: windows::core::PWSTR(name.as_ptr() as *mut u16), ..Default::default() };
-        let v = windows::core::VARIANT::from(0.94f32);
-        let _ = bag.Write(1, &opt, &v as *const windows::core::VARIANT as *const _);
-    }
+    /* (the encoder's own quality, 0.9: the picture is shown and zoomed into; an edited copy is saved from it) */
     fe.Initialize(bag.as_ref()).map_err(fail)?;
     fe.SetSize(w, h).map_err(fail)?;
     let mut fmt = GUID_WICPixelFormat24bppBGR;
