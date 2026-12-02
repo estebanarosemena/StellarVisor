@@ -523,7 +523,8 @@ R.imgedit.unmount = () => {
   if (e.gl) e.gl.free();
   e.root.remove();
   document.body.classList.remove('ie-on');
-  if (thumbR) { thumbR.free(); thumbR = null; thumbSrc = null; }
+  if (thumbR) { thumbR.free(); thumbR = null; }
+  if (thumbSrc) { const im = thumbSrc.img; if (im !== thumbSrc.st.prev && im.close) im.close(); thumbSrc = null; }
 };
 /* Read / Edit (app.js's mode switch). h: { read (the reader's area), body, change(dirty), back() (to reading), redraw() } */
 R.imgedit.mode = async (d, edit, h) => {
@@ -1117,7 +1118,11 @@ function thumbsSoon() { clearTimeout(thumbT); thumbT = setTimeout(paintThumbs, 9
 async function paintThumbs() {
   if (!E || pref.tab !== 'filters') return;
   const st = E.st, cvs = E.panel.querySelectorAll('.ie-fxt canvas'); if (!cvs.length) return;
-  if (!thumbSrc || thumbSrc.st !== st) { thumbSrc = { st, img: await shrink(st.prev, 480) }; if (!E) return; if (thumbR) { thumbR.free(); thumbR = null; } }
+  if (!thumbSrc || thumbSrc.st !== st) {
+    const img = await shrink(st.prev, 480);
+    if (!E || E.st !== st) { if (img !== st.prev && img.close) img.close(); return; }   /* the editor closed meanwhile: nothing kept */
+    thumbSrc = { st, img }; if (thumbR) { thumbR.free(); thumbR = null; }
+  }
   const src = thumbSrc.img, sk = src.width / st.W, c = cropOf(st), dpr = Math.min(2, window.devicePixelRatio || 1), w = Math.round(THW * dpr), h = Math.round(THH * dpr);
   const k = Math.max(w / c.w, h / c.h), view = [k, 0, 0, k, w / 2 - (c.x + c.w / 2) * k, h / 2 - (c.y + c.h / 2) * k];
   if (thumbR === null && !R.load('sr.ie2d', false)) { thumbR = makeGL(document.createElement('canvas')) || false; if (thumbR) thumbR.upload(src); }
@@ -1158,6 +1163,8 @@ document.addEventListener('change', e => { const s = e.target.closest('[data-ies
 const cmp = on => { if (!E || E.cmp === on) return; E.cmp = on; finishText(); paint(); paintMarks(); paintUI(); if (on) R.sound('focus_move'); };
 document.addEventListener('pointerdown', e => { if (e.target.closest('[data-iet=compare]')) cmp(true); });
 ['pointerup', 'pointercancel', 'blur'].forEach(ev => addEventListener(ev, () => cmp(false)));
+/* Space let go in another window never comes back as a keyup here: the hand would stay on, every press a pan */
+addEventListener('blur', () => { if (E && E.space) { E.space = false; E.root.classList.remove('pan-ready'); } });
 const KEYTOOL = { v: 'select', p: 'pencil', b: 'pen', m: 'marker', h: 'hl', t: 'text', e: 'erase' };
 document.addEventListener('keydown', e => {
   if (!E || !E.root.isConnected) return;
