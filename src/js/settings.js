@@ -56,8 +56,10 @@ function apply() {
   if (S.lite) r.dataset.lite = '1'; else delete r.dataset.lite;
   /* the sky as StellarHub's: Normal slows the drift (what its hint promises), Minimum stops it ("the stars stand still"),
      lighter effects drop the twinkle and the mouse depth (a calmer starfield) */
+  /* the warp streaks of a view change too, as StellarHub's camera: not at Minimum nor with lighter effects */
   if (R.sky) Object.assign(R.sky, { stars: S.stars, count: S.starCount, starSpeed: S.starSpeed * ORBIT[int], starBright: S.starBright,
-    shooting: S.shooting && int !== 'min', twinkle: S.twinkle && int !== 'min' && !S.lite, parallax: S.parallax && int !== 'min' && !S.lite });
+    shooting: S.shooting && int !== 'min', twinkle: S.twinkle && int !== 'min' && !S.lite, parallax: S.parallax && int !== 'min' && !S.lite,
+    warp: int !== 'min' && !S.lite });
   R.sound.volume();
   applyZoom();
 }
@@ -103,7 +105,8 @@ apply();
 /* another window changed the settings: take its copy, so saving here never puts the old one back */
 addEventListener('storage', e => {
   if (e.key !== 'sr.settings' || !e.newValue) return;
-  try { Object.assign(R.settings, JSON.parse(e.newValue)); apply(); } catch {}
+  try { Object.assign(R.settings, JSON.parse(e.newValue)); apply(); } catch { return; }
+  if (open) repaint();  /* an open sheet shows the new values */
 });
 function set(k, v) { S[k] = v; R.saveSettings(); apply(); if (R.onSetting) R.onSetting(k, v); }
 
@@ -258,6 +261,21 @@ function show(id, quiet) {
   if (id === 'updates' && R.update && R.update.paintSettings) R.update.paintSettings($('#updState', body));
   if (!quiet) { sound('tab_switch'); assemble(body, 0, 30, '.sec > *'); }
 }
+/* the section painted again in place (Import, Reset, new values from another window): the control that had the
+   keyboard gets it back (or the section's button), instead of it dropping onto the page */
+const ATTRS = ['data-set', 'data-tog', 'data-rng', 'data-acc', 'data-lang', 'data-color', 'data-url'];
+function repaint() {
+  const a = document.activeElement, had = body.contains(a);
+  let sel = '';
+  if (had) {
+    const n = ATTRS.find(x => a.hasAttribute(x)), sg = a.closest('[data-seg]');
+    sel = n ? `[${n}="${CSS.escape(a.getAttribute(n))}"]` : sg && a.dataset.v != null ? `[data-seg="${CSS.escape(sg.dataset.seg)}"] button[data-v="${CSS.escape(a.dataset.v)}"]` : '';
+  }
+  show(sec, true);
+  if (!had) return;
+  const el = (sel && $(sel, body)) || $(`button[data-sec="${sec}"]`, nav);
+  if (el) el.focus({ preventScroll: true });
+}
 /* a dialog: the keyboard moves inside it while it is open (Tab and Shift Tab go round), and goes back where it was */
 let back = null;
 const focusables = () => $$('button:not([disabled]), input:not([disabled]), select, [tabindex]:not([tabindex="-1"])', sheet).filter(el => el.offsetParent !== null);
@@ -269,8 +287,20 @@ document.addEventListener('keydown', e => {
   if (e.shiftKey && i <= 0) { e.preventDefault(); f[f.length - 1].focus(); }
   else if (!e.shiftKey && (i === -1 || i === f.length - 1)) { e.preventDefault(); f[0].focus(); }
 });
+/* while the sheet is open the page behind it takes no keys: Ctrl N made a document and moved the keyboard into its
+   hidden editor, Ctrl B, Backspace or an arrow changed the panel, the folder or the picture under the sheet. Escape
+   (closes it), Tab (goes round it), Ctrl , and Ctrl K (the palette, which closes it) still go on; the webview's own
+   print, find and reload don't take over the keys the app has stopped handling. */
+addEventListener('keydown', e => {
+  if (!open || document.querySelector('.su-ov') || e.key === 'Escape' || e.key === 'Tab') return;
+  const mod = e.ctrlKey || e.metaKey, k = (e.key || '').toLowerCase();
+  if (mod && (k === ',' || k === 'k')) return;
+  e.stopPropagation();
+  if (mod ? k !== 'c' : e.key === 'F5' || (e.altKey && /^Arrow/.test(e.key))) e.preventDefault();
+}, true);
 R.openSettings = (id = sec) => {
-  if (open) return show(id); open = true;
+  if (open) { if (id !== sec) show(id); return; }  /* asked again for the section on screen: it stays as it is */
+  open = true;
   back = document.activeElement;
   O.classList.add('on'); show(id, true); sound('panel_open');
   anim($('.scrim', O), [{ opacity: 0 }, { opacity: 1 }], { d: 240 });
@@ -323,9 +353,14 @@ function importFrom(text) {
     READER_KEYS.forEach(k => { if (k in rd && ok[k](rd[k])) R.save(k, rd[k]); });
     if (R.reader) { if (ok['sr.sheet'](rd['sr.sheet'])) R.reader.set('paper', rd['sr.sheet']); if (ok['sr.paged'](rd['sr.paged'])) R.reader.set('paged', rd['sr.paged']); if (ok['sr.out2'](rd['sr.out2'])) R.reader.set('out', rd['sr.out2']); }
   }
+  apply(); if (R.onSetting) R.onSetting('import'); repaint();
+  /* another language reloads the window: a document with changes asks first, as Settings > Language does (it was
+     reloaded without asking, and the changes were lost) */
   const langChanged = d.language && R.i18n.CODES.concat('auto').includes(d.language) && d.language !== R.i18n.pref;
-  if (langChanged) { R.i18n.remember(d.language); toast(t('Settings imported'), { sub: t('The window reloads in the new language.'), sound: 'success' }); setTimeout(() => location.reload(), 900); return; }
-  apply(); if (R.onSetting) R.onSetting('import'); show(sec, true); toast(t('Settings imported'), { sound: 'success' });
+  if (!langChanged) { toast(t('Settings imported'), { sound: 'success' }); return; }
+  const go = () => { R.i18n.remember(d.language); if (R.forgetUnsaved) R.forgetUnsaved(); location.reload(); };
+  if (R.unsaved && R.unsaved()) { toast(t('A document has unsaved changes'), { sub: t('Changing the language reloads the window and they would be lost.'), sound: 'warning', action: t('Change anyway'), onAction: go }); return; }
+  toast(t('Settings imported'), { sub: t('The window reloads in the new language.'), sound: 'success' }); setTimeout(go, 900);
 }
 function importSettings() {
   if (!R.native) { const i = document.createElement('input'); i.type = 'file'; i.accept = '.json,application/json'; i.onchange = () => { const f = i.files[0]; if (f) f.text().then(importFrom); }; i.click(); return; }
@@ -366,7 +401,7 @@ O.addEventListener('click', e => {
     Object.assign(S, DEF); R.saveSettings(); apply(); if (R.onSetting) R.onSetting('reset');
     ['sr.sheet', 'sr.paged', 'sr.out2', 'sr.zoom', 'sr.exView', 'sr.sort', 'sr.sidew', 'sr.sideOff'].forEach(k => { try { localStorage.removeItem(k); } catch {} });
     if (R.reader) R.reader.reset();
-    show(sec, true); toast(t('Settings reset'), { sound: 'undo' }); return;
+    repaint(); toast(t('Settings reset'), { sound: 'undo' }); return;
   }
   const sg = tgt.closest('[data-seg]'); if (!sg || tgt.classList.contains('on')) return;
   const k = sg.dataset.seg, v = tgt.dataset.v;

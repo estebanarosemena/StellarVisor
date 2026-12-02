@@ -117,7 +117,9 @@ icon of its own (PDF, Word documents and Markdown at first; an app you already c
 StellarVisor is offered under *Open with* for all of them); with PDF ticked, File Explorer shows a PDF's first page as its thumbnail, drawn by
 Windows' own PDF renderer through a small handler, `stellarvisor_thumbs.dll`, built from
 [`packaging/thumbs/`](packaging/thumbs/), that never replaces another app's), `StellarVisor_x.y.z_x64-portable.exe` to run it without installing, or the
-`.deb` / `.AppImage` for Linux.
+`.deb` / `.AppImage` for Linux (offered under *Open with* for every kind of file it reads). A StellarVisor 1.12 to
+1.14, installed by the older installers, is replaced by this one, settings kept (from the old `.msi`, which was for
+all users, only by an install for all users).
 
 To look at the interface without building anything, serve `src/` and open it in a browser (the disk is a sample one
 there):

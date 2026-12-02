@@ -4,7 +4,7 @@
 'use strict';
 (() => {
 const cv = R.$('#stars'), cx = cv.getContext('2d'); let SW = 0, SH_ = 0, DPR = 1;
-const S = R.sky = { stars: true, twinkle: true, parallax: true, shooting: true, starSpeed: 1, starBright: 1 };
+const S = R.sky = { stars: true, twinkle: true, parallax: true, shooting: true, warp: true, starSpeed: 1, starBright: 1 };
 let cleared = false;
 const reducedQ = matchMedia('(prefers-reduced-motion: reduce)'); let reduced = reducedQ.matches;
 reducedQ.addEventListener('change', () => { reduced = reducedQ.matches; starDirty = true; });
@@ -155,7 +155,10 @@ R.tickers.add((dt, t) => {
   if (R.ROOT.dataset.mode === 'light') { drawDaylight(); return; }
   dayKey = '';
   const moving = !reduced, par = S.parallax && moving ? 1 : 0;
-  const fast = Math.abs(warp.v) > .02 || (par && (!mouse.x.idle || !mouse.y.idle)) || shooters.length > 0 || starAlpha.v < .99;
+  /* the warp streaks of a view change: never with reduced motion (the spring jumps, so they flashed at full length),
+     at Minimum or with lighter effects (R.sky.warp, from Settings) */
+  const w = moving && S.warp !== false ? warp.v : 0;
+  const fast = Math.abs(w) > .02 || (par && (!mouse.x.idle || !mouse.y.idle)) || shooters.length > 0 || starAlpha.v < .99;
   starAcc += dt; if (t > nextShot && S.shooting && moving) starDirty = true;
   /* a setting changed (Settings > Background, Animation): drawn again even when the sky is otherwise still */
   const look = `${S.count}|${S.starBright}|${S.starSpeed}|${S.twinkle}|${S.parallax}`; if (look !== lastLook) { lastLook = look; starDirty = true; }
@@ -171,7 +174,7 @@ R.tickers.add((dt, t) => {
   const d = Math.min(starAcc, .25); starAcc = 0; starDirty = false;
   cx.setTransform(DPR, 0, 0, DPR, 0, 0); cx.clearRect(0, 0, SW, SH_);
   const drift = moving ? d * .004 * S.starSpeed : 0, bright = S.starBright;
-  const cxs = SW / 2, cys = SH_ * .52, w = warp.v;
+  const cxs = SW / 2, cys = SH_ * .52;
   /* shooting stars */
   if (S.shooting && moving && t > nextShot) {
     nextShot = t + 7000 + Math.random() * 11000;

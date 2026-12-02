@@ -37,6 +37,10 @@
 ; Uninstalling removes all of it (a thumbnail key only where it still names StellarVisor's class); Explorer is told
 ; each time (ChangesAssociations).
 ;
+; Upgrading from 1.12-1.14, which came with Tauri's own installers: that copy (NSIS, %LOCALAPPDATA%\StellarVisor; or
+; the MSI, for all users, removed only by an all-users install) is uninstalled silently first, keeping the settings,
+; so there is one StellarVisor and its old uninstaller can't later delete the file types of this one (same ProgIDs).
+;
 ; /ALLUSERS and /CURRENTUSER choose the mode from the command line (silent installs default to the current user); an
 ; existing all-users install is upgraded in place whichever is given (UsePreviousPrivileges).
 ; The wizard follows the Windows display language (English, Spanish, Portuguese, Italian, French, Chinese, Japanese or
@@ -134,6 +138,9 @@ LZMAUseSeparateProcess=yes
 CloseApplications=yes
 RestartApplications=no
 SetupLogging=yes
+; one Setup at a time: a second one (started by hand while an update installs) says so instead of writing the same
+; files and registry keys at once
+SetupMutex=StellarVisorSetup,Global\StellarVisorSetup
 
 VersionInfoVersion={#AppVersion}
 VersionInfoCompany=Esteban Arosemena
@@ -1099,6 +1106,92 @@ begin
   RegDeleteKeyIfEmpty(Root, 'Software\{#AppName}');
 end;
 
+{ ---------- StellarVisor 1.12 to 1.14, installed by Tauri's own installers ---------- }
+
+{ Before 1.15 StellarVisor came with Tauri's NSIS installer (for the current user, in %LOCALAPPDATA%\StellarVisor,
+  uninstall entry HKCU\...\Uninstall\StellarVisor) or its MSI (for all users). Left beside this install it is a second
+  StellarVisor in Settings > Apps, and uninstalling it later would delete the file types this one registers (they have
+  the same names: StellarVisor.Markdown...) and put back the extensions' old defaults. So it is uninstalled first,
+  silently, before anything of this install is written. The settings stay: they belong to the app's identifier, and
+  neither uninstaller deletes them unless asked to. }
+const
+  UninstallRoot = 'Software\Microsoft\Windows\CurrentVersion\Uninstall';
+
+function Unquoted(S: String): String;
+begin
+  S := Trim(S);
+  if (Length(S) >= 2) and (S[1] = '"') and (S[Length(S)] = '"') then
+    S := Copy(S, 2, Length(S) - 2);
+  Result := S;
+end;
+
+procedure RemoveNsisInstall;
+var
+  Key, Uninst, Dir, Who, Ver: String;
+  Code: Integer;
+begin
+  Key := UninstallRoot + '\{#AppName}';
+  if not RegQueryStringValue(HKCU, Key, 'UninstallString', Uninst) then
+    exit;
+  if not RegQueryStringValue(HKCU, Key, 'Publisher', Who) then
+    Who := '';
+  if not RegQueryStringValue(HKCU, Key, 'DisplayVersion', Ver) then
+    Ver := '?';
+  Uninst := Unquoted(Uninst);
+  Dir := RemoveBackslashUnlessRoot(ExtractFileDir(Uninst));
+  { only that installer's own uninstaller: uninstall.exe in its folder, by this publisher }
+  if (CompareText(Who, 'Esteban Arosemena') <> 0) or (CompareText(ExtractFileName(Uninst), 'uninstall.exe') <> 0) or
+     (Dir = '') or not FileExists(Uninst) then
+  begin
+    Log('An uninstall entry named {#AppName} is not the old NSIS install: left as it is (' + Uninst + ').');
+    exit;
+  end;
+  Log('Removing StellarVisor ' + Ver + ', installed by the old NSIS installer in ' + Dir);
+  { /S: silent. _?= (last, unquoted): it runs where it is and is waited for (otherwise it copies itself away and
+    returns at once). As the user who started Setup, never elevated: it lives in a folder that user can change. }
+  Code := -1;
+  if ExecAsOriginalUser(Uninst, '/S _?=' + Dir, Dir, SW_HIDE, ewWaitUntilTerminated, Code) and (Code = 0) then
+  begin
+    DeleteFile(Uninst);
+    RemoveDir(Dir);
+    Log('The old NSIS install is gone.');
+  end
+  else
+    Log(Format('The old NSIS uninstaller did not finish (code %d): that install stays.', [Code]));
+end;
+
+{ the MSI (all users): only an all-users install, which has the rights, removes it; for a per-user one it stays (its
+  file types are the machine's, this install's the user's: they don't meet) }
+procedure RemoveMsiInstalls;
+var
+  Keys: TArrayOfString;
+  I, Code: Integer;
+  IsMsi: Cardinal;
+  Key, Name, Who: String;
+begin
+  if not RegGetSubkeyNames(HKLM, UninstallRoot, Keys) then
+    exit;
+  for I := 0 to GetArrayLength(Keys) - 1 do
+  begin
+    Key := UninstallRoot + '\' + Keys[I];
+    if (Copy(Keys[I], 1, 1) = '{') and RegQueryStringValue(HKLM, Key, 'DisplayName', Name) and (Name = '{#AppName}') and
+       RegQueryStringValue(HKLM, Key, 'Publisher', Who) and (Who = 'Esteban Arosemena') and
+       RegQueryDWordValue(HKLM, Key, 'WindowsInstaller', IsMsi) and (IsMsi = 1) then
+    begin
+      if IsAdminInstallMode then
+      begin
+        Log('Removing StellarVisor installed by the old MSI ' + Keys[I]);
+        Code := -1;
+        if not Exec(ExpandConstant('{sys}\msiexec.exe'), '/x ' + Keys[I] + ' /qn /norestart', '', SW_HIDE, ewWaitUntilTerminated, Code) or
+           ((Code <> 0) and (Code <> 3010)) then
+          Log(Format('The old MSI was not removed (code %d): it stays.', [Code]));
+      end
+      else
+        Log('StellarVisor from the old MSI (' + Keys[I] + ') is installed for all users: it stays, a per-user install can''t remove it.');
+    end;
+  end;
+end;
+
 { ---------- the options page ---------- }
 
 { 'pdf,docx,md' (also 'all' or 'none'): the kinds to tick }
@@ -1424,6 +1517,10 @@ var
 begin
   if CurStep = ssInstall then
   begin
+    { a StellarVisor 1.12-1.14 from Tauri's installers goes first (see above), before its uninstaller could touch what
+      this install writes }
+    RemoveNsisInstall;
+    RemoveMsiInstalls;
     { File Explorer's thumbnail process may hold the old thumbnail handler loaded: a loaded DLL can't be replaced but
       can be renamed, so it steps aside and the new one is copied in its place (a silent update would stop otherwise).
       Copies set aside by earlier updates go now, or with the uninstall. }

@@ -242,6 +242,385 @@
         "description": "Contactos",
         "mimeType": "text/vcard",
         "role": "Viewer"
+      },
+      {
+        "ext": [
+          "pdf"
+        ],
+        "name": "StellarVisor.Pdf",
+        "mimeType": "application/pdf",
+        "role": "Editor"
+      },
+      {
+        "ext": [
+          "docx"
+        ],
+        "name": "StellarVisor.Word",
+        "mimeType": "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+        "role": "Editor"
+      },
+      {
+        "ext": [
+          "xml"
+        ],
+        "name": "StellarVisor.Xml",
+        "mimeType": "application/xml",
+        "role": "Editor"
+      },
+      {
+        "ext": [
+          "xml"
+        ],
+        "name": "StellarVisor.XmlText",
+        "mimeType": "text/xml",
+        "role": "Editor"
+      },
+      {
+        "ext": [
+          "zip"
+        ],
+        "name": "StellarVisor.Zip",
+        "mimeType": "application/zip",
+        "role": "Viewer"
+      },
+      {
+        "ext": [
+          "png"
+        ],
+        "name": "StellarVisor.ImagePng",
+        "mimeType": "image/png",
+        "role": "Editor"
+      },
+      {
+        "ext": [
+          "jpg",
+          "jpeg"
+        ],
+        "name": "StellarVisor.ImageJpeg",
+        "mimeType": "image/jpeg",
+        "role": "Editor"
+      },
+      {
+        "ext": [
+          "gif"
+        ],
+        "name": "StellarVisor.ImageGif",
+        "mimeType": "image/gif",
+        "role": "Viewer"
+      },
+      {
+        "ext": [
+          "webp"
+        ],
+        "name": "StellarVisor.ImageWebp",
+        "mimeType": "image/webp",
+        "role": "Editor"
+      },
+      {
+        "ext": [
+          "bmp"
+        ],
+        "name": "StellarVisor.ImageBmp",
+        "mimeType": "image/bmp",
+        "role": "Editor"
+      },
+      {
+        "ext": [
+          "svg"
+        ],
+        "name": "StellarVisor.ImageSvg",
+        "mimeType": "image/svg+xml",
+        "role": "Viewer"
+      },
+      {
+        "ext": [
+          "ico"
+        ],
+        "name": "StellarVisor.ImageIco",
+        "mimeType": "image/vnd.microsoft.icon",
+        "role": "Viewer"
+      },
+      {
+        "ext": [
+          "avif"
+        ],
+        "name": "StellarVisor.ImageAvif",
+        "mimeType": "image/avif",
+        "role": "Viewer"
+      },
+      {
+        "ext": [
+          "ttf"
+        ],
+        "name": "StellarVisor.FontTtf",
+        "mimeType": "font/ttf",
+        "role": "Viewer"
+      },
+      {
+        "ext": [
+          "otf"
+        ],
+        "name": "StellarVisor.FontOtf",
+        "mimeType": "font/otf",
+        "role": "Viewer"
+      },
+      {
+        "ext": [
+          "ttc"
+        ],
+        "name": "StellarVisor.FontTtc",
+        "mimeType": "font/collection",
+        "role": "Viewer"
+      },
+      {
+        "ext": [
+          "woff"
+        ],
+        "name": "StellarVisor.FontWoff",
+        "mimeType": "font/woff",
+        "role": "Viewer"
+      },
+      {
+        "ext": [
+          "woff2"
+        ],
+        "name": "StellarVisor.FontWoff2",
+        "mimeType": "font/woff2",
+        "role": "Viewer"
+      },
+      {
+        "ext": [
+          "md",
+          "markdown",
+          "mdown",
+          "mkd"
+        ],
+        "name": "StellarVisor.MarkdownX",
+        "mimeType": "text/x-markdown",
+        "role": "Editor"
+      },
+      {
+        "ext": [
+          "yaml",
+          "yml"
+        ],
+        "name": "StellarVisor.YamlX",
+        "mimeType": "application/x-yaml",
+        "role": "Editor"
+      },
+      {
+        "ext": [
+          "tsv"
+        ],
+        "name": "StellarVisor.TableTsv",
+        "mimeType": "text/tab-separated-values",
+        "role": "Editor"
+      },
+      {
+        "ext": [
+          "mobi",
+          "azw"
+        ],
+        "name": "StellarVisor.BookMobi",
+        "mimeType": "application/x-mobipocket-ebook",
+        "role": "Viewer"
+      },
+      {
+        "ext": [
+          "azw3"
+        ],
+        "name": "StellarVisor.BookAzw3",
+        "mimeType": "application/vnd.amazon.mobi8-ebook",
+        "role": "Viewer"
+      },
+      {
+        "ext": [
+          "fb2"
+        ],
+        "name": "StellarVisor.BookFb2",
+        "mimeType": "application/x-fictionbook+xml",
+        "role": "Viewer"
+      },
+      {
+        "ext": [
+          "fbz"
+        ],
+        "name": "StellarVisor.BookFbz",
+        "mimeType": "application/x-zip-compressed-fb2",
+        "role": "Viewer"
+      },
+      {
+        "ext": [
+          "cbz"
+        ],
+        "name": "StellarVisor.ComicZip",
+        "mimeType": "application/vnd.comicbook+zip",
+        "role": "Viewer"
+      },
+      {
+        "ext": [
+          "cbr"
+        ],
+        "name": "StellarVisor.ComicRar",
+        "mimeType": "application/vnd.comicbook-rar",
+        "role": "Viewer"
+      },
+      {
+        "ext": [
+          "cb7"
+        ],
+        "name": "StellarVisor.Comic7z",
+        "mimeType": "application/x-cb7",
+        "role": "Viewer"
+      },
+      {
+        "ext": [
+          "cbt"
+        ],
+        "name": "StellarVisor.ComicTar",
+        "mimeType": "application/x-cbt",
+        "role": "Viewer"
+      },
+      {
+        "ext": [
+          "sqlite",
+          "sqlite3",
+          "db3"
+        ],
+        "name": "StellarVisor.DatabaseX",
+        "mimeType": "application/x-sqlite3",
+        "role": "Viewer"
+      },
+      {
+        "ext": [
+          "vtt"
+        ],
+        "name": "StellarVisor.SubtitlesVtt",
+        "mimeType": "text/vtt",
+        "role": "Editor"
+      },
+      {
+        "ext": [
+          "ass",
+          "ssa"
+        ],
+        "name": "StellarVisor.SubtitlesSsa",
+        "mimeType": "text/x-ssa",
+        "role": "Editor"
+      },
+      {
+        "ext": [
+          "m4a"
+        ],
+        "name": "StellarVisor.AudioM4a",
+        "mimeType": "audio/mp4",
+        "role": "Viewer"
+      },
+      {
+        "ext": [
+          "aac"
+        ],
+        "name": "StellarVisor.AudioAac",
+        "mimeType": "audio/aac",
+        "role": "Viewer"
+      },
+      {
+        "ext": [
+          "wav"
+        ],
+        "name": "StellarVisor.AudioWav",
+        "mimeType": "audio/x-wav",
+        "role": "Viewer"
+      },
+      {
+        "ext": [
+          "flac"
+        ],
+        "name": "StellarVisor.AudioFlac",
+        "mimeType": "audio/flac",
+        "role": "Viewer"
+      },
+      {
+        "ext": [
+          "ogg",
+          "oga"
+        ],
+        "name": "StellarVisor.AudioOgg",
+        "mimeType": "audio/ogg",
+        "role": "Viewer"
+      },
+      {
+        "ext": [
+          "ogg",
+          "oga"
+        ],
+        "name": "StellarVisor.AudioVorbis",
+        "mimeType": "audio/x-vorbis+ogg",
+        "role": "Viewer"
+      },
+      {
+        "ext": [
+          "opus"
+        ],
+        "name": "StellarVisor.AudioOpus",
+        "mimeType": "audio/x-opus+ogg",
+        "role": "Viewer"
+      },
+      {
+        "ext": [
+          "weba"
+        ],
+        "name": "StellarVisor.AudioWebm",
+        "mimeType": "audio/webm",
+        "role": "Viewer"
+      },
+      {
+        "ext": [
+          "m4v"
+        ],
+        "name": "StellarVisor.VideoM4v",
+        "mimeType": "video/x-m4v",
+        "role": "Viewer"
+      },
+      {
+        "ext": [
+          "mov"
+        ],
+        "name": "StellarVisor.VideoMov",
+        "mimeType": "video/quicktime",
+        "role": "Viewer"
+      },
+      {
+        "ext": [
+          "webm"
+        ],
+        "name": "StellarVisor.VideoWebm",
+        "mimeType": "video/webm",
+        "role": "Viewer"
+      },
+      {
+        "ext": [
+          "mkv"
+        ],
+        "name": "StellarVisor.VideoMkv",
+        "mimeType": "video/x-matroska",
+        "role": "Viewer"
+      },
+      {
+        "ext": [
+          "ogv"
+        ],
+        "name": "StellarVisor.VideoOgv",
+        "mimeType": "video/ogg",
+        "role": "Viewer"
+      },
+      {
+        "ext": [
+          "vcf"
+        ],
+        "name": "StellarVisor.ContactsX",
+        "mimeType": "text/x-vcard",
+        "role": "Viewer"
       }
     ],
     "windows": {

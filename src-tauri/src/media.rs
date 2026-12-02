@@ -16,7 +16,8 @@
 //! handed to the pages by the `media_token` command), so a picture or a link inside a document can't reach the scheme.
 //! On Windows only paths on a drive (C:\...) are served: never a network share (\\host\..., which would send the
 //! user's credentials to that host), a device or a pipe, however the slashes are written; a link is followed to its
-//! target, which must be on a drive and have a known extension too.
+//! target, which must be on a drive and have a known extension too. A drive letter the person mapped to a share (Z:)
+//! counts as a drive: they connected it themselves.
 //!
 //! The app's own pages are another origin (http://tauri.localhost), so the answers carry CORS headers for them alone:
 //! with them a <video crossorigin="anonymous"> can be drawn on a canvas (a frame saved as PNG) and an <audio> fed to
@@ -138,10 +139,29 @@ fn file_of(req: &Request<Vec<u8>>) -> Option<(String, &'static str)> {
     let real = std::fs::canonicalize(p).ok()?;
     let real_s = real.to_string_lossy().into_owned();
     let shown = real_s.strip_prefix(r"\\?\").unwrap_or(&real_s);
-    if !on_a_drive(shown) || content_type(&real).is_none() {
+    if !(on_a_drive(shown) || (shown.starts_with(r"UNC\") && mapped_drive(&path))) || content_type(&real).is_none() {
         return None;
     }
     Some((path, mime))
+}
+
+/// A path on a drive letter the person mapped to a network share (Z: for \\nas\music): its files really are
+/// \\?\UNC\nas\music\..., and they are served, since the person connected that drive (a share named in the URL
+/// itself, or a link on a local drive that leads to one, still is not).
+#[cfg(windows)]
+fn mapped_drive(path: &str) -> bool {
+    use std::os::windows::ffi::OsStrExt;
+    let b = path.as_bytes();
+    if b.len() < 3 || !b[0].is_ascii_alphabetic() || b[1] != b':' {
+        return false;
+    }
+    let root: Vec<u16> = std::ffi::OsStr::new(&path[..2]).encode_wide().chain([u16::from(b'\\'), 0]).collect();
+    // DRIVE_REMOTE
+    unsafe { windows_sys::Win32::Storage::FileSystem::GetDriveTypeW(root.as_ptr()) == 4 }
+}
+#[cfg(not(windows))]
+fn mapped_drive(_: &str) -> bool {
+    false
 }
 
 /// One range of `Range: bytes=...` over a file of `size` bytes, as (first, last) both included.

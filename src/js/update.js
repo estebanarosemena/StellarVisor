@@ -148,7 +148,14 @@ function onKey(e) {
     const i = f.indexOf(document.activeElement);
     if (e.shiftKey && i <= 0) { e.preventDefault(); f[f.length - 1].focus(); }
     else if (!e.shiftKey && (i === -1 || i === f.length - 1)) { e.preventDefault(); f[0].focus(); }
+    return;
   }
+  /* nothing else reaches the page behind it: Ctrl K opened the palette under the window and took the keyboard there,
+     Ctrl , or Ctrl N acted out of sight. Enter and Space still press its buttons (their own default); the webview's
+     print, find and reload don't take over the keys the app has stopped handling. */
+  e.stopPropagation();
+  const mod = e.ctrlKey || e.metaKey;
+  if (mod ? (e.key || '').toLowerCase() !== 'c' : e.key === 'F5' || (e.altKey && /^Arrow/.test(e.key))) e.preventDefault();
 }
 async function onClick(e) {
   const b = e.target.closest('[data-su]');
@@ -171,7 +178,9 @@ function progressView() {
   $('.su-foot', box).innerHTML = `<div class="su-meta">${ic('info')}<span id="suHint">${t('When it is installed, StellarVisor closes and opens again by itself.')}</span></div><div class="su-acts"><button class="btn ghost" data-su="cancel">${t('Cancel')}</button></div>`;
   R.anim($('.su-prog', box), [{ opacity: 0, transform: 'translate3d(0,10px,0)' }, { opacity: 1, transform: 'none' }], { d: 420, e: R.EASE.spring });
   const c = $('[data-su="cancel"]', box); if (c) c.focus({ preventScroll: true });  /* the button that was pressed is gone: the focus stays in the window */
+  closeX(false);  /* while it runs the window can't be closed (Cancel stops it): its × says so instead of doing nothing */
 }
+const closeX = on => { const x = box && $('.su-x', box); if (x) x.disabled = !on; };
 function stepTo(id) {
   const k = STEPS().findIndex(s => s[0] === id);
   $$('.su-step', box).forEach((el, i) => { el.classList.toggle('done', i < k); el.classList.toggle('on', i === k); });
@@ -184,6 +193,7 @@ function failView(text) {
   R.sound('error');
   $('.su-body', box).innerHTML = `<div class="su-fail">${ic('alert')}<div><b>${t('The update could not be installed')}</b><span>${esc(text)}</span></div></div>`;
   $('.su-foot', box).innerHTML = `<div class="su-meta"></div><div class="su-acts"><button class="btn sec" data-su="page">${ic('external')}${t('Open the download page')}</button><button class="btn pri" data-su="close">${t('Close')}</button></div>`;
+  closeX(true);
   $('[data-su="close"]', box).focus({ preventScroll: true });
 }
 const WHY = {
@@ -345,5 +355,5 @@ function boot() {
 const demo = () => open({ current: R.VERSION, latest: '1.17.0', date: new Date().toISOString(), size: 9123456, mode: 'direct',
   notes: '### New\n\n- **Updates by themselves**: StellarVisor checks GitHub when it opens.\n- A sharper PDF reader.\n\n### Fixes\n\n- The outline follows long documents.' });
 Object.assign(R.update, { check, open, boot, atStart, paintSettings, openNotes, copyNote, lastNote, demo,
-  progressDemo: () => { demo(); running = true; progressView(); stepTo('download'); bar(.42); say(t('Downloading, {got} of {total}', { got: '3.8 MB', total: '8.7 MB' })); } });
+  progressDemo: () => { demo(); running = true; progressView(); stepTo('download'); bar(.42); say(t('Downloading, {got} of {total}', { got: mb(3.8 * 1048576), total: mb(9123456) })); } });
 })();

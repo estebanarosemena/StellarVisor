@@ -553,6 +553,16 @@ await test('markdown leaves a mermaid block to js/diagram.js, as escaped text', 
     }
     ok(/"audio": "#[0-9A-F]{6}"/.test(readFileSync(join(root, 'tools/make_installer_assets.py'), 'utf8')), 'the installer draws no audio icon');
   });
+  await test('Linux: Open with offers every kind of file the Windows installer does', () => {
+    /* Linux reads only the MIME types of src-tauri/tauri.conf.json's associations (one each, into the .desktop file) */
+    const fa = JSON.parse(readFileSync(join(root, 'src-tauri/tauri.conf.json'), 'utf8')).bundle.fileAssociations;
+    const exts = new Set(fa.flatMap(a => a.ext)), mimes = fa.map(a => a.mimeType);
+    ok(mimes.every(m => /^[a-z]+\/[\w.+-]+$/.test(m || '')), 'an association has no MIME type, or more than one');
+    ok(new Set(mimes).size === mimes.length, 'a MIME type is listed twice');
+    const iss = readFileSync(join(root, 'packaging/StellarVisor.iss'), 'utf8'), kinds = [...iss.matchAll(/#expr Type\("([a-z0-9]+)", "\w+", "\w+", \d, "([a-z0-9 ]+)"\)/g)];
+    ok(kinds.length >= 20, 'the installer kinds were not found');
+    for (const [, id, list] of kinds) for (const e of list.split(' ')) ok(exts.has(e), `tauri.conf.json has no association for .${e} (installer kind ${id})`);
+  });
 }
 
 // ---------- photo privacy (js/exif.js): what a photo says is read; the clean copy keeps the picture's bytes ----------
