@@ -400,6 +400,9 @@ KINDS = {
     "patch": "#5D9C2E",     # olive green, a plus over a minus
     "events": "#D06A2C",    # amber, the pulse of Windows' event logs
     "certificate": "#7A55C8", # violet, a card with its seal
+    # photos and 3D printing
+    "photo": "#1F8F5F",     # deep green, the Images family: a camera
+    "gcode": "#E07B12",     # orange, a nozzle over the layers it lays
     # office, notebooks and money
     "slides": "#D24726",    # PowerPoint's orange red, a screen with a chart
     "notebook": "#F37626",  # Jupyter's orange, a ringed notebook
@@ -576,6 +579,21 @@ PIXELS = {
                            "#www##ooo#",
                            "######ooo#",
                            "......o.o."]),
+    "photo": (2, 4, ["...###....",
+                     "##########",
+                     "###wwww#+#",
+                     "##ww##ww##",
+                     "##ww##ww##",
+                     "###wwww###",
+                     "##########"]),
+    "gcode": (2, 3, ["...####...",
+                     "...####...",
+                     "....##....",
+                     "....##....",
+                     "..........",
+                     "##########",
+                     "++++++++++",
+                     "##########"]),
     "slides": (2, 3, ["##########",
                       "#wwwwwwww#",
                       "#w##wwwww#",
@@ -871,6 +889,18 @@ def _mark(kind, p, col, tier):
         p.poly([(18.6, 16), (20.8, 16), (20.8, 21.5), (19.7, 20.4), (18.6, 21.5)], dk)
         p.ellipse(14, 9.5, 22, 17.5, dk)
         p.ellipse(15.8, 11.3, 20.2, 15.7, t)
+    elif kind == "photo":  # a camera: its body, the hump of the viewfinder, the lens, the flash
+        p.poly([(7.5, 7.5), (9.3, 4.5), (14.7, 4.5), (16.5, 7.5)], c)
+        p.rect(1.5, 6.8, 22.5, 19.5, c, r=2.5)
+        p.ellipse(7.3, 8.6, 16.7, 18, w)
+        p.ellipse(9.5, 10.8, 14.5, 15.8, c)
+        if tier == "L":
+            p.rect(18, 8.6, 20.8, 10.8, t, r=.6)
+    elif kind == "gcode":  # a nozzle over the layers it lays
+        p.rect(8, 3, 16, 8.6, c, r=1)
+        p.poly([(9.4, 8.6), (14.6, 8.6), (12.9, 12.2), (11.1, 12.2)], c)
+        p.rect(2, 14, 22, 16.3, c, r=1)
+        p.rect(2, 17.7, 22, 20, t, r=1)
     elif kind == "slides":  # a screen on its stand with a pie and the lines beside it
         p.rect(1.5, 4, 22.5, 17, c, r=2)
         p.ellipse(4.2, 6.6, 11.8, 14.2, w)

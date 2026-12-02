@@ -1307,6 +1307,172 @@ await test('core: a size or a time that rounds up is written in the next unit', 
   ok(C.ago(0) === '' && C.ext('a.TAR.GZ') === 'gz' && C.ext('noext') === '', 'no time, extensions');
 });
 
+// ---------- photos (js/photo.js): a camera RAW's largest preview and its EXIF, HEIF's boxes, orientation; G-code
+// (js/gcode.js); .3mf (js/model.js); a table's chart (js/chart.js); one list of extensions everywhere ----------
+{
+  const store = new Map();
+  ctx.localStorage = { getItem: k => (store.has(k) ? store.get(k) : null), setItem: (k, v) => store.set(k, String(v)), removeItem: k => store.delete(k) };
+  ctx.Float32Array = Float32Array; ctx.Float64Array = Float64Array; ctx.Uint16Array = Uint16Array; ctx.Intl = Intl; ctx.setTimeout = setTimeout;
+  for (const f of ['photo.js', 'gcode.js', 'chart.js']) vm.runInContext(readFileSync(join(root, 'src/js', f), 'utf8'), ctx, { filename: f });
+  const P = R.photo, G = R.gcode, C = R.chart;
+  const cat = (...p) => { const o = new Uint8Array(p.reduce((s, x) => s + x.length, 0)); let i = 0; for (const x of p) { o.set(x, i); i += x.length; } return o; };
+  const be16 = v => [v >> 8, v & 255], be32 = v => [v >>> 24, (v >> 16) & 255, (v >> 8) & 255, v & 255];
+  const seg = (m, body) => new Uint8Array([0xFF, m, ...be16(body.length + 2), ...body]);
+  /* a JPEG's structure (its scan need not decode): tables, a frame of w × h (SOF0, or SOF3 for a lossless raw), a scan */
+  const jpeg = (w, h, sof = 0xC0, fill = 300) => cat(new Uint8Array([0xFF, 0xD8]), seg(0xDB, new Uint8Array(65)), seg(sof, new Uint8Array([8, ...be16(h), ...be16(w), 1, 1, 0x11, 0])),
+    seg(0xC4, new Uint8Array(20)), seg(0xDA, new Uint8Array([1, 1, 0, 0, 63, 0])), new Uint8Array(fill).map((_, i) => (i * 7) & 0x7F), new Uint8Array([0xFF, 0xD9]));
+  /* a little-endian TIFF: IFDs of [tag, type, count, value or bytes], their data after them */
+  function tiffOf(ifds, tail = []) {
+    const size = ifds.reduce((s, d) => s + 2 + d.length * 12 + 4, 8), data = [];
+    let at = size; const out = [0x49, 0x49, 42, 0, 8, 0, 0, 0], offs = []; let o = 8;
+    for (const d of ifds) { offs.push(o); o += 2 + d.length * 12 + 4; }
+    const u16 = v => [v & 255, (v >> 8) & 255], u32 = v => [v & 255, (v >> 8) & 255, (v >> 16) & 255, (v >>> 24) & 255];
+    ifds.forEach((d, n) => {
+      out.push(...u16(d.length));
+      for (const [tag, type, count, v] of d) {
+        out.push(...u16(tag), ...u16(type), ...u32(count));
+        if (v instanceof Uint8Array) { out.push(...u32(at)); data.push(v); at += v.length; }
+        else if (typeof v === 'function') out.push(...u32(v(offs)));
+        else if (type === 3) out.push(...u16(v), 0, 0); else out.push(...u32(v));
+      }
+      out.push(...u32(0));
+    });
+    return { bytes: cat(new Uint8Array(out), ...data, ...tail), dataAt: at };
+  }
+  const txt = s => new TextEncoder().encode(s + '\0');
+  await test('RAW: the largest preview in a TIFF-based RAW (SubIFDs), with the camera and its orientation', () => {
+    const small = jpeg(160, 120), big = jpeg(1620, 1080), lossless = jpeg(6000, 4000, 0xC3);
+    let t = tiffOf([[[0x010F, 2, 18, txt('NIKON CORPORATION')], [0x0110, 2, 10, txt('NIKON Z 6')], [0x0112, 3, 1, 6], [0x014A, 4, 1, offs => offs[1]], [0x0201, 4, 1, 0], [0x0202, 4, 1, small.length]], [[0x0201, 4, 1, 0], [0x0202, 4, 1, big.length]]]);
+    /* the JPEGs after the TIFF's own data: their offsets patched in */
+    const base = t.bytes.length, b = cat(t.bytes, small, lossless, big), dv = new DataView(b.buffer);
+    const entry = (ifd, i) => (ifd === 0 ? 8 : 8 + 2 + 6 * 12 + 4) + 2 + i * 12 + 8;
+    dv.setUint32(entry(0, 4), base, true); dv.setUint32(entry(1, 0), base + small.length + lossless.length, true);
+    const r = P.raw(b);
+    ok(r.w === 1620 && r.h === 1080 && r.jpeg.length === big.length, `picked ${r.w} × ${r.h}`);
+    ok(r.make === 'NIKON CORPORATION' && r.model === 'NIKON Z 6' && r.orientation === 6, `camera ${r.make} / ${r.model} / ${r.orientation}`);
+    ok(r.exif.ifd0.some(e => e[0] === 0x0112 && e[2] === 6), 'the orientation is not kept for the preview');
+  });
+  await test('RAW: Fujifilm (its header), CR3 (its boxes), a DNG with only an RGB preview, and markers found by scanning', () => {
+    const big = jpeg(1920, 1280), raf = new Uint8Array(200 + big.length); raf.set(new TextEncoder().encode('FUJIFILMCCD-RAW 0201FF383501'));
+    new DataView(raf.buffer).setUint32(84, 200); new DataView(raf.buffer).setUint32(88, big.length); raf.set(big, 200);
+    ok(P.raw(raf).w === 1920 && P.raw(raf).from === 'raf', 'RAF');
+    const box = (type, ...kids) => { const body = cat(...kids); return cat(new Uint8Array(be32(body.length + 8)), new TextEncoder().encode(type), body); };
+    const full = jpeg(6000, 4000), head = box('ftyp', new TextEncoder().encode('crx '), new Uint8Array(4));
+    const moovOf = off => box('moov', box('trak', box('mdia', box('minf', box('stbl', box('stsz', new Uint8Array([0, 0, 0, 0, ...be32(0), ...be32(1), ...be32(full.length)])), box('co64', new Uint8Array([0, 0, 0, 0, ...be32(1), ...be32(0), ...be32(off)])))))));
+    const len = head.length + moovOf(0).length, cr3 = cat(head, moovOf(len + 8), box('mdat', full));
+    ok(P.raw(cr3).w === 6000 && P.raw(cr3).from === 'cr3', `CR3 ${P.raw(cr3).w}`);
+    const w = 32, h = 20, px = new Uint8Array(w * h * 3).fill(200);
+    const t = tiffOf([[[0x0100, 3, 1, w], [0x0101, 3, 1, h], [0x0102, 3, 3, new Uint8Array([8, 0, 8, 0, 8, 0])], [0x0103, 3, 1, 1], [0x0106, 3, 1, 2], [0x0111, 4, 1, 0], [0x0115, 3, 1, 3], [0x0117, 4, 1, px.length]]]);
+    const dng = cat(t.bytes, px); new DataView(dng.buffer).setUint32(8 + 2 + 5 * 12 + 8, t.bytes.length, true);
+    const d = P.raw(dng); ok(d.rgb && d.w === 32 && d.h === 20, 'the DNG RGB preview');
+    const orf = cat(tiffOf([[[0x010F, 2, 8, txt('OLYMPUS')]]]).bytes, new Uint8Array(500), jpeg(3200, 2400), new Uint8Array(100));
+    ok(P.raw(orf).w === 3200, 'a preview found by its markers');
+    ok(P.scanJpegs(cat(jpeg(100, 100), jpeg(64, 48, 0xC3), jpeg(200, 100))).length === 2, 'a lossless JPEG is not a preview');
+  });
+  await test('RAW: damaged files fail with a reason, never hang', () => {
+    const fails = (b, why) => { try { P.raw(b); return false; } catch (e) { return e.message === why; } };
+    ok(fails(new Uint8Array(10), 'bad_raw'), 'too short');
+    ok(fails(new Uint8Array(4000).fill(7), 'bad_raw'), 'not a TIFF');
+    ok(fails(cat(tiffOf([[[0x010F, 2, 6, txt('Canon')]]]).bytes, new Uint8Array(100)), 'no_preview'), 'a TIFF with no preview');
+    /* an IFD chain that loops, and a preview cut short */
+    const loop = cat(tiffOf([[[0x010F, 2, 6, txt('Canon')], [0x014A, 4, 1, 8]]]).bytes, new Uint8Array(100)); new DataView(loop.buffer).setUint32(8 + 2 + 2 * 12, 8, true);
+    ok(fails(loop, 'no_preview'), 'a looping chain');
+    const big = jpeg(1600, 1200), cut = tiffOf([[[0x0201, 4, 1, 0], [0x0202, 4, 1, big.length]]]);
+    const b = cat(cut.bytes, big.subarray(0, 40)); new DataView(b.buffer).setUint32(8 + 2 + 8, cut.bytes.length, true);
+    ok(fails(b, 'no_preview'), 'a preview cut short');
+    ok(P.wants('a.NEF') === 'raw' && P.wants('b.heic') === 'heic' && P.wants('c.hif') === 'heic' && P.wants('d.jpg') === null, 'wants');
+  });
+  await test('HEIF: its size, rotation, mirroring and EXIF item; one EXIF orientation for the turn and the flip', () => {
+    const box = (type, ...kids) => { const body = cat(...kids); return cat(new Uint8Array(be32(body.length + 8)), new TextEncoder().encode(type), body); };
+    const full = (type, ...kids) => box(type, new Uint8Array(4), ...kids);
+    const exif = cat(new Uint8Array(be32(0)), tiffOf([[[0x0112, 3, 1, 6], [0x010F, 2, 6, txt('Apple')]]]).bytes);
+    const head = box('ftyp', new TextEncoder().encode('heic'), new Uint8Array(4), new TextEncoder().encode('mif1heic'));
+    const metaOf = off => full('meta', full('pitm', new Uint8Array(be16(1))),
+      box('iprp', box('ipco', full('ispe', new Uint8Array([...be32(4032), ...be32(3024)])), box('irot', new Uint8Array([1]))),
+        full('ipma', new Uint8Array([...be32(1), ...be16(1), 2, 0x81, 0x82]))),
+      box('iinf', new Uint8Array([0, 0, 0, 0, ...be16(2)]), full('infe', new Uint8Array([...be16(1), 0, 0, ...new TextEncoder().encode('hvc1'), 0])), box('infe', new Uint8Array([2, 0, 0, 0, ...be16(2), 0, 0, ...new TextEncoder().encode('Exif'), 0]))),
+      box('iloc', new Uint8Array([0, 0, 0, 0, 0x44, 0x00, ...be16(1), ...be16(2), 0, 0, ...be16(1), ...be32(off), ...be32(exif.length)])));
+    const len = head.length + metaOf(0).length, b = cat(head, metaOf(len + 8), box('mdat', exif));
+    /* ipma with version 0 and flags 0 */
+    const h = P.heif(b);
+    ok(h.brand === 'heic' && h.w === 4032 && h.h === 3024 && h.rot === 90, `heif ${h.brand} ${h.w} × ${h.h} ${h.rot}`);
+    ok(h.exif && h.exif[0] === 0x49 && h.exif.length === exif.length - 4, 'the EXIF item');
+    ok(P.orientOf(0, -1) === 1 && P.orientOf(90, -1) === 8 && P.orientOf(180, -1) === 3 && P.orientOf(270, -1) === 6, 'turns');
+    ok(P.orientOf(0, 0) === 2 && P.orientOf(0, 1) === 4, 'flips');
+    /* what is left to turn: nothing when the decoder turned it (its size swapped), all of it when it did not */
+    ok(P.residual(8, 4032, 3024, 3024, 4032) === 1 && P.residual(8, 4032, 3024, 4032, 3024) === 8, 'residual');
+    const tb = h.exif.slice(); ok(P.patchOrientation(tb, 1) && P.tiff(tb, 0).num(P.tiff(tb, 0).ifd(8).tags.get(0x0112)) === 1, 'the orientation patched');
+    let threw = ''; try { P.heif(new Uint8Array(40)); } catch (e) { threw = e.message; } ok(threw === 'bad_heif', 'not a HEIF');
+    const cut = P.heif(b.subarray(0, head.length + 30)); ok(cut.w === 0 && !cut.exif, 'a cut HEIF is read as far as it goes');
+  });
+  await test('G-code: layers, line types, arcs, relative moves, inches and what the slicer says', async () => {
+    const g = await G.parse(G.sample());
+    ok(g.layers.length === 200 && g.typed && g.info.time === 2 * 3600 + 14 * 60 + 9 && Math.abs(g.info.fil - 9875.42) < .01 && g.info.grams === 29.46, `sample: ${g.layers.length} layers, ${g.info.time} s`);
+    ok(g.info.slicer === 'PrusaSlicer 2.7.1' && g.info.printer === 'MK4' && g.info.layerH === .2 && g.info.nozzle === .4 && g.info.temps.nozzle === 215 && g.info.temps.bed === 60, `info ${JSON.stringify(g.info)}`);
+    ok(g.info.bed.join() === '0,0,250,210' && new Set(g.ty).size === 8, 'bed and the eight kinds of line');
+    const enc = s => new TextEncoder().encode(s);
+    const cura = await G.parse(enc(';FLAVOR:Marlin\n;TIME:3725\n;Filament used: 1.5m\n;Generated with Cura_SteamEngine 5.7.1\nM82\n;LAYER:0\n;TYPE:WALL-OUTER\nG1 X10 Y0 Z0.2 E1\nG2 X0 Y10 I-10 J0 E2\n;TYPE:FILL\nG1 X5 Y5 E3\n;LAYER:1\nG0 Z0.4\nG1 X0 Y0 E4\n'));
+    ok(cura.layers.length === 2 && cura.info.time === 3725 && cura.info.fil === 1500 && cura.info.slicer === 'Cura 5.7.1', `cura ${cura.layers.length} ${cura.info.slicer}`);
+    ok(cura.n > 10 && cura.ty[0] === 1 && cura.ty.includes(3), 'an arc becomes short lines of its type');
+    const rel = await G.parse(enc('G21\nG91\nM83\nG1 X10 E1\nG1 X10 E1\nG1 Z0.3\nG1 Y5 E1\nG90\nG20\nG1 X1 E2\n'));
+    const last = rel.n - 1;
+    ok(Math.abs(rel.xy[last * 4 + 2] - 25.4) < 1e-4 && rel.xy[2 * 4 + 1] === 0 && rel.xy[2 * 4 + 3] === 5, `relative and inches: ${[...rel.xy.slice(last * 4, last * 4 + 4)]}`);
+    ok(rel.layers.length === 2, `layers by height: ${rel.layers.length}`);
+    ok(G.seconds('1d 2h 3m 4s') === 93784 && G.seconds('37m 2s') === 2222 && G.seconds('x') === null, 'durations');
+    ok(G.typeOf('External perimeter') === 1 && G.typeOf('WALL-INNER') === 2 && G.typeOf('Sparse infill') === 3 && G.typeOf('Top surface') === 4 && G.typeOf('SKIRT') === 7 && G.typeOf('Support interface') === 6, 'line types');
+    let threw = false; try { await G.open(new Uint8Array(5000).map((_, i) => (i * 31) & 255)); } catch { threw = true; }
+    ok(threw, 'bytes that are no G-code are refused');
+    threw = false; try { await G.open(new Uint8Array(0)); } catch { threw = true; } ok(threw, 'an empty file is refused');
+  });
+  await test('3MF: meshes placed by the build and components, in millimetres; a damaged one is refused', async () => {
+    const model = `<?xml version="1.0"?><model unit="centimeter" xmlns="http://schemas.microsoft.com/3dmanufacturing/core/2015/02"><resources>
+      <object id="1" type="model"><mesh><vertices><vertex x="0" y="0" z="0"/><vertex x="1" y="0" z="0"/><vertex x="0" y="1" z="0"/><vertex x="0" y="0" z="1"/></vertices>
+      <triangles><triangle v1="0" v2="1" v3="2"/><triangle v1="0" v2="1" v3="3"/><triangle v1="0" v2="2" v3="3"/><triangle v1="1" v2="2" v3="9"/></triangles></mesh></object>
+      <object id="2" type="model"><components><component objectid="1" transform="1 0 0 0 1 0 0 0 1 5 0 0"/></components></object></resources>
+      <build><item objectid="1"/><item objectid="2" transform="1 0 0 0 1 0 0 0 1 0 0 2"/></build></model>`;
+    const zip = await R.zip.make([['[Content_Types].xml', '<Types/>'], ['_rels/.rels', '<Relationships><Relationship Target="/3D/3dmodel.model" Id="r0" Type="http://schemas.microsoft.com/3dmanufacturing/2013/01/3dmodel"/></Relationships>'], ['3D/3dmodel.model', model]]);
+    const m = await R.model.open(zip, 'part.3mf');
+    ok(m.tris === 6, `${m.tris} triangles (the one with a bad index left out)`);
+    ok(Math.abs(m.size[0] - 60) < 1e-3 && Math.abs(m.size[2] - 30) < 1e-3, `size ${m.size}`);
+    let threw = ''; try { await R.model.open(new TextEncoder().encode('not a zip at all').buffer, 'x.3mf'); } catch (e) { threw = e.message; }
+    ok(/3MF/.test(threw), `damaged: ${threw}`);
+  });
+  await test('charts: numbers and dates as people write them, nice ticks, bins and sums', () => {
+    ok([C.num('1,234.5'), C.num('1.234,5'), C.num('1 234,5'), C.num('12 %'), C.num('€30'), C.num('(40)'), C.num('-3')].join() === '1234.5,1234.5,1234.5,12,30,-40,-3', 'numbers');
+    ok(Number.isNaN(C.num('abc')) && Number.isNaN(C.num('')) && Number.isNaN(C.num('12-3')), 'not numbers');
+    ok(C.num('1,234', false) === 1234 && C.num('1,234', true) === 1.234 && C.num('1.234', true) === 1234, 'the column decides 1,234');
+    ok(C.date('2026-11-29') === Date.UTC(2026, 10, 29) && C.date('29/11/2026', true) === Date.UTC(2026, 10, 29) && C.date('11/29/2026', false) === Date.UTC(2026, 10, 29), 'dates');
+    ok(Number.isNaN(C.date('2026-02-30')) && Number.isNaN(C.date('hello')), 'not dates');
+    const rows = [['2026-01-01', '1.234,5', 'a'], ['2026-01-02', '12,5', 'b'], ['2026-01-03', '', 'c']];
+    ok(C.column(rows, 0).kind === 'date' && C.column(rows, 1).kind === 'num' && C.column(rows, 1).v[0] === 1234.5 && C.column(rows, 2).kind === 'text', 'columns');
+    const tk = C.ticks(0, 97); ok(tk.lo === 0 && tk.hi === 100 && tk.step === 20, `ticks ${JSON.stringify(tk)}`);
+    ok(C.ticks(0, 13, 6, true).list.every(v => Number.isInteger(v)), 'whole ticks for counts');
+    const b = C.bins(Float64Array.from({ length: 1000 }, (_, i) => (i * 37) % 100));
+    ok(b.c.reduce((a, c) => a + c, 0) === 1000 && b.c.length >= 5, `bins ${b.c.length}`);
+    ok(JSON.stringify(C.groups({ head: ['r', 'n'], rows: [['N', '5'], ['S', '3'], ['N', '2']] }, 0, [1])) === '{"labels":["N","S"],"sums":[[7,3]],"more":false}', 'sums by category');
+  });
+  /* one list of extensions: the catalog, js/photo.js, the installer, the file associations */
+  await test('photos, 3D printing: the catalog, the installer and the associations list the same extensions', () => {
+    const dc = { console, Math, Date, Map, Set }; dc.window = dc;
+    dc.R = { t: ctx.R.t, num: ctx.R.num, esc: ctx.R.esc, i18n: ctx.R.i18n, ext: n => { const s = String(n).toLowerCase(), i = s.lastIndexOf('.'); return i > 0 ? s.slice(i + 1) : ''; } };
+    vm.createContext(dc); vm.runInContext(readFileSync(join(root, 'src/js', 'data.js'), 'utf8'), dc, { filename: 'data.js' });
+    const D = dc.R, same = (a, b) => [...a].sort().join() === [...b].sort().join(), photo = [...P.exts.heif, ...P.exts.raw];
+    ok(photo.every(e => D.modById('img').ext.includes(e) && D.kindFor(`x.${e.toUpperCase()}`) === 'image'), 'the Images viewer misses a photo extension');
+    ok(D.kindFor('a.gcode') === 'gcode' && D.kindFor('a.G') === 'gcode' && D.kindFor('part.3mf') === 'model' && D.kindFor('gear.stl') === 'model', 'kinds');
+    ok(D.TOP.includes('gcode') && D.SHELVES[0].ids.includes('gcode') && D.modById('gcode').shots.length, 'the store');
+    const iss = readFileSync(join(root, 'packaging/StellarVisor.iss'), 'utf8'), kind = id => (new RegExp(`#expr Type\\("${id}", "\\w+", "\\w+", \\d, "([a-z0-9 ]+)"\\)`).exec(iss) || [])[1] || '';
+    ok(same(kind('photos').split(' '), photo), 'StellarVisor.iss photos');
+    ok(same(kind('gcode').split(' '), D.modById('gcode').ext), 'StellarVisor.iss gcode');
+    ok(kind('3d').split(' ').includes('3mf'), 'StellarVisor.iss 3d has no 3mf');
+    for (const lang of ['english', 'spanish', 'portuguese', 'italian', 'french', 'chinesesimplified', 'japanese', 'russian']) for (const k of ['Photo', 'Gcode']) ok(iss.includes(`\n${lang}.Type${k}=`) && iss.includes(`\n${lang}.Kind${k}=`), `StellarVisor.iss: ${lang} has no ${k} messages`);
+    const py = readFileSync(join(root, 'tools/make_installer_assets.py'), 'utf8');
+    ok(/"photo": "#[0-9A-F]{6}"/.test(py) && /"gcode": "#[0-9A-F]{6}"/.test(py) && /kind == "photo"/.test(py) && /kind == "gcode"/.test(py), 'the installer draws no photo or gcode icon');
+    const fa = JSON.parse(readFileSync(join(root, 'src-tauri/tauri.conf.json'), 'utf8')).bundle.fileAssociations, exts = new Set(fa.flatMap(a => a.ext));
+    for (const e of [...photo, '3mf', ...D.modById('gcode').ext]) ok(exts.has(e), `tauri.conf.json has no association for .${e}`);
+    ok(/photo_decode/.test(readFileSync(join(root, 'src-tauri/src/main.rs'), 'utf8')), 'main.rs does not register photo_decode');
+  });
+}
+
 // ---------- office, notebooks and money (js/oxml.js, invoice.js, bank.js, ipynb.js, slides.js): every sum checked, junk never throws past a message ----------
 ctx.btoa ??= btoa; ctx.atob ??= atob; ctx.Intl ??= Intl; ctx.addEventListener ??= () => {};
 for (const f of ['oxml.js', 'invoice.js', 'bank.js', 'ipynb.js', 'slides.js']) vm.runInContext(readFileSync(join(root, 'src/js', f), 'utf8'), ctx, { filename: f });

@@ -324,6 +324,10 @@ function freeMedia(d) {
 }
 /* a player that is not there (yet): said, and nothing opened */
 const noPlayer = kind => { const m = R.modById(kind); toast(t('Coming soon: {name}', { name: m ? m.name : kind }), { sound: 'unavailable' }); };
+/* photos the webview can't draw, as a JPEG the Images viewer shows (iPhone HEIC decoded by Windows, a camera RAW's
+   own preview: js/photo.js); 3D printing's G-code (js/gcode.js); a table's Chart button (js/chart.js, in renderTable) */
+if (R.gcode) VIEWS.gcode = R.gcode;
+const imgUrl = async (data, name) => R.photo && R.photo.wants(name) ? R.photo.open(data, name) : URL.createObjectURL(data instanceof Blob ? data : new Blob([data], { type: mimeOf(name) }));
 
 /* ================= Home: the start page (and the explorer, for a folder you pick) ================= */
 /* how far you read each file: Home's "where you left off", and the document opens there again */
@@ -1354,10 +1358,10 @@ async function openDoc(n, kind, o = {}) {
       else if (kind === 'comic') comic = await R.comic.open(await N.bytes(n.path), n.name);
       else if (kind === 'font') font = await R.font.open(await N.bytes(n.path), n.name);
       else if (kind === 'mail') mail = R.mail.open(await N.bytes(n.path));
-      else if (kind === 'model') model = R.model.open(await N.bytes(n.path), n.name);
+      else if (kind === 'model') model = await R.model.open(await N.bytes(n.path), n.name);
       else if (kind === 'db') db = R.sqlite.open(await N.bytes(n.path));
       else if (VIEWS[kind]) view = await VIEWS[kind].open(await N.bytes(n.path), n.name);
-      else if (BIN(kind)) { const buf = await N.bytes(n.path); url = URL.createObjectURL(new Blob([buf], { type: mimeOf(n.name) })); }
+      else if (BIN(kind)) url = await imgUrl(await N.bytes(n.path), n.name);
       else if (draft) { src = draft.src; enc = draft.doc.enc; }
       else { const r = await N.read(n.path); src = r.text; enc = { lossy: r.lossy, bom: r.bom, crlf: r.crlf }; }
     } catch (e) {
@@ -1403,7 +1407,7 @@ async function openBrowserFile(file, o = {}) {
     try { doc.view = await MEDIA(kind).open(doc.url, file.name, { size: file.size }); } catch (e) { URL.revokeObjectURL(doc.url); toast(t("Couldn't read the file"), { sub: `${file.name}: ${errText(e)}`, sound: 'error' }); return; }
   }
   else if (kind === 'db') { try { doc.db = R.sqlite.open(await file.arrayBuffer()); } catch (e) { toast(t("Couldn't read the database"), { sub: `${file.name}: ${docxErr(e)}`, sound: 'error' }); return; } }
-  else if (kind === 'model') { try { doc.model = R.model.open(await file.arrayBuffer(), file.name); } catch (e) { toast(t("Couldn't read the model"), { sub: `${file.name}: ${docxErr(e)}`, sound: 'error' }); return; } }
+  else if (kind === 'model') { try { doc.model = await R.model.open(await file.arrayBuffer(), file.name); } catch (e) { toast(t("Couldn't read the model"), { sub: `${file.name}: ${docxErr(e)}`, sound: 'error' }); return; } }
   else if (kind === 'mail') { try { doc.mail = R.mail.open(await file.arrayBuffer()); } catch (e) { toast(t("Couldn't read the email"), { sub: `${file.name}: ${errText(e)}`, sound: 'error' }); return; } }
   else if (VIEWS[kind]) { try { doc.view = await VIEWS[kind].open(await file.arrayBuffer(), file.name); } catch (e) { toast(t("Couldn't read the file"), { sub: `${file.name}: ${errText(e)}`, sound: 'error' }); return; } }
   else if (kind === 'font') { try { doc.font = await R.font.open(await file.arrayBuffer(), file.name); } catch (e) { toast(t("Couldn't read the font"), { sub: `${file.name}: ${fontErr(e)}`, sound: 'error' }); return; } }
@@ -1411,7 +1415,7 @@ async function openBrowserFile(file, o = {}) {
   else if (kind === 'comic') { try { doc.comic = await R.comic.open(await file.arrayBuffer(), file.name); } catch (e) { toast(t("Couldn't read the comic"), { sub: `${file.name}: ${docxErr(e)}`, sound: 'error' }); return; } }
   else if (kind === 'zip') { try { doc.zip = await openZip(await file.arrayBuffer()); } catch (e) { toast(t("Couldn't read the file"), { sub: `${file.name}: ${docxErr(e)}`, sound: 'error' }); return; } }
   else if (kind === 'docx') { try { doc.docx = await R.docx.toHtml(await file.arrayBuffer()); } catch (e) { toast(t("Couldn't read the document"), { sub: `${file.name}: ${docxErr(e)}`, sound: 'error' }); return; } }
-  else if (BIN(kind)) doc.url = URL.createObjectURL(file); else doc.src = await file.text();
+  else if (BIN(kind)) doc.url = await imgUrl(file, file.name); else doc.src = await file.text();
   if (tok !== openTok) { freeDoc(doc); return; }
   openMd(doc, o);
 }
@@ -1696,6 +1700,7 @@ function renderTable(src) {
   }
   mdBody.innerHTML = `<div class="pg md-body wide table-pg"><table class="tv"><thead><tr><th class="rn">#</th>${tb.head.map((h, i) => `<th data-col="${i}" tabindex="0" aria-sort="${tb.col === i ? (tb.dir > 0 ? 'ascending' : 'descending') : 'none'}" class="${tb.col === i ? (tb.dir > 0 ? 'asc' : 'desc') : ''}"><span>${esc(h)}</span>${ic('up', 'so')}</th>`).join('')}</tr></thead><tbody></tbody></table></div>`;
   paintRows();
+  if (R.chart) R.chart.attach($('.table-pg', mdBody), tb, { name: md.doc.name, save: (bytes, name) => saveCopy(md.doc, bytes, name, { name: 'PNG', extensions: ['png'] }, 'image/png') });
   const sepName = { ',': t('comma'), ';': t('semicolon'), '\t': t('tab') }[tb.sep];
   md.stats = [[R.num(tb.rows.length), tb.rows.length === 1 ? t('row') : t('rows')], [tb.head.length, tb.head.length === 1 ? t('column') : t('columns')], [sepName, t('separator'), t('separated by {name}', { name: sepName })]];
 }
@@ -1771,6 +1776,7 @@ function renderImage() {
     }, { once: true });
   }
   else md.stats[0] = ['1920 × 1280', t('pixels')];
+  if (R.photo && R.photo.decorate(d, mdBody)) { if (md.iv) { md.iv.destroy(); md.iv = null; } md.stats[0] = ['—', t('pixels')]; }
   R.privacy.attach(d, { open: p => openPath(p, { focus }) });  /* what the photo reveals (js/privacy.js) */
 }
 /* ---------- archives (.zip): a folder you walk through without extracting; what is inside opens with the other
@@ -1838,10 +1844,10 @@ async function fillFromBytes(doc, data) {
     else if (kind === 'comic') doc.comic = await R.comic.open(buf(), base);
     else if (kind === 'zip') doc.zip = await openZip(buf());
     else if (kind === 'mail') doc.mail = R.mail.open(buf());
-    else if (kind === 'model') doc.model = R.model.open(buf(), base);
+    else if (kind === 'model') doc.model = await R.model.open(buf(), base);
     else if (kind === 'db') doc.db = R.sqlite.open(buf());
     else if (VIEWS[kind]) doc.view = await VIEWS[kind].open(buf(), base);
-    else if (BIN(kind)) doc.url = URL.createObjectURL(new Blob([data], { type: mimeOf(base) }));
+    else if (BIN(kind)) doc.url = await imgUrl(data, base);
     else doc.src = new TextDecoder().decode(data).replace(/^﻿/, '').replace(/\r\n?/g, '\n');
     return true;
   } catch (e) { toast(t("Couldn't read it"), { sub: `${base}: ${kind === 'font' ? fontErr(e) : docxErr(e)}`, sound: 'error' }); return false; }

@@ -94,4 +94,15 @@ function subRows(edit) {
   return `<div class="mk-tl">${Array.from({ length: 26 }, (_, i) => `<i style="left:${i * 3.8}%;width:${2 + (i % 3)}%"${i === 5 || i === 13 ? ' class="ov"' : ''}></i>`).join('')}</div><div class="mk-subs">${s.map(([tm, x], i) => `<p${edit && i === 1 ? ' class="ed"' : ''}><b>${i + 1}</b><span>${tm}</span>${R.esc(x)}</p>`).join('')}</div>`;
 }
 R.mock = kind => (R.MOCK[kind] || R.MOCK.page)();
+/* 3D printing (js/gcode.js) and a table's chart (js/chart.js) */
+const ring = (r, c) => `<circle cx="60" cy="45" r="${r}" class="${c}"/>`;
+const vase = info => `<div class="mk-split${info ? ' w2' : ''}"><svg class="mk-gc" viewBox="0 0 120 90"><rect x="8" y="4" width="104" height="82" rx="3" class="bed"/>
+  ${ring(33, 'sk')}${ring(26, 'in')}${ring(27.5, 'in')}${ring(29, 'out')}${Array.from({ length: 9 }, (_, i) => { const y = 23 + i * 5.5, h = Math.sqrt(Math.max(0, 600 - (y - 45) ** 2)); return `<path d="M${(60 - h).toFixed(1)} ${y}H${(60 + h).toFixed(1)}" class="fill"/>`; }).join('')}
+  <path d="M60 45l18-30" class="tr"/></svg>${info ? `<div class="mk-ev"><b>${R.t('Print time')}</b><p>${R.t('{h} h {m} min', { h: 2, m: 14 })}</p><b>${R.t('Filament')}</b><p>${R.num(9.88, 2)} m · ${R.num(29.5, 1)} g</p><b>${R.t('Layer height')}</b><p>${R.num(.2, 1)} mm</p></div>` : ''}</div>`;
+Object.assign(R.MOCK, {
+  gcode: () => `<div class="mk-tools"><span class="pill on">${R.t('Layer {n} of {total}', { n: 92, total: 200 })}</span><span class="pill">${R.t('Travel moves')}</span></div>${vase()}`,
+  gcodeInfo: () => vase(true),
+  chart: () => `<div class="mk-tools"><span class="pill on">${R.t('Line')}</span><span class="pill">${R.t('Bars')}</span><span class="pill">${R.t('Dots')}</span></div><svg class="mk-ch" viewBox="0 0 120 70"><path d="M10 8v54h104" class="ax"/>${[20, 34, 48].map(y => `<path d="M10 ${y}h104" class="gr"/>`).join('')}
+    <path d="M12 52 26 44 40 47 54 32 68 36 82 22 96 26 112 14" class="s0"/><path d="M12 58 26 55 40 50 54 51 68 44 82 46 96 38 112 34" class="s1"/></svg>`,
+});
 })();

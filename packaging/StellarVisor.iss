@@ -278,6 +278,10 @@ english.KindPatch=Diffs and patches
 english.KindCertificate=Certificates
 english.KindEvents=Event logs
 english.KindWebArchive=Web archives
+english.TypePhoto=Photo (HEIC or RAW)
+english.TypeGcode=3D printing file (G-code)
+english.KindPhoto=Photos (HEIC, RAW)
+english.KindGcode=3D printing (G-code)
 english.TypeSlides=Presentation
 english.TypeNotebook=Jupyter notebook
 english.TypeBank=Bank statement
@@ -357,6 +361,10 @@ spanish.KindPatch=Diffs y parches
 spanish.KindCertificate=Certificados
 spanish.KindEvents=Registros de eventos
 spanish.KindWebArchive=Archivos web
+spanish.TypePhoto=Foto (HEIC o RAW)
+spanish.TypeGcode=Archivo de impresión 3D (G-code)
+spanish.KindPhoto=Fotos (HEIC, RAW)
+spanish.KindGcode=Impresión 3D (G-code)
 spanish.TypeSlides=Presentación
 spanish.TypeNotebook=Cuaderno de Jupyter
 spanish.TypeBank=Extracto bancario
@@ -436,6 +444,10 @@ portuguese.KindPatch=Diffs e patches
 portuguese.KindCertificate=Certificados
 portuguese.KindEvents=Logs de eventos
 portuguese.KindWebArchive=Arquivos da web
+portuguese.TypePhoto=Foto (HEIC ou RAW)
+portuguese.TypeGcode=Arquivo de impressão 3D (G-code)
+portuguese.KindPhoto=Fotos (HEIC, RAW)
+portuguese.KindGcode=Impressão 3D (G-code)
 portuguese.TypeSlides=Apresentação
 portuguese.TypeNotebook=Notebook do Jupyter
 portuguese.TypeBank=Extrato bancário
@@ -515,6 +527,10 @@ italian.KindPatch=Diff e patch
 italian.KindCertificate=Certificati
 italian.KindEvents=Registri eventi
 italian.KindWebArchive=Archivi web
+italian.TypePhoto=Foto (HEIC o RAW)
+italian.TypeGcode=File di stampa 3D (G-code)
+italian.KindPhoto=Foto (HEIC, RAW)
+italian.KindGcode=Stampa 3D (G-code)
 italian.TypeSlides=Presentazione
 italian.TypeNotebook=Notebook Jupyter
 italian.TypeBank=Estratto conto
@@ -594,6 +610,10 @@ french.KindPatch=Diffs et patchs
 french.KindCertificate=Certificats
 french.KindEvents=Journaux d'événements
 french.KindWebArchive=Archives web
+french.TypePhoto=Photo (HEIC ou RAW)
+french.TypeGcode=Fichier d'impression 3D (G-code)
+french.KindPhoto=Photos (HEIC, RAW)
+french.KindGcode=Impression 3D (G-code)
 french.TypeSlides=Présentation
 french.TypeNotebook=Notebook Jupyter
 french.TypeBank=Relevé bancaire
@@ -673,6 +693,10 @@ chinesesimplified.KindPatch=差异和补丁
 chinesesimplified.KindCertificate=证书
 chinesesimplified.KindEvents=事件日志
 chinesesimplified.KindWebArchive=网页存档
+chinesesimplified.TypePhoto=照片（HEIC 或 RAW）
+chinesesimplified.TypeGcode=3D 打印文件（G-code）
+chinesesimplified.KindPhoto=照片（HEIC、RAW）
+chinesesimplified.KindGcode=3D 打印（G-code）
 chinesesimplified.TypeSlides=演示文稿
 chinesesimplified.TypeNotebook=Jupyter 笔记本
 chinesesimplified.TypeBank=银行对账单
@@ -752,6 +776,10 @@ japanese.KindPatch=差分とパッチ
 japanese.KindCertificate=証明書
 japanese.KindEvents=イベント ログ
 japanese.KindWebArchive=Web アーカイブ
+japanese.TypePhoto=写真 (HEIC または RAW)
+japanese.TypeGcode=3D プリント ファイル (G-code)
+japanese.KindPhoto=写真 (HEIC、RAW)
+japanese.KindGcode=3D プリント (G-code)
 japanese.TypeSlides=プレゼンテーション
 japanese.TypeNotebook=Jupyter ノートブック
 japanese.TypeBank=銀行明細
@@ -831,6 +859,10 @@ russian.KindPatch=Диффы и патчи
 russian.KindCertificate=Сертификаты
 russian.KindEvents=Журналы событий
 russian.KindWebArchive=Веб-архивы
+russian.TypePhoto=Фото (HEIC или RAW)
+russian.TypeGcode=Файл 3D-печати (G-code)
+russian.KindPhoto=Фото (HEIC, RAW)
+russian.KindGcode=3D-печать (G-code)
 russian.TypeSlides=Презентация
 russian.TypeNotebook=Блокнот Jupyter
 russian.TypeBank=Банковская выписка
@@ -960,7 +992,7 @@ Root: HKA; Subkey: "Software\Classes\StellarVisor.{#Kind}\shell\open\command"; V
 #expr KindLines
 #expr Type("fonts", "Font", "font", 2, "ttf otf ttc woff woff2")
 #expr KindLines
-#expr Type("3d", "Model", "model", 2, "stl obj")
+#expr Type("3d", "Model", "model", 2, "stl obj 3mf")
 #expr KindLines
 #expr Type("subs", "Subtitles", "subtitles", 2, "srt vtt ass ssa sbv lrc")
 #expr KindLines
@@ -974,6 +1006,11 @@ Root: HKA; Subkey: "Software\Classes\StellarVisor.{#Kind}\shell\open\command"; V
 #expr Type("evtx", "Events", "events", 1, "evtx")
 #expr KindLines
 #expr Type("cert", "Certificate", "certificate", 2, "cer crt der pem p7b p7c csr")
+#expr KindLines
+; photos the Images viewer shows through Windows (iPhone HEIC) or from their camera's preview (RAW), and 3D printing
+#expr Type("photos", "Photo", "photo", 2, "heic heif hif cr2 cr3 nef nrw arw srf sr2 dng orf rw2 raf pef srw x3f")
+#expr KindLines
+#expr Type("gcode", "Gcode", "gcode", 2, "gcode gco g")
 #expr KindLines
 ; presentations, notebooks, bank statements and e-invoices (signed Facturae; other invoices are .xml)
 #expr Type("pptx", "Slides", "slides", 0, "pptx ppsx potx pptm odp")

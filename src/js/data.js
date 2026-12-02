@@ -178,6 +178,22 @@ const SHOTS = {
   bank: [[R.t('Every transaction'), 'bank'], [R.t('Where the money went'), 'bankMonths']],
   invoice: [[R.t('Every sum checked'), 'invoice'], [R.t('When a sum doesn’t add up'), 'invoiceBad']],
 };
+/* photos, 3D printing and charts: iPhone photos (HEIC/HEIF, decoded by Windows itself) and camera RAW (the JPEG preview
+   the camera saved inside) open in Images (js/photo.js); .3mf in 3D models (js/model.js); G-code in its own viewer
+   (js/gcode.js); Tables draw charts of their columns (js/chart.js) */
+{
+  const by = id => R.MODS.find(m => m.id === id), img = by('img'), m3d = by('3d'), sheet = by('sheet');
+  img.ext.push('heic', 'heif', 'hif', 'cr2', 'cr3', 'nef', 'nrw', 'arw', 'srf', 'sr2', 'dng', 'orf', 'rw2', 'raf', 'pef', 'srw', 'x3f');
+  img.feats.push(R.t('iPhone photos (HEIC) and camera RAW previews'));
+  m3d.ext.push('3mf'); m3d.feats.push(R.t('3MF from your slicer'));
+  sheet.feats.push(R.t('Line, bar, dot and histogram charts'));
+  R.MODS.push({ id: 'gcode', name: R.t('3D printing'), short: 'G-code', ic: 'nozzle', tone: 'sun', cat: 'media', size: .1, ver: '1.0.0', builtin: true, hot: R.t('New'), ext: ['gcode', 'gco', 'g'], kind: R.t('G-code'),
+    blurb: R.t('See a print layer by layer before it starts.'),
+    long: R.t('Opens G-code from PrusaSlicer, OrcaSlicer, Bambu Studio, Cura and others as the printer will lay it down, layer by layer: walls, infill, supports, bridges and skirt in their own colors, travel moves if you want them, and a slider that follows the nozzle along a layer. Beside it, what the slicer wrote: its picture, print time, filament, layer height, nozzle, temperatures and printer. Read-only: the file is never changed.'),
+    feats: [R.t('Layer by layer, from above'), R.t('Colors by line type'), R.t('Print time and filament'), R.t('Follow the nozzle')] });
+  SHOTS.gcode = [[R.t('Layer by layer'), 'gcode'], [R.t('What the slicer says'), 'gcodeInfo']];
+  SHOTS.sheet.push([R.t('Charts of your columns'), 'chart']);
+}
 R.MODS.forEach(m => { m.shots = SHOTS[m.id] || []; });
 R.CAT = {
   docs: { t: R.t('Documents'), ic: 'doc', p: R.t('Read and edit documents, books and emails.') },
@@ -205,6 +221,8 @@ R.TOP = ['md', 'pdf', 'doc', 'code', 'img', 'audio', 'video', 'json', 'sheet', '
 /* developer and system files: on the shelves, after the others */
 R.SHELVES[0].ids.push('diff', 'cert', 'exe', 'evtx', 'mht', 'prof'); R.SHELVES[1].ids.push('mht'); R.SHELVES[2].ids.push('diff', 'cert', 'exe', 'evtx', 'prof');
 R.TOP.push('diff', 'cert', 'exe', 'evtx', 'mht', 'prof');
+/* 3D printing (js/gcode.js) on the shelves */
+R.SHELVES[0].ids.push('gcode'); R.SHELVES[3].ids.push('gcode'); R.TOP.push('gcode');
 /* office, notebooks and money: on the shelves, after the others */
 R.SHELVES[0].ids.push('slides', 'notebook', 'bank', 'invoice'); R.SHELVES[1].ids.push('slides'); R.SHELVES[2].ids.push('notebook', 'bank', 'invoice');
 R.TOP.push('slides', 'notebook', 'bank', 'invoice');
@@ -236,6 +254,11 @@ R.kindFor = name => {
   if (m.id === 'json') return e === 'json' || e === 'jsonc' ? 'json' : 'code';
   return 'code';
 };
+/* .3mf is a 3D model (js/model.js); G-code has its own viewer (js/gcode.js) */
+{
+  const before = R.kindFor;
+  R.kindFor = name => { const e = R.ext(name), m = R.modFor(name); return e === '3mf' ? 'model' : m && m.id === 'gcode' ? 'gcode' : before(name); };
+}
 
 /* the Code viewer's languages: [id, name, badge, size in MB, extensions] */
 R.LANGS = [
@@ -297,6 +320,9 @@ R.TREE = d('This PC', [
     f('Saved article.mht', '310 KB', A.thu()), f('page-load.cpuprofile', '880 KB', A.tue()));
   R.TREE.children.find(x => x.name === 'Documents').children[0].children[0].children.push(f('petstore.yaml', '5 KB', A.today()));
 }
+/* a camera RAW in Pictures and a print in Downloads (R.gcode.sample; the RAW is painted like the other pictures) */
+R.TREE.children.find(c => c.name === 'Pictures').children.push(f('DSC_0412.NEF', '24 MB', A.sat()));
+R.TREE.children.find(c => c.name === 'Downloads').children.push(f('Vase.gcode', '6,8 MB', A.mon()));
 /* office, notebooks and money: their samples (R.slides.sample, R.ipynb.sample, R.bank.sample, R.invoice.sample; the
    invoice in XML is in R.DOCS, js/office.js) */
 {
@@ -363,6 +389,8 @@ Drag the edge of the left panel to make it narrower, and hide it with \`Ctrl B\`
 | Event logs | .evtx | Included: filters and plain words |
 | Web archives | .mht, .mhtml | Included: no scripts, no trackers |
 | Profiles | .cpuprofile | Included: as a flame graph |
+| 3D printing | .gcode | Included: layer by layer |
+| Camera photos | .heic, RAW | Included: in Images |
 | Presentations | .pptx, .ppsx, .potx, .odp | Included: notes, thumbnails and F5 to present |
 | Jupyter notebooks | .ipynb | Included: code, tables and charts, nothing runs |
 | Bank statements | .ofx, .qfx, .qif | Included: months, categories and CSV |
