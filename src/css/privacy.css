@@ -20,6 +20,9 @@
   -webkit-backdrop-filter:blur(16px) saturate(1.2);backdrop-filter:blur(16px) saturate(1.2)}
 html[data-lite="1"] .pv{-webkit-backdrop-filter:none;backdrop-filter:none;background:var(--deep)}
 body.focus .pv{top:76px;right:24px;bottom:24px}
+/* the reader's bar is above the picture, not over it (as the find bar, 14 px): the panel's top margin as its others */
+body:not(.focus) .pv{top:12px}
+body.focus.dt-low .pv{top:114px}
 .md-read:has(>.ie) .pv{display:none}
 /* the picture moves aside for the panel */
 .imgv{transition:padding calc(320ms*var(--f)) var(--e-snap)}
