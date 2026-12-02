@@ -4,7 +4,7 @@
 
 **A very light reader and editor for your files.**
 Markdown on a real sheet, Word documents you can edit, PDF, books, e-mails, archives, databases, code, logs, fonts, subtitles,
-calendars, contacts, 3D models, your images, your music and your videos: nineteen kinds of file in one calm window.
+calendars, contacts, diagrams, 3D models, your images, your music and your videos: twenty kinds of file in one calm window.
 
 [![License: GPL v3](https://img.shields.io/badge/license-GPLv3-FF7A66.svg)](LICENSE)
 ![Windows | Linux](https://img.shields.io/badge/Windows%20%7C%20Linux-9ED6FF.svg)
@@ -20,7 +20,7 @@ calendars, contacts, 3D models, your images, your music and your videos: ninetee
 </tr>
 <tr>
 <td align="center"><sub>Home: where you left off, a place to drop files, your recent files</sub></td>
-<td align="center"><sub>The Viewer store: the nineteen viewers, all included</sub></td>
+<td align="center"><sub>The Viewer store: the twenty viewers, all included</sub></td>
 </tr>
 <tr>
 <td colspan="2"><img src="docs/img/light.png" alt="Light mode: editing a Word document over StellarHub's daylight sky" width="100%"></td>
@@ -71,20 +71,21 @@ moment.
 | **Books** | `.epub` `.mobi` `.azw3` `.azw` `.fb2` `.fbz`, comics `.cbz` `.cbr` `.cb7` `.cbt` | A book's type on one sheet, its table of contents, and it opens where you left it (Kindle books without DRM). Comics page by page: one page or two side by side (the cover alone), fit to the width or the height, manga order, thumbnails and a page slider, ComicInfo.xml's title, series and bookmarks |
 | **E-mails** | `.eml` | The message without trackers, and its attachments opened or saved |
 | **3D models** | `.stl` `.obj` | Turn it, come closer, see its wire, its size, and save a picture |
-| **Fonts** | `.ttf` `.otf` `.woff` `.woff2` | Your text at several sizes, the characters, the weights and what the font says about itself |
+| **Fonts** | `.ttf` `.otf` `.ttc` `.woff` `.woff2` | Your text at several sizes, the characters, the weights and what the font says about itself |
 | **Logs** | `.log` | Each line in its level's colour, filters by level and text |
 | **Subtitles** | `.srt` `.vtt` `.ass` `.ssa` `.sbv` `.lrc` | Every cue with its times, a timeline of the whole film and search, in UTF-8, UTF-16 or Windows-1252. Edit: the text and the times, shift every cue, two-point sync ("cue N should start at X"), fix cues that run over the next; saved as a new SRT or VTT copy, never over the original |
 | **Calendars** | `.ics` | A month or an agenda in your time zone (TZID, UTC and floating times; repeating events with their exceptions), an event's time, place, organizer, guests and description; one event saved as its own `.ics`, the list as CSV |
 | **Contacts** | `.vcf` | vCard 2.1, 3.0 and 4.0 as cards with their photo or initials, search, a contact's phones, e-mails, addresses, birthday and notes, a QR code to scan with a phone; all of them as CSV, or one `.vcf` per contact in a folder you pick |
-| **SQLite** | `.sqlite` `.db` | Its tables and rows, sortable, read only |
+| **SQLite** | `.sqlite` `.sqlite3` `.db` `.db3` | Its tables and rows, sortable, read only |
 | **Archives** | `.zip` | Walk through it like a folder, open what is inside, save one file or extract everything |
 | **Music** | `.mp3` `.m4a` `.aac` `.wav` `.flac` `.ogg` `.oga` `.opus` `.weba` | Streamed from the disk, never read whole. The waveform (click to go there), speed, an A-B loop, the song's tags and cover art, synced lyrics from a `.lrc` beside it, the rest of the folder as a playlist. Edit: the tags, and a trimmed piece saved as a WAV copy, never over the original |
 | **Videos** | `.mp4` `.m4v` `.mov` `.webm` `.mkv` `.ogv` | Streamed from the disk (a film of several GB starts at once), with controls of its own: speed, frame by frame, an A-B loop, subtitles from a `.srt`, `.vtt` or `.ass` beside it, the frame you see saved as PNG, picture in picture, and it picks up where you left off. What WebView2 plays: H.264, VP8, VP9 and AV1, and HEVC where Windows has its codec; a format it can't play is said clearly |
-| **Images** | `.png` `.jpg` `.webp` `.gif` `.svg` `.avif` `.bmp` | Fit, zoom, the next and previous picture in the folder. Edit: pencil, pen, marker, highlighter, shapes, arrows and text that stay movable; light, colour and effects (exposure, contrast, highlights, shadows, saturation, vibrance, warmth, tint, hue, sharpen, blur, vignette, grain, fade) live on the GPU; 12 filters; crop with ratios, straighten, rotate and flip; undo, redo and hold-to-compare; saved as a new copy ("name (edited).png", PNG, JPEG or WebP at the size you choose), never over the original. Privacy: what a photo reveals (where it was taken, as coordinates and the nearest city with no map and nothing online; when; the camera, lens and their serial numbers; the author, owner, people tagged and contacts; the hidden thumbnail), read from EXIF, XMP and IPTC; *Save a clean copy* writes "name (clean).jpg" with all of it removed and the picture's bytes untouched (JPEG, PNG, WebP) |
+| **Images** | `.png` `.jpg` `.webp` `.gif` `.svg` `.avif` `.bmp` `.ico` | Fit, zoom, the next and previous picture in the folder. Edit: pencil, pen, marker, highlighter, shapes, arrows and text that stay movable; light, colour and effects (exposure, contrast, highlights, shadows, saturation, vibrance, warmth, tint, hue, sharpen, blur, vignette, grain, fade) live on the GPU; 12 filters; crop with ratios, straighten, rotate and flip; undo, redo and hold-to-compare; saved as a new copy ("name (edited).png", PNG, JPEG or WebP at the size you choose), never over the original. Privacy: what a photo reveals (where it was taken, as coordinates and the nearest city with no map and nothing online; when; the camera, lens and their serial numbers; the author, owner, people tagged and contacts; the hidden thumbnail), read from EXIF, XMP and IPTC; *Save a clean copy* writes "name (clean).jpg" with all of it removed and the picture's bytes untouched (JPEG, PNG, WebP) |
 
-The **Viewer store** shows all nineteen, each with what it does today and what comes next for it (7z and RAR, Outlook
-`.msg`, SQL queries, glTF, logs of several GB). Official viewers come with the app; a Community section for viewers
-other people make is coming.
+The **Viewer store** shows all twenty, each with what it does today and what comes next for it (7z and RAR, Outlook
+`.msg`, SQL queries, glTF, logs of several GB). Official viewers come with the app; *Viewers > Community* lists viewers
+other people make, from a public catalog on GitHub: each download is checked against the catalog and runs in a
+sandbox of its own.
 
 ## 🪟 How it is laid out
 
@@ -111,8 +112,9 @@ follows the Windows language by default and can be changed in *Settings > Langua
 
 Download the installer from [Releases](https://github.com/estebanarosemena/StellarVisor/releases/latest):
 `StellarVisor_x.y.z_x64-setup.exe` for Windows (StellarHub's kind of installer, in eight languages: for you only, with
-no administrator rights, or for every user; it can make StellarVisor the app for your Markdown, text, data and log
-files, each with an icon of its own; with PDF ticked, File Explorer shows a PDF's first page as its thumbnail, drawn by
+no administrator rights, or for every user; you tick kind by kind which files open with StellarVisor, each with an
+icon of its own (PDF, Word documents and Markdown at first; an app you already chose for a kind is never replaced, and
+StellarVisor is offered under *Open with* for all of them); with PDF ticked, File Explorer shows a PDF's first page as its thumbnail, drawn by
 Windows' own PDF renderer through a small handler, `stellarvisor_thumbs.dll`, built from
 [`packaging/thumbs/`](packaging/thumbs/), that never replaces another app's), `StellarVisor_x.y.z_x64-portable.exe` to run it without installing, or the
 `.deb` / `.AppImage` for Linux.
@@ -131,8 +133,11 @@ To build the app you need [Rust](https://rustup.rs) and, on Windows, the MSVC bu
 
 ```sh
 npx @tauri-apps/cli@2 dev      # run it
-npx @tauri-apps/cli@2 build    # installers in src-tauri/target/release/bundle
+npx @tauri-apps/cli@2 build    # the program and Tauri's own bundles in src-tauri/target/release
 ```
+
+The Windows installer of the releases is made from the built program with Inno Setup and Python (Pillow) by
+`packaging/build-installer.ps1`, as the release workflow does.
 
 ## 🔄 Updates
 
@@ -243,7 +248,7 @@ The design rules are in [DESIGN.md](DESIGN.md) and the product's in [PRODUCT.md]
 - [x] Light mode with StellarHub's daylight sky
 - [x] Community viewers: a public catalog, stars and comments on GitHub, checked downloads, a sandbox for each
 - [x] A Windows installer like StellarHub's, file-type icons, sounds that are StellarVisor's own in the volume mixer
-- [ ] Installer: choose kind by kind which files open with StellarVisor, instead of one switch for all; ticked by default: PDF, Word documents and Markdown only
+- [x] Installer: choose kind by kind which files open with StellarVisor, instead of one switch for all; ticked by default: PDF, Word documents and Markdown only
 - [x] PDF: read
 - [x] PDF: highlight, text boxes, pen and signature (saved as a copy)
 - [ ] PDF: merge, fill forms

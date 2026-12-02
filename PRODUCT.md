@@ -2,8 +2,8 @@
 
 ## What it is
 A very light reader and editor for the files people keep around: notes, documentation, code, data and pictures,
-and also PDF, Word documents, books, e-mails, archives, databases, logs, fonts and 3D models (fourteen viewers,
-all included). One
+and also PDF, Word documents, books, e-mails, archives, databases, logs, fonts, 3D models, diagrams, subtitles,
+calendars, contacts, music and videos (twenty viewers, all included, and community viewers from a public catalog). One
 small desktop app (Rust + Tauri 2, one plain HTML/CSS/JS interface drawn by the system's webview) that opens a file
 quickly, shows it well and lets you change it without a heavy editor. The reading side of the Stellar family; its
 look is StellarHub's.

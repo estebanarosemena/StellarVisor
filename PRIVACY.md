@@ -13,8 +13,9 @@ ads**, and it never sends anything about you, your files or what you do with the
 - The explorer lists the folders you open; the search walks your user folder while you type, in memory, and keeps
   nothing.
 - It keeps, on your PC only (the webview's local storage): the list of recent files (paths and names), your settings
-  (sounds, the sheet's colour, zoom, pages, the outline, light or dark), where you got to in each book, and nothing
-  else.
+  (sounds, the sheet's colour, zoom, pages, the outline, light or dark), your pinned folders, where you got to in each
+  book, song and video, and nothing else. In its data folder: the community viewers you got, and a short note while an
+  update installs.
 
 ## When StellarVisor goes online
 Pictures from the internet in a document, a book or an e-mail are **not fetched** (an e-mail's tracking
