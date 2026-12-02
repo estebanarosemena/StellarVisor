@@ -13,6 +13,13 @@ const FILTERS = [
     'mp3', 'm4a', 'aac', 'wav', 'flac', 'ogg', 'oga', 'opus', 'weba', 'mp4', 'm4v', 'mov', 'webm', 'mkv', 'ogv'] },
   { name: R.t('All files'), extensions: ['*'] },
 ];
+/* every extension a built-in viewer opens (js/data.js, loaded after this file): the list above had fallen behind
+   (.tsx, .mjs, .htm, .bat, .env... opened but were hidden by the dialog's first filter) */
+const filters = () => {
+  if (!R.MODS || !R.kindFor) return FILTERS;
+  const ext = [...new Set(R.MODS.flatMap(m => m.ext || []))].filter(e => /^[a-z0-9]+$/i.test(e) && R.kindFor(`x.${e}`));
+  return ext.length ? [{ name: FILTERS[0].name, extensions: [...new Set([...FILTERS[0].extensions, ...ext])] }, FILTERS[1]] : FILTERS;
+};
 /* WebView2 (Windows) serves a custom scheme as http://<scheme>.localhost; WebKit as <scheme>://localhost */
 const MEDIA_BASE = /Windows/.test(navigator.userAgent) ? 'http://media.localhost' : 'media://localhost';
 /* the media scheme's token for this run (media.rs): only URLs made here name files */
@@ -40,7 +47,8 @@ R.native = {
   /* Community viewers (src-tauri/src/community.rs): the installed ones, writing one's checked files, removing one */
   community: { list: () => invoke('community_list'), install: (id, files) => invoke('community_install', { id, files }), remove: id => invoke('community_remove', { id }) },
   startup: () => invoke('startup_file'),
-  openDialog: () => invoke('plugin:dialog|open', { options: { multiple: false, directory: false, filters: FILTERS, title: R.t('Open with StellarVisor') } }),
+  /* o: { title, filters } for another kind of file (Settings > Data > Import asks for a .json) */
+  openDialog: (o = {}) => invoke('plugin:dialog|open', { options: { multiple: false, directory: false, filters: o.filters || filters(), title: o.title || R.t('Open with StellarVisor') } }),
   saveDialog: (name, filters) => invoke('pick_save', { name, title: R.t('Save as'), filters: filters || [{ name: 'Markdown', extensions: ['md'] }, { name: R.t('Text'), extensions: ['txt'] }] }),
   openUrl: url => invoke('plugin:opener|open_url', { url }),
   win: {
