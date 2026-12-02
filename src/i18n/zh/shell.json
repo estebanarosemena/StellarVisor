@@ -13,7 +13,7 @@
  "Downloads": "下载",
  "Pictures": "图片",
  "Local disk ({path})": "本地磁盘 ({path})",
- "{free} free of {total}": "{total} 中可用 {free}",
+ "{free} free of {total}": "可用 {free}，共 {total}",
  "Data ({path})": "数据 ({path})",
  "Home folder": "个人文件夹",
  "Removable drive ({path})": "可移动驱动器 ({path})",
