@@ -26,7 +26,7 @@ function attach(box, img, o = {}) {
   };
   const draw = smooth => {
     place();
-    img.style.transition = smooth && R.motion() === 1 ? `transform ${Math.round(220 * R.motion())}ms cubic-bezier(.2,.8,.2,1)` : 'none';
+    img.style.transition = smooth && R.motion() > .1 ? `transform ${Math.round(220 * R.motion())}ms cubic-bezier(.2,.8,.2,1)` : 'none';
     img.style.transform = `translate3d(${x}px,${y}px,0) scale(${s})`;
     const r = room(), big = iw * s > r.w + .5 || ih * s > r.h + .5;
     box.classList.toggle('pan', big); box.classList.toggle('zoomed', !fitted);
@@ -79,7 +79,9 @@ function attach(box, img, o = {}) {
   };
   /* the room changed (the window, the panel, the privacy panel): fitted stays fitted; zoomed keeps its centre */
   const ro = new ResizeObserver(() => { cancelAnimationFrame(anim); anim = requestAnimationFrame(() => { if (!iw) return; if (fitted) fit(false); else draw(false); }); });
+  let dead = false;   /* let go (another picture drawn) before this one had loaded: it changes nothing any more */
   const ready = () => {
+    if (dead) return;
     iw = img.naturalWidth; ih = img.naturalHeight;
     if (!iw) return;
     img.style.width = `${iw}px`; img.style.height = `${ih}px`;
@@ -106,7 +108,7 @@ function attach(box, img, o = {}) {
     /* the space around the picture when it is fitted, in CSS pixels: what a window of the picture's shape adds to it */
     chrome: () => { const r = room(), b = box.getBoundingClientRect(); return { x: innerWidth - r.w, y: innerHeight - r.h, top: b.top + r.t }; },
     destroy: () => {
-      ro.disconnect(); cancelAnimationFrame(anim);
+      dead = true; drag = null; ro.disconnect(); cancelAnimationFrame(anim); img.removeEventListener('load', ready);
       box.removeEventListener('wheel', onWheel); box.removeEventListener('pointerdown', onDown); box.removeEventListener('pointermove', onMove);
       box.removeEventListener('pointerup', onUp); box.removeEventListener('pointercancel', onUp); box.removeEventListener('dblclick', onDbl);
     },
