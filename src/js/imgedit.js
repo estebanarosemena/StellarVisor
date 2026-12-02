@@ -454,7 +454,7 @@ R.imgedit.bar = () => `<span class="fmt-tools iefmt" data-k="image" id="ieBar">
 function paintBar() {
   const bar = document.getElementById('ieBar'); if (!bar || !E) return;
   const tool = pref.tool, sel = E.sel && markById(E.sel), kind = sel ? fam(sel.type) : tool === 'shape' ? 'shape' : tool;
-  bar.querySelectorAll('[data-iet^="tool:"]').forEach(b => b.classList.toggle('on', b.dataset.iet === `tool:${tool}`));
+  bar.querySelectorAll('[data-iet^="tool:"]').forEach(b => { const on = b.dataset.iet === `tool:${tool}`; b.classList.toggle('on', on); b.setAttribute('aria-pressed', String(on)); });
   bar.querySelector('.ie-shp-i').innerHTML = ICO[sel && SHAPES.includes(sel.type) ? sel.type : pref.shape];
   const styled = !E.crop && (DRAW.includes(kind) || kind === 'shape' || kind === 'text');
   bar.querySelectorAll('.ie-sty').forEach(el => { el.hidden = !styled; });
@@ -478,7 +478,7 @@ function paintUndo() {
   const bar = document.getElementById('ieBar'); if (!bar || !E) return;
   bar.querySelector('[data-iet=undo]').classList.toggle('off', !E.st.undo.length);
   bar.querySelector('[data-iet=redo]').classList.toggle('off', !E.st.redo.length);
-  bar.querySelector('[data-iet=panel]').classList.toggle('on', pref.panel);
+  { const pb = bar.querySelector('[data-iet=panel]'); pb.classList.toggle('on', pref.panel); pb.setAttribute('aria-pressed', String(pref.panel)); }
 }
 
 /* ---------- mounting the editor over the reader ---------- */
@@ -1028,7 +1028,7 @@ function panelHTML() {
 function paintPanel() {
   if (!E) return;
   const P = E.panel, e = E.st.e;
-  P.querySelectorAll('[data-ietab]').forEach(b => b.classList.toggle('on', b.dataset.ietab === pref.tab));
+  P.querySelectorAll('[data-ietab]').forEach(b => { const on = b.dataset.ietab === pref.tab; b.classList.toggle('on', on); b.setAttribute('aria-selected', String(on)); });
   P.querySelectorAll('.ie-pane').forEach(p => { p.hidden = p.dataset.pane !== pref.tab; });
   requestAnimationFrame(() => placeInd(P.querySelector('.ie-tabs')));
   const pane = P.querySelector(`[data-pane="${pref.tab}"]`);
@@ -1036,13 +1036,13 @@ function paintPanel() {
     pane.innerHTML = ADJ.map(([title, list]) => `<section><h6>${title}${list.some(([k]) => e.adj[k]) ? `<button class="lnk" data-ieact="resetgrp" data-keys="${list.map(l => l[0]).join(' ')}">${t('Reset')}</button>` : ''}</h6>${list.map(([k, n, min = -100]) => slider(k, n, min, 100, e.adj[k] || 0)).join('')}</section>`).join('');
   } else if (pref.tab === 'filters') {
     if (!pane.querySelector('.ie-fx')) pane.innerHTML = `<div class="ie-fx">${FX.map(([k, n]) => `<button class="ie-fxt" data-fx="${k}" title="${esc(n)}"><canvas width="${THW}" height="${THH}"></canvas><span>${esc(n)}</span></button>`).join('')}</div><div class="ie-fxa"></div>`;
-    pane.querySelectorAll('[data-fx]').forEach(b => b.classList.toggle('on', b.dataset.fx === e.fx.id));
+    pane.querySelectorAll('[data-fx]').forEach(b => { const on = b.dataset.fx === e.fx.id; b.classList.toggle('on', on); b.setAttribute('aria-pressed', String(on)); });
     pane.querySelector('.ie-fxa').innerHTML = e.fx.id === 'none' ? `<p class="ie-hint">${t('Pick a filter; your adjustments stay on top of it.')}</p>` : slider('fxamt', t('Strength'), 0, 100, e.fx.amt, 1, 'fxamt', 100);
     thumbsSoon();
   } else {
     const g = e.g, c = cropOf(E.st);
     pane.innerHTML = `<section><h6>${t('Aspect ratio')}<button class="tb ft ie-flipr${E.ratioFlip ? ' on' : ''}" data-ieact="ratioflip" title="${t('Portrait or landscape')}" aria-label="${t('Portrait or landscape')}">${ICO.swap}</button></h6>
-        <div class="ie-ratios">${RATIOS.map(([k, n]) => `<button class="chip${pref.ratio === k ? ' on' : ''}" data-ratio="${k}">${n}</button>`).join('')}</div></section>
+        <div class="ie-ratios">${RATIOS.map(([k, n]) => `<button class="chip${pref.ratio === k ? ' on' : ''}" data-ratio="${k}" aria-pressed="${pref.ratio === k}">${n}</button>`).join('')}</div></section>
       <section><h6>${t('Rotate and flip')}</h6><div class="ie-turns">
         <button class="btn sec sm" data-turn="ccw" title="${t('Rotate left')}">${ICO.rotL}<span>${t('Left')}</span></button><button class="btn sec sm" data-turn="cw" title="${t('Rotate right')}">${ICO.rotR}<span>${t('Right')}</span></button>
         <button class="btn sec sm" data-turn="h" title="${t('Flip horizontally')}">${ICO.flipH}<span>${t('Mirror')}</span></button><button class="btn sec sm" data-turn="v" title="${t('Flip vertically')}">${ICO.flipV}<span>${t('Upside down')}</span></button></div></section>
@@ -1226,7 +1226,7 @@ R.imgedit.ask = d => new Promise(done => {
   const card = o.querySelector('.ie-card'), rng = o.querySelector('input[type=range]');
   const sync = () => {
     o.querySelector('.ie-fname').textContent = nameOf(); o.querySelector('.ie-fic').innerHTML = R.fic(R.fileIcon(nameOf()));
-    o.querySelectorAll('[data-fmt]').forEach(b => b.classList.toggle('on', b.dataset.fmt === fmt)); requestAnimationFrame(() => placeInd(o.querySelector('.ie-fmts')));
+    o.querySelectorAll('[data-fmt]').forEach(b => { const on = b.dataset.fmt === fmt; b.classList.toggle('on', on); b.setAttribute('aria-pressed', String(on)); }); requestAnimationFrame(() => placeInd(o.querySelector('.ie-fmts')));
     o.querySelector('.ie-qrow').hidden = fmt === 'png';
     o.querySelector('.ie-qv b').textContent = `${R.num(q)} %`; rng.style.setProperty('--p', `${(q - 50) / 50 * 100}%`);
     o.querySelector('.ie-note').textContent = fmt === 'jpg' ? t('JPEG has no transparency: clear areas become white.') : fmt === 'png' ? t('PNG keeps every pixel as it is (a larger file).') : t('WebP: small files that keep transparency.');
