@@ -720,7 +720,7 @@ function runSearch() {
   }, e => { if (tok !== searchTok) return; ex.searching = false; ex.results = []; renderEx(false); toast(t('The search failed'), { sub: errText(e), sound: 'error' }); });
 }
 exQ.addEventListener('input', () => { clearTimeout(qT); qT = setTimeout(() => { ex.q = exQ.value.trim(); runSearch(); }, NATIVE ? 260 : 60); });
-exQ.addEventListener('keydown', e => { if (e.key === 'Escape' && exQ.value) { e.stopPropagation(); exQ.value = ''; ex.q = ''; searchTok++; ex.searching = false; renderEx(true); } });
+exQ.addEventListener('keydown', e => { if (e.key === 'Escape' && exQ.value && !e.isComposing) { e.stopPropagation(); exQ.value = ''; ex.q = ''; searchTok++; ex.searching = false; renderEx(true); } });
 $('#exSort').addEventListener('click', e => {
   const r = e.currentTarget.getBoundingClientRect();
   /* the way in use has its check; the others keep its room empty, so the names line up */
@@ -839,7 +839,7 @@ snav.addEventListener('click', e => { const b = e.target.closest('button[data-sp
 let sqT = 0;
 $('#stQ').addEventListener('input', () => { clearTimeout(sqT); sqT = setTimeout(() => { st.q = $('#stQ').value.trim(); st.q ? storeShow('search', { quick: true }) : storeShow(st.nav, { quick: true }); }, 80); });
 /* Esc empties the search, as in the explorer, and the section you were on comes back */
-$('#stQ').addEventListener('keydown', e => { if (e.key !== 'Escape' || !e.target.value) return; e.stopPropagation(); clearTimeout(sqT); e.target.value = ''; if (st.q) { st.q = ''; storeShow(st.nav, { quick: true }); } });
+$('#stQ').addEventListener('keydown', e => { if (e.key !== 'Escape' || !e.target.value || e.isComposing) return; e.stopPropagation(); clearTimeout(sqT); e.target.value = ''; if (st.q) { st.q = ''; storeShow(st.nav, { quick: true }); } });
 
 /* the button: Abrir for what is included, Pronto for what is coming (nothing pretends to download) */
 const getBtn = (m, size = '') => inst.has(m.id) ? `<button class="get open ${size}" data-openmod="${m.id}">${R.tc('action', 'Open')}</button>` : `<button class="get soon ${size}" data-soon="${m.id}">${t('Soon')}</button>`;
@@ -2732,6 +2732,7 @@ function closePal(quiet) {
 function palRun(i) { const it = palList[i]; if (!it) return; closePal(true); it.run(); }
 palQ.addEventListener('input', () => { palIdx = 0; paintPal(); });
 palQ.addEventListener('keydown', e => {
+  if (e.isComposing || e.keyCode === 229) return;  /* the input method's own Enter and arrows (Chinese, Japanese) */
   if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); if (!palList.length) return; palIdx = (palIdx + (e.key === 'ArrowDown' ? 1 : -1) + palList.length) % palList.length; sound('focus_move'); palHL(); }
   else if (e.key === 'Enter') { e.preventDefault(); palRun(palIdx); }
   /* Tab stays in the palette: it moves through the results like the arrows (it went on to the page behind the dim) */
@@ -2809,11 +2810,19 @@ document.addEventListener('click', e => {
   else if (a === 'guide') openGuide();
 });
 const typing = e => e.target.closest('input,textarea,[contenteditable]');
+/* a window of its own over the page (an update, a PDF signature, an image's Save a copy; Settings is asked apart): the
+   keys are its own and nothing moves behind it (Ctrl S behind Save a copy asked again, Ctrl N behind Settings made a
+   document, the arrows turned the photo behind it) */
+const otherModal = () => [...document.querySelectorAll('[aria-modal="true"]')].some(d => { const o = d.closest('.overlay'); return o ? o.classList.contains('on') && o.id !== 'palO' && o.id !== 'setO' : true; });
+const settingsOn = () => !!(R.settingsOpen && R.settingsOpen());
 addEventListener('keydown', e => {
+  /* a word being composed (Chinese, Japanese): its Enter, arrows and Esc belong to the input method */
+  if (e.isComposing || e.keyCode === 229) return;
+  if (otherModal()) return;
   const k = e.key.toLowerCase(), mod = e.ctrlKey || e.metaKey;
   if (mod && k === 'k') { e.preventDefault(); if (palOpen) closePal(); else openPal(); return; }
   if (mod && e.key === ',') { e.preventDefault(); closeCtx(); if (palOpen) closePal(true); R.openSettings(); return; }
-  if (mod && k === 'b' && !e.shiftKey && !typing(e) && !(md.doc && md.doc.kind === 'docx' && md.mode === 'edit')) { e.preventDefault(); if (!focus) setSideHidden(!sideHidden); return; }
+  if (mod && k === 'b' && !e.shiftKey && !typing(e) && !settingsOn() && !(md.doc && md.doc.kind === 'docx' && md.mode === 'edit')) { e.preventDefault(); if (!focus) setSideHidden(!sideHidden); return; }
   if (e.key === 'Escape') {
     if (!ctx.hidden) return closeCtx(true);
     if (R.settingsOpen()) return R.closeSettings();
@@ -2823,7 +2832,8 @@ addEventListener('keydown', e => {
     if (view === 'store' && st.page === 'detail' && !typing(e)) return storeBack();
     if (view === 'home' && hmMode === 'folder' && !typing(e)) return homeMode('dash');
   }
-  if (palOpen) return;
+  /* the palette and Settings keep the keys (Settings' own: Tab round it, Esc above) */
+  if (palOpen || settingsOn()) return;
   if (mod && k === 'o') { e.preventDefault(); pickFile(); return; }
   if (mod && k === 'n') { e.preventDefault(); newDoc(); return; }
   if (e.key === 'F5' || (NATIVE && mod && k === 'r')) { e.preventDefault(); if (view === 'home' && hmMode === 'folder') exRefresh(); else if (view === 'md' && tr.root) treeFollow(md.doc && md.doc.node); return; }
@@ -2851,7 +2861,7 @@ addEventListener('keydown', e => {
   if (view === 'home' && e.altKey && e.key === 'ArrowRight') { e.preventDefault(); exFwd(); return; }
   if (view === 'home' && hmMode === 'folder' && e.key === 'Backspace' && !typing(e)) { e.preventDefault(); exUp(); }
 });
-addEventListener('mouseup', e => { if (view === 'home' && e.button === 3) exBack(); if (view === 'home' && e.button === 4) exFwd(); });
+addEventListener('mouseup', e => { if (view !== 'home' || palOpen || settingsOn() || otherModal()) return; if (e.button === 3) exBack(); if (e.button === 4) exFwd(); });
 
 /* ================= boot ================= */
 async function boot() {
