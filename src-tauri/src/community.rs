@@ -62,8 +62,19 @@ pub async fn community_install(app: AppHandle, id: String, files: Vec<(String, V
     let dir = root(&app)?;
     fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
     /* a folder of its own for each install (two windows installing the same viewer at once never write into the same
-       one), removed again whatever goes wrong; community_list skips these dot folders */
-    let tmp = dir.join(format!(".{id}.{}-{}.new", std::process::id(), INSTALLS.fetch_add(1, Ordering::Relaxed)));
+       one), removed again whatever goes wrong; community_list skips these dot folders. One that an earlier run left
+       behind (it was closed or crashed halfway) goes now: only one StellarVisor runs at a time (single instance), so a
+       folder with another process's number is nobody's. */
+    let mine = format!(".{id}.{}-", std::process::id());
+    if let Ok(rd) = fs::read_dir(&dir) {
+        for e in rd.flatten() {
+            let n = e.file_name().to_string_lossy().into_owned();
+            if n.starts_with(&format!(".{id}.")) && n.ends_with(".new") && !n.starts_with(&mine) {
+                let _ = fs::remove_dir_all(e.path());
+            }
+        }
+    }
+    let tmp = dir.join(format!("{mine}{}.new", INSTALLS.fetch_add(1, Ordering::Relaxed)));
     fs::create_dir_all(&tmp).map_err(|e| e.to_string())?;
     let fail = |e: String| {
         let _ = fs::remove_dir_all(&tmp);
