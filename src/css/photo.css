@@ -1,0 +1,15 @@
+/* StellarVisor · photos the webview can't draw (js/photo.js): the note on a camera RAW's preview, and what to do when an
+   iPhone photo can't be decoded. Tokens only. */
+.ph-note{position:absolute;left:12px;bottom:12px;z-index:2;display:flex;align-items:center;gap:7px;max-width:calc(100% - 24px);height:30px;padding:0 12px 0 10px;border-radius:var(--r-pill);
+  font-size:var(--fs-sm);color:var(--ink);background:color-mix(in oklab,var(--sheet-bg) 78%,transparent);border:1px solid var(--line2);box-shadow:var(--rim);
+  backdrop-filter:blur(14px) saturate(1.3);-webkit-backdrop-filter:blur(14px) saturate(1.3);pointer-events:auto;cursor:help;white-space:nowrap}
+.ph-note svg{width:15px;height:15px;flex:none;color:var(--accent2)}
+.ph-note span{overflow:hidden;text-overflow:ellipsis}
+.ph-note i{font-style:normal;color:var(--mute);overflow:hidden;text-overflow:ellipsis}
+.ph-note i::before{content:'·';margin-right:7px;color:var(--faint)}
+html[data-lite="1"] .ph-note{backdrop-filter:none;-webkit-backdrop-filter:none;background:var(--sheet-bg)}
+.ph-problem{max-width:560px}
+.ph-problem .ph-ic{display:grid;place-items:center;width:52px;height:52px;margin-bottom:var(--sp-sm);border-radius:50%;color:var(--accent2);background:color-mix(in oklab,var(--accent2) 14%,transparent)}
+.ph-problem .ph-ic svg{width:24px;height:24px}
+.ph-links{display:flex;flex-wrap:wrap;justify-content:center;gap:8px;margin-top:var(--sp-md)}
+.ph-problem small{display:block;margin-top:var(--sp-sm);font:12px var(--mono,monospace);color:var(--faint)}

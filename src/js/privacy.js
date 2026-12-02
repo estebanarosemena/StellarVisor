@@ -198,7 +198,7 @@ async function saveCleanNow(d) {
   /* checked before it is written: read again, nothing personal may be left */
   const check = await R.exif.read(out.bytes);
   if (check.gps || check.place || check.camera || check.who || check.words || check.thumb || check.taken) { R.toast(t("Couldn't make a clean copy"), { sub: t('Something could not be removed.'), sound: 'error' }); return; }
-  const ext = R.ext(d.name) || { jpeg: 'jpg', png: 'png', webp: 'webp' }[out.format];
+  const ext = (R.photo && R.photo.wants(d.name) ? '' : R.ext(d.name)) || { jpeg: 'jpg', png: 'png', webp: 'webp' }[out.format];
   const name = t('{name} (clean).{ext}', { name: d.name.replace(/\.[^.]+$/, ''), ext });
   const sub = t('{size} removed · the picture is untouched', { size: R.bytes(out.removed) });
   const mime = { jpeg: 'image/jpeg', png: 'image/png', webp: 'image/webp' }[out.format];
