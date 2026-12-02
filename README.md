@@ -4,7 +4,7 @@
 
 **A very light reader and editor for your files.**
 Markdown on a real sheet, Word documents you can edit, PDF, books, e-mails, archives, databases, code, logs, fonts, subtitles,
-calendars, contacts, diagrams, 3D models, your images, your music and your videos: twenty-six kinds of file in one calm window.
+calendars, contacts, diagrams, 3D models and prints, your images, your music and your videos: twenty-seven kinds of file in one calm window.
 
 [![License: GPL v3](https://img.shields.io/badge/license-GPLv3-FF7A66.svg)](LICENSE)
 ![Windows | Linux](https://img.shields.io/badge/Windows%20%7C%20Linux-9ED6FF.svg)
@@ -20,7 +20,7 @@ calendars, contacts, diagrams, 3D models, your images, your music and your video
 </tr>
 <tr>
 <td align="center"><sub>Home: where you left off, a place to drop files, your recent files</sub></td>
-<td align="center"><sub>The Viewer store: the twenty-six viewers, all included</sub></td>
+<td align="center"><sub>The Viewer store: the twenty-seven viewers, all included</sub></td>
 </tr>
 <tr>
 <td colspan="2"><img src="docs/img/light.png" alt="Light mode: editing a Word document over StellarHub's daylight sky" width="100%"></td>
@@ -65,12 +65,12 @@ moment.
 | **Code** | 16 languages and plain text | Colours for each language, line numbers, edit and save |
 | **Diagrams** | `.mmd` `.mermaid` | Mermaid diagrams (flowcharts, sequence, class, state, ER, Gantt, pie, mind maps, timelines and more) drawn on the sheet in its colours; Edit puts the text beside the diagram, redrawn as you type, with a mistake shown where it is; save in place; save any diagram as SVG or PNG. ` ```mermaid ` blocks in Markdown are drawn too, each with its source a click away |
 | **JSON and data** | `.json` `.jsonc` `.yaml` `.toml` `.xml` | JSON as a tree you can fold, the rest with colours; an OpenAPI or Swagger document as an API reference (endpoints by tag, parameters, schemas, examples) with a switch back |
-| **Tables** | `.csv` `.tsv` | A table with a fixed header, sorted by any column |
+| **Tables** | `.csv` `.tsv` | A table with a fixed header, sorted by any column; a chart of its columns (line, bars, dots or histogram) with your language's numbers and dates, saved as PNG |
 | **PDF** | `.pdf` | Every page drawn on the sheet, sharp at any zoom: select and find the text (`Ctrl F`), its bookmarks in the outline, its links, print. Edit: highlight, text boxes, pen, your signature, undo; saved as a new copy ("name (edited).pdf"), never over the original |
 | **Word** | `.docx` | A4 pages with headings, lists, tables, images and the outline; edit the basics and save a copy |
 | **Books** | `.epub` `.mobi` `.azw3` `.azw` `.fb2` `.fbz`, comics `.cbz` `.cbr` `.cb7` `.cbt` | A book's type on one sheet, its table of contents, and it opens where you left it (Kindle books without DRM). Comics page by page: one page or two side by side (the cover alone), fit to the width or the height, manga order, thumbnails and a page slider, ComicInfo.xml's title, series and bookmarks |
 | **E-mails** | `.eml` | The message without trackers, and its attachments opened or saved |
-| **3D models** | `.stl` `.obj` | Turn it, come closer, see its wire, its size, and save a picture |
+| **3D models** | `.stl` `.obj` `.3mf` | Turn it, come closer, see its wire, its size, and save a picture; a 3MF from a slicer with its parts where the build plate puts them |
 | **Fonts** | `.ttf` `.otf` `.ttc` `.woff` `.woff2` | Your text at several sizes, the characters, the weights and what the font says about itself |
 | **Logs** | `.log` | Each line in its level's colour, filters by level and text |
 | **Subtitles** | `.srt` `.vtt` `.ass` `.ssa` `.sbv` `.lrc` | Every cue with its times, a timeline of the whole film and search, in UTF-8, UTF-16 or Windows-1252. Edit: the text and the times, shift every cue, two-point sync ("cue N should start at X"), fix cues that run over the next; saved as a new SRT or VTT copy, never over the original |
@@ -80,15 +80,16 @@ moment.
 | **Archives** | `.zip` | Walk through it like a folder, open what is inside, save one file or extract everything |
 | **Music** | `.mp3` `.m4a` `.aac` `.wav` `.flac` `.ogg` `.oga` `.opus` `.weba` | Streamed from the disk, never read whole. The waveform (click to go there), speed, an A-B loop, the song's tags and cover art, synced lyrics from a `.lrc` beside it, the rest of the folder as a playlist. Edit: the tags, and a trimmed piece saved as a WAV copy, never over the original |
 | **Videos** | `.mp4` `.m4v` `.mov` `.webm` `.mkv` `.ogv` | Streamed from the disk (a film of several GB starts at once), with controls of its own: speed, frame by frame, an A-B loop, subtitles from a `.srt`, `.vtt` or `.ass` beside it, the frame you see saved as PNG, picture in picture, and it picks up where you left off. What WebView2 plays: H.264, VP8, VP9 and AV1, and HEVC where Windows has its codec (on Linux, what GStreamer's installed plugins play); a format it can't play is said clearly |
-| **Images** | `.png` `.jpg` `.webp` `.gif` `.svg` `.avif` `.bmp` `.ico` | Fit, zoom, the next and previous picture in the folder. Edit: pencil, pen, marker, highlighter, shapes, arrows and text that stay movable; light, colour and effects (exposure, contrast, highlights, shadows, saturation, vibrance, warmth, tint, hue, sharpen, blur, vignette, grain, fade) live on the GPU; 12 filters; crop with ratios, straighten, rotate and flip; undo, redo and hold-to-compare; saved as a new copy ("name (edited).png", PNG, JPEG or WebP at the size you choose), never over the original. Privacy: what a photo reveals (where it was taken, as coordinates and the nearest city with no map and nothing online; when; the camera, lens and their serial numbers; the author, owner, people tagged and contacts; the hidden thumbnail), read from EXIF, XMP and IPTC; *Save a clean copy* writes "name (clean).jpg" with all of it removed and the picture's bytes untouched (JPEG, PNG, WebP) |
+| **Images** | `.png` `.jpg` `.webp` `.gif` `.svg` `.avif` `.bmp` `.ico` `.heic` and camera RAW | Fit, zoom, the next and previous picture in the folder. Edit: pencil, pen, marker, highlighter, shapes, arrows and text that stay movable; light, colour and effects (exposure, contrast, highlights, shadows, saturation, vibrance, warmth, tint, hue, sharpen, blur, vignette, grain, fade) live on the GPU; 12 filters; crop with ratios, straighten, rotate and flip; undo, redo and hold-to-compare; saved as a new copy ("name (edited).png", PNG, JPEG or WebP at the size you choose), never over the original. Privacy: what a photo reveals (where it was taken, as coordinates and the nearest city with no map and nothing online; when; the camera, lens and their serial numbers; the author, owner, people tagged and contacts; the hidden thumbnail), read from EXIF, XMP and IPTC; *Save a clean copy* writes "name (clean).jpg" with all of it removed and the picture's bytes untouched (JPEG, PNG, WebP). iPhone photos (`.heic` `.heif` `.hif`) are decoded by Windows itself (Microsoft's free HEIF and HEVC extensions, a link to them if they are missing); camera RAW (`.cr2` `.cr3` `.nef` `.nrw` `.arw` `.srf` `.sr2` `.dng` `.orf` `.rw2` `.raf` `.pef` `.srw` `.x3f`) shows the largest JPEG the camera saved inside, with its EXIF, marked as the camera's preview |
 | **Diffs and patches** | `.diff` `.patch` | Every file a patch changes, side by side or unified, in the colours of its language, the changed words marked inside a line; the commit's author, date and message; fold a file, jump between files from the outline. Read only |
 | **Certificates** | `.cer` `.crt` `.der` `.pem` `.p7b` `.p7c` `.csr` `.pub` `.key` | Who it belongs to and who issued it, valid / expired / not yet valid at a glance, its key, names (SANs), usages, extensions, SHA-1 and SHA-256 fingerprints and the chain in order; signing requests and public keys too. A private key is never shown: only that it is one, and its type |
 | **Programs** | `.exe` `.dll` `.sys` `.ocx` `.scr` `.cpl` | Looked into, never run: version, company and icon, 32 or 64 bits, when it was built, who signed it and whether it changed since, imports, exports, sections with their entropy, the manifest. Not a trust check: Windows still decides that |
 | **Event logs** | `.evtx` | Windows' events as a table (time, level, source, ID, details), filters by level, source and ID, search, CSV, and what the most common events mean in plain words; damaged chunks are skipped and counted |
 | **Web archives** | `.mht` `.mhtml` | A page saved by Edge, Chrome or Internet Explorer, with its own pictures, shown like an e-mail: no scripts, nothing loaded from the internet |
+| **3D printing** | `.gcode` `.gco` `.g` | A print layer by layer before it starts (PrusaSlicer, OrcaSlicer, Bambu Studio, Cura): walls, infill, supports and bridges in their colours, travel moves if you want them, a slider that follows the nozzle along a layer; the slicer's picture, print time, filament, layer height, nozzle and temperatures; the layer saved as PNG |
 | **Profiles** | `.cpuprofile` `.speedscope.json` | A CPU profile from Chrome, Edge or Node.js as a flame graph: zoom into a call, search a function, the time of each call and the heaviest functions |
 
-The **Viewer store** shows all twenty-six, each with what it does today and what comes next for it (7z and RAR, Outlook
+The **Viewer store** shows all twenty-seven, each with what it does today and what comes next for it (7z and RAR, Outlook
 `.msg`, SQL queries, glTF, logs of several GB). Official viewers come with the app; *Viewers > Community* lists viewers
 other people make, from a public catalog on GitHub: each download is checked against the catalog and runs in a
 sandbox of its own.
@@ -223,7 +224,8 @@ chose to extract into); the recent files list and your settings stay on your PC.
   players by HTTP ranges, so a big film is never read whole. A content security policy keeps the window to its own files.
 - **Readers**: each format is read in the app, with no library: Markdown (`js/markdown.js`), Word (`js/docx.js`, and
   `js/docxw.js` to write it), books (`js/epub.js`, and `js/ebook.js` for FictionBook), e-mails (`js/mail.js`), SQLite
-  (`js/sqlite.js`), fonts (`js/font.js`), 3D models (`js/model.js`); ZIP is read and written in `js/docx.js`. PDF
+  (`js/sqlite.js`), fonts (`js/font.js`), 3D models and 3MF (`js/model.js`), G-code (`js/gcode.js`), camera RAW previews and HEIF (`js/photo.js`;
+  iPhone photos are decoded by Windows' WIC in `src-tauri/src/photo.rs`, no codec bundled), charts (`js/chart.js`); ZIP is read and written in `js/docx.js`. PDF
   (`js/pdf.js`) is drawn by [pdf.js](https://mozilla.github.io/pdf.js/) and its marks are written by
   [pdf-lib](https://pdf-lib.js.org); Kindle books are read by [foliate-js](https://github.com/johnfactotum/foliate-js)'s
   `mobi.js`, and comics in RAR, 7-Zip and TAR (`js/comic.js`) by [libarchive.js](https://github.com/nika-begiashvili/libarchivejs)
@@ -268,8 +270,11 @@ The design rules are in [DESIGN.md](DESIGN.md) and the product's in [PRODUCT.md]
 - [x] Comics: `.cbz`, `.cbr`, `.cb7`, `.cbt`
 - [x] Fonts: preview
 - [x] E-mails: `.eml`
-- [x] 3D models: `.stl`, `.obj`
+- [x] 3D models: `.stl`, `.obj`, `.3mf`
 - [x] SQLite: read
+- [x] Photos: iPhone `.heic`, camera RAW previews
+- [x] 3D printing: G-code layer by layer
+- [x] Tables: charts
 - [ ] Archives: 7z, RAR, TAR; Outlook `.msg`, SQL queries, glTF; installing fonts
 - [ ] Conversion between formats (Markdown to PDF and HTML)
 - [ ] macOS build

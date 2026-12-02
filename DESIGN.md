@@ -56,6 +56,12 @@ header line and, in focus mode, in the info panel. Each keeps the sheet's langua
 - **Developer kinds** (diffs, certificates, programs, event logs, web archives, profiles) are sheet kinds too: a wide
   sheet with a sticky bar of its own (how to show a diff, the filters of a log) and cards in the sheet's tokens; a web
   archive is a letter like an e-mail, a profile's flame graph a canvas on the sheet.
+- **3D printing** (G-code) is a sheet kind with a canvas: the layer seen from above on its bed, a layer slider and the
+  slicer's facts beside it; each line type keeps one colour of the chart palette in light and dark. A table's
+  **chart** is a canvas above the table (the table stays as its text view): one axis, the palette's fixed order, a
+  legend from two series on, a tooltip, numbers and dates in the language's formats.
+- **Photos the webview can't draw** (iPhone HEIC, camera RAW) open in the Images viewer as any picture; a RAW carries
+  a glass note that it is the camera's preview, and a missing Windows codec is a friendly card with the Store links.
 - Editing is the sheet itself: a textarea for text kinds, the sheet as a rich editor for Word, with a format bar that
   replaces the sheet colours while editing.
 
@@ -72,7 +78,7 @@ header line and, in focus mode, in the info panel. Each keeps the sheet's langua
   numbered list, an editorial card; a viewer's page with its icon, a strip of facts, screenshots drawn in HTML
   (`js/mocks.js`, no images), what's new, formats and information.
 - Viewer icons: a squircle in the viewer's tone with the glyph in white and a faint orbit across it.
-- The button: *Open* for what is included (today, all twenty-six), *Coming soon* for a viewer still on its way; nothing
+- The button: *Open* for what is included (today, all twenty-seven), *Coming soon* for a viewer still on its way; nothing
   pretends to download (a community viewer's *Get* really downloads it). A format a viewer does not open yet is named on its page as coming later.
 
 ## File icons
