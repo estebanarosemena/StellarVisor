@@ -50,9 +50,25 @@ impl Allowed {
         if self.files.lock().map(|f| f.contains(&k)).unwrap_or(false) {
             return true;
         }
+        // inside a chosen folder only if the path can't climb out of it again ("C:\chosen\..\Windows\x")
+        if climbs(&k) {
+            return false;
+        }
         let sep = if cfg!(windows) { "\\" } else { "/" };
         self.folders.lock().map(|d| d.iter().any(|dir| k.starts_with(&format!("{dir}{sep}")))).unwrap_or(false)
     }
+}
+
+/// A path with a `..` in it: under a folder by its spelling, it could lead out of it. On Windows a part made only of
+/// dots and spaces counts too (Windows drops trailing dots and spaces, so `.. ` can mean `..`).
+fn climbs(p: &str) -> bool {
+    p.split(['\\', '/']).any(|part| {
+        if cfg!(windows) {
+            !part.is_empty() && part.trim_end_matches(['.', ' ']).is_empty()
+        } else {
+            part == ".."
+        }
+    })
 }
 
 #[derive(Deserialize)]
@@ -189,12 +205,13 @@ fn stat(path: String) -> Result<Entry, String> {
 
 #[tauri::command(async)]
 fn read_text(path: String, allowed: State<'_, Allowed>) -> Result<Text, String> {
-    allowed.allow_file(&path);
     let md = fs::metadata(&path).map_err(err)?;
     if md.len() > MAX_TEXT {
         return Err("too_big".into());
     }
     let bytes = fs::read(&path).map_err(err)?;
+    // a file that was read can be saved back; a path that names nothing readable never becomes writable
+    allowed.allow_file(&path);
     let utf16 = |b: &[u8], le: bool| -> String {
         let units: Vec<u16> = b.chunks_exact(2).map(|c| if le { u16::from_le_bytes([c[0], c[1]]) } else { u16::from_be_bytes([c[0], c[1]]) }).collect();
         String::from_utf16_lossy(&units)
@@ -352,6 +369,35 @@ async fn write_bytes(request: tauri::ipc::Request<'_>, allowed: State<'_, Allowe
         if let Some(dir) = p.parent() {
             fs::create_dir_all(dir).map_err(err)?;
         }
+        /* a file that is there is replaced as write_text does: the new bytes go to a temporary file beside it, flushed,
+           then renamed over it, so a full disk or a crash halfway never leaves the old file cut short. A link, or a
+           folder where no new file can be made, is written in place as before. */
+        // (a read-only file is never replaced: opening it below fails, as it always did)
+        let regular = fs::symlink_metadata(&p).map(|m| m.is_file() && !m.permissions().readonly()).unwrap_or(false);
+        if replace && regular {
+            if let (Some(dir), Some(name)) = (p.parent(), p.file_name()) {
+                let tmp = dir.join(format!(".{}.{}-{}.stellarvisor-tmp", name.to_string_lossy(), std::process::id(), SAVES.fetch_add(1, Ordering::Relaxed)));
+                if let Ok(mut f) = fs::OpenOptions::new().write(true).create_new(true).open(&tmp) {
+                    if let Err(e) = f.write_all(&data).and_then(|_| f.sync_all()) {
+                        drop(f);
+                        let _ = fs::remove_file(&tmp);
+                        return Err(err(e));
+                    }
+                    drop(f);
+                    let old = fs::metadata(&p).ok().map(|m| m.permissions());
+                    let attrs = win_attrs(&p);
+                    if fs::rename(&tmp, &p).is_ok() {
+                        if let Some(perm) = old {
+                            let _ = fs::set_permissions(&p, perm);
+                        }
+                        set_win_attrs(&p, attrs);
+                        let md = fs::metadata(&p).map_err(err)?;
+                        return Ok(entry(&p, &md));
+                    }
+                    let _ = fs::remove_file(&tmp);
+                }
+            }
+        }
         let mut f = if replace {
             fs::File::create(&p).map_err(err)?
         } else {
@@ -366,11 +412,18 @@ async fn write_bytes(request: tauri::ipc::Request<'_>, allowed: State<'_, Allowe
     .map_err(err)?
 }
 
-/// The save dialog, in the engine: the path the person chooses becomes writable.
+/// The save dialog, in the engine: the path the person chooses becomes writable. It belongs to the window that asked
+/// (as the plugin's own Open dialog does): modal to it, never left behind it.
 #[tauri::command(async)]
-fn pick_save(app: AppHandle, name: String, filters: Option<Vec<Filter>>, title: Option<String>, allowed: State<'_, Allowed>) -> Result<Option<String>, String> {
+fn pick_save(app: AppHandle, window: tauri::Window, name: String, filters: Option<Vec<Filter>>, title: Option<String>, allowed: State<'_, Allowed>) -> Result<Option<String>, String> {
     use tauri_plugin_dialog::DialogExt;
-    let mut d = app.dialog().file().set_title(title.unwrap_or_else(|| "Guardar como".into()));
+    let mut d = app.dialog().file().set_title(title.unwrap_or_else(|| "Save as".into()));
+    #[cfg(any(windows, target_os = "macos"))]
+    {
+        d = d.set_parent(&window);
+    }
+    #[cfg(not(any(windows, target_os = "macos")))]
+    let _ = &window;
     let p = PathBuf::from(&name);
     match (p.parent().filter(|d| !d.as_os_str().is_empty()), p.file_name()) {
         (Some(dir), Some(file)) => d = d.set_directory(dir).set_file_name(file.to_string_lossy()),
@@ -390,9 +443,17 @@ fn pick_save(app: AppHandle, name: String, filters: Option<Vec<Filter>>, title: 
 
 /// The folder dialog, in the engine: what goes inside the folder the person chooses becomes writable.
 #[tauri::command(async)]
-fn pick_folder(app: AppHandle, title: Option<String>, allowed: State<'_, Allowed>) -> Result<Option<String>, String> {
+fn pick_folder(app: AppHandle, window: tauri::Window, title: Option<String>, allowed: State<'_, Allowed>) -> Result<Option<String>, String> {
     use tauri_plugin_dialog::DialogExt;
-    let Some(chosen) = app.dialog().file().set_title(title.unwrap_or_default()).blocking_pick_folder().and_then(|f| f.into_path().ok()) else {
+    #[allow(unused_mut)]
+    let mut d = app.dialog().file().set_title(title.unwrap_or_default());
+    #[cfg(any(windows, target_os = "macos"))]
+    {
+        d = d.set_parent(&window);
+    }
+    #[cfg(not(any(windows, target_os = "macos")))]
+    let _ = &window;
+    let Some(chosen) = d.blocking_pick_folder().and_then(|f| f.into_path().ok()) else {
         return Ok(None);
     };
     let chosen = chosen.to_string_lossy().into_owned();
