@@ -717,6 +717,96 @@
         "name": "StellarVisor.CertificateCsr",
         "mimeType": "application/pkcs10",
         "role": "Viewer"
+      },
+      {
+        "ext": [
+          "pptx",
+          "ppsx",
+          "potx",
+          "pptm",
+          "odp"
+        ],
+        "name": "StellarVisor.Slides",
+        "description": "Presentación",
+        "mimeType": "application/vnd.openxmlformats-officedocument.presentationml.presentation",
+        "role": "Viewer"
+      },
+      {
+        "ext": [
+          "ipynb"
+        ],
+        "name": "StellarVisor.Notebook",
+        "description": "Cuaderno de Jupyter",
+        "mimeType": "application/x-ipynb+json",
+        "role": "Viewer"
+      },
+      {
+        "ext": [
+          "ofx",
+          "qfx",
+          "qif"
+        ],
+        "name": "StellarVisor.Bank",
+        "description": "Extracto bancario",
+        "mimeType": "application/x-ofx",
+        "role": "Viewer"
+      },
+      {
+        "ext": [
+          "xsig"
+        ],
+        "name": "StellarVisor.Invoice",
+        "description": "Factura electrónica",
+        "mimeType": "application/x-xsig",
+        "role": "Viewer"
+      },
+      {
+        "ext": [
+          "ppsx"
+        ],
+        "name": "StellarVisor.SlidesShow",
+        "mimeType": "application/vnd.openxmlformats-officedocument.presentationml.slideshow",
+        "role": "Viewer"
+      },
+      {
+        "ext": [
+          "potx"
+        ],
+        "name": "StellarVisor.SlidesTemplate",
+        "mimeType": "application/vnd.openxmlformats-officedocument.presentationml.template",
+        "role": "Viewer"
+      },
+      {
+        "ext": [
+          "pptm"
+        ],
+        "name": "StellarVisor.SlidesMacro",
+        "mimeType": "application/vnd.ms-powerpoint.presentation.macroEnabled.12",
+        "role": "Viewer"
+      },
+      {
+        "ext": [
+          "odp"
+        ],
+        "name": "StellarVisor.SlidesOdp",
+        "mimeType": "application/vnd.oasis.opendocument.presentation",
+        "role": "Viewer"
+      },
+      {
+        "ext": [
+          "qfx"
+        ],
+        "name": "StellarVisor.BankQfx",
+        "mimeType": "application/vnd.intu.qfx",
+        "role": "Viewer"
+      },
+      {
+        "ext": [
+          "qif"
+        ],
+        "name": "StellarVisor.BankQif",
+        "mimeType": "application/qif",
+        "role": "Viewer"
       }
     ],
     "windows": {

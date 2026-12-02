@@ -400,6 +400,11 @@ KINDS = {
     "patch": "#5D9C2E",     # olive green, a plus over a minus
     "events": "#D06A2C",    # amber, the pulse of Windows' event logs
     "certificate": "#7A55C8", # violet, a card with its seal
+    # office, notebooks and money
+    "slides": "#D24726",    # PowerPoint's orange red, a screen with a chart
+    "notebook": "#F37626",  # Jupyter's orange, a ringed notebook
+    "bank": "#1E8449",      # green, a bank's columns
+    "invoice": "#B03A6E",   # plum, a receipt with its torn edge
 }
 ICO_SIZES = (16, 20, 24, 32, 40, 48, 64, 256)
 WHITE = (255, 255, 255)
@@ -571,6 +576,34 @@ PIXELS = {
                            "#www##ooo#",
                            "######ooo#",
                            "......o.o."]),
+    "slides": (2, 3, ["##########",
+                      "#wwwwwwww#",
+                      "#w##wwwww#",
+                      "#w##w+++w#",
+                      "#wwwwwwww#",
+                      "##########",
+                      "....##...."]),
+    "notebook": (3, 3, ["o######",
+                        ".#wwww#",
+                        "o######",
+                        ".#w++##",
+                        "o######",
+                        ".#ww+##",
+                        "o######"]),
+    "bank": (2, 3, ["....##....",
+                    "..######..",
+                    "##########",
+                    ".#.#..#.#.",
+                    ".#.#..#.#.",
+                    ".#.#..#.#.",
+                    "##########"]),
+    "invoice": (3, 3, ["#######",
+                       "#wwww##",
+                       "#######",
+                       "#www###",
+                       "#######",
+                       "#wwww##",
+                       "#.#.#.#"]),
 }
 
 # the badge below 12 px, pixel by pixel: N navy, L / C / c the lit, middle and shaded coral sheet, F its folded corner,
@@ -838,6 +871,33 @@ def _mark(kind, p, col, tier):
         p.poly([(18.6, 16), (20.8, 16), (20.8, 21.5), (19.7, 20.4), (18.6, 21.5)], dk)
         p.ellipse(14, 9.5, 22, 17.5, dk)
         p.ellipse(15.8, 11.3, 20.2, 15.7, t)
+    elif kind == "slides":  # a screen on its stand with a pie and the lines beside it
+        p.rect(1.5, 4, 22.5, 17, c, r=2)
+        p.ellipse(4.2, 6.6, 11.8, 14.2, w)
+        p.poly([(8, 10.4), (8, 6.6), (11.8, 10.4)], dk)
+        p.rect(13.6, 7.4, 19.8, 9.2, t, r=.8)
+        p.rect(13.6, 11.4, 18, 13.2, t, r=.8)
+        p.rect(11, 17, 13, 20, c)
+        p.rect(7.5, 19.5, 16.5, 21.3, c, r=.9)
+    elif kind == "notebook":  # a notebook with its rings and three lines
+        p.rect(5, 3, 21, 21, c, r=2)
+        for y in (5.6, 10.8, 16):
+            p.rect(2.6, y, 7.4, y + 2.4, dk, r=1.1)
+        p.rect(9.5, 7, 18.5, 8.8, w, r=.8)
+        p.rect(9.5, 11.1, 16, 12.9, t, r=.8)
+        p.rect(9.5, 15.2, 17.5, 17, t, r=.8)
+    elif kind == "bank":  # a bank: its pediment, four columns and the steps
+        p.poly([(1.8, 9), (12, 3.2), (22.2, 9)], c)
+        for x in (3.6, 8.2, 13.8, 18.4):
+            p.rect(x, 10.4, x + 2, 17.4, c)
+        p.rect(1.8, 18.4, 22.2, 20.8, c, r=.6)
+        p.ellipse(10.6, 5.6, 13.4, 8.4, t)
+    elif kind == "invoice":  # a receipt with its torn edge, its lines and the total
+        p.poly([(4.5, 3), (19.5, 3), (19.5, 21), (17, 19.4), (14.5, 21), (12, 19.4), (9.5, 21), (7, 19.4),
+                (4.5, 21)], c)
+        p.rect(7.5, 6.5, 16.5, 8.3, w, r=.8)
+        p.rect(7.5, 10.2, 13.5, 12, t, r=.8)
+        p.rect(7.5, 13.9, 16.5, 15.7, w, r=.8)
 
 
 def _sheet_poly(x0, y0, x1, y1, r, f, d=0.0):

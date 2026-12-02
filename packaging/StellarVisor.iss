@@ -53,6 +53,7 @@
 ;   The kinds: pdf docx md txt epub eml ics mermaid (documents), csv json yaml toml xml log sqlite zip (data), images
 ;   audio video fonts 3d subs vcf.
 ;   Developer and system files: mht (documents), diff evtx (data), cert (media and more).
+;   Office, notebooks and money: pptx ipynb (documents), bank xsig (data); an .xml invoice opens with the xml kind.
 
 #ifndef AppVersion
   #error Pass the version: ISCC /DAppVersion=x.y.z /DAppExeSrc=<path of stellarvisor.exe> StellarVisor.iss
@@ -277,6 +278,14 @@ english.KindPatch=Diffs and patches
 english.KindCertificate=Certificates
 english.KindEvents=Event logs
 english.KindWebArchive=Web archives
+english.TypeSlides=Presentation
+english.TypeNotebook=Jupyter notebook
+english.TypeBank=Bank statement
+english.TypeInvoice=Electronic invoice
+english.KindSlides=Presentations
+english.KindNotebook=Jupyter notebooks
+english.KindBank=Bank statements
+english.KindInvoice=Electronic invoices (.xsig)
 
 spanish.AppTagline=Un lector y editor muy ligero para tus archivos
 spanish.InfoInstalls=Instala StellarVisor. Si Windows aún no tiene Microsoft Edge WebView2 Runtime, también lo descarga de Microsoft y lo instala.
@@ -348,6 +357,14 @@ spanish.KindPatch=Diffs y parches
 spanish.KindCertificate=Certificados
 spanish.KindEvents=Registros de eventos
 spanish.KindWebArchive=Archivos web
+spanish.TypeSlides=Presentación
+spanish.TypeNotebook=Cuaderno de Jupyter
+spanish.TypeBank=Extracto bancario
+spanish.TypeInvoice=Factura electrónica
+spanish.KindSlides=Presentaciones
+spanish.KindNotebook=Cuadernos de Jupyter
+spanish.KindBank=Extractos bancarios
+spanish.KindInvoice=Facturas electrónicas (.xsig)
 
 portuguese.AppTagline=Um leitor e editor muito leve para os seus arquivos
 portuguese.InfoInstalls=Instala o StellarVisor. Se o Windows ainda não tiver o Microsoft Edge WebView2 Runtime, ele também é baixado da Microsoft e instalado.
@@ -419,6 +436,14 @@ portuguese.KindPatch=Diffs e patches
 portuguese.KindCertificate=Certificados
 portuguese.KindEvents=Logs de eventos
 portuguese.KindWebArchive=Arquivos da web
+portuguese.TypeSlides=Apresentação
+portuguese.TypeNotebook=Notebook do Jupyter
+portuguese.TypeBank=Extrato bancário
+portuguese.TypeInvoice=Fatura eletrônica
+portuguese.KindSlides=Apresentações
+portuguese.KindNotebook=Notebooks do Jupyter
+portuguese.KindBank=Extratos bancários
+portuguese.KindInvoice=Faturas eletrônicas (.xsig)
 
 italian.AppTagline=Un lettore ed editor leggerissimo per i tuoi file
 italian.InfoInstalls=Installa StellarVisor. Se Windows non ha ancora Microsoft Edge WebView2 Runtime, viene scaricato da Microsoft e installato.
@@ -490,6 +515,14 @@ italian.KindPatch=Diff e patch
 italian.KindCertificate=Certificati
 italian.KindEvents=Registri eventi
 italian.KindWebArchive=Archivi web
+italian.TypeSlides=Presentazione
+italian.TypeNotebook=Notebook Jupyter
+italian.TypeBank=Estratto conto
+italian.TypeInvoice=Fattura elettronica
+italian.KindSlides=Presentazioni
+italian.KindNotebook=Notebook Jupyter
+italian.KindBank=Estratti conto
+italian.KindInvoice=Fatture elettroniche (.xsig)
 
 french.AppTagline=Un lecteur et éditeur très léger pour vos fichiers
 french.InfoInstalls=Installe StellarVisor. Si Windows n'a pas encore Microsoft Edge WebView2 Runtime, il est aussi téléchargé depuis Microsoft et installé.
@@ -561,6 +594,14 @@ french.KindPatch=Diffs et patchs
 french.KindCertificate=Certificats
 french.KindEvents=Journaux d'événements
 french.KindWebArchive=Archives web
+french.TypeSlides=Présentation
+french.TypeNotebook=Notebook Jupyter
+french.TypeBank=Relevé bancaire
+french.TypeInvoice=Facture électronique
+french.KindSlides=Présentations
+french.KindNotebook=Notebooks Jupyter
+french.KindBank=Relevés bancaires
+french.KindInvoice=Factures électroniques (.xsig)
 
 chinesesimplified.AppTagline=一款非常轻巧的文件阅读器和编辑器
 chinesesimplified.InfoInstalls=安装 StellarVisor。如果 Windows 尚未安装 Microsoft Edge WebView2 Runtime，也会从 Microsoft 下载并安装。
@@ -632,6 +673,14 @@ chinesesimplified.KindPatch=差异和补丁
 chinesesimplified.KindCertificate=证书
 chinesesimplified.KindEvents=事件日志
 chinesesimplified.KindWebArchive=网页存档
+chinesesimplified.TypeSlides=演示文稿
+chinesesimplified.TypeNotebook=Jupyter 笔记本
+chinesesimplified.TypeBank=银行对账单
+chinesesimplified.TypeInvoice=电子发票
+chinesesimplified.KindSlides=演示文稿
+chinesesimplified.KindNotebook=Jupyter 笔记本
+chinesesimplified.KindBank=银行对账单
+chinesesimplified.KindInvoice=电子发票 (.xsig)
 
 japanese.AppTagline=ファイルのためのとても軽いリーダー兼エディター
 japanese.InfoInstalls=StellarVisor をインストールします。Windows に Microsoft Edge WebView2 Runtime がまだない場合は、Microsoft からダウンロードしてインストールします。
@@ -703,6 +752,14 @@ japanese.KindPatch=差分とパッチ
 japanese.KindCertificate=証明書
 japanese.KindEvents=イベント ログ
 japanese.KindWebArchive=Web アーカイブ
+japanese.TypeSlides=プレゼンテーション
+japanese.TypeNotebook=Jupyter ノートブック
+japanese.TypeBank=銀行明細
+japanese.TypeInvoice=電子請求書
+japanese.KindSlides=プレゼンテーション
+japanese.KindNotebook=Jupyter ノートブック
+japanese.KindBank=銀行明細
+japanese.KindInvoice=電子請求書 (.xsig)
 
 russian.AppTagline=Очень лёгкая программа для чтения и правки ваших файлов
 russian.InfoInstalls=Устанавливает StellarVisor. Если в Windows ещё нет Microsoft Edge WebView2 Runtime, он тоже будет скачан с сайта Microsoft и установлен.
@@ -774,6 +831,14 @@ russian.KindPatch=Диффы и патчи
 russian.KindCertificate=Сертификаты
 russian.KindEvents=Журналы событий
 russian.KindWebArchive=Веб-архивы
+russian.TypeSlides=Презентация
+russian.TypeNotebook=Блокнот Jupyter
+russian.TypeBank=Банковская выписка
+russian.TypeInvoice=Электронный счёт
+russian.KindSlides=Презентации
+russian.KindNotebook=Блокноты Jupyter
+russian.KindBank=Банковские выписки
+russian.KindInvoice=Электронные счета (.xsig)
 
 [Files]
 ; the file-type icons (tools/make_installer_assets.py): the ProgIDs of the ticked kinds point at them, and the options
@@ -909,6 +974,15 @@ Root: HKA; Subkey: "Software\Classes\StellarVisor.{#Kind}\shell\open\command"; V
 #expr Type("evtx", "Events", "events", 1, "evtx")
 #expr KindLines
 #expr Type("cert", "Certificate", "certificate", 2, "cer crt der pem p7b p7c csr")
+#expr KindLines
+; presentations, notebooks, bank statements and e-invoices (signed Facturae; other invoices are .xml)
+#expr Type("pptx", "Slides", "slides", 0, "pptx ppsx potx pptm odp")
+#expr KindLines
+#expr Type("ipynb", "Notebook", "notebook", 0, "ipynb")
+#expr KindLines
+#expr Type("bank", "Bank", "bank", 1, "ofx qfx qif")
+#expr KindLines
+#expr Type("xsig", "Invoice", "invoice", 1, "xsig")
 #expr KindLines
 ; PDF thumbnails in File Explorer, with the PDF kind only (see the header); removed with it in [Code] (RemovePdfThumbs)
 Root: HKA; Subkey: "Software\Classes\CLSID\{#ThumbClsid}"; ValueType: string; ValueName: ""; ValueData: "StellarVisor PDF thumbnails"; Flags: uninsdeletekey; Check: WantPdfThumbs
