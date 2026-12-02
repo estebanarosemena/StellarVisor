@@ -47,5 +47,20 @@
   "Diagrams inside Markdown, too": "Anche i diagrammi dentro Markdown",
   "Save as SVG or PNG": "Salva come SVG o PNG",
   "Drawn as you type": "Disegnato mentre scrivi",
-  "On the sheet you like": "Sul foglio che preferisci"
+  "On the sheet you like": "Sul foglio che preferisci",
+  "sun|last {day}": "ultima {day}",
+  "sun|{n}. {day}": "{n}ª {day}",
+  "mon|last {day}": "ultimo {day}",
+  "mon|{n}. {day}": "{n}° {day}",
+  "tue|last {day}": "ultimo {day}",
+  "tue|{n}. {day}": "{n}° {day}",
+  "wed|last {day}": "ultimo {day}",
+  "wed|{n}. {day}": "{n}° {day}",
+  "thu|last {day}": "ultimo {day}",
+  "thu|{n}. {day}": "{n}° {day}",
+  "fri|last {day}": "ultimo {day}",
+  "fri|{n}. {day}": "{n}° {day}",
+  "sat|last {day}": "ultimo {day}",
+  "sat|{n}. {day}": "{n}° {day}",
+  "{n} year": "{n} anno"
 }
