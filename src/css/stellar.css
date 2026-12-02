@@ -173,6 +173,8 @@ body.frameless .top{padding-right:10px}
   transition:transform calc(160ms*var(--f)) var(--e-snap),background-color calc(160ms*var(--f)),border-color calc(160ms*var(--f))}
 .search:hover{background:var(--raise2);border-color:var(--line2);color:var(--ink)}
 .search:active{transform:scale(.975)}
+/* StellarVisor: the label stays on one line and ends in … when the bar is narrow (a long translation wrapped onto two) */
+.search>span:not(.kbd){min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .kbd{margin-left:auto;font-size:11px;padding:2px 7px;border-radius:6px;border:1px solid var(--line);color:var(--mute)}
 .right{justify-self:end;display:flex;justify-content:flex-end;align-items:center;gap:8px;position:relative}
 
