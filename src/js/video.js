@@ -475,6 +475,8 @@ function render(d, ctx) {
   on(v, 'progress', () => paintBuf(p));
   on(v, 'timeupdate', () => { if (v.paused) paint(p); keepPos(p); });
   on(v, 'seeked', () => paint(p));
+  /* an ended video taken back on the timeline is no longer ended: Play goes on from there, not from the start */
+  on(v, 'seeking', () => { if (root.classList.contains('ended') && !v.ended) { root.classList.remove('ended'); paintPlay(p); } });
   on(v, 'ratechange', () => { S.rate = v.playbackRate; $('[data-v=speed]').textContent = `${rateText(v.playbackRate)}×`; });
   on(v, 'volumechange', () => { paintVol(p); R.save && R.save('sr.vol', { v: +v.volume.toFixed(2), m: v.muted }); });
   on(v, 'error', () => showError(p));

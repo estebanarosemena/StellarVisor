@@ -35,6 +35,7 @@ async function scan(d) {
     return { bytes, info: await R.exif.read(bytes) };
   })();
   cache.set(d, p);
+  p.catch(() => { if (cache.get(d) === p) cache.delete(d); });   /* a failed reading is tried again next time */
   return p;
 }
 
@@ -173,7 +174,8 @@ document.addEventListener('click', e => {
   }
   if (act === 'clean' && panel) saveClean(panel._doc);
 });
-document.addEventListener('keydown', e => { if (e.key === 'Escape' && panel && !e.defaultPrevented) { e.preventDefault(); e.stopPropagation(); close(); } }, true);
+/* Esc closes the panel while it shows (not while the editor hides it, nor under a dialog, which takes its own Esc) */
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && panel && !e.defaultPrevented && panel.getClientRects().length && !document.querySelector('.overlay.on')) { e.preventDefault(); e.stopPropagation(); close(); } }, true);
 
 /* ---------- the clean copy ---------- */
 const samePath = (a, b) => { const n = p => String(p).replace(/[\\/]+/g, '/').replace(/[. ]+$/, '').toLowerCase(); return n(a) === n(b); };

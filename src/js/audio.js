@@ -904,7 +904,7 @@ function build() {
           <button class="tb" data-au="next"${many ? '' : ' disabled'} title="${t('Next song (N)')}" aria-label="${t('Next song')}">${IC.next}</button>
         </div>
         <div class="au-side r">
-          <div class="au-spd"><button class="tb au-rate" data-au="rate" aria-haspopup="menu" title="${t('Speed')}"></button><div class="au-pop" role="menu" hidden>${[0.5, 0.75, 1, 1.25, 1.5, 1.75, 2].map(r => `<button role="menuitemradio" data-rate="${r}">${rateTxt(r)}×</button>`).join('')}</div></div>
+          <div class="au-spd"><button class="tb au-rate" data-au="rate" aria-haspopup="menu" aria-expanded="false" title="${t('Speed')}"></button><div class="au-pop" role="menu" hidden>${[0.5, 0.75, 1, 1.25, 1.5, 1.75, 2].map(r => `<button role="menuitemradio" data-rate="${r}">${rateTxt(r)}×</button>`).join('')}</div></div>
           <button class="tb" data-au="mute"></button>
           <input type="range" class="au-vol" min="0" max="1" step="0.01" aria-label="${t('Volume')}">
         </div>
@@ -1131,6 +1131,14 @@ function abPress(which) {
   else { V.ab = null; snd('toggle_off'); }
   paintAB();
 }
+/* the speed menu: closed by a choice, a click elsewhere or Esc; its button says whether it is open */
+function closePop(quiet) {
+  const pop = $('.au-pop'); if (!pop || pop.hidden) return false;
+  pop.hidden = true; const b = $('.au-rate'); if (b) b.setAttribute('aria-expanded', 'false');
+  if (!quiet) snd('panel_close');
+  return true;
+}
+if (typeof addEventListener === 'function') addEventListener('pointerdown', e => { if (P && P.root && !(e.target.closest && e.target.closest('.au-spd'))) closePop(true); }, true);
 function vol(v) { const a = P.a; a.volume = Math.max(0, Math.min(1, v)); if (a.volume > 0) a.muted = false; }
 function act(k, el) {
   const a = P.a, V = P.d.view, T = V.track;
@@ -1142,7 +1150,7 @@ function act(k, el) {
   else if (k === 'loop') cycleLoop();
   else if (k === 'ab') abPress();
   else if (k === 'mute') { a.muted = !a.muted; if (!a.muted && a.volume === 0) a.volume = 0.6; snd(a.muted ? 'toggle_off' : 'toggle_on'); }
-  else if (k === 'rate') { const pop = $('.au-pop'); pop.hidden = !pop.hidden; el.setAttribute('aria-expanded', String(!pop.hidden)); snd(pop.hidden ? 'panel_close' : 'panel_open'); }
+  else if (k === 'rate') { const pop = $('.au-pop'); if (!pop.hidden) closePop(); else { pop.hidden = false; el.setAttribute('aria-expanded', 'true'); snd('panel_open'); } }
   else if (k === 'selplay' && T.sel) { seek(T.sel.a); P.selEnd = T.sel.b; if (a.paused) toggle(); }
   else if (k === 'selclear') { T.sel = null; paintSel(); snd('toggle_off'); }
   else if (k === 'savetrim') saveTrim(P.d, P.ctx);
@@ -1154,10 +1162,10 @@ function bindView(root) {
   root.addEventListener('click', e => {
     const b = e.target.closest('[data-au]');
     if (b && root.contains(b) && b.matches('button')) { if (!b.disabled) act(b.dataset.au, b); }
-    const r = e.target.closest('[data-rate]'); if (r) { setRate(+r.dataset.rate); $('.au-pop').hidden = true; snd('tab_switch'); }
+    const r = e.target.closest('[data-rate]'); if (r) { setRate(+r.dataset.rate); closePop(true); snd('tab_switch'); }
     const s = e.target.closest('[data-song]'); if (s) goTo(+s.dataset.song, true);
     const ln = e.target.closest('.au-ln'); if (ln) { const c = P.d.view.track.lyr.cues[+ln.dataset.ln]; if (c) { seek(c.start / 1000); P.lyrHold = 0; if (P.a.paused) toggle(); } }
-    if (!e.target.closest('.au-spd')) { const pop = $('.au-pop'); if (pop && !pop.hidden) pop.hidden = true; }
+    if (!e.target.closest('.au-spd')) closePop(true);
     /* while the music plays, the interface keeps quiet: no click sound on top of it */
     if (playing()) e.stopPropagation();
   });
@@ -1236,6 +1244,7 @@ if (typeof addEventListener === 'function') addEventListener('keydown', e => {
   else if (k === 'l' || k === 'L') cycleLoop();
   else if (k === 'a' || k === 'A') abPress('a');
   else if (k === 'b' || k === 'B') abPress('b');
+  else if (k === 'Escape' && closePop()) { /* the speed menu first */ }
   else if (k === 'Escape' && P.d.view.ab) abPress('x');
   else if (k === '[' || k === ']') { setRate((P.d.view.rate || 1) + (k === ']' ? 0.25 : -0.25)); snd('tab_switch'); }
   else if (k === 'Home') seek(0);
