@@ -629,5 +629,8 @@
   "{format} image": "Изображение {format}",
  "style|Normal": "Обычный",
  "Couldn't show the image": "Не удалось показать изображение",
- "It may be damaged, or in a format this PC can't draw.": "Возможно, оно повреждено или в формате, который этот компьютер не может отобразить."
+ "It may be damaged, or in a format this PC can't draw.": "Возможно, оно повреждено или в формате, который этот компьютер не может отобразить.",
+ "Empty file": "Пустой файл",
+ "Write the rows in Edit, with their values separated by commas.": "Введите строки в режиме правки, разделяя значения запятыми.",
+ "This log has no lines yet.": "В этом журнале пока нет строк."
 }

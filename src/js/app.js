@@ -1354,7 +1354,7 @@ function renderDoc(animate) {
     const r = R.md.render(d.src); md.toc = r.toc; md.words = r.words;
     layoutPages(R.mmd.prep(r.html), md.paged, sizeImages); fixImages();
     R.mmd.hydrate(mdBody, md.paged ? () => { if (md.doc === d && md.mode === 'read' && md.paged) renderDoc(false); } : null);  /* Mermaid blocks (js/diagram.js) */
-    md.stats = [[R.num(r.words || 0), t('words')], [`${Math.max(1, Math.round(r.words / 200))} min`, t('to read')], [r.toc.length, r.toc.length === 1 ? t('section') : t('sections')]];
+    md.stats = [[R.num(r.words || 0), t('words')], [`${r.words ? Math.max(1, Math.round(r.words / 200)) : 0} min`, t('to read')], [r.toc.length, r.toc.length === 1 ? t('section') : t('sections')]];
   } else if (k === 'code') renderCode(d.src, R.md.langOf(d.name));
   else if (k === 'json') renderJson(d.src);
   else if (k === 'table') renderTable(d.src);
@@ -1550,7 +1550,9 @@ function renderJson(src) {
 const TABLE_MAX = 5000;
 function parseCsv(src, name = '') {
   const nl = src.indexOf('\n'), first = nl < 0 ? src : src.slice(0, nl), cnt = ch => first.split(ch).length;
-  const sep = R.ext(name) === 'tsv' ? '\t' : [['\t', cnt('\t')], [';', cnt(';')], [',', cnt(',')]].sort((a, b) => b[1] - a[1])[0][0];
+  /* a first line with none of them (one column, or an empty file) is a CSV: comma */
+  const best = [['\t', cnt('\t')], [';', cnt(';')], [',', cnt(',')]].sort((a, b) => b[1] - a[1])[0];
+  const sep = R.ext(name) === 'tsv' ? '\t' : best[1] > 1 ? best[0] : ',';
   const rows = []; let row = [], cell = '', q = false;
   for (let i = 0; i < src.length; i++) {
     const c = src[i];
@@ -1566,6 +1568,12 @@ function parseCsv(src, name = '') {
 function renderTable(src) {
   const tb = md.table = md.table && md.table.src === src ? md.table : Object.assign(parseCsv(src, md.doc.name), { src, col: -1, dir: 1 });
   mdBody.className = 'pages';
+  if (!tb.head.length && !tb.rows.length) {
+    /* an empty file: said, instead of a table of nothing */
+    mdBody.innerHTML = `<div class="pg md-body wide table-pg"><div class="empty es es-sm"><b>${t('Empty file')}</b><p>${t('Write the rows in Edit, with their values separated by commas.')}</p></div></div>`;
+    md.stats = [['0', t('rows')], ['0', t('columns')]];
+    return;
+  }
   mdBody.innerHTML = `<div class="pg md-body wide table-pg"><table class="tv"><thead><tr><th class="rn">#</th>${tb.head.map((h, i) => `<th data-col="${i}" tabindex="0" aria-sort="${tb.col === i ? (tb.dir > 0 ? 'ascending' : 'descending') : 'none'}" class="${tb.col === i ? (tb.dir > 0 ? 'asc' : 'desc') : ''}"><span>${esc(h)}</span>${ic('up', 'so')}</th>`).join('')}</tr></thead><tbody></tbody></table></div>`;
   paintRows();
   const sepName = { ',': t('comma'), ';': t('semicolon'), '\t': t('tab') }[tb.sep];
@@ -1814,7 +1822,8 @@ function paintLog() {
     if (parts.length < LOG_MAX) { const t = L.lines[i]; parts.push(`<div class="lg-l lv-${['e', 'w', 'i', 'd', 'n'][L.lv[i]]}"><i>${i + 1}</i><span>${esc(t.length > 4000 ? `${t.slice(0, 4000)} …` : t) || ' '}</span></div>`); }
   }
   const out = parts.join(''), shown = parts.length;
-  box.innerHTML = out || `<div class="empty es es-sm"><b>${t('No lines')}</b><p>${t('No line matches the filter.')}</p></div>`;
+  box.innerHTML = out || (L.lines.length ? `<div class="empty es es-sm"><b>${t('No lines')}</b><p>${t('No line matches the filter.')}</p></div>`
+    : `<div class="empty es es-sm"><b>${t('Empty file')}</b><p>${t('This log has no lines yet.')}</p></div>`);
   refind();
   if (n > shown) box.insertAdjacentHTML('beforeend', `<p class="cv-cut">${t('Showing the first {n} of the {total} lines that match the filter.', { n: R.num(shown), total: R.num(n) })}</p>`);
 }
@@ -2316,7 +2325,7 @@ mdSrc.addEventListener('input', () => {
   if (md.doc.kind === 'diagram') R.mmd.live(mdBody, md.doc);
   if (md.doc.kind !== 'md') return;
   clearTimeout(edT); edT = setTimeout(() => { const r = R.md.render(md.doc.src); md.toc = r.toc; md.words = r.words;
-    md.stats = [[R.num(r.words || 0), t('words')], [`${Math.max(1, Math.round(r.words / 200))} min`, t('to read')], [r.toc.length, r.toc.length === 1 ? t('section') : t('sections')]];
+    md.stats = [[R.num(r.words || 0), t('words')], [`${r.words ? Math.max(1, Math.round(r.words / 200)) : 0} min`, t('to read')], [r.toc.length, r.toc.length === 1 ? t('section') : t('sections')]];
     paintToc(); paintStats(); paintInfo(); }, 220 + Math.min(1500, md.doc.src.length / 1024));  /* a big file waits longer: its outline costs more */
 });
 /* typing into the source through the browser's own editing, so Ctrl Z undoes it */

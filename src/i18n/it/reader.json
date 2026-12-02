@@ -629,5 +629,8 @@
   "{format} image": "Immagine {format}",
  "style|Normal": "Normale",
  "Couldn't show the image": "Impossibile mostrare l'immagine",
- "It may be damaged, or in a format this PC can't draw.": "Potrebbe essere danneggiata o in un formato che questo PC non sa disegnare."
+ "It may be damaged, or in a format this PC can't draw.": "Potrebbe essere danneggiata o in un formato che questo PC non sa disegnare.",
+ "Empty file": "File vuoto",
+ "Write the rows in Edit, with their values separated by commas.": "Scrivi le righe in Modifica, con i valori separati da virgole.",
+ "This log has no lines yet.": "Questo log non ha ancora righe."
 }
