@@ -3,7 +3,8 @@
 // - every file index.html, the CSS and the icon map point to exists;
 // - the version is the same in tauri.conf.json, Cargo.toml and the interface (js/core.js R.VERSION);
 // - no hex colours in reader.css outside the token sets (the design system's rule: tokens only);
-// - every sound the code plays is a file in src/sounds.
+// - every sound the code plays is a file in src/sounds;
+// - every sentence is translated, in the interface and in the installer's eight languages.
 import { readFileSync, existsSync, readdirSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -78,6 +79,21 @@ for (const ev of used) if (!files.has(ev) && !files.has(`${ev}_1`) && ev !== 'na
     }
     if (missing) fail(`i18n/${lang}: ${missing} of ${Object.keys(es).length} keys have no translation`);
   }
+}
+
+// the installer (packaging/StellarVisor.iss): every message it shows has its text in each of its eight languages, and
+// every message its script asks for ({cm:X}, CustomMessage('X')) exists
+{
+  const iss = read('packaging/StellarVisor.iss');
+  const ISS_LANGS = ['english', 'spanish', 'portuguese', 'italian', 'french', 'chinesesimplified', 'japanese', 'russian'];
+  const msgs = lang => new Set([...iss.matchAll(new RegExp(`^${lang}\\.(\\w+)=`, 'gm'))].map(m => m[1]));
+  const en = msgs('english');
+  for (const lang of ISS_LANGS.slice(1)) {
+    const have = msgs(lang), missing = [...en].filter(k => !have.has(k)), extra = [...have].filter(k => !en.has(k));
+    if (missing.length) fail(`StellarVisor.iss: ${lang} has no text for ${missing.join(', ')}`);
+    if (extra.length) fail(`StellarVisor.iss: ${lang} has messages English lacks: ${extra.join(', ')}`);
+  }
+  for (const [, k] of iss.matchAll(/(?:\{cm:|CustomMessage\(')(\w+)/g)) if (!/^(Type|Kind|Group)$/.test(k) && !en.has(k)) fail(`StellarVisor.iss asks for a message it doesn't define: ${k}`);
 }
 
 if (fails.length) { console.error(fails.map(f => `✗ ${f}`).join('\n')); process.exit(1); }
