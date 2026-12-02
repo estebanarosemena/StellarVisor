@@ -25,7 +25,7 @@
  "See more": "Ver mais",
  "Featured {n}": "Destaque {n}",
  "All viewers": "Todos os visualizadores",
- "All fourteen at a glance": "Os catorze, de relance",
+ "All {n} at a glance": "Os {n}, de relance",
  "For programmers": "Para quem programa",
  "16 languages, one reader": "16 linguagens, um só leitor",
  "Python, Rust, TypeScript, Go, C#, SQL and more, each with its own colors and line numbers. Switch to editing with one click and save with Ctrl S.": "Python, Rust, TypeScript, Go, C#, SQL e mais, cada um com suas cores e números de linha. Passe a editar com um clique e salve com Ctrl S.",

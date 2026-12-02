@@ -131,7 +131,7 @@ R.CAT = {
 R.HERO = [
   { mod: 'md', eyebrow: R.t('Included'), title: R.t('Your notes on a real sheet'), sub: R.t('Markdown on a continuous sheet or as A4 pages, in Night, Paper or Sepia. Edit with one click.'), shot: 'md' },
   { mod: 'code', eyebrow: R.t('Included'), title: R.t('An editor for every language'), sub: R.t('16 languages with their colors and line numbers, plus text, logs and configuration.'), shot: 'codeLangs' },
-  { mod: 'pdf', eyebrow: R.t('New · included'), title: R.t('Your PDFs, without heavy software'), sub: R.t('Open them instantly, search, rotate and print, with the viewer your system already has.'), shot: 'page' },
+  { mod: 'pdf', eyebrow: R.t('New · included'), title: R.t('Your PDFs, without heavy software'), sub: R.t('Open them instantly, search, highlight, sign and print, all drawn by StellarVisor itself.'), shot: 'page' },
   { mod: 'doc', eyebrow: R.t('New · included'), title: R.t('Word without Word'), sub: R.t('Read .docx as A4 pages and edit the basics (size, color, styles, margins) on the same sheet.'), shot: 'doc' },
   { mod: 'book', eyebrow: R.t('New · included'), title: R.t('Your books, right where you left them'), sub: R.t('EPUB with book typography, in Night, Paper or Sepia, with its table of contents and its cover.'), shot: 'book' },
   { mod: 'mail', eyebrow: R.t('New · included'), title: R.t('Emails without trackers'), sub: R.t("Open a saved .eml with its attachments; images from the internet aren't loaded."), shot: 'mail' },
@@ -319,7 +319,7 @@ An **extremely lightweight** file viewer and editor, with StellarHub's visual id
 
 - **Interface:** HTML, CSS and JS with no frameworks, drawn by the system's webview (WebView2, WKWebView, WebKitGTK).
 - **Engine:** Rust with Tauri 2. It reads the disk, opens the formats and signs the viewers.
-- **Viewers:** fourteen, included in the app; each one reads its format offline.
+- **Viewers:** included in the app; each one reads its format offline.
 
 ## Performance goals
 

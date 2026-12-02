@@ -29,7 +29,7 @@ $('#stQ').parentElement.insertAdjacentHTML('afterbegin', ic('search'));
 $('#exView').insertAdjacentHTML('beforeend', `<button data-v="grid" aria-label="${t('Grid')}" title="${t('Grid')}">${ic('grid')}</button><button data-v="list" aria-label="${t('List')}" title="${t('List')}">${ic('list')}</button>`);
 $('#mdFocusBtn').innerHTML = ic('expand'); $('#mdClose').innerHTML = ic('x');
 $('#dropIc').innerHTML = ic('down');
-const paintSound = () => { $('#sndBtn').innerHTML = ic(R.settings.sounds ? 'soundOn' : 'soundOff'); $('#sndBtn').title = R.settings.sounds ? t('Mute sounds') : t('Turn on sounds'); };
+const paintSound = () => { const b = $('#sndBtn'), tip = R.settings.sounds ? t('Mute sounds') : t('Turn on sounds'); b.innerHTML = ic(R.settings.sounds ? 'soundOn' : 'soundOff'); b.title = tip; b.setAttribute('aria-label', tip); };
 paintSound();
 
 /* ---------- segmented controls: the sliding indicator ---------- */
@@ -110,23 +110,26 @@ async function initPlaces() {
 const placeIcon = key => fic(R.fileIcon(key, true));
 
 /* ================= views ================= */
-let view = 'home', navTok = 0;
+let view = 'home';
 const enter = {};
 function go(name, o = {}) {
   if (R.wake) R.wake();
   if (name === view) { enter[name] && enter[name](); return; }
   if (palOpen) closePal(true); closeCtx();
-  const from = $(`#v-${view}`), to = $(`#v-${name}`), fromName = view, tok = ++navTok;
+  const from = $(`#v-${view}`), to = $(`#v-${name}`), fromName = view;
   /* a video nobody sees pauses (it goes on when you come back, js/video.js); music may keep playing */
   if (fromName === 'md' && R.video && R.video.hide) { try { R.video.hide(); } catch { /* no player */ } }
   view = name; paintDock(); setSide(name === 'store' ? 'store' : name === 'md' ? 'tree' : 'home', o.instant);
+  /* the view you go to may still be fading out from a change a moment ago: that fade stops (it held it invisible) and it
+     takes the pointer again (it was let go while it faded) */
+  to.getAnimations().forEach(a => a.cancel()); to.style.pointerEvents = '';
   if (o.instant) {
-    from.classList.remove('is-on'); to.classList.add('is-on');
+    from.classList.remove('is-on'); from.getAnimations().forEach(a => a.cancel()); from.style.pointerEvents = ''; to.classList.add('is-on');
     requestAnimationFrame(() => { layoutInds(true); enter[name] && enter[name](); });
     return;
   }
   if (!o.silent) sound('navigate');
-  to.getAnimations().forEach(a => a.cancel()); to.classList.add('is-on'); from.style.pointerEvents = 'none';
+  to.classList.add('is-on'); from.style.pointerEvents = 'none';
   let out;
   if (fromName === 'home') {
     R.warp.t = 1; setTimeout(() => { R.warp.t = 0; }, 260);
@@ -141,10 +144,13 @@ function go(name, o = {}) {
     out = anim(from, [{ opacity: 1, transform: 'scale(1)' }, { opacity: 0, transform: 'scale(1.12)' }], { d: 320, e: EASE.io });
     assemble(to, 120);
   }
-  out.finished.then(() => {
+  /* finished or cut short (you came back to it): a view you are not on any more goes, even after a quicker change to a
+     third one (it stayed on, invisible, over the views below it and took their clicks) */
+  const settle = () => {
     from.style.pointerEvents = '';
-    if (tok === navTok && view !== fromName) { from.classList.remove('is-on'); from.getAnimations().forEach(a => a.cancel()); }
-  }, () => {});
+    if (view !== fromName) { from.classList.remove('is-on'); from.getAnimations().forEach(a => a.cancel()); }
+  };
+  out.finished.then(settle, settle);
   requestAnimationFrame(() => { layoutInds(true); enter[name] && enter[name](); });
 }
 $('#brand').addEventListener('click', () => { homeMode('dash'); go('home'); });
@@ -207,6 +213,7 @@ function buildDock() {
 function paintDock() {
   $$('.dk', dock).concat($$('.dk', topNav)).forEach(b => {
     b.classList.toggle('on', b.dataset.go === view);
+    if (b.dataset.go === view) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current');
     if (b.dataset.go === 'md') { const nm = md && md.doc ? md.doc.name : t('Document'); b.title = nm; b.setAttribute('aria-label', nm); }
   });
 }
@@ -224,7 +231,8 @@ const THUMB = {
   'Mountains.heic': 'linear-gradient(160deg,#b8d8f2,#6c8fb4 46%,#2c3f5c 47%,#1a2638)',
   'Portrait.webp': 'radial-gradient(circle at 50% 40%,#e9b49a 0 17%,transparent 18%),radial-gradient(ellipse at 50% 104%,#3d5a80 0 42%,transparent 43%),linear-gradient(#cfd8e3,#9aaabd)',
   'City at night.jpg': 'linear-gradient(180deg,#0b1430,#1d2b55 62%,#f4c26b 63%,#0b1222 66%,#141d36)',
-  'screenshot-2026-11-28.png': 'linear-gradient(180deg,#18233d 0 18%,#0b1222 18%),linear-gradient(90deg,#9ed6ff 0 30%,transparent 30%)',
+  /* a window: its bar, and a side panel below it (the panel was drawn under the opaque window and never showed) */
+  'screenshot-2026-11-28.png': 'linear-gradient(90deg,rgba(158,214,255,.42) 0 30%,transparent 30%) 0 100%/100% 82% no-repeat,linear-gradient(180deg,#18233d 0 18%,#0b1222 18%)',
 };
 const THUMB_EXT = new Set(['png', 'jpg', 'jpeg', 'webp', 'gif', 'avif', 'bmp', 'svg']);
 const sampleArt = n => THUMB[n.name] || 'linear-gradient(135deg,#18233d,#2f5a86)';
@@ -259,7 +267,7 @@ async function thumbOf(path) {
 const thumbQ = [];
 let thumbBusy = 0;
 const thumbIO = 'IntersectionObserver' in window ? new IntersectionObserver(es => es.forEach(e => {
-  if (!e.isIntersecting) return; thumbIO.unobserve(e.target); thumbQ.push(e.target); pumpThumbs();
+  if (!e.isIntersecting) return; thumbIO.unobserve(e.target); thumbSeen.delete(e.target); thumbQ.push(e.target); pumpThumbs();
 }), { rootMargin: '200px' }) : null;
 function pumpThumbs() {
   while (thumbBusy < 4 && thumbQ.length) {
@@ -273,7 +281,14 @@ function pumpThumbs() {
     }, () => {}).finally(() => { thumbBusy--; pumpThumbs(); });
   }
 }
-function watchThumbs(box) { if (!NATIVE || !thumbIO) return; $$('.thumb.lazy', box).forEach(t => thumbIO.observe(t)); }
+/* a tile that never came into view stayed watched after its list was painted again (the observer kept every old grid
+   alive, folder after folder): the ones no longer on the page are let go first */
+const thumbSeen = new Set();
+function watchThumbs(box) {
+  if (!NATIVE || !thumbIO) return;
+  for (const el of thumbSeen) if (!el.isConnected) { thumbIO.unobserve(el); thumbSeen.delete(el); }
+  $$('.thumb.lazy', box).forEach(el => { thumbIO.observe(el); thumbSeen.add(el); });
+}
 /* the kinds read as bytes and shown, never edited as text */
 /* the kinds whose text can be edited and saved */
 const EDITABLE = k => k === 'md' || k === 'code' || k === 'json' || k === 'table' || k === 'diagram';
@@ -348,7 +363,7 @@ function paintCont(r) {
   watchThumbs(box);
 }
 $('#recents').addEventListener('click', e => { const b = e.target.closest('.rc'); if (b) openNode(nodeOf(b.dataset.id)); });
-$('#recents').addEventListener('contextmenu', e => { const b = e.target.closest('.rc'); if (!b) return; const n = nodeOf(b.dataset.id); if (!n) return; e.preventDefault(); openCtx(e.clientX, e.clientY, n); });
+$('#recents').addEventListener('contextmenu', e => { const b = e.target.closest('.rc'); if (!b) return; const n = nodeOf(b.dataset.id); if (!n) return; e.preventDefault(); openCtx(...ctxPoint(e, b), n); });
 $('#hmCont').addEventListener('click', async e => {
   const b = e.target.closest('[data-cont]'); if (!b) return;
   await openNode(nodeOf(b.dataset.cont));
@@ -417,7 +432,7 @@ $('#sideHome').addEventListener('click', e => {
   const n = nodeOf(b.dataset.id); if (!n) return;
   n.dir ? openFolder(n) : openNode(n);
 });
-$('#sideHome').addEventListener('contextmenu', e => { const b = e.target.closest('.si'); if (!b) return; const n = nodeOf(b.dataset.id); if (!n) return; e.preventDefault(); openCtx(e.clientX, e.clientY, n); });
+$('#sideHome').addEventListener('contextmenu', e => { const b = e.target.closest('.si'); if (!b) return; const n = nodeOf(b.dataset.id); if (!n) return; e.preventDefault(); openCtx(...ctxPoint(e, b), n); });
 
 /* ================= the panel in the reader: the document's folder, as a tree ================= */
 const tree = $('#tree');
@@ -442,7 +457,7 @@ function paintTree() {
   title.textContent = root ? dispName(root) : t('Folder');
   title.title = root ? (root.real ? root.path : R.pathOf(root).map(x => x.name).join(' › ')) : '';
   $('[data-tr="up"]').disabled = !root || !root.parent; $('[data-tr="fold"]').disabled = !root;
-  if (!root) { tr.rows = []; tree.innerHTML = `<div class="es es-sm"><b>${t('No folder')}</b><p>${t('Open a file from a folder and you will see the folder here.')}</p><button class="btn sec sm" data-tr="pick">${ic('folder')}${t('Open folder')}</button></div>`; return; }
+  if (!root) { tr.rows = []; tree.removeAttribute('aria-activedescendant'); tree.innerHTML = `<div class="empty es es-sm"><b>${t('No folder')}</b><p>${t('Open a file from a folder and you will see the folder here.')}</p><button class="btn sec sm" data-tr="pick">${ic('folder')}${t('Open folder')}</button></div>`; return; }
   tr.rows = trRows();
   if (tr.cur >= tr.rows.length) tr.cur = tr.rows.length - 1;
   const curN = md.doc && md.doc.node;
@@ -450,9 +465,12 @@ function paintTree() {
     if (r.loading) return `<div class="tr ld" style="--d:${r.depth}"><span class="tw"></span><span class="tr-n">${t('Loading…')}</span></div>`;
     const n = r.n, open = n.dir && tr.open.has(trKey(n)), on = n === curN;
     const icon = n.dir ? fic(R.fileIcon(n.name, true) + (open ? '-open' : '')) : fic(R.fileIcon(n.name));
-    return `<div class="tr${n.dir ? ' dir' : ''}${open ? ' open' : ''}${on ? ' on' : ''}${i === tr.cur ? ' kb' : ''}${n.name.startsWith('.') ? ' dim' : ''}" role="treeitem" data-i="${i}" aria-level="${r.depth + 1}"${n.dir ? ` aria-expanded="${open}"` : ''}${on ? ' aria-selected="true"' : ''} style="--d:${r.depth}" title="${esc(n.real ? n.path : n.name)}"><span class="tw">${n.dir ? ic('chev') : ''}</span>${icon}<span class="tr-n">${esc(n.name)}</span>${isDirty(n) ? `<i class="op-dot" title="${t('Unsaved changes')}"></i>` : ''}</div>`;
+    return `<div class="tr${n.dir ? ' dir' : ''}${open ? ' open' : ''}${on ? ' on' : ''}${i === tr.cur ? ' kb' : ''}${n.name.startsWith('.') ? ' dim' : ''}" role="treeitem" id="tr-${i}" data-i="${i}" aria-level="${r.depth + 1}"${n.dir ? ` aria-expanded="${open}"` : ''}${on ? ' aria-selected="true"' : ''} style="--d:${r.depth}" title="${esc(n.real ? n.path : n.name)}"><span class="tw">${n.dir ? ic('chev') : ''}</span>${icon}<span class="tr-n">${esc(n.name)}</span>${isDirty(n) ? `<i class="op-dot" title="${t('Unsaved changes')}"></i>` : ''}</div>`;
   }).join('') : `<p class="sp-empty">${t('This folder is empty.')}</p>`;
+  markActive();
 }
+/* a screen reader follows the row the keyboard is on (the focus stays on the tree) */
+const markActive = () => { if (tr.cur >= 0 && $(`#tr-${tr.cur}`, tree)) tree.setAttribute('aria-activedescendant', `tr-${tr.cur}`); else tree.removeAttribute('aria-activedescendant'); };
 /* the folder you are in stays while the document is inside it; another document elsewhere brings its own folder */
 async function treeFollow(n) {
   if (!n || !n.parent) { paintTree(); return; }
@@ -491,9 +509,14 @@ function trAct(i) {
 function markTreeCur() {
   $$('.tr.kb', tree).forEach(x => x.classList.remove('kb'));
   const el = $(`.tr[data-i="${tr.cur}"]`, tree); if (el) { el.classList.add('kb'); el.scrollIntoView({ block: 'nearest' }); }
+  markActive();
 }
 tree.addEventListener('click', e => { const b = e.target.closest('.tr[data-i]'); if (b) trAct(+b.dataset.i); });
-tree.addEventListener('contextmenu', e => { const b = e.target.closest('.tr[data-i]'); if (!b) return; const r = tr.rows[+b.dataset.i]; if (!r || !r.n) return; e.preventDefault(); tr.cur = +b.dataset.i; markTreeCur(); openCtx(e.clientX, e.clientY, r.n); });
+tree.addEventListener('contextmenu', e => {
+  /* the menu key on the tree itself: the row the keyboard is on */
+  const b = e.target.closest('.tr[data-i]') || (e.target === tree && tr.cur >= 0 ? $(`.tr[data-i="${tr.cur}"]`, tree) : null); if (!b) return;
+  const r = tr.rows[+b.dataset.i]; if (!r || !r.n) return; e.preventDefault(); tr.cur = +b.dataset.i; markTreeCur(); openCtx(...ctxPoint(e, b), r.n);
+});
 tree.addEventListener('focus', () => { if (tr.cur < 0 && tr.rows.length) { const j = tr.rows.findIndex(r => r.n && md.doc && r.n === md.doc.node); tr.cur = j >= 0 ? j : 0; markTreeCur(); } });
 tree.addEventListener('keydown', e => {
   if (!tr.rows.length || e.ctrlKey || e.altKey || e.metaKey) return;
@@ -566,7 +589,8 @@ function closeDocView() {
   if (d.book) saveBookPos();
   stopMedia();
   setFocus(false, { instant: true });
-  go('home');
+  /* from the reader; closed from the panel while you are in the store, you stay there */
+  if (view === 'md') go('home');
   md.doc = null; md.dirty = false; md.toc = []; md.stats = [];
   setTimeout(() => {
     if (md.doc) return;
@@ -582,11 +606,18 @@ $('#openList').addEventListener('click', e => {
   const x = e.target.closest('[data-close]'); if (x) { e.stopPropagation(); return closeOpen(x.dataset.close); }
   const r = e.target.closest('.op'); if (r) switchOpen(r.dataset.k);
 });
-$('#openList').addEventListener('keydown', e => { const r = e.target.closest('.op'); if (!r) return; if (e.key === 'Enter') { e.preventDefault(); switchOpen(r.dataset.k); } else if (e.key === 'Delete') { e.preventDefault(); closeOpen(r.dataset.k); } });
+/* Enter or Space on a row shows it, Delete closes it; on its × button Enter and Space are the button's own (they
+   showed the document instead of closing it) */
+$('#openList').addEventListener('keydown', e => {
+  const r = e.target.closest('.op'); if (!r) return;
+  if ((e.key === 'Enter' || e.key === ' ') && !e.target.closest('.op-x')) { e.preventDefault(); switchOpen(r.dataset.k); }
+  else if (e.key === 'Delete') { e.preventDefault(); closeOpen(r.dataset.k); }
+});
 
 /* ================= Home: the explorer ================= */
-const hr = new Date().getHours();
-$('#hello').textContent = hr < 6 ? t('Good evening') : hr < 12 ? t('Good morning') : hr < 20 ? t('Good afternoon') : t('Good evening');
+/* the greeting follows the hour each time Home shows (the app may stay open from morning to night) */
+const paintHello = () => { const hr = new Date().getHours(); $('#hello').textContent = hr < 6 ? t('Good evening') : hr < 12 ? t('Good morning') : hr < 20 ? t('Good afternoon') : t('Good evening'); };
+paintHello();
 function paintCaps() {
   const mine = R.MODS.filter(m => inst.has(m.id)), n = mine.length;
   $('#caps').innerHTML = `<span class="hs-ics">${mine.slice(0, 5).map(m => appIcon(m, 'xs')).join('')}</span><span class="hs-t"><b>${n === 1 ? t('{n} viewer installed', { n }) : t('{n} viewers installed', { n })}</b> · ${t('everything works offline')}</span><button class="lnk" data-act="store">${t('See the store')}</button>`;
@@ -623,8 +654,8 @@ function renderEx(animate, keepScroll) {
   const all = exItems(), items = all.slice(0, GRID_MAX);
   grid.classList.toggle('list', ex.view === 'list');
   grid.innerHTML = items.length ? items.map(card).join('') + (all.length > GRID_MAX ? `<p class="ex-more">${t('And {n} more items. Use search to find them.', { n: R.num(all.length - GRID_MAX) })}</p>` : '')
-    : ex.searching ? `<div class="es es-sm"><b>${t('Searching…')}</b><p>${t('In your home folder and its subfolders.')}</p></div>`
-    : `<div class="es es-sm"><b>${t('Nothing here')}</b><p>${ex.q ? t('No file is named “{q}”.', { q: esc(ex.q) }) : t('This folder is empty.')}</p></div>`;
+    : ex.searching ? `<div class="empty es es-sm"><b>${t('Searching…')}</b><p>${t('In your home folder and its subfolders.')}</p></div>`
+    : `<div class="empty es es-sm"><b>${t('Nothing here')}</b><p>${ex.q ? t('No file is named “{q}”.', { q: esc(ex.q) }) : t('This folder is empty.')}</p></div>`;
   grid.scrollTop = keepScroll ? y : 0;
   if (animate) assemble(grid, 0, 14, '.fi');
   watchThumbs(grid);
@@ -641,7 +672,7 @@ function renderEx(animate, keepScroll) {
   if (bytes) foot.push(R.bytes(bytes));
   $('#exFoot').innerHTML = `<span>${foot.join(' · ')}</span><span class="ef-hint">${ex.q ? t('In your home folder and its subfolders') : t('Right-click a file for more options · drag one here to open it')}</span>`;
   sideOn();
-  $$(':scope > button', $('#exView')).forEach(b => b.classList.toggle('on', b.dataset.v === ex.view));
+  $$(':scope > button', $('#exView')).forEach(b => { b.classList.toggle('on', b.dataset.v === ex.view); b.setAttribute('aria-pressed', String(b.dataset.v === ex.view)); });
   placeInd($('#exView'), !animate);
 }
 let exTok = 0;
@@ -664,11 +695,12 @@ grid.addEventListener('click', e => {
 grid.addEventListener('contextmenu', e => {
   const b = e.target.closest('.fi'); if (!b) return; e.preventDefault();
   $$('.fi.sel', grid).forEach(x => x.classList.remove('sel')); b.classList.add('sel');
-  const n = nodeOf(b.dataset.id); if (n) openCtx(e.clientX, e.clientY, n);
+  const n = nodeOf(b.dataset.id); if (n) openCtx(...ctxPoint(e, b), n);
 });
 $('#crumbs').addEventListener('click', e => { if (e.target.closest('.crumb[data-home]')) return homeMode('dash'); const b = e.target.closest('.crumb[data-id]'); if (b) exGo(nodeOf(b.dataset.id)); });
-const exBack = () => { if (!ex.back.length) { if (view === 'home' && hmMode === 'folder') homeMode('dash'); return; } const from = ex.cur, p = ex.back[ex.back.length - 1]; exGo(p, false, () => { ex.back.pop(); ex.fwd.push(from); }); };
-const exFwd = () => { if (!ex.fwd.length) return; const from = ex.cur, p = ex.fwd[ex.fwd.length - 1]; exGo(p, false, () => { ex.fwd.pop(); ex.back.push(from); }); };
+/* only while the explorer is on screen: on the start page Alt ← and the mouse's back button changed the hidden folder */
+const exBack = () => { if (hmMode !== 'folder') return; if (!ex.back.length) { if (view === 'home' && hmMode === 'folder') homeMode('dash'); return; } const from = ex.cur, p = ex.back[ex.back.length - 1]; exGo(p, false, () => { ex.back.pop(); ex.fwd.push(from); }); };
+const exFwd = () => { if (hmMode !== 'folder' || !ex.fwd.length) return; const from = ex.cur, p = ex.fwd[ex.fwd.length - 1]; exGo(p, false, () => { ex.fwd.pop(); ex.back.push(from); }); };
 const exUp = () => { if (ex.cur && ex.cur.parent && !ex.q) exGo(ex.cur.parent); };
 async function exRefresh() {
   if (ex.q) return runSearch();
@@ -691,7 +723,8 @@ exQ.addEventListener('input', () => { clearTimeout(qT); qT = setTimeout(() => { 
 exQ.addEventListener('keydown', e => { if (e.key === 'Escape' && exQ.value) { e.stopPropagation(); exQ.value = ''; ex.q = ''; searchTok++; ex.searching = false; renderEx(true); } });
 $('#exSort').addEventListener('click', e => {
   const r = e.currentTarget.getBoundingClientRect();
-  showMenu(r.left - 140, r.bottom + 6, SORTS.map(([k, t]) => [k === ex.sort ? 'check' : 'sparkle', t, () => { ex.sort = k; R.save('sr.sort', k); sound('tab_switch'); renderEx(true); }, null, k === ex.sort ? 'acc' : '']));
+  /* the way in use has its check; the others keep its room empty, so the names line up */
+  showMenu(r.left - 140, r.bottom + 6, SORTS.map(([k, t]) => [k === ex.sort ? 'check' : null, t, () => { ex.sort = k; R.save('sr.sort', k); sound('tab_switch'); renderEx(true); }, null, k === ex.sort ? 'acc' : '']), e.currentTarget);
 });
 /* the keyboard in the grid: arrows move, Enter opens, a letter jumps to the next name that starts with it */
 grid.addEventListener('keydown', e => {
@@ -723,7 +756,7 @@ const freshen = () => {
   const before = listSig(ex.cur), cur = ex.cur;
   loadDir(cur, true).then(() => { if (view === 'home' && !ex.q && ex.cur === cur && listSig(cur) !== before) renderEx(false, true); }, () => {});
 };
-enter.home = () => { sideOn(); paintRecents(); freshen(); };
+enter.home = () => { paintHello(); sideOn(); paintRecents(); freshen(); };
 addEventListener('focus', freshen);
 
 /* ---------- opening things ---------- */
@@ -784,7 +817,7 @@ function paintSnav() {
 }
 function markSnav(instant) {
   const key = st.q || st.origin === 'community' ? null : st.nav;
-  $$('button', snav).forEach(b => b.classList.toggle('on', b.dataset.sp === key));
+  $$('button', snav).forEach(b => { b.classList.toggle('on', b.dataset.sp === key); if (b.dataset.sp === key) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current'); });
   const on = $('button.on', snav), ind = $('.ind', snav); if (!ind) return;
   if (!on || !on.offsetHeight) { ind.style.opacity = 0; return; }
   if (instant) ind.style.transition = 'none';
@@ -805,6 +838,8 @@ document.addEventListener('click', e => { const b = e.target.closest('[data-orig
 snav.addEventListener('click', e => { const b = e.target.closest('button[data-sp]'); if (!b) return; $('#stQ').value = ''; st.q = ''; if (st.origin !== 'official') { st.origin = 'official'; paintStFoot(); } storeShow(b.dataset.sp); });
 let sqT = 0;
 $('#stQ').addEventListener('input', () => { clearTimeout(sqT); sqT = setTimeout(() => { st.q = $('#stQ').value.trim(); st.q ? storeShow('search', { quick: true }) : storeShow(st.nav, { quick: true }); }, 80); });
+/* Esc empties the search, as in the explorer, and the section you were on comes back */
+$('#stQ').addEventListener('keydown', e => { if (e.key !== 'Escape' || !e.target.value) return; e.stopPropagation(); clearTimeout(sqT); e.target.value = ''; if (st.q) { st.q = ''; storeShow(st.nav, { quick: true }); } });
 
 /* the button: Abrir for what is included, Pronto for what is coming (nothing pretends to download) */
 const getBtn = (m, size = '') => inst.has(m.id) ? `<button class="get open ${size}" data-openmod="${m.id}">${R.tc('action', 'Open')}</button>` : `<button class="get soon ${size}" data-soon="${m.id}">${t('Soon')}</button>`;
@@ -826,8 +861,9 @@ function pgDiscover() {
       <div class="hs-app">${appIcon(m, 'sm')}<span><b>${m.name}</b><small>${R.CAT[m.cat].t}</small></span>${gb(m)}<button class="lnk" data-detail="${m.id}">${t('See more')}</button></div></div>
       <div class="hs-art">${winMock(h.shot)}</div></div>`; }).join('')}
     <div class="hc-dots">${R.HERO.map((_, i) => `<button data-slide="${i}" class="${i === st.slide ? 'on' : ''}" aria-label="${t('Featured {n}', { n: i + 1 })}"><i></i></button>`).join('')}</div></div>`;
-  const chart = `<section data-asm><div class="s-head"><div><h2>${t('All viewers')}</h2><p>${t('All fourteen at a glance')}</p></div>${sortCtl()}</div>
-    <div class="mgrid">${sortMods(R.TOP.map(R.modById).filter(Boolean)).map(modCard).join('')}</div></section>`;
+  const all = R.TOP.map(R.modById).filter(Boolean);
+  const chart = `<section data-asm><div class="s-head"><div><h2>${t('All viewers')}</h2><p>${t('All {n} at a glance', { n: all.length })}</p></div>${sortCtl()}</div>
+    <div class="mgrid">${sortMods(all).map(modCard).join('')}</div></section>`;
   const editorial = `<section class="edit-card" data-asm data-detail="code"><div><span class="chip acc">${ic('code')}${t('For programmers')}</span><h2>${t('16 languages, one reader')}</h2>
     <p>${t('Python, Rust, TypeScript, Go, C#, SQL and more, each with its own colors and line numbers. Switch to editing with one click and save with Ctrl S.')}</p><button class="btn pri" data-detail="code">${t('See {name}', { name: R.modById('code').name })}</button></div>
     <div class="ec-art">${R.LANGS.slice(0, 12).map((l, i) => `<span class="lgi" style="--i:${i}" title="${esc(l[1])}">${fic(R.fileIcon('x.' + l[4][0]))}</span>`).join('')}</div></section>`;
@@ -924,13 +960,13 @@ function pgCommunity() {
   const head = `<div class="st-head" data-asm><div><h1>${t('Community')}</h1><p>${t('Viewers made by other people. Each one runs apart from StellarVisor: it gets the file you open with it, never your disk or the internet.')}</p></div>
     <div class="cm-acts">${sortCtl()}<button class="btn sec" data-cweb="make">${ic('code')}${t('Make your own viewer')}</button></div></div>`;
   if (!comm.catalog) {
-    return head + (comm.error ? `<div class="es" data-asm><b>${t("Couldn't load the Community")}</b><p>${t('Check your connection and try again.')}</p><button class="btn sec" data-cretry>${ic('refresh')}${t('Try again')}</button></div>`
-      : `<div class="es" data-asm><b>${t('Loading the Community…')}</b><p>${t('From GitHub, only while this page is open.')}</p></div>`);
+    return head + (comm.error ? `<div class="empty es" data-asm><b>${t("Couldn't load the Community")}</b><p>${t('Check your connection and try again.')}</p><div class="es-act"><button class="btn sec sm" data-cretry>${ic('refresh')}${t('Try again')}</button></div></div>`
+      : `<div class="empty es" data-asm><b>${t('Loading the Community…')}</b><p>${t('From GitHub, only while this page is open.')}</p></div>`);
   }
   const stars = v => (comm.issues[v.issue] || {}).stars || 0;
   const list = [...comm.catalog].sort(st.sort === 'az' ? (a, b) => byText(cvText(a, 'name'), cvText(b, 'name')) : (a, b) => stars(b) - stars(a) || byText(cvText(a, 'name'), cvText(b, 'name')));
   return head + (list.length ? `<div class="mgrid">${list.map(v => cvCard(v)).join('')}</div>`
-    : `<div class="es" data-asm><b>${t('No community viewers yet')}</b><p>${t('Be the first: make one and publish it.')}</p></div>`)
+    : `<div class="empty es" data-asm><b>${t('No community viewers yet')}</b><p>${t('Be the first: make one and publish it.')}</p></div>`)
     + `<p class="cv-note" data-asm>${t('Stars are the 👍 on each viewer\'s page on GitHub; rating and commenting happen there.')}</p>`;
 }
 const cvByIdCat = id => (comm.catalog || []).find(v => v.id === id) || (comm.installed.has(id) ? Object.assign({ id }, comm.installed.get(id)) : null);
@@ -968,7 +1004,7 @@ function pgUpdates() {
 function pgSearch() {
   const q = norm(st.q), list = sortMods(R.MODS).filter(m => norm(`${m.name} ${m.blurb} ${m.kind} ${m.ext.join(' ')} ${R.CAT[m.cat].t}`).includes(q));
   return `<div class="st-head" data-asm><div><h1>“${esc(st.q)}”</h1><p>${list.length === 1 ? t('{n} viewer', { n: 1 }) : t('{n} viewers', { n: list.length })}</p></div>${list.length > 1 ? sortCtl() : ''}</div>
-    ${list.length ? `<div class="rows2">${list.map(m => appRow(m)).join('')}</div>` : `<div class="es" data-asm><b>${t('No results')}</b><p>${t('Try a format, like pdf or csv.')}</p></div>`}`;
+    ${list.length ? `<div class="rows2">${list.map(m => appRow(m)).join('')}</div>` : `<div class="empty es" data-asm><b>${t('No results')}</b><p>${t('Try a format, like pdf or csv.')}</p></div>`}`;
 }
 /* the formats a module opens today (an included module may list some that come later) */
 const opensExt = m => m.builtin ? m.ext.filter(e => R.kindFor(`x.${e}`)) : m.ext;
@@ -1029,7 +1065,8 @@ function openDetail(m, o = {}) {
   storeShow('detail', { mod: m, file: o.file, back });
 }
 function storeBack() {
-  const b = st.back || 'discover';
+  /* back to the reader only while it still has a document (it may have been closed from the panel meanwhile) */
+  const b = st.back === 'md' && !md.doc ? 'home' : st.back || 'discover';
   if (b === 'home' || b === 'md') { go(b); setTimeout(() => storeShow(st.nav, { instant: true }), 400); return; }
   storeShow(b === 'search' && st.q ? 'search' : b === 'detail' ? st.nav : b);
 }
@@ -1058,7 +1095,7 @@ stPage.addEventListener('click', e => {
   if ('back' in d) return storeBack();
   if (d.detail) return openDetail(R.modById(d.detail));
 });
-stPage.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.matches('[data-detail][role=button]')) openDetail(R.modById(e.target.dataset.detail)); });
+stPage.addEventListener('keydown', e => { if ((e.key === 'Enter' || e.key === ' ') && e.target.matches('[data-detail][role=button]')) { e.preventDefault(); openDetail(R.modById(e.target.dataset.detail)); } });
 enter.store = () => { markSnav(true); heroTimer(); placeInd($('#stOrigin'), true); };
 
 /* ================= the reader ================= */
@@ -2567,21 +2604,50 @@ function openCtx(x, y, n) {
   ].filter(Boolean);
   showMenu(x, y, ctxActs);
 }
-/* one menu for every list of actions: [icon, label, run, hint, class] or 'sep' */
-function showMenu(x, y, acts) {
-  ctxActs = acts;
-  ctx.innerHTML = ctxActs.map((a, i) => a === 'sep' ? '<div class="cx-sep"></div>' : `<button class="cx-i ${a[4] || ''}" data-i="${i}" role="menuitem">${ic(a[0])}<span>${esc(a[1])}${a[3] ? `<small>${esc(a[3])}</small>` : ''}</span></button>`).join('');
+/* a menu asked for from the keyboard (the menu key, Shift F10, Enter on a button): it opens at the element, with its
+   first item focused; with the mouse, where the pointer is, and the arrows still reach it */
+let keyAt = -1e9, ptrAt = -1e9;
+addEventListener('keydown', () => { keyAt = performance.now(); }, true);
+addEventListener('pointerdown', () => { ptrAt = performance.now(); }, true);
+const byKey = () => keyAt > ptrAt && performance.now() - keyAt < 500;
+/* where a menu opens for a right click: the pointer, or under the element when the keyboard asked */
+const ctxPoint = (e, el) => { if (!byKey() || !el) return [e.clientX, e.clientY]; const r = el.getBoundingClientRect(); return [r.left + Math.min(24, r.width / 2), r.bottom - 4]; };
+/* one menu for every list of actions: [icon, label, run, hint, class] or 'sep' (icon null: its room stays empty) */
+let ctxFrom = null;
+function showMenu(x, y, acts, opener) {
+  ctxActs = acts; ctxFrom = opener || document.activeElement;
+  ctx.innerHTML = ctxActs.map((a, i) => a === 'sep' ? '<div class="cx-sep" role="separator"></div>' : `<button class="cx-i ${a[4] || ''}" data-i="${i}" role="menuitem" tabindex="-1">${a[0] ? ic(a[0]) : '<svg class="i" viewBox="0 0 24 24" aria-hidden="true"></svg>'}<span>${esc(a[1])}${a[3] ? `<small>${esc(a[3])}</small>` : ''}</span></button>`).join('');
+  ctx.tabIndex = -1; ctx.style.outline = 'none';
   ctx.hidden = false;
   const w = ctx.offsetWidth, h = ctx.offsetHeight;
   ctx.style.left = `${Math.max(8, Math.min(x, innerWidth - w - 8))}px`; ctx.style.top = `${Math.max(8, Math.min(y, innerHeight - h - 8))}px`;
   sound('dropdown');
   anim(ctx, [{ opacity: 0, transform: 'scale(.94)' }, { opacity: 1, transform: 'none' }], { d: 260, e: EASE.spring, clear: true });
+  const first = $('.cx-i', ctx);
+  (byKey() && first ? first : ctx).focus({ preventScroll: true });
 }
-function closeCtx() { if (ctx.hidden) return; ctx.hidden = true; $$('.fi.sel').forEach(x => x.classList.remove('sel')); }
-ctx.addEventListener('click', e => { const b = e.target.closest('.cx-i'); if (!b) return; const a = ctxActs[+b.dataset.i]; closeCtx(); a[2](); });
+/* restore: the focus goes back where it was before the menu (Esc, Tab, an item chosen) */
+function closeCtx(restore) {
+  if (ctx.hidden) return; const inside = ctx.contains(document.activeElement);
+  ctx.hidden = true; $$('.fi.sel').forEach(x => x.classList.remove('sel'));
+  if (restore && inside && ctxFrom && ctxFrom.isConnected) ctxFrom.focus({ preventScroll: true });
+  ctxFrom = null;
+}
+ctx.addEventListener('click', e => { const b = e.target.closest('.cx-i'); if (!b) return; const a = ctxActs[+b.dataset.i]; closeCtx(true); a[2](); });
+/* the arrows go through the items (round), Home and End to the ends; Tab leaves the menu as Esc does */
+ctx.addEventListener('keydown', e => {
+  const items = $$('.cx-i', ctx), i = items.indexOf(document.activeElement);
+  let j = -1;
+  if (e.key === 'ArrowDown') j = (i + 1) % items.length; else if (e.key === 'ArrowUp') j = i < 0 ? items.length - 1 : (i - 1 + items.length) % items.length;
+  else if (e.key === 'Home') j = 0; else if (e.key === 'End') j = items.length - 1;
+  else if (e.key === 'Tab') { e.preventDefault(); e.stopPropagation(); closeCtx(true); return; }
+  else return;
+  e.preventDefault(); e.stopPropagation();
+  if (items[j]) { items[j].focus({ preventScroll: true }); sound('focus_move'); }
+});
 addEventListener('pointerdown', e => { if (!ctx.hidden && !e.target.closest('#ctx')) closeCtx(); }, true);
-addEventListener('wheel', closeCtx, { passive: true });
-addEventListener('blur', closeCtx);
+addEventListener('wheel', () => closeCtx(), { passive: true });
+addEventListener('blur', () => closeCtx());
 /* the webview's own menu (Back, Reload, Inspect) is not StellarVisor's: only text keeps it (copy) */
 addEventListener('contextmenu', e => { if (NATIVE && !e.target.closest('input, textarea, .md-body')) e.preventDefault(); });
 
@@ -2591,7 +2657,7 @@ function openGuide() {
   openMd({ name: t('Welcome.md'), node: NATIVE ? null : R.nodeByName('Welcome.md'), kind: 'md', key: 'guide', src: R.guideText() }, { focus });
 }
 /* ================= the palette (Ctrl K) ================= */
-let palOpen = false, palIdx = 0, palList = [];
+let palOpen = false, palIdx = 0, palList = [], palRecent = false;
 const palO = $('#palO'), palQ = $('#palQ'), palRes = $('#palRes');
 function palItems(q) {
   const nq = norm(q.trim());
@@ -2613,7 +2679,8 @@ function palItems(q) {
   const mods = R.MODS.map(m => ({ g: t('Viewers'), t: m.name, path: m.blurb, ic: m.ic, small: inst.has(m.id) ? t('Included') : t('Soon'), run: () => { setFocus(false, { instant: true }); openDetail(m); } }));
   const rec = recents().filter(r => r.n).map(r => file(r.n, t('Recent'), r.when));
   const unsavedDocs = [...drafts.entries()].map(([k, d]) => ({ g: t('Unsaved'), t: d.doc.name, path: docWhere(d.doc), fi: R.fileIcon(d.doc.name), small: t('Unsaved changes'), run: () => reopenDraft(k) }));
-  if (!nq) return [...unsavedDocs, ...rec.slice(0, 5), ...acts.slice(0, 5)];
+  /* Home's "See all": every recent file (the first five otherwise; it showed fewer than Home itself) */
+  if (!nq) return [...unsavedDocs, ...(palRecent ? rec : rec.slice(0, 5)), ...acts.slice(0, 5)];
   const here = NATIVE ? ((ex.cur && ex.cur.children) || []).filter(n => !n.dir).map(n => file(n, t('In this folder'))) : R.nodes.filter(n => !n.dir).map(n => file(n));
   const found = [...unsavedDocs, ...rec, ...here, ...mods, ...acts].filter(i => norm(`${i.t} ${i.path || ''}`).includes(nq));
   const seen = new Set(), uniq = found.filter(i => { const k = `${i.t}|${i.path}`; if (seen.has(k)) return false; seen.add(k); return true; }).slice(0, 40);
@@ -2624,15 +2691,17 @@ function paintPal() {
   palList = palItems(palQ.value); palIdx = Math.min(palIdx, Math.max(0, palList.length - 1));
   let g = '', html = '<i class="hl"></i>';
   palList.forEach((it, i) => {
-    if (it.g !== g) { g = it.g; html += `<div class="grp">${g}</div>`; }
-    html += `<button class="it" data-i="${i}"><span class="ic">${it.fi ? fic(it.fi) : ic(it.ic)}</span><span>${esc(it.t)}</span>${it.path ? `<span class="path">${esc(it.path)}</span>` : ''}${it.small ? `<small>${esc(it.small)}</small>` : ''}</button>`;
+    if (it.g !== g) { g = it.g; html += `<div class="grp" role="presentation">${g}</div>`; }
+    html += `<button class="it" id="pal-${i}" role="option" tabindex="-1" data-i="${i}"><span class="ic">${it.fi ? fic(it.fi) : ic(it.ic)}</span><span>${esc(it.t)}</span>${it.path ? `<span class="path">${esc(it.path)}</span>` : ''}${it.small ? `<small>${esc(it.small)}</small>` : ''}</button>`;
   });
   palRes.innerHTML = palList.length ? html : `<div class="empty"><b>${t('No results')}</b>${t('Try another word.')}</div>`;
   palHL(true);
 }
 function palHL(instant) {
   const its = $$('.it', palRes), hl = $('.hl', palRes);
-  its.forEach((b, i) => b.classList.toggle('on', i === palIdx));
+  its.forEach((b, i) => { b.classList.toggle('on', i === palIdx); b.setAttribute('aria-selected', String(i === palIdx)); });
+  /* a screen reader hears the result the arrows are on (the focus stays in the search box) */
+  if (its[palIdx]) palQ.setAttribute('aria-activedescendant', its[palIdx].id); else palQ.removeAttribute('aria-activedescendant');
   const on = its[palIdx]; if (!hl) return;
   if (!on) { hl.style.opacity = 0; return; }
   hl.style.opacity = 1; hl.style.transition = instant ? 'none' : `transform ${260 * R.motion()}ms var(--e-snap)`;
@@ -2640,9 +2709,13 @@ function palHL(instant) {
   const top = on.offsetTop, bot = top + on.offsetHeight;
   if (top < palRes.scrollTop + 30) palRes.scrollTop = top - 30; else if (bot > palRes.scrollTop + palRes.clientHeight) palRes.scrollTop = bot - palRes.clientHeight + 8;
 }
-function openPal() {
+let palFrom = null;
+function openPal(o = {}) {
   if (palOpen) return; closeCtx(); closeFmenu(true);
-  palOpen = true; palQ.value = ''; palIdx = 0; palO.classList.add('on'); paintPal(); sound('palette_open');
+  /* Settings would cover it (the palette opened half hidden under the sheet): it closes first */
+  if (R.settingsOpen && R.settingsOpen()) R.closeSettings();
+  palFrom = document.activeElement;
+  palOpen = true; palRecent = !!o.recent; palQ.value = ''; palIdx = 0; palO.classList.add('on'); paintPal(); sound('palette_open');
   anim($('.scrim', palO), [{ opacity: 0 }, { opacity: 1 }], { d: 220 });
   anim($('.pal', palO), [{ opacity: 0, transform: 'translate3d(0,-10px,0) scale(.98)' }, { opacity: 1, transform: 'none' }], { d: 460, e: EASE.spring });
   setTimeout(() => palQ.focus(), 10);
@@ -2652,19 +2725,23 @@ function closePal(quiet) {
   anim($('.scrim', palO), [{ opacity: 1 }, { opacity: 0 }], { d: 180 });
   anim($('.pal', palO), [{ opacity: 1, transform: 'none' }, { opacity: 0, transform: 'translate3d(0,-6px,0) scale(.985)' }], { d: 200, e: EASE.io })
     .finished.then(() => { if (!palOpen) palO.classList.remove('on'); }, () => {});
-  palQ.blur();
+  /* the focus goes back where it was (Esc, a click outside); an item run takes it wherever it goes */
+  const back = palFrom; palFrom = null;
+  if (palO.contains(document.activeElement)) { if (back && back.isConnected && back !== document.body && !palO.contains(back)) back.focus({ preventScroll: true }); else palQ.blur(); }
 }
 function palRun(i) { const it = palList[i]; if (!it) return; closePal(true); it.run(); }
 palQ.addEventListener('input', () => { palIdx = 0; paintPal(); });
 palQ.addEventListener('keydown', e => {
   if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); if (!palList.length) return; palIdx = (palIdx + (e.key === 'ArrowDown' ? 1 : -1) + palList.length) % palList.length; sound('focus_move'); palHL(); }
   else if (e.key === 'Enter') { e.preventDefault(); palRun(palIdx); }
+  /* Tab stays in the palette: it moves through the results like the arrows (it went on to the page behind the dim) */
+  else if (e.key === 'Tab') { e.preventDefault(); if (!palList.length) return; palIdx = (palIdx + (e.shiftKey ? -1 : 1) + palList.length) % palList.length; sound('focus_move'); palHL(); }
   else if (e.key.length === 1 || e.key === 'Backspace') { if (!e.repeat && !e.isComposing) sound('key_type'); }
 });
 palRes.addEventListener('click', e => { const b = e.target.closest('.it'); if (b) palRun(+b.dataset.i); });
 palRes.addEventListener('pointermove', e => { const b = e.target.closest('.it'); if (b && +b.dataset.i !== palIdx) { palIdx = +b.dataset.i; palHL(); } });
 $('.scrim', palO).addEventListener('click', () => closePal());
-$('#searchBtn').addEventListener('click', openPal);
+$('#searchBtn').addEventListener('click', () => openPal());
 
 /* ================= files dragged onto the window, the system's dialog ================= */
 const dropO = $('#dropO'); let dragN = 0;
@@ -2695,7 +2772,12 @@ R.reader = {
   /* a new file next to the open document, never the document itself (js/diagram.js's image export) */
   saveCopy: (bytes, name, filter, mime) => md.doc ? saveCopy(md.doc, bytes, name, filter, mime) : Promise.resolve(null),
 };
-R.onSetting = k => { if (k === 'sounds' || k === 'import') paintSound(); if (k === 'recent' || k === 'reset' || k === 'import') { if (k === 'recent') posMap = {}; paintRecents(); paintSound(); } if (k === 'reset') { sideW(SIDE_MAX); if (sideHidden) setSideHidden(false, true); } if (k === 'reset') { ex.view = 'grid'; ex.sort = 'name'; if (view === 'explorer') renderEx(true); }
+R.onSetting = k => { if (k === 'sounds' || k === 'import') paintSound(); if (k === 'recent' || k === 'reset' || k === 'import') { if (k === 'recent') posMap = {}; paintRecents(); paintSound(); } if (k === 'reset') { sideW(SIDE_MAX); if (sideHidden) setSideHidden(false, true); } if (k === 'reset') {
+    /* the explorer and the store go back to their first way of listing (the explorer is Home's folder mode) */
+    ex.view = 'grid'; ex.sort = 'name'; if (ex.cur) renderEx(false, true);
+    st.sort = 'pop'; try { localStorage.removeItem('sr.storeSort'); } catch { /* kept */ }
+    if (view === 'store' && st.page !== 'detail') storeShow(st.page, { instant: true, keepScroll: true });
+  }
   if (k === 'corners' || k === 'density' || k === 'reset' || k === 'import' || k === 'zoom' || k === 'theme' || k === 'mode') requestAnimationFrame(() => { layoutInds(true); markSnav(true); }); };
 const unsaved = () => md.dirty || drafts.size > 0;
 /* Settings asks before a change that reloads the window (the language) */
@@ -2720,7 +2802,7 @@ document.addEventListener('click', e => {
   if (a === 'picker') pickFile();
   else if (a === 'new') newDoc();
   else if (a === 'store') go('store');
-  else if (a === 'palette') openPal();
+  else if (a === 'palette') openPal({ recent: true });
   else if (a === 'focus') setFocus(true);
   else if (a === 'closeDoc') { if (md.doc) closeOpen(docKey(md.doc)); else go('home'); }
   else if (a === 'folder') pickFolder(n => { openFolder(n); setTreeRoot(n); });
@@ -2730,10 +2812,10 @@ const typing = e => e.target.closest('input,textarea,[contenteditable]');
 addEventListener('keydown', e => {
   const k = e.key.toLowerCase(), mod = e.ctrlKey || e.metaKey;
   if (mod && k === 'k') { e.preventDefault(); if (palOpen) closePal(); else openPal(); return; }
-  if (mod && e.key === ',') { e.preventDefault(); R.openSettings(); return; }
+  if (mod && e.key === ',') { e.preventDefault(); closeCtx(); if (palOpen) closePal(true); R.openSettings(); return; }
   if (mod && k === 'b' && !e.shiftKey && !typing(e) && !(md.doc && md.doc.kind === 'docx' && md.mode === 'edit')) { e.preventDefault(); if (!focus) setSideHidden(!sideHidden); return; }
   if (e.key === 'Escape') {
-    if (!ctx.hidden) return closeCtx();
+    if (!ctx.hidden) return closeCtx(true);
     if (R.settingsOpen()) return R.closeSettings();
     if (palOpen) return closePal();
     if (fmOpen) return closeFmenu();
@@ -2755,6 +2837,15 @@ addEventListener('keydown', e => {
     if (mod && k === '-') { e.preventDefault(); zoomStep(-1); return; }
     if (mod && k === '0') { e.preventDefault(); setZoom(1); return; }
     if (md.doc.kind === 'image' && (md.doc.node || md.doc.inZip) && !typing(e) && (e.key === 'ArrowLeft' || e.key === 'ArrowRight')) { e.preventDefault(); stepImage(e.key === 'ArrowLeft' ? -1 : 1); return; }
+  }
+  /* away from a document the webview's own Ctrl P (it printed the window itself) and Ctrl S are not StellarVisor's;
+     Ctrl F goes to the search of the page you are on (the explorer's, the store's) or to the palette */
+  if (mod && !e.altKey && (k === 'p' || k === 's')) { e.preventDefault(); return; }
+  if (mod && !e.altKey && k === 'f') {
+    e.preventDefault();
+    const q = view === 'home' && hmMode === 'folder' ? exQ : view === 'store' && !sideHidden ? $('#stQ') : null;
+    if (q) { q.focus(); q.select(); } else openPal();
+    return;
   }
   if (view === 'home' && e.altKey && e.key === 'ArrowLeft') { e.preventDefault(); exBack(); return; }
   if (view === 'home' && e.altKey && e.key === 'ArrowRight') { e.preventDefault(); exFwd(); return; }
