@@ -50,8 +50,8 @@
 ;   /OPTIONS=desktop,run   (the ones listed are turned on, the rest off)
 ;   /FILES=pdf,docx,md     (the kinds that open with StellarVisor, the rest get nothing; /FILES=all and /FILES=none
 ;                          work too. Without /FILES: the previous choice, or pdf,docx,md on a first install.)
-;   The kinds: pdf docx md txt epub eml ics mermaid (documents), csv json yaml toml xml log sqlite zip (data), images
-;   audio video fonts 3d subs vcf.
+;   The kinds: pdf docx md txt epub eml ics mermaid (documents), csv json yaml toml xml log sqlite (data), zip images
+;   audio video fonts 3d subs vcf (media and more).
 ;   Developer and system files: mht (documents), diff evtx (data), cert (media and more).
 ;   Office, notebooks and money: pptx ipynb (documents), bank xsig (data); an .xml invoice opens with the xml kind.
 
@@ -281,7 +281,7 @@ english.KindWebArchive=Web archives
 english.TypePhoto=Photo (HEIC or RAW)
 english.TypeGcode=3D printing file (G-code)
 english.KindPhoto=Photos (HEIC, RAW)
-english.KindGcode=3D printing (G-code)
+english.KindGcode=3D printing
 english.TypeSlides=Presentation
 english.TypeNotebook=Jupyter notebook
 english.TypeBank=Bank statement
@@ -289,7 +289,7 @@ english.TypeInvoice=Electronic invoice
 english.KindSlides=Presentations
 english.KindNotebook=Jupyter notebooks
 english.KindBank=Bank statements
-english.KindInvoice=Electronic invoices (.xsig)
+english.KindInvoice=Electronic invoices
 
 spanish.AppTagline=Un lector y editor muy ligero para tus archivos
 spanish.InfoInstalls=Instala StellarVisor. Si Windows aún no tiene Microsoft Edge WebView2 Runtime, también lo descarga de Microsoft y lo instala.
@@ -364,7 +364,7 @@ spanish.KindWebArchive=Archivos web
 spanish.TypePhoto=Foto (HEIC o RAW)
 spanish.TypeGcode=Archivo de impresión 3D (G-code)
 spanish.KindPhoto=Fotos (HEIC, RAW)
-spanish.KindGcode=Impresión 3D (G-code)
+spanish.KindGcode=Impresión 3D
 spanish.TypeSlides=Presentación
 spanish.TypeNotebook=Cuaderno de Jupyter
 spanish.TypeBank=Extracto bancario
@@ -372,7 +372,7 @@ spanish.TypeInvoice=Factura electrónica
 spanish.KindSlides=Presentaciones
 spanish.KindNotebook=Cuadernos de Jupyter
 spanish.KindBank=Extractos bancarios
-spanish.KindInvoice=Facturas electrónicas (.xsig)
+spanish.KindInvoice=Facturas electrónicas
 
 portuguese.AppTagline=Um leitor e editor muito leve para os seus arquivos
 portuguese.InfoInstalls=Instala o StellarVisor. Se o Windows ainda não tiver o Microsoft Edge WebView2 Runtime, ele também é baixado da Microsoft e instalado.
@@ -447,7 +447,7 @@ portuguese.KindWebArchive=Arquivos da web
 portuguese.TypePhoto=Foto (HEIC ou RAW)
 portuguese.TypeGcode=Arquivo de impressão 3D (G-code)
 portuguese.KindPhoto=Fotos (HEIC, RAW)
-portuguese.KindGcode=Impressão 3D (G-code)
+portuguese.KindGcode=Impressão 3D
 portuguese.TypeSlides=Apresentação
 portuguese.TypeNotebook=Notebook do Jupyter
 portuguese.TypeBank=Extrato bancário
@@ -455,7 +455,7 @@ portuguese.TypeInvoice=Fatura eletrônica
 portuguese.KindSlides=Apresentações
 portuguese.KindNotebook=Notebooks do Jupyter
 portuguese.KindBank=Extratos bancários
-portuguese.KindInvoice=Faturas eletrônicas (.xsig)
+portuguese.KindInvoice=Faturas eletrônicas
 
 italian.AppTagline=Un lettore ed editor leggerissimo per i tuoi file
 italian.InfoInstalls=Installa StellarVisor. Se Windows non ha ancora Microsoft Edge WebView2 Runtime, viene scaricato da Microsoft e installato.
@@ -530,7 +530,7 @@ italian.KindWebArchive=Archivi web
 italian.TypePhoto=Foto (HEIC o RAW)
 italian.TypeGcode=File di stampa 3D (G-code)
 italian.KindPhoto=Foto (HEIC, RAW)
-italian.KindGcode=Stampa 3D (G-code)
+italian.KindGcode=Stampa 3D
 italian.TypeSlides=Presentazione
 italian.TypeNotebook=Notebook Jupyter
 italian.TypeBank=Estratto conto
@@ -538,7 +538,7 @@ italian.TypeInvoice=Fattura elettronica
 italian.KindSlides=Presentazioni
 italian.KindNotebook=Notebook Jupyter
 italian.KindBank=Estratti conto
-italian.KindInvoice=Fatture elettroniche (.xsig)
+italian.KindInvoice=Fatture elettroniche
 
 french.AppTagline=Un lecteur et éditeur très léger pour vos fichiers
 french.InfoInstalls=Installe StellarVisor. Si Windows n'a pas encore Microsoft Edge WebView2 Runtime, il est aussi téléchargé depuis Microsoft et installé.
@@ -613,7 +613,7 @@ french.KindWebArchive=Archives web
 french.TypePhoto=Photo (HEIC ou RAW)
 french.TypeGcode=Fichier d'impression 3D (G-code)
 french.KindPhoto=Photos (HEIC, RAW)
-french.KindGcode=Impression 3D (G-code)
+french.KindGcode=Impression 3D
 french.TypeSlides=Présentation
 french.TypeNotebook=Notebook Jupyter
 french.TypeBank=Relevé bancaire
@@ -621,7 +621,7 @@ french.TypeInvoice=Facture électronique
 french.KindSlides=Présentations
 french.KindNotebook=Notebooks Jupyter
 french.KindBank=Relevés bancaires
-french.KindInvoice=Factures électroniques (.xsig)
+french.KindInvoice=Factures électroniques
 
 chinesesimplified.AppTagline=一款非常轻巧的文件阅读器和编辑器
 chinesesimplified.InfoInstalls=安装 StellarVisor。如果 Windows 尚未安装 Microsoft Edge WebView2 Runtime，也会从 Microsoft 下载并安装。
@@ -695,8 +695,8 @@ chinesesimplified.KindEvents=事件日志
 chinesesimplified.KindWebArchive=网页存档
 chinesesimplified.TypePhoto=照片（HEIC 或 RAW）
 chinesesimplified.TypeGcode=3D 打印文件（G-code）
-chinesesimplified.KindPhoto=照片（HEIC、RAW）
-chinesesimplified.KindGcode=3D 打印（G-code）
+chinesesimplified.KindPhoto=照片 (HEIC、RAW)
+chinesesimplified.KindGcode=3D 打印
 chinesesimplified.TypeSlides=演示文稿
 chinesesimplified.TypeNotebook=Jupyter 笔记本
 chinesesimplified.TypeBank=银行对账单
@@ -704,7 +704,7 @@ chinesesimplified.TypeInvoice=电子发票
 chinesesimplified.KindSlides=演示文稿
 chinesesimplified.KindNotebook=Jupyter 笔记本
 chinesesimplified.KindBank=银行对账单
-chinesesimplified.KindInvoice=电子发票 (.xsig)
+chinesesimplified.KindInvoice=电子发票
 
 japanese.AppTagline=ファイルのためのとても軽いリーダー兼エディター
 japanese.InfoInstalls=StellarVisor をインストールします。Windows に Microsoft Edge WebView2 Runtime がまだない場合は、Microsoft からダウンロードしてインストールします。
@@ -779,7 +779,7 @@ japanese.KindWebArchive=Web アーカイブ
 japanese.TypePhoto=写真 (HEIC または RAW)
 japanese.TypeGcode=3D プリント ファイル (G-code)
 japanese.KindPhoto=写真 (HEIC、RAW)
-japanese.KindGcode=3D プリント (G-code)
+japanese.KindGcode=3D プリント
 japanese.TypeSlides=プレゼンテーション
 japanese.TypeNotebook=Jupyter ノートブック
 japanese.TypeBank=銀行明細
@@ -787,7 +787,7 @@ japanese.TypeInvoice=電子請求書
 japanese.KindSlides=プレゼンテーション
 japanese.KindNotebook=Jupyter ノートブック
 japanese.KindBank=銀行明細
-japanese.KindInvoice=電子請求書 (.xsig)
+japanese.KindInvoice=電子請求書
 
 russian.AppTagline=Очень лёгкая программа для чтения и правки ваших файлов
 russian.InfoInstalls=Устанавливает StellarVisor. Если в Windows ещё нет Microsoft Edge WebView2 Runtime, он тоже будет скачан с сайта Microsoft и установлен.
@@ -862,7 +862,7 @@ russian.KindWebArchive=Веб-архивы
 russian.TypePhoto=Фото (HEIC или RAW)
 russian.TypeGcode=Файл 3D-печати (G-code)
 russian.KindPhoto=Фото (HEIC, RAW)
-russian.KindGcode=3D-печать (G-code)
+russian.KindGcode=3D-печать
 russian.TypeSlides=Презентация
 russian.TypeNotebook=Блокнот Jupyter
 russian.TypeBank=Банковская выписка
@@ -870,7 +870,7 @@ russian.TypeInvoice=Электронный счёт
 russian.KindSlides=Презентации
 russian.KindNotebook=Блокноты Jupyter
 russian.KindBank=Банковские выписки
-russian.KindInvoice=Электронные счета (.xsig)
+russian.KindInvoice=Электронные счета
 
 [Files]
 ; the file-type icons (tools/make_installer_assets.py): the ProgIDs of the ticked kinds point at them, and the options
@@ -980,8 +980,6 @@ Root: HKA; Subkey: "Software\Classes\StellarVisor.{#Kind}\shell\open\command"; V
 #expr KindLines
 #expr Type("sqlite", "Database", "database", 1, "sqlite sqlite3 db3")
 #expr KindLines
-#expr Type("zip", "Zip", "zip", 1, "zip")
-#expr KindLines
 ; media and more
 #expr Type("images", "Image", "image", 2, "png jpg jpeg gif webp bmp svg ico avif")
 #expr KindLines
@@ -1011,6 +1009,9 @@ Root: HKA; Subkey: "Software\Classes\StellarVisor.{#Kind}\shell\open\command"; V
 #expr Type("photos", "Photo", "photo", 2, "heic heif hif cr2 cr3 nef nrw arw srf sr2 dng orf rw2 raf pef srw x3f")
 #expr KindLines
 #expr Type("gcode", "Gcode", "gcode", 2, "gcode gco g")
+#expr KindLines
+; ZIP archives at the foot of the third column, so each column has 11 kinds
+#expr Type("zip", "Zip", "zip", 2, "zip")
 #expr KindLines
 ; presentations, notebooks, bank statements and e-invoices (signed Facturae; other invoices are .xml)
 #expr Type("pptx", "Slides", "slides", 0, "pptx ppsx potx pptm odp")
@@ -1429,7 +1430,7 @@ begin
   KindBoxes[N].Checked := not KindBoxes[N].Checked;
 end;
 
-function AddOption(const Caption: String; Checked: Boolean; var Top: Integer): TNewCheckBox;
+function AddOption(const Caption: String; Checked: Boolean; var Top: Integer; Gap: Integer): TNewCheckBox;
 begin
   Result := TNewCheckBox.Create(OptionsPage);
   Result.Parent := OptionsPage.Surface;
@@ -1439,7 +1440,7 @@ begin
   Result.Height := ScaleY(19);
   Result.Caption := Caption;
   Result.Checked := Checked;
-  Top := Top + Result.Height + ScaleY(14);
+  Top := Top + Result.Height + Gap;
 end;
 
 function AddText(const Caption: String; Left, Top, Width: Integer; Muted: Boolean): TNewStaticText;
@@ -1474,6 +1475,7 @@ begin
   Box.Left := Left;
   Box.Width := ScaleX(17);
   Box.Height := ScaleY(17);
+  if Box.Height > RowHeight then Box.Height := RowHeight;
   Box.Top := Top + (RowHeight - Box.Height) div 2;
   Box.Caption := '';
   Box.Hint := Exts;
@@ -1515,7 +1517,8 @@ begin
 end;
 
 { the page's columns: documents and data 35 % of the width each, media and more the rest; the longest names fit in
-  every language (at 100 %: "Diagrammes (Mermaid)" and "Bancos de dados SQLite", 127 px where 132 and 133 fit) }
+  every language (at 100 %: "Diagrammes (Mermaid)" and "Bancos de dados SQLite", 127 px where 132 and 133 fit;
+  "Photos (HEIC, RAW)", 106 where 108 fit). The extensions are in each kind's tooltip, so names stay short }
 function ColLeft(G: Integer): Integer;
 begin
   case G of
@@ -1543,17 +1546,19 @@ begin
   OptionsPage := CreateCustomPage(wpSelectDir, CustomMessage('OptionsTitle'), CustomMessage('OptionsDesc'));
   Top := ScaleY(4);
   { the desktop shortcut is off by default (on again if it is there from a previous install) }
-  DesktopBox := AddOption(CustomMessage('OptDesktop'), WasDesktop, Top);
+  DesktopBox := AddOption(CustomMessage('OptDesktop'), WasDesktop, Top, ScaleY(8));
 
   { the kinds of files, in three columns (documents, data, media and more), ticked as before (PreviousKinds) }
   Heading := AddText(CustomMessage('OptFiles'), 0, Top, OptionsPage.SurfaceWidth, False);
-  Top := Top + Heading.Height + ScaleY(2);
+  Top := Top + Heading.Height + ScaleY(1);
   Heading := AddText(CustomMessage('OptFilesHint'), 0, Top, OptionsPage.SurfaceWidth, True);
-  Top := Top + Heading.Height + ScaleY(10);
+  Top := Top + Heading.Height + ScaleY(4);
   for G := 0 to 2 do
     Heading := AddText(CustomMessage('Group' + Item(GroupNames, ' ', G)), ColLeft(G), Top, ColWidth(G) - ScaleX(8), True);
-  Top := Top + Heading.Height + ScaleY(3);
-  { rows of 21 px, closer together if a long hint leaves less room above the last option }
+  Top := Top + Heading.Height + ScaleY(2);
+  { rows of 21 px, closer together (down to 15: the box's glyph and a little air) as the room runs out. 33 kinds, 11 a
+    column, under a hint of three lines (French, Portuguese, Japanese, Russian; lines of 16 px) end at about 306 px of
+    the page's 309 at 100 % (the modern wizard at 120 %), and the same at any scale }
   MaxRows := 0;
   for G := 0 to 2 do
     Rows[G] := 0;
@@ -1564,11 +1569,11 @@ begin
     if Rows[G] > MaxRows then MaxRows := Rows[G];
   end;
   RowHeight := ScaleY(21);
-  Room := OptionsPage.SurfaceHeight - Top - ScaleY(10) - ScaleY(19);
+  Room := OptionsPage.SurfaceHeight - Top - ScaleY(4) - ScaleY(19);
   if RowHeight * MaxRows > Room then
     RowHeight := Room div MaxRows;
-  if RowHeight < ScaleY(17) then
-    RowHeight := ScaleY(17);
+  if RowHeight < ScaleY(15) then
+    RowHeight := ScaleY(15);
   SetArrayLength(KindBoxes, KindCount);
   for G := 0 to 2 do
     Rows[G] := 0;
@@ -1579,10 +1584,10 @@ begin
     Rows[G] := Rows[G] + 1;
   end;
   TickKinds(PreviousKinds);
-  Top := Top + MaxRows * RowHeight + ScaleY(10);
+  Top := Top + MaxRows * RowHeight + ScaleY(4);
 
   { it opens at the end of a normal (not silent) install }
-  RunBox := AddOption(CustomMessage('OptRun'), not WizardSilent, Top);
+  RunBox := AddOption(CustomMessage('OptRun'), not WizardSilent, Top, 0);
 end;
 
 { /OPTIONS=desktop,run and /FILES=pdf,docx,md set the options from the command line (silent installs) }
