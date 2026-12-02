@@ -11,6 +11,9 @@ const hex = c => { if (!c) return null; const m = /^#([0-9a-f]{6})$/i.exec(c.tri
 const MARGINS = { normal: 1440, narrow: 720, wide: 2160 };
 /* the document's language (Word's spelling and grammar): the one StellarVisor is in */
 const langTag = () => { const l = R.i18n && R.i18n.locale; return /^[a-z]{2}-[A-Z]{2}$/.test(l || '') ? l : 'en-US'; };
+/* a block aligned as a whole (a centred <div>): each paragraph in it without an alignment of its own takes it, written
+   last in its properties, where Word's order puts it (after the style and the list) */
+const alignIn = (xml, jc) => xml.replace(/<w:pPr>((?:(?!<\/w:pPr>)[\s\S])*)<\/w:pPr>/g, (all, inner) => inner.includes('<w:jc ') ? all : `<w:pPr>${inner}<w:jc w:val="${jc}"/></w:pPr>`);
 
 async function fromHtml(root, o = {}) {
   const rels = [], media = [];
@@ -126,7 +129,7 @@ async function fromHtml(root, o = {}) {
         continue;
       }
       if (t === 'img') { out += para(await picture(n)); continue; }
-      if (t === 'div' || t === 'section' || t === 'header' || t === 'figure' || t === 'span') { const inner = await blocks(n, lvl, quote); out += align(n) ? inner.replace(/<w:pPr>(?!.*<w:jc)/g, `<w:pPr><w:jc w:val="${align(n)}"/>`) : inner; continue; }
+      if (t === 'div' || t === 'section' || t === 'header' || t === 'figure' || t === 'span') { const inner = await blocks(n, lvl, quote); out += align(n) ? alignIn(inner, align(n)) : inner; continue; }
       out += para(await inline(n), { style: quote, jc: align(n) });
     }
     await flush();
@@ -153,5 +156,5 @@ ${heading('Heading1', 'heading 1', 36, '<w:outlineLvl w:val="0"/>')}${heading('H
   return new Uint8Array(await R.zip.make([['[Content_Types].xml', types], ['_rels/.rels', pkg], ['word/document.xml', doc], ['word/styles.xml', styles], ['word/numbering.xml', numbering], ['word/_rels/document.xml.rels', docRels], ...media]));
 }
 
-R.docxw = { fromHtml };
+R.docxw = { fromHtml, alignIn };
 })();

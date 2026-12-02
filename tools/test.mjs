@@ -14,7 +14,31 @@ const ctx = { console, TextDecoder, TextEncoder, Blob, Response, DecompressionSt
 ctx.window = ctx;
 ctx.R = ctx.window.R = { t: (s, v) => v ? String(s).replace(/\{(\w+)\}/g, (m, k) => (k in v ? v[k] : m)) : String(s), tc: (c, s, v) => ctx.R.t(s, v), num: (n, d = 0) => (+n || 0).toFixed(d), i18n: { lang: 'en', locale: 'en-US', has: () => false }, ic: () => '', esc: s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]) };
 vm.createContext(ctx);
-for (const f of ['markdown.js', 'docx.js', 'sqlite.js', 'model.js']) vm.runInContext(readFileSync(join(root, 'src/js', f), 'utf8'), ctx, { filename: f });
+/* the browser's XML parser, as much of it as js/docx.js uses (elements, attributes, text, getElementsByTagName); lent
+   to the context only while the Word tests run, so no other reader takes it for an HTML parser */
+class XEl {
+  constructor(tag, attrs) { this.tagName = tag; this.attrs = attrs; this.children = []; this.nodes = []; }
+  getAttribute(k) { return Object.hasOwn(this.attrs, k) ? this.attrs[k] : null; }
+  get textContent() { return this.nodes.map(n => typeof n === 'string' ? n : n.textContent).join(''); }
+  getElementsByTagName(name) { const out = [], walk = e => { for (const c of e.children) { if (c.tagName === name) out.push(c); walk(c); } }; walk(this); return out; }
+}
+const unXml = s => s.replace(/&(lt|gt|quot|apos|amp|#\d+|#x[0-9a-f]+);/gi, (_, e) => ({ lt: '<', gt: '>', quot: '"', apos: "'", amp: '&' })[e] ?? String.fromCodePoint(/^#x/i.test(e) ? parseInt(e.slice(2), 16) : +e.slice(1)));
+class XmlParser {
+  parseFromString(s) {
+    const root = new XEl('#document', {}), stack = [root], re = /<\?[\s\S]*?\?>|<!--[\s\S]*?-->|<(\/?)([\w:.-]+)((?:\s+[\w:.-]+\s*=\s*(?:"[^"]*"|'[^']*'))*)\s*(\/?)>|([^<]+)/g;
+    for (let m; (m = re.exec(s));) {
+      const top = stack[stack.length - 1];
+      if (m[5] != null) { top.nodes.push(unXml(m[5])); continue; }
+      if (!m[2]) continue;
+      if (m[1]) { if (stack.length > 1) stack.pop(); continue; }
+      const attrs = {}; for (const a of m[3].matchAll(/([\w:.-]+)\s*=\s*(?:"([^"]*)"|'([^']*)')/g)) attrs[a[1]] = unXml(a[2] ?? a[3]);
+      const el = new XEl(m[2], attrs); top.children.push(el); top.nodes.push(el);
+      if (!m[4]) stack.push(el);
+    }
+    return root;
+  }
+}
+for (const f of ['markdown.js', 'docx.js', 'docxw.js', 'sqlite.js', 'model.js']) vm.runInContext(readFileSync(join(root, 'src/js', f), 'utf8'), ctx, { filename: f });
 const R = ctx.R;
 
 let passed = 0;
@@ -128,6 +152,63 @@ await test('zip stops unpacking a part larger than it says (a zip bomb with a sm
   let err = ''; try { await (await R.zip.open(buf.buffer)).read('big.bin'); } catch (e) { err = e.message; }
   ok(err === 'bad_crc', `a part that unpacks past its size was read (${err || 'no error'})`);
 });
+
+// ---------- Word: what a .docx says, and what is written back ----------
+const docxOf = (body, numbering = '') => {
+  const W = 'xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"';
+  return R.zip.make([['word/document.xml', `<?xml version="1.0"?><w:document ${W}><w:body>${body}</w:body></w:document>`], ...(numbering ? [['word/numbering.xml', `<?xml version="1.0"?><w:numbering ${W}>${numbering}</w:numbering>`]] : [])]);
+};
+const wordHtml = async buf => { ctx.DOMParser = XmlParser; try { return await R.docx.toHtml(await buf); } finally { delete ctx.DOMParser; } };
+await test('word: the sample reads with its headings, list and table', async () => {
+  const x = await wordHtml(R.docx.sample('Contract.docx'));
+  ok(x.toc.length === 5 && x.toc[0].text === 'Contract' && x.toc[1].text === 'First. The parties', `outline: ${x.toc.map(t => t.text).join(' | ')}`);
+  ok(x.html.includes('class="dx-title"') && x.html.includes('<ul>') && x.html.includes('<thead>'), 'title, list or table header missing');
+  ok(x.words > 60, `words: ${x.words}`);
+});
+await test('word: a numbered list goes on counting after a paragraph, and a damaged level stays within Word\'s nine', async () => {
+  const item = (s, lvl = '0') => `<w:p><w:pPr><w:numPr><w:ilvl w:val="${lvl}"/><w:numId w:val="1"/></w:numPr></w:pPr><w:r><w:t>${s}</w:t></w:r></w:p>`;
+  const num = '<w:abstractNum w:abstractNumId="0"><w:lvl w:ilvl="0"><w:start w:val="1"/><w:numFmt w:val="decimal"/></w:lvl></w:abstractNum><w:num w:numId="1"><w:abstractNumId w:val="0"/></w:num>';
+  const x = await wordHtml(docxOf(`${item('one')}${item('two')}<w:p><w:r><w:t>between</w:t></w:r></w:p>${item('three')}${item('deep', '4000')}${item('odd', 'x')}`, num));
+  ok(/<li value="3">three/.test(x.html), `the list started again after the paragraph: ${x.html}`);
+  const depth = (x.html.match(/<(ul|ol)\b/g) || []).length;
+  ok(depth <= 11, `a level of 4000 nested ${depth} lists`);
+  ok(/<li value="\d+">odd/.test(x.html), 'a level that is not a number lost its item');
+});
+await test('word: a damaged or foreign file says what it is', async () => {
+  let err = ''; try { await wordHtml(new Uint8Array([1, 2, 3, 4]).buffer); } catch (e) { err = e.message; }
+  ok(err === 'not_zip', `not a zip: ${err}`);
+  err = ''; try { await wordHtml(R.zip.make([['word/document.xml', '']])); } catch (e) { err = e.message; }
+  ok(err === 'bad_docx', `no document: ${err}`);
+});
+await test('word writer: a centred block centres its paragraphs, in Word\'s order', () => {
+  const out = R.docxw.alignIn('<w:p><w:pPr><w:pStyle w:val="Quote"/></w:pPr><w:r/></w:p><w:p><w:pPr><w:jc w:val="right"/></w:pPr></w:p><w:p><w:pPr></w:pPr></w:p>', 'center');
+  ok(out.includes('<w:pPr><w:pStyle w:val="Quote"/><w:jc w:val="center"/></w:pPr>'), `the alignment went before the style: ${out}`);
+  ok(out.includes('<w:jc w:val="right"/></w:pPr>') && !out.includes('<w:jc w:val="right"/><w:jc'), 'a paragraph with its own alignment got a second one');
+  ok(out.includes('<w:pPr><w:jc w:val="center"/></w:pPr>'), 'an empty paragraph after an aligned one was left out');
+});
+
+// ---------- the reader's tables and JSON (js/app.js) ----------
+{
+  const app = readFileSync(join(root, 'src/js/app.js'), 'utf8');
+  /* a top-level function of app.js, taken out up to its closing brace: the first line after it that is just "}" */
+  const fnOf = name => { const i = app.indexOf(`\nfunction ${name}(`); if (i < 0) return null; const k = app.indexOf('\n}', i + 1); return k < 0 ? null : vm.runInContext(`(${app.slice(i + 1, k + 2)})`, ctx); };
+  R.ext = R.ext || (n => (/\.([^.]+)$/.exec(String(n)) || [])[1]?.toLowerCase() || '');
+  const parseCsv = fnOf('parseCsv'), stripJsonComments = fnOf('stripJsonComments');
+  await test('tables: the separator, quotes, one column and an empty file', () => {
+    const j = v => JSON.stringify(v);
+    let c = parseCsv('a,b\n1,2\n'); ok(c.sep === ',' && j(c.head) === '["a","b"]' && j(c.rows) === '[["1","2"]]', `comma: ${j(c)}`);
+    c = parseCsv('a;b;c\r\n1;2;3'); ok(c.sep === ';' && j(c.rows) === '[["1","2","3"]]', `semicolon: ${j(c)}`);
+    c = parseCsv('a\tb\n1\t2'); ok(c.sep === '\t', `tab: ${j(c.sep)}`);
+    c = parseCsv('name,"a, b"\n1,"say ""hi"""'); ok(j(c.head) === '["name","a, b"]' && c.rows[0][1] === 'say "hi"', `quotes: ${j(c)}`);
+    c = parseCsv('one\ntwo'); ok(c.sep === ',' && j(c.head) === '["one"]' && j(c.rows) === '[["two"]]', `one column: ${j(c)}`);
+    c = parseCsv(''); ok(c.sep === ',' && !c.head.length && !c.rows.length, `empty: ${j(c)}`);
+    ok(parseCsv('a,b;c', 'x.tsv').sep === '\t', 'a .tsv file is separated by tabs whatever its first line has');
+  });
+  await test('json: comments and trailing commas are taken out, strings are left alone', () => {
+    const v = JSON.parse(stripJsonComments('{\n  // a comment\n  "url": "http://x/*y*/",\n  /* block */ "list": [1, 2,],\n}'));
+    ok(v.url === 'http://x/*y*/' && v.list.length === 2, JSON.stringify(v));
+  });
+}
 
 // ---------- SQLite: the sample reads; damage never hangs ----------
 await test('sqlite sample', () => {
