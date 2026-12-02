@@ -2660,15 +2660,17 @@ function paintPal() {
   palList = palItems(palQ.value); palIdx = Math.min(palIdx, Math.max(0, palList.length - 1));
   let g = '', html = '<i class="hl"></i>';
   palList.forEach((it, i) => {
-    if (it.g !== g) { g = it.g; html += `<div class="grp">${g}</div>`; }
-    html += `<button class="it" data-i="${i}"><span class="ic">${it.fi ? fic(it.fi) : ic(it.ic)}</span><span>${esc(it.t)}</span>${it.path ? `<span class="path">${esc(it.path)}</span>` : ''}${it.small ? `<small>${esc(it.small)}</small>` : ''}</button>`;
+    if (it.g !== g) { g = it.g; html += `<div class="grp" role="presentation">${g}</div>`; }
+    html += `<button class="it" id="pal-${i}" role="option" tabindex="-1" data-i="${i}"><span class="ic">${it.fi ? fic(it.fi) : ic(it.ic)}</span><span>${esc(it.t)}</span>${it.path ? `<span class="path">${esc(it.path)}</span>` : ''}${it.small ? `<small>${esc(it.small)}</small>` : ''}</button>`;
   });
   palRes.innerHTML = palList.length ? html : `<div class="empty"><b>${t('No results')}</b>${t('Try another word.')}</div>`;
   palHL(true);
 }
 function palHL(instant) {
   const its = $$('.it', palRes), hl = $('.hl', palRes);
-  its.forEach((b, i) => b.classList.toggle('on', i === palIdx));
+  its.forEach((b, i) => { b.classList.toggle('on', i === palIdx); b.setAttribute('aria-selected', String(i === palIdx)); });
+  /* a screen reader hears the result the arrows are on (the focus stays in the search box) */
+  if (its[palIdx]) palQ.setAttribute('aria-activedescendant', its[palIdx].id); else palQ.removeAttribute('aria-activedescendant');
   const on = its[palIdx]; if (!hl) return;
   if (!on) { hl.style.opacity = 0; return; }
   hl.style.opacity = 1; hl.style.transition = instant ? 'none' : `transform ${260 * R.motion()}ms var(--e-snap)`;

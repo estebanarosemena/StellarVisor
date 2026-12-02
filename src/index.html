@@ -214,9 +214,9 @@ html[data-mode=light] #boot .bar{background:rgba(14,22,38,.09)}
 <!-- layers: the palette, the context menu, drag and drop, toasts -->
 <div class="overlay" id="palO">
   <div class="scrim"></div>
-  <div class="pal" role="dialog" aria-label="Search" data-t-attr="aria-label">
-    <div class="in"><svg class="i" viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="m20 20-4.2-4.2"/></svg><input id="palQ" placeholder="Search for a file, a viewer or an action" data-t-attr="placeholder" spellcheck="false" autocomplete="off"><span class="kbd">Esc</span></div>
-    <div class="res" id="palRes"></div>
+  <div class="pal" role="dialog" aria-modal="true" aria-label="Search" data-t-attr="aria-label">
+    <div class="in"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="m20 20-4.2-4.2"/></svg><input id="palQ" role="combobox" aria-expanded="true" aria-controls="palRes" aria-autocomplete="list" aria-label="Search for a file, a viewer or an action" placeholder="Search for a file, a viewer or an action" data-t-attr="placeholder aria-label" spellcheck="false" autocomplete="off"><span class="kbd">Esc</span></div>
+    <div class="res" id="palRes" role="listbox" aria-label="Search" data-t-attr="aria-label"></div>
     <div class="foot"><span data-t>↑ ↓ to move</span><span data-t>Enter to open</span><span data-t>Esc to close</span></div>
   </div>
 </div>
