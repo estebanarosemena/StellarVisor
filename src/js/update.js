@@ -235,7 +235,6 @@ async function finish(ver) {
   say(t('Installing {v}. StellarVisor will open again in a moment…', { v: ver }));
   const c = $('[data-su="cancel"]', box); if (c) c.disabled = true;
   try { await invoke('update_install', { route: null }); } catch (e) { failView(why(errText(e), errText(e))); return; }
-  R.sound('app_exit');  /* the app closes in half a second (update.rs) and the updater takes over */
 }
 
 /* ---------- checking ---------- */

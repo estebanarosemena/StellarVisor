@@ -2779,7 +2779,7 @@ async function boot() {
     let heard = null; try { heard = localStorage.getItem('sr.startSound'); } catch { heard = null; }
     if (heard !== R.VERSION) { sound('app_start'); try { localStorage.setItem('sr.startSound', R.VERSION); } catch { /* next time */ } }
     if (R.update) R.update.boot();  /* its own updates: the first check 3.5 s from now, then every 6 hours */
-    requestAnimationFrame(() => R.sound.preload(['click', 'app_exit', 'hover', 'hover_soft', 'navigate', 'navigate_swoosh_1', 'tab_switch', 'panel_open', 'panel_close', 'toast', 'success', 'toggle_on', 'toggle_off', 'palette_open', 'key_type', 'focus_move', 'dropdown']));
+    requestAnimationFrame(() => R.sound.preload(['click', 'hover', 'hover_soft', 'navigate', 'navigate_swoosh_1', 'tab_switch', 'panel_open', 'panel_close', 'toast', 'success', 'toggle_on', 'toggle_off', 'palette_open', 'key_type', 'focus_move', 'dropdown']));
   }, Math.max(0, 500 - (performance.now() - t0)));
 }
 boot();
