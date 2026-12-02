@@ -302,11 +302,17 @@ addEventListener('keydown', e => {
   e.stopPropagation();
   if (mod ? k !== 'c' : e.key === 'F5' || (e.altKey && /^Arrow/.test(e.key))) e.preventDefault();
 }, true);
+/* the title fits its column (stellar.css .sheet nav h2): measured on one line, made smaller only when it is wider */
+function fitTitle() {
+  const h = $('h2', nav); h.style.fontSize = '';
+  const pad = parseFloat(getComputedStyle(h).paddingLeft) || 0, room = h.clientWidth - pad, need = h.scrollWidth - pad;
+  if (need > room + .5) h.style.fontSize = `${(parseFloat(getComputedStyle(h).fontSize) * room / need).toFixed(2)}px`;
+}
 R.openSettings = (id = sec) => {
   if (open) { if (id !== sec) show(id); return; }  /* asked again for the section on screen: it stays as it is */
   open = true;
   back = document.activeElement;
-  O.classList.add('on'); show(id, true); sound('panel_open');
+  O.classList.add('on'); fitTitle(); show(id, true); sound('panel_open');
   anim($('.scrim', O), [{ opacity: 0 }, { opacity: 1 }], { d: 240 });
   anim(sheet, [{ opacity: 0, transform: 'translate3d(36px,0,0) scale(.985)' }, { opacity: 1, transform: 'none' }], { d: 560, e: EASE.spring });
   assemble(body, 100, 30, '.sec > *');

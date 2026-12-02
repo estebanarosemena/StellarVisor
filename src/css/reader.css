@@ -173,9 +173,9 @@
 .get.ring .arc{stroke:var(--accent2);stroke-width:2.6;stroke-linecap:round;stroke-dasharray:100 100;stroke-dashoffset:calc(100 - var(--p,0)*100);transition:stroke-dashoffset calc(160ms*var(--f)) linear}
 .get.ring i{width:9px;height:9px;border-radius:2px;background:var(--accent2)}
 .get.ring:hover i{background:var(--ink)}
-/* the hero carousel */
+/* the hero carousel (more room under the text than over it: the dots sit there) */
 .hero-c{position:relative;height:310px;border-radius:var(--r-l);overflow:hidden;border:1px solid var(--line2);box-shadow:var(--rim),var(--lift);background:var(--deep)}
-.hs{position:absolute;inset:0;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.08fr);gap:24px;align-items:center;padding:30px 0 30px 36px;opacity:0;visibility:hidden;transform:scale(1.02);
+.hs{position:absolute;inset:0;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.08fr);gap:24px;align-items:center;padding:26px 0 34px 36px;opacity:0;visibility:hidden;transform:scale(1.02);
   transition:opacity calc(600ms*var(--f)),transform calc(900ms*var(--f)) var(--e-out),visibility 0s calc(600ms*var(--f));
   background:radial-gradient(620px 320px at 100% 110%,color-mix(in oklab,var(--tone) 24%,transparent),transparent 70%),
     radial-gradient(520px 300px at 0% 120%,color-mix(in oklab,var(--accent2) 12%,transparent),transparent 70%),var(--sheen),var(--deep)}
@@ -200,6 +200,17 @@
 /* the bar (and the turn with it, js setSlide) waits under the pointer, and while the keyboard is on the hero */
 .hero-c:hover .hc-dots .on i::after,.hero-c:has(:focus-visible) .hc-dots .on i::after{animation-play-state:paused}
 @keyframes dotfill{to{transform:scaleX(1)}}
+/* a narrow hero (a 900 px window with the panel open): the window on the right becomes a peek and the app's row drops
+   its category, so the row (name, Open, See more) keeps one line inside the text's column, above the dots (the name
+   wrapped onto three lines in Spanish, pushed the row onto the dots, and See more ran over the picture) */
+.hero-c{container-type:inline-size}
+@container (max-width:640px){
+  .hero-c .hs{grid-template-columns:minmax(0,1fr) minmax(0,.4fr);gap:16px;padding:24px 0 34px 28px}
+  .hero-c .hs-app{flex-wrap:wrap;row-gap:8px}
+  .hero-c .hs-app>span:nth-child(2){white-space:nowrap}
+  .hero-c .hs-app small{display:none}
+  .hero-c .hc-dots{left:28px}
+}
 /* shelves, charts, rows */
 .shelf{display:flex;gap:12px;overflow-x:auto;scroll-snap-type:x proximity;scrollbar-width:none;padding:2px 2px 10px;margin:0 -2px}
 .shelf::-webkit-scrollbar{display:none}
@@ -561,9 +572,9 @@ body.focus .md-prog{bottom:auto;top:0}
 body.focus .md-doc .md-main{grid-template-columns:minmax(0,1fr) 0px}
 body.focus .md-scroll{background:none}
 body.focus .dtools{top:16px}
-/* the rail sits at the window's left edge: a narrow window keeps the sheet clear of it (a photo still takes the whole window) */
+/* the rail sits at the window's left edge: a narrow window keeps the sheet clear of it, and a photo too (fitted to the
+   window's width, its left 40 px were under the rail; the same room on the right keeps it centred) */
 body.focus .desk{padding-top:84px;padding-left:72px;padding-right:72px}
-body.focus .desk:has(>.pages>.imgv){padding-left:20px;padding-right:20px}
 body.focus .md-out{position:fixed;z-index:4;left:72px;top:84px;bottom:28px;width:250px;border:0;background:none;overflow:visible}
 body.focus .md-doc:not(.out-on) .md-out{display:none}
 body.focus .md-out-in{width:auto;padding:0}
