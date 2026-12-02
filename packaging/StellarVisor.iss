@@ -277,6 +277,10 @@ english.KindPatch=Diffs and patches
 english.KindCertificate=Certificates
 english.KindEvents=Event logs
 english.KindWebArchive=Web archives
+english.TypePhoto=Photo (HEIC or RAW)
+english.TypeGcode=3D printing file (G-code)
+english.KindPhoto=Photos (HEIC, RAW)
+english.KindGcode=3D printing (G-code)
 
 spanish.AppTagline=Un lector y editor muy ligero para tus archivos
 spanish.InfoInstalls=Instala StellarVisor. Si Windows aún no tiene Microsoft Edge WebView2 Runtime, también lo descarga de Microsoft y lo instala.
@@ -348,6 +352,10 @@ spanish.KindPatch=Diffs y parches
 spanish.KindCertificate=Certificados
 spanish.KindEvents=Registros de eventos
 spanish.KindWebArchive=Archivos web
+spanish.TypePhoto=Foto (HEIC o RAW)
+spanish.TypeGcode=Archivo de impresión 3D (G-code)
+spanish.KindPhoto=Fotos (HEIC, RAW)
+spanish.KindGcode=Impresión 3D (G-code)
 
 portuguese.AppTagline=Um leitor e editor muito leve para os seus arquivos
 portuguese.InfoInstalls=Instala o StellarVisor. Se o Windows ainda não tiver o Microsoft Edge WebView2 Runtime, ele também é baixado da Microsoft e instalado.
@@ -419,6 +427,10 @@ portuguese.KindPatch=Diffs e patches
 portuguese.KindCertificate=Certificados
 portuguese.KindEvents=Logs de eventos
 portuguese.KindWebArchive=Arquivos da web
+portuguese.TypePhoto=Foto (HEIC ou RAW)
+portuguese.TypeGcode=Arquivo de impressão 3D (G-code)
+portuguese.KindPhoto=Fotos (HEIC, RAW)
+portuguese.KindGcode=Impressão 3D (G-code)
 
 italian.AppTagline=Un lettore ed editor leggerissimo per i tuoi file
 italian.InfoInstalls=Installa StellarVisor. Se Windows non ha ancora Microsoft Edge WebView2 Runtime, viene scaricato da Microsoft e installato.
@@ -490,6 +502,10 @@ italian.KindPatch=Diff e patch
 italian.KindCertificate=Certificati
 italian.KindEvents=Registri eventi
 italian.KindWebArchive=Archivi web
+italian.TypePhoto=Foto (HEIC o RAW)
+italian.TypeGcode=File di stampa 3D (G-code)
+italian.KindPhoto=Foto (HEIC, RAW)
+italian.KindGcode=Stampa 3D (G-code)
 
 french.AppTagline=Un lecteur et éditeur très léger pour vos fichiers
 french.InfoInstalls=Installe StellarVisor. Si Windows n'a pas encore Microsoft Edge WebView2 Runtime, il est aussi téléchargé depuis Microsoft et installé.
@@ -561,6 +577,10 @@ french.KindPatch=Diffs et patchs
 french.KindCertificate=Certificats
 french.KindEvents=Journaux d'événements
 french.KindWebArchive=Archives web
+french.TypePhoto=Photo (HEIC ou RAW)
+french.TypeGcode=Fichier d'impression 3D (G-code)
+french.KindPhoto=Photos (HEIC, RAW)
+french.KindGcode=Impression 3D (G-code)
 
 chinesesimplified.AppTagline=一款非常轻巧的文件阅读器和编辑器
 chinesesimplified.InfoInstalls=安装 StellarVisor。如果 Windows 尚未安装 Microsoft Edge WebView2 Runtime，也会从 Microsoft 下载并安装。
@@ -632,6 +652,10 @@ chinesesimplified.KindPatch=差异和补丁
 chinesesimplified.KindCertificate=证书
 chinesesimplified.KindEvents=事件日志
 chinesesimplified.KindWebArchive=网页存档
+chinesesimplified.TypePhoto=照片（HEIC 或 RAW）
+chinesesimplified.TypeGcode=3D 打印文件（G-code）
+chinesesimplified.KindPhoto=照片（HEIC、RAW）
+chinesesimplified.KindGcode=3D 打印（G-code）
 
 japanese.AppTagline=ファイルのためのとても軽いリーダー兼エディター
 japanese.InfoInstalls=StellarVisor をインストールします。Windows に Microsoft Edge WebView2 Runtime がまだない場合は、Microsoft からダウンロードしてインストールします。
@@ -703,6 +727,10 @@ japanese.KindPatch=差分とパッチ
 japanese.KindCertificate=証明書
 japanese.KindEvents=イベント ログ
 japanese.KindWebArchive=Web アーカイブ
+japanese.TypePhoto=写真 (HEIC または RAW)
+japanese.TypeGcode=3D プリント ファイル (G-code)
+japanese.KindPhoto=写真 (HEIC、RAW)
+japanese.KindGcode=3D プリント (G-code)
 
 russian.AppTagline=Очень лёгкая программа для чтения и правки ваших файлов
 russian.InfoInstalls=Устанавливает StellarVisor. Если в Windows ещё нет Microsoft Edge WebView2 Runtime, он тоже будет скачан с сайта Microsoft и установлен.
@@ -774,6 +802,10 @@ russian.KindPatch=Диффы и патчи
 russian.KindCertificate=Сертификаты
 russian.KindEvents=Журналы событий
 russian.KindWebArchive=Веб-архивы
+russian.TypePhoto=Фото (HEIC или RAW)
+russian.TypeGcode=Файл 3D-печати (G-code)
+russian.KindPhoto=Фото (HEIC, RAW)
+russian.KindGcode=3D-печать (G-code)
 
 [Files]
 ; the file-type icons (tools/make_installer_assets.py): the ProgIDs of the ticked kinds point at them, and the options
@@ -895,7 +927,7 @@ Root: HKA; Subkey: "Software\Classes\StellarVisor.{#Kind}\shell\open\command"; V
 #expr KindLines
 #expr Type("fonts", "Font", "font", 2, "ttf otf ttc woff woff2")
 #expr KindLines
-#expr Type("3d", "Model", "model", 2, "stl obj")
+#expr Type("3d", "Model", "model", 2, "stl obj 3mf")
 #expr KindLines
 #expr Type("subs", "Subtitles", "subtitles", 2, "srt vtt ass ssa sbv lrc")
 #expr KindLines
@@ -909,6 +941,11 @@ Root: HKA; Subkey: "Software\Classes\StellarVisor.{#Kind}\shell\open\command"; V
 #expr Type("evtx", "Events", "events", 1, "evtx")
 #expr KindLines
 #expr Type("cert", "Certificate", "certificate", 2, "cer crt der pem p7b p7c csr")
+#expr KindLines
+; photos the Images viewer shows through Windows (iPhone HEIC) or from their camera's preview (RAW), and 3D printing
+#expr Type("photos", "Photo", "photo", 2, "heic heif hif cr2 cr3 nef nrw arw srf sr2 dng orf rw2 raf pef srw x3f")
+#expr KindLines
+#expr Type("gcode", "Gcode", "gcode", 2, "gcode gco g")
 #expr KindLines
 ; PDF thumbnails in File Explorer, with the PDF kind only (see the header); removed with it in [Code] (RemovePdfThumbs)
 Root: HKA; Subkey: "Software\Classes\CLSID\{#ThumbClsid}"; ValueType: string; ValueName: ""; ValueData: "StellarVisor PDF thumbnails"; Flags: uninsdeletekey; Check: WantPdfThumbs

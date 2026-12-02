@@ -717,6 +717,188 @@
         "name": "StellarVisor.CertificateCsr",
         "mimeType": "application/pkcs10",
         "role": "Viewer"
+      },
+      {
+        "ext": [
+          "heic",
+          "heif",
+          "hif"
+        ],
+        "name": "StellarVisor.Photo",
+        "description": "Foto",
+        "mimeType": "image/heic",
+        "role": "Viewer"
+      },
+      {
+        "ext": [
+          "heif",
+          "hif"
+        ],
+        "name": "StellarVisor.PhotoHeif",
+        "mimeType": "image/heif",
+        "role": "Viewer"
+      },
+      {
+        "ext": [
+          "cr2",
+          "cr3",
+          "nef",
+          "nrw",
+          "arw",
+          "srf",
+          "sr2",
+          "dng",
+          "orf",
+          "rw2",
+          "raf",
+          "pef",
+          "srw",
+          "x3f"
+        ],
+        "name": "StellarVisor.PhotoRaw",
+        "description": "Foto RAW",
+        "mimeType": "image/x-dcraw",
+        "role": "Viewer"
+      },
+      {
+        "ext": [
+          "cr2"
+        ],
+        "name": "StellarVisor.PhotoCr2",
+        "mimeType": "image/x-canon-cr2",
+        "role": "Viewer"
+      },
+      {
+        "ext": [
+          "cr3"
+        ],
+        "name": "StellarVisor.PhotoCr3",
+        "mimeType": "image/x-canon-cr3",
+        "role": "Viewer"
+      },
+      {
+        "ext": [
+          "nef"
+        ],
+        "name": "StellarVisor.PhotoNef",
+        "mimeType": "image/x-nikon-nef",
+        "role": "Viewer"
+      },
+      {
+        "ext": [
+          "nrw"
+        ],
+        "name": "StellarVisor.PhotoNrw",
+        "mimeType": "image/x-nikon-nrw",
+        "role": "Viewer"
+      },
+      {
+        "ext": [
+          "arw"
+        ],
+        "name": "StellarVisor.PhotoArw",
+        "mimeType": "image/x-sony-arw",
+        "role": "Viewer"
+      },
+      {
+        "ext": [
+          "srf"
+        ],
+        "name": "StellarVisor.PhotoSrf",
+        "mimeType": "image/x-sony-srf",
+        "role": "Viewer"
+      },
+      {
+        "ext": [
+          "sr2"
+        ],
+        "name": "StellarVisor.PhotoSr2",
+        "mimeType": "image/x-sony-sr2",
+        "role": "Viewer"
+      },
+      {
+        "ext": [
+          "dng"
+        ],
+        "name": "StellarVisor.PhotoDng",
+        "mimeType": "image/x-adobe-dng",
+        "role": "Viewer"
+      },
+      {
+        "ext": [
+          "orf"
+        ],
+        "name": "StellarVisor.PhotoOrf",
+        "mimeType": "image/x-olympus-orf",
+        "role": "Viewer"
+      },
+      {
+        "ext": [
+          "rw2"
+        ],
+        "name": "StellarVisor.PhotoRw2",
+        "mimeType": "image/x-panasonic-rw2",
+        "role": "Viewer"
+      },
+      {
+        "ext": [
+          "raf"
+        ],
+        "name": "StellarVisor.PhotoRaf",
+        "mimeType": "image/x-fuji-raf",
+        "role": "Viewer"
+      },
+      {
+        "ext": [
+          "pef"
+        ],
+        "name": "StellarVisor.PhotoPef",
+        "mimeType": "image/x-pentax-pef",
+        "role": "Viewer"
+      },
+      {
+        "ext": [
+          "srw"
+        ],
+        "name": "StellarVisor.PhotoSrw",
+        "mimeType": "image/x-samsung-srw",
+        "role": "Viewer"
+      },
+      {
+        "ext": [
+          "x3f"
+        ],
+        "name": "StellarVisor.PhotoX3f",
+        "mimeType": "image/x-sigma-x3f",
+        "role": "Viewer"
+      },
+      {
+        "ext": [
+          "3mf"
+        ],
+        "name": "StellarVisor.Model3mf",
+        "description": "Modelo 3D",
+        "mimeType": "model/3mf",
+        "role": "Viewer"
+      },
+      {
+        "ext": [
+          "3mf"
+        ],
+        "name": "StellarVisor.Model3mfX",
+        "mimeType": "application/vnd.ms-package.3dmanufacturing-3dmodel+xml",
+        "role": "Viewer"
+      },
+      {
+        "ext": [
+          "gcode",
+          "gco",
+          "g"
+        ],
+        "name": "StellarVisor.Gcode",
+        "description": "Archivo de impresión 3D",
+        "mimeType": "text/x-gcode",
+        "role": "Viewer"
       }
     ],
     "windows": {
