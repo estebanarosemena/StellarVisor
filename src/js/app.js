@@ -2586,9 +2586,10 @@ function openCtx(x, y, n) {
 }
 /* a menu asked for from the keyboard (the menu key, Shift F10, Enter on a button): it opens at the element, with its
    first item focused; with the mouse, where the pointer is, and the arrows still reach it */
-let keyAt = -1e9;
+let keyAt = -1e9, ptrAt = -1e9;
 addEventListener('keydown', () => { keyAt = performance.now(); }, true);
-const byKey = () => performance.now() - keyAt < 500;
+addEventListener('pointerdown', () => { ptrAt = performance.now(); }, true);
+const byKey = () => keyAt > ptrAt && performance.now() - keyAt < 500;
 /* where a menu opens for a right click: the pointer, or under the element when the keyboard asked */
 const ctxPoint = (e, el) => { if (!byKey() || !el) return [e.clientX, e.clientY]; const r = el.getBoundingClientRect(); return [r.left + Math.min(24, r.width / 2), r.bottom - 4]; };
 /* one menu for every list of actions: [icon, label, run, hint, class] or 'sep' (icon null: its room stays empty) */
