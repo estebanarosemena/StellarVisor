@@ -541,7 +541,8 @@ R.imgedit.mode = async (d, edit, h) => {
   h.read.classList.add('ie-wait');
   let st;
   try { st = await load(d); }
-  catch (e) { h.read.classList.remove('ie-wait'); if (e && e.message === 'too_big') tooBig(e.mp); else R.toast(t("Couldn't open the image for editing"), { sub: String(e && e.message || e), sound: 'error' }); h.back(); return; }
+  catch (e) { h.read.classList.remove('ie-wait'); if (!h.editing()) return;   /* closed or back to reading meanwhile: nothing to say */
+    if (e && e.message === 'too_big') tooBig(e.mp); else R.toast(t("Couldn't open the image for editing"), { sub: String(e && e.message || e), sound: 'error' }); h.back(); return; }
   h.read.classList.remove('ie-wait');
   if (!h.editing() || E) return;   /* back to reading (or another document) while it was decoded */
   mount(d, st, h);
