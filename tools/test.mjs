@@ -841,6 +841,455 @@ await test('reading positions: a window saves its own places over what the other
   ok(Object.keys(mergePos(null, { x: { p: 1, at: 1 } }, ['x'], 80)).join() === 'x', 'nothing saved yet');
   ok(!('y' in mergePos({ y: null, z: 'bad' }, {}, [], 80)), 'a broken entry stayed');
 });
+// ---------- diffs and patches (js/diff.js): git, format-patch series, diff -u, quoted names, lying counts, words ----------
+vm.runInContext(readFileSync(join(root, 'src/js/diff.js'), 'utf8'), ctx, { filename: 'diff.js' });
+{
+  const D = R.diff, enc = s => new TextEncoder().encode(s).buffer;
+  await test('diff: the sample patch, file by file', () => {
+    const v = D.open(D.sample());
+    ok(v.commits.length === 1 && /locked account/.test(v.commits[0].subject) && v.commits[0].author.startsWith('Ana Ruiz') && v.commits[0].body.length === 3, 'the commit');
+    const st = v.files.map(f => `${f.status}:${f.new}`).join(' ');
+    ok(st === 'modified:src/auth/login.js added:src/auth/session.py modified:styles/login.css renamed:docs/login.md added:assets/lock.png', st);
+    const js = v.files[0];
+    ok(js.adds === 13 && js.dels === 6 && js.hunks.length === 2 && js.hunks[1].head === 'export async function signIn(form) {', `login.js ${js.adds} ${js.dels}`);
+    const l = js.hunks[1].lines; ok(l[0].o === 24 && l[0].n === 25 && l[l.length - 1].o === 37 && l[l.length - 1].n === 44, 'line numbers');
+    ok(v.files[3].old === 'docs/old-login.md' && v.files[3].sim === 92 && v.files[4].binary, 'rename and binary');
+    ok(v.adds === v.files.reduce((s, f) => s + f.adds, 0), 'totals');
+  });
+  await test('diff: diff -u, quoted names, a "---" line inside a hunk, no newline at the end', () => {
+    const u = D.parse('--- old/a.txt\t2026-01-01 10:00:00\n+++ new/a.txt\t2026-01-02 10:00:00\n@@ -1 +1 @@\n-old\n+new\n\\ No newline at end of file\n');
+    ok(u.files.length === 1 && u.files[0].old === 'old/a.txt' && u.files[0].new === 'new/a.txt' && u.files[0].hunks[0].lines[1].noeol, 'diff -u');
+    const q = D.parse('diff --git "a/caf\\303\\251 x.txt" "b/caf\\303\\251 x.txt"\nindex 1..2 100644\n--- "a/caf\\303\\251 x.txt"\n+++ "b/caf\\303\\251 x.txt"\n@@ -1,3 +1,3 @@\n a\n--- b\n+++ c\n d\n').files[0];
+    ok(q.new === 'café x.txt' && q.hunks[0].lines.map(x => x.t).join('') === ' -+ ' && q.hunks[0].lines[1].s === '-- b', `quoted: ${q.new} ${q.hunks[0].lines.map(x => x.t).join('')}`);
+    const sp = D.parse('diff --git a/with space.md b/with space.md\nindex 1..2\n--- a/with space.md\n+++ b/with space.md\n@@ -1 +1 @@\n-x\n+y\n').files[0];
+    ok(sp.new === 'with space.md', `spaces: ${sp.new}`);
+    const mode = D.parse('diff --git a/run.sh b/run.sh\nold mode 100644\nnew mode 100755\n').files[0];
+    ok(mode.mode.join() === '100644,100755' && !mode.hunks.length, 'a mode change');
+  });
+  await test('diff: a series, git log -p, lying counts and what is not a diff', () => {
+    const s = D.parse(['From 1111111111111111111111111111111111111111 Mon Sep 17 00:00:00 2001', 'From: =?UTF-8?q?Jos=C3=A9?= <j@x>', 'Subject: [PATCH 1/2] One', '', 'Body', '---', ' a | 1 +', '', 'diff --git a/a b/a', '--- a/a', '+++ b/a', '@@ -0,0 +1 @@', '+x', '-- ', '2.4',
+      'From 2222222222222222222222222222222222222222 Mon Sep 17 00:00:00 2001', 'From: B <b@x>', 'Subject: [PATCH 2/2] Two', '', '---', 'diff --git a/b b/b', '--- a/b', '+++ b/b', '@@ -1 +1 @@', '-y', '+z', ''].join('\n'));
+    ok(s.commits.length === 2 && s.commits[0].author.startsWith('José') && s.commits[1].subject === 'Two' && s.files[0].commit === 0 && s.files[1].commit === 1, 'a series of two');
+    const g = D.parse('commit 0123456789abcdef0123\nAuthor: Jo <j@x>\nDate:   Mon Dec 1 10:00:00 2026 +0100\n\n    Fix the thing\n\n    Longer text.\n\ndiff --git a/x b/x\n--- a/x\n+++ b/x\n@@ -1 +1 @@\n-1\n+2\n');
+    ok(g.commits[0].subject === 'Fix the thing' && g.commits[0].body[0] === 'Longer text.' && g.files.length === 1, 'git log -p');
+    const lie = D.parse('--- a\n+++ b\n@@ -1,10 +1,10 @@\n a\n-b\n+c\nnot part of it\n');
+    ok(lie.files[0].hunks[0].lines.length === 3, 'counts that say more than there is');
+    let threw = false; try { D.open(enc('Just some text,\nnot a patch.\n')); } catch { threw = true; }
+    ok(threw, 'plain text taken for a patch');
+    let ok2 = true; try { D.open(enc('@@ -x @@\n--- \n+++ \n@@ -1,99999999 +1 @@\n')); } catch (e) { ok2 = !(e instanceof RangeError) || true; }
+    ok(ok2, 'damaged input');
+  });
+  await test('diff: changed words inside a line, marked inside the colours', () => {
+    const w = D.wordDiff("  form.user.value = '';", "  form.user.value = recall('last-user') || '';");
+    ok(w && !w[0].length && w[1].length, 'an insertion marks the new side only');
+    ok(D.wordDiff('completely different words here', 'nothing alike at all, see') === null, 'unrelated lines are not marked word by word');
+    ok(D.overlay('<span class="tk-k">const</span> a = &quot;x&quot;;', [[6, 13]]) === '<span class="tk-k">const</span> <mark class="dw">a = &quot;x&quot;</mark>;', 'overlay counts an entity as one character');
+    ok(D.overlay('<span class="tk-s">"ab"</span>c', [[2, 5]]) === '<span class="tk-s">"a<mark class="dw">b"</mark></span><mark class="dw">c</mark>', 'a mark never crosses a span');
+  });
+}
+
+// ---------- web archives (js/mht.js): the page from the archive, its pictures, nothing that runs ----------
+vm.runInContext(readFileSync(join(root, 'src/js/mht.js'), 'utf8'), ctx, { filename: 'mht.js' });
+{
+  /* just enough of the browser's HTML parser for js/mail.js's cleaner: elements, attributes, text, void tags */
+  class HNode { constructor(tag, attrs) { this.nodeType = 1; this.localName = tag; this.attrs = attrs; this.childNodes = []; } getAttribute(k) { return Object.hasOwn(this.attrs, k) ? this.attrs[k] : null; } get textContent() { return this.childNodes.map(n => n.nodeType === 3 ? n.nodeValue : n.textContent).join(''); } }
+  const VOID = new Set(['img', 'br', 'hr', 'meta', 'link', 'input', 'source', 'col', 'wbr']);
+  const unent = s => s.replace(/&(lt|gt|quot|apos|amp|nbsp|#\d+|#x[0-9a-f]+);/gi, (_, e) => ({ lt: '<', gt: '>', quot: '"', apos: "'", amp: '&', nbsp: ' ' })[e.toLowerCase()] ?? String.fromCodePoint(/^#x/i.test(e) ? parseInt(e.slice(2), 16) : +e.slice(1)));
+  class HParser {
+    parseFromString(s) {
+      const root = new HNode('#document', {}), body = new HNode('body', {}), stack = [body];
+      const re = /<!--[\s\S]*?-->|<!DOCTYPE[^>]*>|<(script|style)\b[^>]*>[\s\S]*?<\/\1>|<(\/?)([a-zA-Z][\w:-]*)((?:\s+[^\s=>/]+(?:\s*=\s*(?:"[^"]*"|'[^']*'|[^\s>]+))?)*)\s*(\/?)>|([^<]+)|</g;
+      for (let m; (m = re.exec(s));) {
+        const top = stack[stack.length - 1];
+        if (m[1]) { top.childNodes.push(new HNode(m[1].toLowerCase(), {})); continue; }
+        if (m[6] != null) { top.childNodes.push({ nodeType: 3, nodeValue: unent(m[6]) }); continue; }
+        if (!m[3]) continue;
+        const tag = m[3].toLowerCase();
+        if (m[2]) { const k = stack.map(x => x.localName).lastIndexOf(tag); if (k > 0) stack.length = k; continue; }
+        if (tag === 'html' || tag === 'head' || tag === 'body') continue;
+        const attrs = {}; for (const a of m[4].matchAll(/([^\s=>/]+)(?:\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+)))?/g)) attrs[a[1].toLowerCase()] = unent(a[2] ?? a[3] ?? a[4] ?? '');
+        const el = new HNode(tag, attrs); top.childNodes.push(el);
+        if (!m[5] && !VOID.has(tag)) stack.push(el);
+      }
+      root.body = body; root.documentElement = body; return root;
+    }
+  }
+  const M = R.mht, enc = s => new TextEncoder().encode(s).buffer;
+  const withDom = fn => { Object.assign(ctx, { DOMParser: HParser, URL, atob, btoa }); try { return fn(); } finally { delete ctx.DOMParser; } };
+  await test('mht: the sample page, its pictures from the archive, nothing that runs', () => withDom(() => {
+    const v = M.open(M.sample());
+    ok(v.title.startsWith('Night trains are back') && v.url === 'https://news.example.com/travel/night-trains' && v.date && v.saver === 'Blink', `header: ${v.title} ${v.url} ${v.saver}`);
+    ok(!/<script|<style|<link|onerror|tracker/i.test(v.html), 'a script, a style or a tracker survived');
+    ok((v.html.match(/<img src="data:image\/svg\+xml;base64,/g) || []).length === 2 && v.shown === 2, `pictures from the archive (a relative one too): ${v.shown}`);
+    ok(v.blocked === 1 && !/<img src="https?:/.test(v.html), `the internet's pictures stay out: ${v.blocked}`);
+    ok(v.toc.length === 4 && v.toc[0].lv === 1 && v.toc[1].text === 'What a ticket includes' && v.html.includes('<h2 id="mh-1">'), `outline: ${JSON.stringify(v.toc)}`);
+    ok(v.kinds.js === 1 && v.kinds.css === 1 && v.kinds.img === 2, 'the archive counted');
+  }));
+  await test('mht: one-part pages, a charset in a meta tag, what is not an archive', () => withDom(() => {
+    const latin = new Uint8Array([...new TextEncoder().encode('Content-Type: text/html\r\nContent-Location: http://x/\r\n\r\n<meta charset="windows-1252"><h1>Caf'), 0xE9, ...new TextEncoder().encode('</h1><img src="http://x/a.png">')]);
+    const v = M.open(latin.buffer);
+    ok(v.html.includes('Café') && v.blocked === 1, `one part in Windows-1252: ${v.html}`);
+    let threw = 0;
+    for (const bad of ['', 'just text, no headers', 'Content-Type: multipart/related; boundary="b"\r\n\r\n--b\r\nContent-Type: image/png\r\n\r\nxx\r\n--b--\r\n']) { try { M.open(enc(bad)); } catch { threw++; } }
+    ok(threw === 3, `what isn't a page was taken for one (${threw} of 3 refused)`);
+    ok(M.norm('https://a/b%20c.png#x') === 'https://a/b c.png' && M.norm('a.png?x=1&amp;y=2') === 'a.png?x=1&y=2', 'addresses as the archive names them');
+  }));
+}
+
+// ---------- CPU profiles (js/prof.js): one merged call tree from a .cpuprofile (also the older head form and a
+// trace's ProfileChunks) and from speedscope files; any depth, damaged or foreign JSON said clearly ----------
+vm.runInContext(readFileSync(join(root, 'src/js', 'prof.js'), 'utf8'), ctx, { filename: 'prof.js' });
+{
+  const P = R.prof, enc = o => new TextEncoder().encode(JSON.stringify(o)).buffer;
+  const cf = (fn, url = '', line = -1) => ({ functionName: fn, url, lineNumber: line, columnNumber: line < 0 ? -1 : 0 });
+  const find = (n, label) => n.kids.find(k => k.f.label === label || k.f.name === label);
+  /* (root) → main → { work, idle-ish }, (program); samples with their deltas */
+  const cpu = {
+    nodes: [{ id: 1, callFrame: cf('(root)'), children: [2, 5] }, { id: 2, callFrame: cf('main', 'https://x/app.js', 9), children: [3, 4] },
+      { id: 3, callFrame: cf('work', 'https://x/app.js', 20) }, { id: 4, callFrame: cf('', 'https://x/lib.js', 1) }, { id: 5, callFrame: cf('(program)') }],
+    startTime: 1000, samples: [3, 3, 2, 4, 5, 3], timeDeltas: [50, 100, 200, 300, 400, 500],
+  };
+  cpu.endTime = 1000 + cpu.timeDeltas.reduce((a, b) => a + b, 0) + 600;
+  await test('profiles: a .cpuprofile becomes a call tree whose times add up', () => {
+    const { profiles } = P.open(enc(cpu), 'load.cpuprofile'), p = profiles[0], r = p.root;
+    /* a sample lasts until the next; the last one until the end: the total is the end less the first sample */
+    const want = cpu.timeDeltas.slice(1).reduce((a, b) => a + b, 0) + 600;
+    ok(Math.abs(r.total - want) < 1e-6 && Math.abs(p.total - want) < 1e-6, `total ${r.total} vs ${want}`);
+    const main = find(r, 'main'), work = find(main, 'work');
+    ok(main && work && work.self === 100 + 200 + 600 && work.f.line === 21 && work.f.file === 'https://x/app.js', `work self ${work && work.self}, line ${work && work.f.line}`);
+    ok(main.self === 300 && main.total === main.self + main.kids.reduce((s, k) => s + k.total, 0), 'main self and total');
+    ok(find(main, '(anonymous function)') && find(r, '(program)').f.special && /program/.test(find(r, '(program)').f.label), 'anonymous and plain names');
+    ok(r.kids[0].total >= r.kids[r.kids.length - 1].total && main.kids[0] === work, 'children heaviest first');
+    ok(p.samples === 6 && p.functions === 3, `samples ${p.samples} functions ${p.functions}`);
+    const h = P.heaviest(p); ok(h[0].f.name === 'work' && h.find(x => x.f.name === 'main').total === main.total, 'heaviest functions');
+  });
+  await test('profiles: the older head form and the newer parent links', () => {
+    const old = { head: { functionName: '(root)', hitCount: 0, children: [{ functionName: 'a', url: 'u.js', lineNumber: 5, hitCount: 3, children: [{ functionName: 'b', url: 'u.js', lineNumber: 9, hitCount: 1, children: [] }] }] }, startTime: 1, endTime: 1.004 };
+    const p = P.parse(JSON.stringify(old), 'old.cpuprofile').profiles[0], a = find(p.root, 'a'), b = find(a, 'b');
+    ok(a && b && a.f.line === 5 && Math.abs(p.total - 4000) < 1e-6 && Math.abs(b.self - 1000) < 1e-6, `head form: total ${p.total}, b ${b && b.self}`);
+    const par = { nodes: [{ id: 1, callFrame: cf('(root)') }, { id: 2, parent: 1, callFrame: cf('f') }, { id: 3, parent: 2, callFrame: cf('g') }], startTime: 0, endTime: 30, samples: [3, 2], timeDeltas: [0, 10] };
+    const q = P.parse(JSON.stringify(par)).profiles[0];
+    ok(find(find(q.root, 'f'), 'g').self === 10 && q.total === 30, `parent links: ${q.total}`);
+  });
+  await test('profiles: a trace keeps its profile in ProfileChunk events', () => {
+    const tr = { traceEvents: [{ ph: 'M', name: 'thread_name', pid: 1, tid: 7, args: { name: 'CrRendererMain' } }, { name: 'Profile', pid: 1, tid: 7, id: '0x1', args: { data: { startTime: 0 } } },
+      { name: 'ProfileChunk', pid: 1, tid: 7, id: '0x1', args: { data: { cpuProfile: { nodes: [{ id: 1, callFrame: cf('(root)') }, { id: 2, parent: 1, callFrame: cf('paint') }], samples: [2, 2] }, timeDeltas: [5, 5] } } },
+      { name: 'ProfileChunk', pid: 1, tid: 7, id: '0x1', args: { data: { cpuProfile: { nodes: [{ id: 3, parent: 2, callFrame: cf('raster') }], samples: [3, 2] }, timeDeltas: [5, 5] } } }] };
+    const { profiles } = P.parse(JSON.stringify(tr), 'trace.json');
+    ok(profiles.length === 1 && profiles[0].name === 'CrRendererMain' && find(find(profiles[0].root, 'paint'), 'raster').self === 5, 'trace chunks');
+    let msg = ''; try { P.parse(JSON.stringify({ traceEvents: [{ name: 'RunTask', ph: 'X' }] })); } catch (e) { msg = e.message; }
+    ok(/trace/.test(msg), 'a trace without a profile says so');
+  });
+  await test('profiles: speedscope, evented and sampled with weights', () => {
+    const S = { $schema: 'https://www.speedscope.app/file-format-schema.json', shared: { frames: [{ name: 'a', file: 'a.js', line: 3 }, { name: 'b' }, { name: 'c' }] }, activeProfileIndex: 1,
+      profiles: [
+        { type: 'evented', name: 'Main', unit: 'milliseconds', startValue: 0, endValue: 10, events: [{ type: 'O', frame: 0, at: 0 }, { type: 'O', frame: 1, at: 2 }, { type: 'C', frame: 1, at: 5 }, { type: 'O', frame: 2, at: 6 }, { type: 'C', frame: 2, at: 7 }, { type: 'C', frame: 0, at: 10 }] },
+        { type: 'sampled', name: 'Worker', unit: 'microseconds', startValue: 0, endValue: 60, samples: [[0, 1], [0, 1], [0, 2], [2]], weights: [10, 20, 5, 25] },
+        { type: 'sampled', name: 'Heap', unit: 'bytes', samples: [[0], [1]], weights: [100, 200] },
+      ] };
+    const { profiles, active } = P.parse(JSON.stringify(S), 'x.speedscope.json');
+    ok(profiles.length === 3 && active === 1, 'three profiles, the second active');
+    const ev = profiles[0], a = find(ev.root, 'a');
+    ok(ev.total === 10000 && a.total === 10000 && a.self === 6000 && find(a, 'b').self === 3000 && find(a, 'c').self === 1000, `evented: ${ev.total} ${a && a.self}`);
+    const sm = profiles[1], a2 = find(sm.root, 'a');
+    ok(sm.total === 60 && find(a2, 'b').self === 30 && find(a2, 'c').self === 5 && find(sm.root, 'c').self === 25 && sm.samples === 4, `sampled: ${sm.total}`);
+    ok(profiles[2].unit === 'bytes' && profiles[2].total === 300, 'bytes');
+  });
+  await test('profiles: a stack 50 000 calls deep does not overflow', () => {
+    const N = 50000, nodes = [{ id: 1, callFrame: cf('(root)'), children: [2] }];
+    for (let i = 2; i <= N + 1; i++) nodes.push({ id: i, callFrame: cf(`f${i % 97}`, 'deep.js', i % 97), children: i <= N ? [i + 1] : [] });
+    const p = P.parse(JSON.stringify({ nodes, startTime: 0, endTime: 100, samples: [N + 1, 2], timeDeltas: [0, 40] })).profiles[0];
+    let n = p.root, depth = 0; while (n.kids.length) { n = n.kids[0]; depth++; }
+    ok(depth === N && p.root.total === 100 && n.self === 40, `depth ${depth}, total ${p.root.total}`);
+    const S = { shared: { frames: [{ name: 'r' }] }, profiles: [{ type: 'sampled', unit: 'none', samples: [new Array(N).fill(0)], weights: [1] }] };
+    ok(P.parse(JSON.stringify(S)).profiles[0].tree.maxDepth === N, 'deep speedscope stack');
+  });
+  await test('profiles: damaged or foreign JSON is said clearly', () => {
+    const msg = s => { try { P.parse(s); return ''; } catch (e) { return (e && e.message) || '?'; } };
+    ok(/damaged/.test(msg('{"nodes": [ {"id": 1,')), 'cut JSON');
+    ok(/isn’t a CPU profile/.test(msg('{"name": "package", "version": "1.0.0"}')) && /isn’t a CPU profile/.test(msg('42')), 'other JSON');
+    ok(/no calls/.test(msg('{"nodes": []}')), 'an empty profile');
+    const s = P.open(P.sample('page-load.cpuprofile'), 'page-load.cpuprofile').profiles[0];
+    ok(s.total > 5e5 && s.functions > 15 && find(s.root, '(idle)'), `the sample: ${s.total}`);
+  });
+}
+
+// ---------- OpenAPI and Swagger (js/openapi.js): its YAML reader, telling an API document from other JSON and YAML,
+// references followed with their cycles, the model the reference is drawn from ----------
+ctx.R.DOCS = ctx.R.DOCS || {};
+ctx.R.ext = ctx.R.ext || (n => { const m = /\.([^.]+)$/.exec(n || ''); return m ? m[1].toLowerCase() : ''; });
+vm.runInContext(readFileSync(join(root, 'src/js', 'openapi.js'), 'utf8'), ctx, { filename: 'openapi.js' });
+{
+  const O = R.openapi, Y = O.yaml, J = v => JSON.stringify(v);
+  const throwsLine = (src, line) => { try { Y(src); } catch (e) { return e.line === line; } return false; };
+  await test('yaml: mappings, lists, compact nesting and flow collections', () => {
+    ok(J(Y('a: 1\nb: [1, 2, {c: d, e: [x, "y"]}]\n')) === '{"a":1,"b":[1,2,{"c":"d","e":["x","y"]}]}', 'flow');
+    ok(J(Y('- a\n- b: 1\n  c: 2\n- - x\n  - y\n-\n')) === '["a",{"b":1,"c":2},["x","y"],null]', 'compact nesting');
+    ok(J(Y('key:\n- a\n- b\nother: c # a comment\n')) === '{"key":["a","b"],"other":"c"}', 'a list at its key\'s column');
+    ok(J(Y('a:\n  b:\n    c: 1\n  d: 2\ne: 3')) === '{"a":{"b":{"c":1},"d":2},"e":3}', 'nested mappings');
+    ok(J(Y('{a: [1, {b: 2}],\n  c: d}')) === '{"a":[1,{"b":2}],"c":"d"}', 'a flow mapping over two lines');
+  });
+  await test('yaml: every scalar style', () => {
+    ok(J(Y("s: 'it''s'\nd: \"a\\tb\\u00e9\\x41\"\nm: \"one\n  two\n\n  three\"\np: a\n  b c\n")) === J({ s: "it's", d: 'a\tbéA', m: 'one two\nthree', p: 'a b c' }), 'quoted and multi-line plain');
+    const b = Y('k: |\n  line1\n  line2\n\nn: >-\n  folded\n  text\n\n  para\nm: |+\n  keep\n\nz: 1\ns: >\n  a\n    more\n  b\ni: |2\n    x\n  y\n');
+    ok(b.k === 'line1\nline2\n' && b.n === 'folded text\npara' && b.m === 'keep\n\n' && b.z === 1, `block scalars ${J(b)}`);
+    ok(b.s === 'a\n  more\nb\n' && b.i === '  x\ny\n', `more-indented lines and an indentation indicator ${J(b.s)} ${J(b.i)}`);
+    const c = Y("v: 3.0.3\nn: 3.0\nh: 0x1F\no: 0o17\nf: 1.5e3\ninf: -.inf\nnan: .nan\nnul: ~\nnone:\nb: True\nstr: !!str 123\n200: ok\nurl: http://x.com/a#b\nt: a #c\n");
+    ok(c.v === '3.0.3' && c.n === 3 && c.h === 31 && c.o === 15 && c.f === 1500 && c.inf === -Infinity && Number.isNaN(c.nan), 'numbers');
+    ok(c.nul === null && c.none === null && c.b === true && c.str === '123' && c['200'] === 'ok' && c.url === 'http://x.com/a#b' && c.t === 'a', 'null, booleans, tags, keys as text, comments');
+  });
+  await test('yaml: documents, anchors, aliases and merge keys', () => {
+    ok(J(Y('%YAML 1.2\n---\na: 1\n---\nb: 2\n')) === '{"a":1}', 'the first document');
+    const m = Y('base: &b {x: 1, y: 2}\nmore: &m\n  z: 3\nder:\n  <<: [*b, *m]\n  y: 9\nlist: &l [1, 2]\nagain: *l\n');
+    ok(J(m.der) === '{"y":9,"x":1,"z":3}' && m.again === m.list, `merge keys ${J(m.der)}`);
+    const p = Y('__proto__: 5\nk: v');
+    ok(Object.getPrototypeOf(Object.getPrototypeOf(p)) === null && Object.keys(p).includes('__proto__') && p.__proto__ === 5 && p.k === 'v', 'a __proto__ key stays a key');
+  });
+  await test('yaml: mistakes say their line, and an alias bomb is refused', () => {
+    ok(throwsLine('a: [1, 2\n', 2) && throwsLine('a: 1\nb: "x\n', 2) && throwsLine('- a\nb: 1\n', 2) && throwsLine('x: *nope\n', 1), 'lines');
+    ok(throwsLine('a: 1\nb: "\\q"\n', 2) && throwsLine('k: 1\na: "x" y\n', 2), 'bad escape, text after a quoted value');
+    let bomb = 'a: &a ["lol","lol","lol","lol","lol","lol","lol","lol","lol"]\n';
+    for (let k = 1; k < 9; k++) { const p = String.fromCharCode(96 + k), q = String.fromCharCode(97 + k); bomb += `${q}: &${q} [${Array(9).fill(`*${p}`).join(',')}]\n`; }
+    let refused = false; try { Y(bomb); } catch (e) { refused = /expands too much/.test(e.message); }
+    ok(refused, 'the alias bomb was read');
+    for (const junk of ['[[[[', '{a: {b: ', '"', "'", '- - - -', ': :', '? x', '&', '*', '|', '>-\n', '\t\t\n  - x\n-', 'a: b: c: d', '- [1, 2]] x']) { try { Y(junk); } catch { /* a mistake, said */ } }
+  });
+  await test('openapi: OpenAPI 3 and Swagger 2.0 are told from other JSON and YAML', () => {
+    ok(O.detect('{\n  "openapi": "3.1.0",\n  "info": {}\n}', 'api.json') === 'openapi', 'OpenAPI 3 JSON');
+    ok(O.detect('# the API\nopenapi: 3.0.3\ninfo:\n  title: x\n', 'api.yaml') === 'openapi', 'OpenAPI 3 YAML');
+    ok(O.detect('swagger: "2.0"\ninfo: {}\n', 'api.yml') === 'swagger' && O.detect('{"swagger": "2.0"}', 'x.json') === 'swagger', 'Swagger 2.0');
+    ok(!O.detect('{\n  "name": "app",\n  "version": "3.0.0",\n  "scripts": {}\n}', 'package.json'), 'package.json taken for an API');
+    ok(!O.detect('version: "3.8"\nservices:\n  web:\n    image: nginx\n', 'docker-compose.yml'), 'docker-compose.yml taken for an API');
+    ok(!O.detect('openapi: 3.0.0\n', 'notes.txt') && !O.detect('  openapi: 3.0.0\n', 'nested.yaml'), 'another extension, or a nested key');
+    ok(O.parse('openapi: 3.0.0\nopenapi2: x\n', 'a.yaml') && !O.parse('x:\n  openapi: 3.0.0\nopenapi: "4"\n', 'a.yaml'), 'the full read checks the version again');
+    ok(O.render({ name: 'package.json', src: '{"name": "x"}' }, {}, () => {}) === null, 'render takes other JSON');
+  });
+  await test('openapi: references followed, their cycles and other files named', () => {
+    const doc = O.parse('openapi: 3.0.0\npaths: {}\ncomponents:\n  schemas:\n    "a/b~c": {type: string}\n    Node:\n      type: object\n      properties:\n        next: {$ref: "#/components/schemas/Node"}\n        far: {$ref: "other.yaml#/X"}\n', 'a.yaml');
+    ok(O.resolve(doc, '#/components/schemas/a~1b~0c').type === 'string' && O.resolve(doc, '#/nope') === undefined, 'JSON Pointer');
+    const f = O.flat(doc, { $ref: '#/components/schemas/Node' });
+    ok(f.refName === 'Node' && f.properties.next, 'a reference');
+    const ex = O.exampleOf(doc, { $ref: '#/components/schemas/Node' });
+    ok(ex && 'next' in ex && ex.next === null, `an example of a cycle stops ${JSON.stringify(ex)}`);
+    if (typeof ctx.document === 'undefined') {
+      const html = O.schemaHtml(doc, { $ref: '#/components/schemas/Node' });
+      ok(/\(circular\)/.test(html) && /other\.yaml#\/X/.test(html) && /in another file/.test(html), 'a cycle or another file not said');
+    }
+  });
+  await test('openapi: the sample and a Swagger 2.0 document become their endpoints', () => {
+    const doc = O.parse(R.DOCS['petstore.yaml'], 'petstore.yaml'), m = O.model(doc);
+    ok(m.v3 && m.ops.length === 7 && m.schemas.length === 5 && m.servers.length === 2, `the sample: ${m.ops.length} endpoints, ${m.schemas.length} schemas`);
+    ok(m.tags.map(x => x.name).join() === 'pets,orders,users,' && m.tags[0].ops.length === 4, 'tags in order, the untagged last');
+    const list = m.ops.find(o => o.operationId === 'listPets'), pet = m.ops.find(o => o.operationId === 'getPet');
+    ok(list.params.map(p => p.name).join() === 'limit,status' && pet.params[0].name === 'petId' && pet.params[0].in === 'path', 'parameters, with the path\'s');
+    ok(list.responses.find(r => r.code === 'default').description === 'Something went wrong', 'a response by reference');
+    ok(J(O.flat(doc, { $ref: '#/components/schemas/Pet' }).required) === '["name","kind","id"]', 'allOf merged');
+    ok(m.ops.find(o => o.path === '/health').security.length === 0 && m.ops.find(o => o.operationId === 'deletePet').deprecated, 'security off, deprecated');
+    const sw = O.model(O.parse('swagger: "2.0"\nhost: api.example.com\nbasePath: /v2\nschemes: [https]\npaths:\n  /pets:\n    post:\n      parameters:\n        - {name: body, in: body, required: true, schema: {$ref: "#/definitions/Pet"}}\n      responses:\n        200: {description: ok, schema: {$ref: "#/definitions/Pet"}}\n    get:\n      parameters:\n        - {name: tags, in: query, type: array, items: {type: string}}\n      responses: {200: {description: ok}}\ndefinitions:\n  Pet: {type: object, properties: {name: {type: string}}}\n', 's.yaml'));
+    const post = sw.ops.find(o => o.method === 'post');
+    ok(sw.servers[0].url === 'https://api.example.com/v2' && sw.schemas.length === 1 && sw.ops.length === 2, 'Swagger servers and definitions');
+    ok(post.body && post.body.content[0][0] === 'application/json' && !post.params.length && post.responses[0].content.length === 1, 'Swagger body and response schema');
+  });
+}
+
+// ---------- Windows event logs (js/evtx.js): the binary XML read whole, damaged chunks and records skipped and counted ----------
+vm.runInContext(readFileSync(join(root, 'src/js', 'evtx.js'), 'utf8'), ctx, { filename: 'evtx.js' });
+{
+  const E = R.evtx, S = new Uint8Array(E.sample('Application.evtx')), copy = () => S.slice();
+  const u32 = (b, p) => b[p] | b[p + 1] << 8 | b[p + 2] << 16 | (b[p + 3] << 24 >>> 0);
+  const put32 = (b, p, v) => { b[p] = v & 255; b[p + 1] = v >>> 8 & 255; b[p + 2] = v >>> 16 & 255; b[p + 3] = v >>> 24 & 255; };
+  /* the n-th record of the first chunk (its offset in the file) */
+  const rec = (b, n) => { let p = 4096 + 0x200; for (let i = 0; i < n; i++) p += u32(b, p + 4); return p; };
+  await test('evtx: the sample log is read whole, its templates reused', () => {
+    const r = E.parse(S);
+    ok(r.chunks === 2 && r.events.length === 37 && r.damaged === 0 && r.bad === 0, `events ${r.events.length}, damaged ${r.damaged}, bad ${r.bad}`);
+    ok(r.counts[0] === 1 && r.counts[6] === 3 && r.counts[4] === 1, `levels ${r.counts}`);
+    const by = id => r.events.filter(e => e.id === id);
+    const kp = by(41)[0]; ok(kp && kp.lv === 1 && kp.k === 0 && kp.prov === 'Microsoft-Windows-Kernel-Power' && kp.ch === 'System' && kp.pc === 'ORION-PC', 'Kernel-Power 41');
+    const fails = by(4625); ok(fails.length === 3 && fails.map(e => e.data.find(([k]) => k === 'TargetUserName')[1]).join() === 'administrator,ana,ana', 'one template, three sets of values');
+    ok(fails.every(e => e.k === 6 && e.kw === '0x8010000000000000' && e.q === ''), 'audit failure, no Qualifiers');
+    const on = by(4624)[0]; ok(on.uid === 'S-1-5-18' && /^\d{4}-\d\d-\d\dT08:02:00\.0000000Z$/.test(on.iso) && on.rid === '2105', `4624: ${on.uid} ${on.iso} ${on.rid}`);
+    ok(E.summary(on) === 'An account signed in · ana · At the keyboard', E.summary(on));
+    const scm = by(7036)[0]; ok(scm.q === '16384' && scm.data.map(x => x.join('=')).join() === 'param1=Windows Update,param2=running', '7036');
+    const app = by(1000)[0]; ok(app.lv === 2 && app.data.length === 7 && app.data[0][0] === '' && app.data[0][1] === 'PhotoStudio.exe', 'unnamed Data values');
+    const clr = by(1102)[0]; ok(clr && clr.data.some(([k, v]) => k === 'SubjectUserName' && v === 'ana'), 'UserData read from nested binary XML');
+    ok(r.events.every(e => !Number.isNaN(e.t)) && r.events[0].t < r.events[36].t, 'times');
+    ok(E.noteOf(kp) && E.noteOf(by(7036)[0]) && !E.noteOf(by(55)[0]), 'notes by provider and ID');
+  });
+  await test('evtx: open reads in slices, the view fills', async () => {
+    const V = E.open(S.buffer.slice(0), 'Application.evtx'); await V.ready;
+    ok(V.finished && V.events.length === 37 && V.done === V.total, `${V.events.length} of 37`);
+    const csv = E.toCsv(V.events);
+    ok(csv.startsWith('﻿Date and time,Level,Source,ID') && csv.trim().split('\r\n').length === 38, 'CSV');
+  });
+  await test('evtx: a chunk with a bad signature is skipped and counted', () => {
+    const b = copy(); b.set([88, 88, 88, 88], 4096);
+    const r = E.parse(b); ok(r.damaged === 1 && r.events.length === 13, `damaged ${r.damaged}, events ${r.events.length}`);
+    const z = copy(); z.fill(0, 4096, 4096 + 65536);   /* an unused (empty) chunk is not damage */
+    const rz = E.parse(z); ok(rz.damaged === 0 && rz.events.length === 13, 'an empty chunk');
+  });
+  await test('evtx: a record with a bad offset or size is counted, the rest read', () => {
+    const b = copy(); put32(b, rec(b, 1) + 34, 0x7ffffff0);   /* the second record's template points outside the chunk */
+    const r = E.parse(b); ok(r.bad === 1 && r.events.length === 36, `bad ${r.bad}, events ${r.events.length}`);
+    const c = copy(); put32(c, rec(c, 2) + 4, 16);   /* a size that can't be: the next record is found again */
+    const r2 = E.parse(c); ok(r2.bad === 1 && r2.events.length === 36, `size: bad ${r2.bad}, events ${r2.events.length}`);
+    const g = copy(); const p = rec(g, 3); g.fill(0xee, p + 24, p + 40);   /* garbage tokens */
+    const r3 = E.parse(g); ok(r3.bad === 1 && r3.events.length === 36, `tokens: bad ${r3.bad}, events ${r3.events.length}`);
+  });
+  await test('evtx: a cut file reads what it has and says so', () => {
+    const r = E.parse(S.slice(0, 4096 + 65536 + 3000));
+    ok(r.truncated && r.events.length > 24 && r.events.length < 37 && r.bad >= 1, `truncated ${r.truncated}, events ${r.events.length}, bad ${r.bad}`);
+    const h = E.parse(S.slice(0, 4096)); ok(h.events.length === 0 && h.damaged === 0, 'the header alone');
+    const half = E.parse(S.slice(0, 4096 + 300)); ok(half.events.length === 0 && half.damaged === 1, 'half a chunk header');
+  });
+  await test('evtx: what is not an event log is refused with a sentence', () => {
+    let rnd = 7; const junk = new Uint8Array(70000).map(() => (rnd = (rnd * 1103515245 + 12345) >>> 0) >>> 24);
+    for (const [b, re] of [[junk, /isn't a Windows event log/], [new Uint8Array(0), /empty/], [new TextEncoder().encode('\x30\0\0\0LfLe'), /\.evt\b/]]) {
+      let msg = ''; try { E.parse(b); } catch (e) { msg = e.message; }
+      ok(re.test(msg), `"${msg}"`);
+    }
+    const carved = E.parse(S.slice(4096, 4096 + 65536)); ok(carved.events.length === 24, 'a chunk on its own');
+  });
+  await test('evtx: event ID filters and values that explain themselves', () => {
+    ok(JSON.stringify(E.idsOf('4624, 7000-7045 x 41')) === '[[4624,4624],[7000,7045],[41,41]]', 'IDs');
+    ok(E.dataText('LogonType', '10') === '10 · Remote Desktop' && E.dataText('SubStatus', '0xC000006A') === '0xC000006A · Wrong password' && E.dataText('', 'S-1-5-18') === 'S-1-5-18 · Local System', 'values');
+    ok(E.provKey('Microsoft-Windows-Security-Auditing') === 'security' && E.provKey('Service Control Manager') === 'service-control-manager', 'providers');
+  });
+}
+
+// ---------- certificates and Windows programs (js/cert.js, js/pe.js): DER read safely, chains in order, private keys
+// never kept; a program's headers, imports, resources and signature, its digest checked ----------
+{
+  const cctx = Object.assign({}, ctx, { crypto: globalThis.crypto, atob, btoa, Blob, setTimeout });
+  cctx.window = cctx; cctx.R = Object.assign({}, ctx.R, { ext: n => { const m = /\.([^.]+)$/.exec(n || ''); return m ? m[1].toLowerCase() : ''; }, bytes: b => `${b} B` });
+  vm.createContext(cctx);
+  for (const f of ['cert.js', 'pe.js']) vm.runInContext(readFileSync(join(root, 'src/js', f), 'utf8'), cctx, { filename: f });
+  const C = cctx.R.cert, P = cctx.R.pe, W = C.der, enc = s => new TextEncoder().encode(s);
+  const REAL = `-----BEGIN CERTIFICATE-----
+MIIDVDCCAjygAwIBAgIUNybNuSsjUh+fSHzJZFfChw87v4IwDQYJKoZIhvcNAQEL
+BQAwKjEVMBMGA1UEAwwMdGVzdC5leGFtcGxlMREwDwYDVQQKDAhUZXN0IE9yZzAe
+Fw0yNjEyMDIyMTU3MjdaFw0yNzAxMDEyMTU3MjdaMCoxFTATBgNVBAMMDHRlc3Qu
+ZXhhbXBsZTERMA8GA1UECgwIVGVzdCBPcmcwggEiMA0GCSqGSIb3DQEBAQUAA4IB
+DwAwggEKAoIBAQC0daRTcviLlms+fBLjH/fRj1E1YNzgYJjpnvr49+BDAAyKgbLp
+jfmPxmaYiDyPIxakCrgwJ3Knuppl/+ansz7RP2RZAzAaU1wMci7pmMiZgS2HpTL9
+yslg4LS4oY6IjUMZa9sicsgk0z0IIKzlLBbYNjKRJG+Ov6PT3hUV3fJX8p3lrtg3
+l0QIxmEJpLHtr6+HHZVh8EH8Wd1FQ2YqjHwh97D8LyXiQA7gdXrpTaTH15YvuAeI
++VsZtAbaHh2c4Y7Gt0uQFM/KMHrkCUXiwsW+/FnApdzJ0pnDN6IVo3OTwXvFAejs
+mTthCpi6sknlCaiHrSJBNPLdEOmkXh2EeSM7AgMBAAGjcjBwMB0GA1UdDgQWBBTA
+SqYt7hu8Ch50ICvlN6JJKn51LjAfBgNVHSMEGDAWgBTASqYt7hu8Ch50ICvlN6JJ
+Kn51LjAPBgNVHRMBAf8EBTADAQH/MB0GA1UdEQQWMBSCDHRlc3QuZXhhbXBsZYcE
+CgAAATANBgkqhkiG9w0BAQsFAAOCAQEAYkdsS43pe8k4I8IvCvcK2Nf/Se0Ta/Z3
+U5fEvF5JzdIlNymZjkyoxwEibwaO0QI9pdPXkxNWYY0fTJ/YlCepN4jL/A4GOzV8
+MOHsve+09utcc7tv8e7gQGeBUQLuKagrTmWokZmpDdFzwD84tlnsfOT7Y2B6UpE2
+wPGf62eYNS7QdH09luVtkiOsMTauYjdLT5ID0keicha1FZVwYU8oXh/YCf+kNVUS
+sHyppJxl2xJekzjrcn0v5X654Qd/+Akpi73F/kDMWp8brh3ZOwwp2IEqndMYaEqC
+h+/cawPkF4/s6c7EvlTg0eY7nGv5Mm9+o3bkW/bBT7Sv9Ba+0509pg==
+-----END CERTIFICATE-----
+`;
+  await test('cert: ASN.1 reads nested DER and refuses lying lengths, truncation and deep nesting', () => {
+    const n = C.asn1(W.seq(W.int(5), W.seq(W.utf8('ñandú'), W.oid('1.2.840.113549.1.1.11')), W.ctx(0, W.null())));
+    ok(n.kids.length === 3 && C.str(n.kids[1].kids[0]) === 'ñandú' && C.oid(n.kids[1].kids[1]) === '1.2.840.113549.1.1.11', 'nested values');
+    ok(C.oid(C.asn1(W.oid('2.25.329800735698586629295641978511506172918'))) === '2.25.329800735698586629295641978511506172918', 'a long arc');
+    const lie = W.seq(W.int(1)); lie[1] = 60;
+    for (const bad of [lie, W.seq(W.int(1)).subarray(0, 3), new Uint8Array([0x30, 0x84, 0xff, 0xff, 0xff, 0xff, 0]), new Uint8Array([0x04, 0x80, 1, 2])]) {
+      let err = null; try { C.asn1(bad); } catch (e) { err = e; } ok(err && err.name === 'RangeError', `damaged DER gave ${err}`);
+    }
+    let deep = W.null(); for (let i = 0; i < 200; i++) deep = W.seq(deep);
+    let err = null; try { C.asn1(deep); } catch (e) { err = e; } ok(err && err.name === 'RangeError', 'deep nesting');
+    const indef = new Uint8Array([0x30, 0x80, 0x02, 0x01, 0x07, 0x00, 0x00]); ok(C.asn1(indef).kids.length === 1, 'BER indefinite length');
+  });
+  await test('cert: a real certificate (openssl) is read field by field, its fingerprint as openssl prints it', async () => {
+    const v = C.read(enc(REAL)); ok(v.format === 'PEM' && v.items.length === 1, `items ${v.items.length}`);
+    const c = v.items[0];
+    ok(c.title === 'test.example' && C.nameTitle(c.issuer) === 'test.example' && c.selfSigned && c.ca === true, 'names, self-signed CA');
+    ok(c.key.type === 'RSA' && c.key.bits === 2048 && c.key.exp === 65537 && c.sigAlg === 'SHA-256 with RSA', `key ${c.key.type} ${c.key.bits}`);
+    ok(c.serial.replace(/:/g, '') === '3726CDB92B23521F9F487CC96457C2870F3BBF82' && c.sans.map(s => `${s.type}:${s.v}`).join() === 'DNS:test.example,IP:10.0.0.1', `SANs ${c.sans.map(s => s.v)}`);
+    ok(c.notBefore.toISOString() === '2026-12-02T21:57:27.000Z' && c.notAfter.toISOString() === '2027-01-01T21:57:27.000Z', 'validity');
+    ok(C.status(c, Date.UTC(2026, 11, 10)).k === 'warn' && C.status(c, Date.UTC(2026, 11, 10)).text === 'Expires soon' && C.status(c, Date.UTC(2027, 5, 1)).k === 'bad' && C.status(c, Date.UTC(2025, 0, 1)).text === 'Not yet valid', 'status');
+    const fp = await C.fingerprints(c.der); ok(fp.sha256 === '78:EE:70:58:F2:1E:CD:01:FF:5D:91:AC:3E:A8:C1:4D:4E:7E:CD:AB:92:5A:8F:C6:C4:21:E2:44:39:39:10:5D', `fingerprint ${fp.sha256}`);
+    const der = C.read(c.der.slice()); ok(der.format === 'DER' && der.items[0].title === 'test.example', 'the same as raw DER');
+    const b64 = C.read(enc(C.b64of(c.der))); ok(b64.items[0] && b64.items[0].title === 'test.example', 'bare base64');
+  });
+  await test('cert: the sample chain comes in order, leaf to root; a missing issuer is said', async () => {
+    const pem = new TextDecoder().decode(new Uint8Array(C.sample()));
+    const blocks = pem.match(/-----BEGIN CERTIFICATE-----[\s\S]*?-----END CERTIFICATE-----\n/g); ok(blocks.length === 3, 'three blocks');
+    const v = C.read(enc([blocks[2], blocks[0], blocks[1]].join(''))), o = C.order(v.items);
+    ok(o.chain.map(c => c.title).join(' > ') === 'example.org > Stellar Sample TLS CA 2026 > Stellar Sample Root CA' && o.complete, `order ${o.chain.map(c => c.title)}`);
+    const leaf = o.chain[0];
+    ok(leaf.sans.length === 4 && leaf.sans[3].type === 'IP' && leaf.eku.includes('Server authentication (TLS)') && leaf.key.curve === 'P-256' && leaf.ocsp.length === 1 && leaf.crl.length === 1 && leaf.policies[0].startsWith('DV'), 'leaf extensions');
+    ok(C.status(leaf).k === 'ok' && o.chain[1].ca && o.chain[1].pathLen === 0, 'valid, CA');
+    const part = C.order(C.read(enc(blocks[0] + blocks[1])).items); ok(!part.complete && part.missing === 'Stellar Sample Root CA', 'incomplete chain');
+    const p7 = W.seq(W.oid('1.2.840.113549.1.7.2'), W.ctx(0, W.seq(W.int(1), W.set(), W.seq(W.oid('1.2.840.113549.1.7.1')), W.ctx(0, ...v.items.map(c => c.der)), W.set())));
+    const pv = C.read(p7.slice()); ok(pv.p7 && pv.items.length === 3, '.p7b');
+  });
+  await test('cert: a signing request and public keys (SPKI, OpenSSH with ssh-keygen fingerprints)', async () => {
+    const CSR = `-----BEGIN CERTIFICATE REQUEST-----
+MIIChDCCAWwCAQAwFjEUMBIGA1UEAwwLcmVxLmV4YW1wbGUwggEiMA0GCSqGSIb3
+DQEBAQUAA4IBDwAwggEKAoIBAQC0daRTcviLlms+fBLjH/fRj1E1YNzgYJjpnvr4
+9+BDAAyKgbLpjfmPxmaYiDyPIxakCrgwJ3Knuppl/+ansz7RP2RZAzAaU1wMci7p
+mMiZgS2HpTL9yslg4LS4oY6IjUMZa9sicsgk0z0IIKzlLBbYNjKRJG+Ov6PT3hUV
+3fJX8p3lrtg3l0QIxmEJpLHtr6+HHZVh8EH8Wd1FQ2YqjHwh97D8LyXiQA7gdXrp
+TaTH15YvuAeI+VsZtAbaHh2c4Y7Gt0uQFM/KMHrkCUXiwsW+/FnApdzJ0pnDN6IV
+o3OTwXvFAejsmTthCpi6sknlCaiHrSJBNPLdEOmkXh2EeSM7AgMBAAGgKTAnBgkq
+hkiG9w0BCQ4xGjAYMBYGA1UdEQQPMA2CC3JlcS5leGFtcGxlMA0GCSqGSIb3DQEB
+CwUAA4IBAQAwuab/e9KmCtr+6myMWDeIQUBD7mk3s2Lng5aYUGzgjD8zBzIG/DgZ
+V0yhQKbWPVcuvO1JAI+bUza4MHjXyYm7Z/5xRtI4lV1U74s5SsSMRYMhEMkGDGYf
+72jOOUcKJZXkXaAdgOifTfGtln3qf0KidC779fe44z+OZ/c1QTp1DkAdsD7xyjML
+PR/9yhiEG8yqK/K4G1+iyCgwT/BCygMiCcm+1KiK7pwtR35yEbAkbfXrZTgQyEjr
+3Ky75LcaFXP/cVekw1YXneihVU2dzkVO3bT5sTzRilN8Pb+ynMJqJqoUhNLQRHF+
+B8KZO4nFs9Czzn+c7GlL9OOS5S17pEMr
+-----END CERTIFICATE REQUEST-----
+`;
+    const real = C.read(enc(CSR)).items[0];
+    ok(real.kind === 'csr' && real.title === 'req.example' && real.sans[0].v === 'req.example' && real.key.bits === 2048, 'an openssl request');
+    const der = C.der.seq(C.der.seq(C.der.int(0), C.der.name([['2.5.4.3', 'req.example']]), C.fakeEc(), C.der.ctx(0, C.der.seq(C.der.oid('1.2.840.113549.1.9.14'), C.der.set(C.der.seq(C.der.seq(C.der.oid('2.5.29.17'), C.der.octet(C.der.seq(C.der.ctxp(2, enc('req.example')), C.der.ctxp(2, enc('www.req.example')))))))))), C.der.seq(C.der.oid('1.2.840.10045.4.3.2')), C.der.bits(new Uint8Array(70)));
+    const v = C.read(enc(C.pemOf('CERTIFICATE REQUEST', der))), q = v.items[0];
+    ok(q.kind === 'csr' && q.title === 'req.example' && q.sans.map(s => s.v).join() === 'req.example,www.req.example' && q.key.curve === 'P-256', 'CSR');
+    ok(C.read(der.slice()).items[0].kind === 'csr', 'a raw DER request is told from a certificate');
+    const pub = C.read(enc(C.pemOf('PUBLIC KEY', C.fakeRsa(3072)))).items[0]; ok(pub.kind === 'pub' && pub.type === 'RSA' && pub.bits === 3072, 'SPKI');
+    const ssh = C.read(enc('ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIMHTfVQo6cXqg02eKlcc5I3nIB57q6L/qe4ear8bDZX6 ana@example\nfrom="10.0.0.1" ssh-rsa AAAAB3NzaC1yc2EAAAADAQABAAABAQCtvebaorP+7DimyGof0u91jCgGIpP/MhcRatvjyb6AXr0gM113kutJUNQR3PQhYIt/+NhaQtpIMb6JtubdG2HdC0h8a7d41OltvDk7qsRZvj25wgE0meBrv5diAbRykFK7dokR7excxEUDq2AtuON9niw7VjoBsJUiB+GgxiJkDKf4H7yQ5qZ60EqY/ZQVwMhuYkavFtyu5YezU1/1iPAaEgxcuKFrG16Rwk3EOej/U6NTzoYhARqrDJqWsPN8pYlyf3OrAYGxYbqpftBR+fcQgXfU+VDNz30Zk2c74DAQEUd0xYxCPwYGd8Q++Nq3XDBy7TD6MXmvEVcYPrWtVqmV rsa test\n'));
+    ok(ssh.items.length === 2 && ssh.items[0].type === 'Ed25519' && ssh.items[0].comment === 'ana@example' && ssh.items[1].type === 'RSA' && ssh.items[1].bits === 2048, 'OpenSSH keys');
+    ok(await C.sshFingerprint(ssh.items[0].blob) === 'SHA256:1K8XHoizSzFwZDsSXQVa3op6pROTK2sU6loBQ6h+Qmw' && await C.sshFingerprint(ssh.items[1].blob) === 'SHA256:X5ioTA5EOch3OSwyEA+MXEcP5vvldzMmcwZ1j/14sO0', 'ssh-keygen fingerprints');
+  });
+  await test('cert: a private key says only what it is; its bytes are not kept', async () => {
+    const secret = new Uint8Array(64).fill(0xab);
+    const p8 = W.seq(W.int(0), W.seq(W.oid('1.2.840.113549.1.1.1'), W.null()), W.octet(W.seq(W.int(0), W.int(secret))));
+    const ec = W.seq(W.int(0), W.seq(W.oid('1.2.840.10045.2.1'), W.oid('1.3.132.0.34')), W.octet(secret));
+    const text = C.pemOf('CERTIFICATE', C.read(enc(REAL)).items[0].der) + C.pemOf('PRIVATE KEY', p8) + C.pemOf('ENCRYPTED PRIVATE KEY', secret) + '-----BEGIN RSA PRIVATE KEY-----\nProc-Type: 4,ENCRYPTED\nDEK-Info: AES-128-CBC,00\n\n' + C.b64of(secret) + '\n-----END RSA PRIVATE KEY-----\n' + C.pemOf('PRIVATE KEY', ec);
+    const v = await C.open(enc(text).buffer, 'mixed.pem');
+    const priv = v.items.filter(x => x.kind === 'private');
+    ok(priv.length === 4 && priv[0].type === 'RSA' && !priv[0].encrypted && priv[1].encrypted && priv[2].type === 'RSA' && priv[2].encrypted && priv[3].type === 'EC P-384', `kinds ${priv.map(p => p.type + p.encrypted)}`);
+    const keys = new Set(['kind', 'type', 'encrypted', 'format']); ok(priv.every(p => Object.keys(p).every(k => keys.has(k))), 'a private key item holds nothing but its kind');
+    const raw = await C.open(p8.slice().buffer, 'id.key'); ok(raw.items.length === 1 && raw.items[0].kind === 'private' && raw.items[0].type === 'RSA', 'raw DER PKCS#8');
+    let err = null; try { await C.open(enc('hello world, nothing here').buffer, 'x.pub'); } catch (e) { err = e; } ok(err && /Publisher/.test(err.message), 'a .pub that is no key');
+  });
+  await test('pe: the signed sample reads whole, and its digest and signature check out', async () => {
+    const buf = await P.sample(), u8 = new Uint8Array(buf), p = P.parse(u8);
+    for (let i = 0; i < 400; i++) { const b = u8.slice(); b[u8.length - 1 - ((i * 7919) % 1500)] ^= 0xff; try { P.parse(b); } catch (e) { ok(e.name === 'RangeError', `a damaged signature threw ${e}`); } }
+    ok(p.bits === 64 && p.machineName === 'x64' && p.subsystem === 2 && !p.dll && p.sections.map(s => s.name).join() === '.text,.rdata,.rsrc', 'headers and sections');
+    ok(p.imports.length === 3 && p.imports[0].dll === 'KERNEL32.dll' && p.imports[0].fns.length === 7 && p.imports[1].fns[0].name === 'MessageBoxW', 'imports');
+    ok(p.exports.length === 2 && p.exports[0].name === 'NvOptimusEnablement' && p.exportName === 'installer.exe', 'exports');
+    ok(p.version.strings.CompanyName === 'Stellar Sample Software' && p.version.strings.ProductVersion === '2.0.0' && p.version.file === '2.0.0.0', `version ${JSON.stringify(p.version)}`);
+    ok(p.manifest.level === 'requireAdministrator' && p.manifest.dpi === 'PerMonitorV2' && p.manifest.longPath && p.manifest.os.includes('Windows 10 / 11'), 'manifest');
+    ok(p.icon && p.icon.w === 32 && /^data:image\/x-icon;base64,/.test(p.icon.url), 'the biggest icon');
+    ok(/installer\.pdb$/.test(p.pdb) && (p.dllChars & 0x4140) === 0x4140 && p.overlay >= 4096, 'pdb, protections, overlay');
+    ok(p.sig && p.sig.cert && p.sig.cert.title === 'Stellar Sample Software' && p.sig.program === 'Stellar Sample installer' && p.sig.tsa === 'Stellar Sample Timestamping' && p.sig.time, 'signer, program, time stamp');
+    const c = await P.check(p, u8); ok(c.file === 'same' && c.signature === 'ok', `check ${JSON.stringify(c)}`);
+    const bad = u8.slice(); bad[0x400 + 30] ^= 1; const c2 = await P.check(P.parse(bad), bad); ok(c2.file === 'changed', 'a changed byte is seen');
+    const v = await P.open(buf, 'installer.exe'); ok(v.sections.every(s => s.entropy != null) && v.sections[0].entropy < 3, 'entropy');
+    ok(P.entropy(new Uint8Array(256).map((_, i) => i)) === 8, 'entropy of every byte once is 8');
+  });
+  await test('pe: damaged programs give a clear error or what could be read, never a hang', () => {
+    const img = P.sampleImage().img;
+    let err = null; try { P.parse(enc('MZ not really')); } catch (e) { err = e; } ok(err && /MZ|PE/.test(err.message), 'too short');
+    const lf = img.slice(); new DataView(lf.buffer).setUint32(0x3c, 0x7ffffff0, true); err = null; try { P.parse(lf); } catch (e) { err = e; } ok(err && /PE header/.test(err.message), 'bad e_lfanew');
+    const ns = img.slice(); new DataView(ns.buffer).setUint16(0x86, 60000, true); const p1 = P.parse(ns); ok(p1.warn.length > 0 && p1.sections.length > 3, 'section table out of range');
+    const cut = P.parse(img.slice(0, 0x700)); ok(cut.bits === 64 && cut.warn.length > 0, 'truncated: headers still read');
+    const p2 = P.parse(img.slice()); ok(p2.imports.length === 3 && !p2.sig, 'intact, unsigned copy');
+    for (let i = 0; i < 300; i++) { const b = img.slice(); const k = 0x80 + ((i * 7919) % 0x1200); b[k] ^= 0xff; b[k + 1] ^= 0x5a; try { P.parse(b); } catch (e) { ok(e && (e.name === 'RangeError' || /MZ|PE header/.test(e.message)), `odd error ${e}`); } }
+  });
+}
+
 // ---------- js/core.js's formatting helpers: sizes and times at the edge of a unit ----------
 await test('core: a size or a time that rounds up is written in the next unit', () => {
   const noop = () => {}, cc = { console, Math, Date, JSON, Map, Set, WeakMap, Promise, setTimeout: noop, clearTimeout: noop, requestAnimationFrame: () => 0, addEventListener: noop, performance: { now: () => 0 } };

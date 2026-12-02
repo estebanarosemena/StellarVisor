@@ -1,0 +1,55 @@
+/* StellarVisor · developer and system files (js/devtools.js): the store's screenshots of their viewers. Each viewer's
+   own look is in its file (css/diff.css, cert.css, pe.css, evtx.css, mht.css, openapi.css, prof.css). Tokens only. */
+.mk-dstat{display:flex;gap:6px;margin-left:auto;font:600 10px 'Cascadia Mono',Consolas,monospace}
+.mk-dstat .add{color:var(--ok);font-style:normal}.mk-dstat .del{color:var(--bad);font-style:normal}
+.mk-diff{flex:1;min-height:0;display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.mk-diff.one{grid-template-columns:1fr}
+.mk-diff>div{display:flex;flex-direction:column;border-radius:6px;background:var(--raise2);overflow:hidden;padding:4px 0}
+.mk-diff p{display:flex;gap:7px;margin:0;padding:1px 6px;font:400 9.5px/1.7 'Cascadia Mono',Consolas,monospace;color:var(--ink);white-space:pre;overflow:hidden}
+.mk-diff p b{width:14px;flex:none;text-align:right;font-weight:400;color:var(--faint)}
+.mk-diff p.add{background:color-mix(in oklab,var(--ok) 16%,transparent)}
+.mk-diff p.del{background:color-mix(in oklab,var(--bad) 16%,transparent)}
+.mk-cert{display:flex;align-items:center;gap:9px;padding:9px 10px;border-radius:8px;background:var(--raise2)}
+.mk-cert>span:nth-child(2){display:flex;flex-direction:column;gap:2px;flex:1;min-width:0}
+.mk-cert b{font:600 11.5px var(--text);color:var(--ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.mk-cert small{font:500 9.5px var(--text);color:var(--mute);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.mk-cert-ic,.mk-exe-ic{width:26px;height:26px;flex:none;display:grid;place-items:center;border-radius:7px;color:var(--accent2);background:var(--ice-soft)}
+.mk-cert-ic svg,.mk-exe-ic svg{width:15px;height:15px}
+.mk-cert em{flex:none;padding:3px 7px;border-radius:var(--r-pill);font:600 9px var(--text);font-style:normal}
+.mk-cert em.ok{color:var(--ok);background:color-mix(in oklab,var(--ok) 14%,transparent)}
+.mk-cert em.bad{color:var(--bad);background:color-mix(in oklab,var(--bad) 14%,transparent)}
+.mk-cert.ch+.mk-cert.ch{margin-left:14px}
+.mk-cert.ch+.mk-cert.ch+.mk-cert.ch{margin-left:28px}
+.mk-facts{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.mk-facts p{display:flex;flex-direction:column;gap:2px;margin:0;padding:7px 9px;border-radius:7px;background:var(--raise2);min-width:0}
+.mk-facts small{font:500 9px var(--text);color:var(--faint)}
+.mk-facts span{font:600 10.5px var(--text);color:var(--ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.mk-exe{display:flex;align-items:center;gap:10px;padding:10px;border-radius:8px;background:var(--raise2)}
+.mk-exe .mk-exe-ic{width:34px;height:34px;border-radius:9px}
+.mk-exe .mk-exe-ic svg{width:19px;height:19px}
+.mk-exe>span{display:flex;flex-direction:column;gap:2px;min-width:0}
+.mk-exe b{font:600 12.5px var(--text);color:var(--ink)}
+.mk-exe small{font:500 9.5px var(--text);color:var(--mute)}
+.mk-imp{display:flex;flex-direction:column;gap:6px}
+.mk-imp div{display:flex;flex-wrap:wrap;align-items:center;gap:5px;padding:7px 9px;border-radius:7px;background:var(--raise2)}
+.mk-imp b{width:100%;font:600 10.5px var(--text);color:var(--ink)}
+.mk-imp span{padding:2px 6px;border-radius:4px;font:400 9px 'Cascadia Mono',Consolas,monospace;color:var(--accent2);background:var(--ice-soft)}
+.mk-ev-rows{display:flex;flex-direction:column}
+.mk-ev-rows p{display:grid;grid-template-columns:10px 34px 34px minmax(0,1fr);gap:8px;align-items:center;margin:0;padding:6px 4px;border-bottom:1px solid var(--line);font:500 10px var(--text);color:var(--ink);white-space:nowrap;overflow:hidden}
+.mk-ev-rows.s p{grid-template-columns:10px minmax(0,1fr)}
+.mk-ev-rows p.on{background:var(--raise2);border-radius:5px}
+.mk-ev-rows p span{color:var(--mute);overflow:hidden;text-overflow:ellipsis}
+.mk-ev-rows p b{font:600 9.5px 'Cascadia Mono',Consolas,monospace;color:var(--accent2)}
+.mk-ev-rows i{width:8px;height:8px;border-radius:50%;background:var(--accent2)}
+.mk-ev-rows i.err{background:var(--bad)}
+.mk-ev-rows i.warn{background:var(--warn)}
+.mk-ev p.mk-wrap{white-space:normal;line-height:1.5}
+.mk-mht{flex:1;min-height:0;display:flex;flex-direction:column;gap:7px}
+.mk-mht-bar{display:flex;align-items:center;gap:6px;margin:0;font:500 9.5px var(--text);color:var(--mute)}
+.mk-mht-bar svg{width:12px;height:12px;color:var(--ok)}
+.mk-mht .mk-ph{display:block;flex:none;height:56px;border-radius:5px;background:var(--g)}
+.mk-flame{position:relative;flex:1;min-height:0}
+.mk-flame i{position:absolute;height:18%;border-radius:3px;box-shadow:inset 0 0 0 1px var(--raise);--c:var(--accent);background:color-mix(in oklab,var(--c) 55%,var(--raise2))}
+.mk-flame i.c1{--c:var(--warn)}
+.mk-flame i.c2{--c:var(--accent2)}
+.mk-flame i.c3{--c:color-mix(in oklab,var(--accent) 50%,var(--warn))}

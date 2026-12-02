@@ -54,7 +54,8 @@ const KEEP = new Set(['p', 'h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'em', 'i', 'stron
 const DROP = new Set(['script', 'style', 'head', 'title', 'meta', 'link', 'iframe', 'object', 'embed', 'form', 'input', 'button', 'select', 'textarea', 'template', 'svg', 'math', 'noscript', 'audio', 'video', 'canvas', 'map', 'area']);
 const BLOCKY = /<(p|h\d|ul|ol|blockquote|table|pre|hr|div)\b/;
 
-function clean(html, cidUrl) {
+/* loc (web archives, js/mht.js): a picture's address -> the archive's own copy of it (a data: URL), or null */
+function clean(html, cidUrl, loc) {
   const doc = new DOMParser().parseFromString(html, 'text/html');
   let blocked = 0;
   const walk = node => {
@@ -65,9 +66,10 @@ function clean(html, cidUrl) {
       const tag = n.localName;
       if (DROP.has(tag)) continue;
       if (tag === 'img') {
-        const src = n.getAttribute('src') || '', alt = n.getAttribute('alt') || '';
+        const src = n.getAttribute('src') || (loc && n.getAttribute('data-src')) || '', alt = n.getAttribute('alt') || '';
         const w = +n.getAttribute('width') || 0, h = +n.getAttribute('height') || 0;
         if (/^cid:/i.test(src)) { const u = cidUrl(src.slice(4)); if (u) { out += `<img src="${u}" alt="${esc(alt)}" draggable="false">`; continue; } }
+        if (loc && src) { const u = loc(src); if (u) { out += `<img src="${u}" alt="${esc(alt)}" draggable="false">`; continue; } }
         /* a tracking pixel (one side of 1 or 2) goes without a word; any other picture leaves its place */
         if (/^https?:/i.test(src)) { if (!(w && w <= 2) && !(h && h <= 2)) { blocked++; out += `<span class="img-off" title="${esc(src)}"><span>${esc(alt || R.t('Image from the internet'))}</span></span>`; } continue; }
         continue;
@@ -136,4 +138,6 @@ function sample() {
 }
 
 R.mail = { open, sample };
+/* the MIME reader and the cleaner, lent to web archives (js/mht.js) */
+R.mail.mime = { split, parts, clean, decodeText, words, latin1 };
 })();
