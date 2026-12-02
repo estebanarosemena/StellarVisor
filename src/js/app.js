@@ -2817,6 +2817,15 @@ addEventListener('keydown', e => {
     if (mod && k === '0') { e.preventDefault(); setZoom(1); return; }
     if (md.doc.kind === 'image' && (md.doc.node || md.doc.inZip) && !typing(e) && (e.key === 'ArrowLeft' || e.key === 'ArrowRight')) { e.preventDefault(); stepImage(e.key === 'ArrowLeft' ? -1 : 1); return; }
   }
+  /* away from a document the webview's own Ctrl P (it printed the window itself) and Ctrl S are not StellarVisor's;
+     Ctrl F goes to the search of the page you are on (the explorer's, the store's) or to the palette */
+  if (mod && !e.altKey && (k === 'p' || k === 's')) { e.preventDefault(); return; }
+  if (mod && !e.altKey && k === 'f') {
+    e.preventDefault();
+    const q = view === 'home' && hmMode === 'folder' ? exQ : view === 'store' && !sideHidden ? $('#stQ') : null;
+    if (q) { q.focus(); q.select(); } else openPal();
+    return;
+  }
   if (view === 'home' && e.altKey && e.key === 'ArrowLeft') { e.preventDefault(); exBack(); return; }
   if (view === 'home' && e.altKey && e.key === 'ArrowRight') { e.preventDefault(); exFwd(); return; }
   if (view === 'home' && hmMode === 'folder' && e.key === 'Backspace' && !typing(e)) { e.preventDefault(); exUp(); }
