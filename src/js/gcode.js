@@ -401,5 +401,7 @@ function sample() {
   return new TextEncoder().encode(out.join('\n') + '\n').buffer;
 }
 
-R.gcode = { open, parse, render, sample, typeOf, seconds };
+/* the document closed (js/app.js freeDoc): the view on screen lets its canvas and the print's moves go */
+function free(d) { if (cur && cur.d === d) { if (cur.ro) cur.ro.disconnect(); if (cur.raf) cancelAnimationFrame(cur.raf); cur = null; } }
+R.gcode = { open, parse, render, free, sample, typeOf, seconds };
 })();

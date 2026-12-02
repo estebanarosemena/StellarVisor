@@ -1287,7 +1287,7 @@ function fitZoom() {
   desk.style.paddingLeft = '';
   const cs = getComputedStyle(desk);
   let pad = (parseFloat(cs.paddingLeft) || 0) + (parseFloat(cs.paddingRight) || 0);
-  const fixed = md.doc && (md.doc.kind === 'model' || md.doc.kind === 'comic' || md.doc.kind === 'image' || isMedia(md.doc.kind));  /* a comic sizes its own pages (js/comic.js), a picture zooms by itself (js/imgview.js) */
+  const fixed = md.doc && (md.doc.kind === 'model' || md.doc.kind === 'gcode' || md.doc.kind === 'comic' || md.doc.kind === 'image' || isMedia(md.doc.kind));  /* a comic sizes its own pages (js/comic.js), a picture zooms by itself (js/imgview.js), a model and a print by their own wheel and keys (js/gcode.js) */
   /* the focus outline floating beside the sheet (--out, reader.css) keeps its room on screen at any scale: the desk's
      padding is scaled back up, so a narrow window scales the sheet instead of sliding it under the outline */
   const out = parseFloat(cs.getPropertyValue('--out')) || 0;
@@ -3074,7 +3074,7 @@ addEventListener('keydown', e => {
     if (mod && k === 'f') { e.preventDefault(); openFind(); return; }
     if (mod && k === 'p') { e.preventDefault(); if (md.doc.kind === 'pdf') R.pdf.print(); else if (md.doc.kind === 'model') saveModelPng(); else printDoc(); return; }
     if (mod && k === 's') { e.preventDefault(); saveDoc(); return; }
-    if (mod && (k === '+' || k === '=' || k === '-' || k === '0') && md.doc.kind === 'model') { e.preventDefault(); return; }
+    if (mod && (k === '+' || k === '=' || k === '-' || k === '0') && (md.doc.kind === 'model' || md.doc.kind === 'gcode')) { e.preventDefault(); return; }
     if (mod && (k === '+' || k === '=')) { e.preventDefault(); zoomStep(1); return; }
     if (mod && k === '-') { e.preventDefault(); zoomStep(-1); return; }
     if (mod && k === '0') { e.preventDefault(); setZoom(1); return; }

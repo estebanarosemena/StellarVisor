@@ -448,7 +448,7 @@ function render(d, ctx) {
   if (mo) { mo.observe(document.documentElement, { attributes: true, attributeFilter: ['class', 'data-theme', 'style'] }); const desk = root.closest('[data-paper]'); if (desk) mo.observe(desk, { attributes: true, attributeFilter: ['data-paper'] }); }
   const mq = window.matchMedia ? matchMedia('(prefers-color-scheme: dark)') : null; if (mq && mq.addEventListener) mq.addEventListener('change', re);
   function stop() { if (ro) ro.disconnect(); if (mo) mo.disconnect(); if (mq && mq.removeEventListener) mq.removeEventListener('change', re); if (live && live.stop === stop) live = null; }
-  live = { stop };
+  live = { stop, d };
   ctx.refind();
 
   const fns = P.functions;
@@ -493,5 +493,7 @@ function sample() {
   return new TextEncoder().encode(JSON.stringify({ nodes, startTime, endTime, samples, timeDeltas })).buffer;
 }
 
-R.prof = { parse, open, render, sample, heaviest, fromCpuProfile, fromSpeedscope, fromTrace, fmtTime };
+/* the document closed (js/app.js freeDoc): its graph's observers go with it */
+function free(d) { if (live && live.d === d) live.stop(); }
+R.prof = { parse, open, render, free, sample, heaviest, fromCpuProfile, fromSpeedscope, fromTrace, fmtTime };
 })();
