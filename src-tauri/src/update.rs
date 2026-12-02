@@ -23,8 +23,9 @@
 //! <file>.sig (64 bytes) that signs a small text, the manifest:
 //!     StellarVisor release / file: <name> / version: <X> / sha256: <hex of the file>
 //! so a signature is tied to that file name, that version and those exact bytes (an old signed file can't be passed
-//! off as a newer version). The release workflow signs with the key in the STELLARVISOR_RELEASE_KEY secret
-//! (tools/release-sign.mjs); TRUSTED_KEYS holds the public keys this app accepts. A release without a valid
+//! off as a newer version). The maintainer signs each release on his PC with tools/release-sign.mjs (the release
+//! workflow would too, only if given a STELLARVISOR_RELEASE_KEY secret); TRUSTED_KEYS holds the public keys this app
+//! accepts. A release without a valid
 //! signature is never installed: the app only offers its page.
 //!
 //! The portable program and Linux are not replaced by the app: they are told about the new version and offered its

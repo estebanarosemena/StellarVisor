@@ -20,8 +20,8 @@ serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 # the interface's sounds, played by the app itself (src/sound.rs): Ogg Vorbis only
 rodio = { version = "0.20", default-features = false, features = ["vorbis"] }
-# its own updates (src/update.rs): GitHub's releases over HTTPS with the system's TLS (Schannel on Windows, OpenSSL on
-# Linux; no TLS library of its own), the download's SHA-256 and its Ed25519 signature (pure Rust, no dependencies)
+# its own updates (src/update.rs): GitHub's releases over HTTPS (ureq's "tls" is rustls with Mozilla's root
+# certificates, the same on every system), the download's SHA-256 and its Ed25519 signature (pure Rust, no dependencies)
 ureq = { version = "2.12", default-features = false, features = ["tls"] }  # rustls: HTTPS with no system OpenSSL
 sha2 = "0.10"
 ed25519-compact = { version = "2", default-features = false }
