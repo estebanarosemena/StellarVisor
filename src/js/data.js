@@ -46,7 +46,7 @@ R.MODS = [
   { id: 'json', short: 'JSON', name: R.t('JSON and data'), ic: 'json', tone: 'amber', cat: 'data', size: .2, ver: '1.0.0', builtin: true, ext: ['json', 'jsonc', 'yaml', 'yml', 'toml', 'xml'], kind: R.t('Data'),
     blurb: R.t('JSON as a collapsible tree.'),
     long: R.t("Shows JSON as a collapsible tree, each type in its own color, and tells you if it isn't valid and where. YAML, TOML and XML open with their colors. Edit the text and save whenever you like."),
-    feats: [R.t('JSON as a collapsible tree'), R.t("Tells you if the JSON isn't valid"), R.t('YAML, TOML and XML in color'), R.t('Edit and save')] },
+    feats: [R.t('JSON as a collapsible tree'), R.t("Tells you if the JSON isn't valid"), R.t('YAML, TOML and XML in color'), R.t('Edit and save'), R.t('OpenAPI and Swagger as an API reference')] },
   { id: 'code', short: R.t('Code'), name: R.t('Code and text'), ic: 'code', tone: 'coral', cat: 'code', size: .3, ver: '1.0.0', builtin: true, langs: true, kind: R.t('Code or text'),
     ext: ['rs', 'py', 'js', 'mjs', 'cjs', 'jsx', 'ts', 'tsx', 'c', 'cpp', 'cc', 'h', 'hpp', 'cs', 'java', 'go', 'html', 'htm', 'css', 'scss', 'sql', 'sh', 'bash', 'zsh', 'ps1', 'bat', 'cmd',
       'lua', 'php', 'kt', 'kts', 'swift', 'rb', 'txt', 'ini', 'cfg', 'conf', 'env', 'gitignore'],
@@ -97,6 +97,32 @@ R.MODS = [
     blurb: R.t('Your contacts as cards, with a QR code for each.'),
     long: R.t('Opens .vcf contacts from any phone or app (vCard 2.1, 3.0 and 4.0) as cards with their photo or initials. Search them, open one to see its phones, emails, addresses, birthday and notes, and show it as a QR code a phone can scan. Save them all as CSV, or split a big file into one .vcf per contact.'),
     feats: [R.t('vCard 2.1, 3.0 and 4.0'), R.t('Photos, phones and addresses'), R.t('A QR code for each contact'), R.t('CSV, or one file per contact')] },
+  /* developer and system files (js/diff.js, js/cert.js, js/pe.js, js/evtx.js, js/mht.js, js/prof.js; their strings in
+     i18n/<lang>/devtools.json) */
+  { id: 'diff', name: R.t('Diffs and patches'), short: R.t('Diff'), ic: 'diff', tone: 'mint', cat: 'code', size: .1, ver: '1.0.0', builtin: true, hot: R.t('New'), ext: ['diff', 'patch'], kind: R.t('Diff'),
+    blurb: R.t('See what a patch changes, file by file.'),
+    long: R.t('Opens .diff and .patch files (from Git or diff -u) as the changes they make: every file with its lines added and removed, side by side or one above the other, in the colours of its language, with the words that changed inside a line marked. Fold a file away and jump from one file to the next from the outline. Read-only.'),
+    feats: [R.t('Side by side or unified'), R.t('The colours of each language'), R.t('The words that changed in a line'), R.t('Every file in the outline')] },
+  { id: 'cert', name: R.t('Certificates'), short: R.t('Certificate'), ic: 'cert', tone: 'ice', cat: 'code', size: .1, ver: '1.0.0', builtin: true, hot: R.t('New'), ext: ['cer', 'crt', 'der', 'pem', 'p7b', 'p7c', 'csr', 'pub', 'key'], kind: R.t('Certificate'),
+    blurb: R.t('Who a certificate belongs to, and whether it is still valid.'),
+    long: R.t('Opens certificates (.cer, .crt, .der, .pem), chains (.p7b) and signing requests (.csr): who it belongs to and who issued it, when it is valid, its key, the names it covers, what it may be used for, its fingerprints and the whole chain in order. A private key is never shown: StellarVisor only tells you that it is one.'),
+    feats: [R.t('Valid, expired or not yet valid'), R.t('Names, key, usages and fingerprints'), R.t('The chain in order'), R.t('Private keys stay hidden')] },
+  { id: 'exe', name: R.t('Programs'), short: R.t('Program'), ic: 'chip', tone: 'steel', cat: 'code', size: .1, ver: '1.0.0', builtin: true, hot: R.t('New'), ext: ['exe', 'dll', 'sys', 'ocx', 'scr', 'cpl'], kind: R.t('Windows program'),
+    blurb: R.t('Look inside a Windows program without running it.'),
+    long: R.t('Opens Windows programs and libraries (.exe, .dll, .sys) to show what they are without running them: who made them and their version, whether they are signed and by whom, 32 or 64 bits, when they were built, their icon, the libraries and functions they use or offer, their sections and what they ask Windows for. Nothing is ever run.'),
+    feats: [R.t('Nothing is ever run'), R.t('Version, company and icon'), R.t('Who signed it'), R.t('Imports, exports and sections')] },
+  { id: 'evtx', name: R.t('Event logs'), short: R.t('Events'), ic: 'pulse', tone: 'amber', cat: 'code', size: .1, ver: '1.0.0', builtin: true, hot: R.t('New'), ext: ['evtx'], kind: R.t('Windows event log'),
+    blurb: R.t("Windows' event logs, in plain words."),
+    long: R.t('Opens Windows event logs (.evtx), saved from Event Viewer or copied from a PC, as a table: when, how serious, which program, the event ID and its details. Filter by level, source or ID, search everything, and read what the most common events mean in plain words. A damaged part of the file is skipped and counted.'),
+    feats: [R.t('Time, level, source and ID'), R.t('Filters and search'), R.t('What common events mean'), R.t('Damaged parts skipped and counted')] },
+  { id: 'mht', name: R.t('Web archives'), short: 'MHT', ic: 'globe', tone: 'coral', cat: 'docs', size: .1, ver: '1.0.0', builtin: true, hot: R.t('New'), ext: ['mht', 'mhtml'], kind: R.t('Web archive'),
+    blurb: R.t('A saved web page, without its trackers.'),
+    long: R.t('Opens web pages saved as one file (.mht, .mhtml from Edge, Chrome or Internet Explorer) with their text, pictures and links, the way StellarVisor shows emails: nothing on the page runs and nothing is loaded from the internet, so the page can’t track you.'),
+    feats: [R.t('.mht and .mhtml'), R.t('Pictures from the archive itself'), R.t('No scripts, no trackers'), R.t('Works offline')] },
+  { id: 'prof', name: R.t('Profiles'), short: R.t('Profile'), ic: 'flame', tone: 'sun', cat: 'code', size: .1, ver: '1.0.0', builtin: true, hot: R.t('New'), ext: ['cpuprofile'], kind: R.t('CPU profile'),
+    blurb: R.t('Where a program spends its time, as a flame graph.'),
+    long: R.t('Opens CPU profiles saved by Chrome, Edge or Node.js (.cpuprofile) and speedscope files (.speedscope.json) as a flame graph: zoom into any call, search for a function and see how long it and what it calls took.'),
+    feats: [R.t('Chrome, Edge and Node.js profiles'), R.t('speedscope files'), R.t('Zoom and search'), R.t('Time of each call')] },
 ];
 
 /* ---------- the store: screenshots per viewer, categories, the hero carousel and the shelves ---------- */
@@ -121,6 +147,13 @@ const SHOTS = {
   subs: [[R.t('Every cue, with its times'), 'subs'], [R.t('Shift and sync'), 'subsSync']],
   ical: [[R.t('The month at a glance'), 'cal'], [R.t('Every detail of an event'), 'calEvent']],
   vcard: [[R.t('Your contacts as cards'), 'contacts'], [R.t('A QR code for each'), 'contactQr']],
+  /* developer and system files: drawn by js/devtools.js */
+  diff: [[R.t('Side by side, in colour'), 'diffSplit'], [R.t('Every file of the patch'), 'diffFiles']],
+  cert: [[R.t('Valid or expired, at a glance'), 'cert'], [R.t('The chain in order'), 'certChain']],
+  exe: [[R.t('What a program is'), 'exe'], [R.t('What it uses'), 'exeImports']],
+  evtx: [[R.t('Every event in a table'), 'evtx'], [R.t('What it means'), 'evtxNote']],
+  mht: [[R.t('A saved page, safely'), 'mht']],
+  prof: [[R.t('A flame graph'), 'flame']],
 };
 /* photos, 3D printing and charts: iPhone photos (HEIC/HEIF, decoded by Windows itself) and camera RAW (the JPEG preview
    the camera saved inside) open in Images (js/photo.js); .3mf in 3D models (js/model.js); G-code in its own viewer
@@ -162,6 +195,9 @@ R.SHELVES = [
   { t: R.t('Images and media'), p: R.t('Take a look before opening another app'), ids: ['img', 'audio', 'video', '3d', 'font', 'subs'] },
 ];
 R.TOP = ['md', 'pdf', 'doc', 'code', 'img', 'audio', 'video', 'json', 'sheet', 'zip', 'book', 'mail', 'mermaid', 'log', 'sqlite', 'font', '3d', 'subs', 'ical', 'vcard'];
+/* developer and system files: on the shelves, after the others */
+R.SHELVES[0].ids.push('diff', 'cert', 'exe', 'evtx', 'mht', 'prof'); R.SHELVES[1].ids.push('mht'); R.SHELVES[2].ids.push('diff', 'cert', 'exe', 'evtx', 'prof');
+R.TOP.push('diff', 'cert', 'exe', 'evtx', 'mht', 'prof');
 /* 3D printing (js/gcode.js) on the shelves */
 R.SHELVES[0].ids.push('gcode'); R.SHELVES[3].ids.push('gcode'); R.TOP.push('gcode');
 R.modById = id => R.MODS.find(m => m.id === id);
@@ -170,6 +206,7 @@ R.BUILTIN = new Set(R.MODS.filter(m => m.builtin).map(m => m.id));
 /* how the reader shows a file (md: the sheet, code: lines and colours, json: a tree, table, image, pdf, docx, zip,
    epub, comic, font, mail, model, db, log, diagram, subs, ical, vcard, audio, video); null: its viewer doesn't open it yet */
 R.kindFor = name => {
+  if (/\.speedscope\.json$/i.test(String(name))) return 'prof';  /* a speedscope file is JSON with a name of its own (js/prof.js) */
   const e = R.ext(name), m = R.modFor(name); if (!m || !m.builtin) return null;
   if (m.id === 'md') return 'md';
   if (m.id === 'img') return 'image';
@@ -185,6 +222,7 @@ R.kindFor = name => {
   if (m.id === 'mermaid') return 'diagram';
   if (m.id === 'subs' || m.id === 'ical' || m.id === 'vcard') return m.id;
   if (m.id === 'audio' || m.id === 'video') return m.id;  /* streamed, never read as bytes (js/audio.js, js/video.js) */
+  if (/^(diff|cert|exe|evtx|mht|prof)$/.test(m.id)) return m.id;  /* developer and system files, read as bytes by their own viewers */
   if (m.id === 'sheet') return ['csv', 'tsv'].includes(e) ? 'table' : null;
   if (m.id === 'json') return e === 'json' || e === 'jsonc' ? 'json' : 'code';
   return 'code';
@@ -247,6 +285,14 @@ R.TREE = d('This PC', [
   d('Data (D:)', [d('Backup 2026', [f('october-backup.zip', '4,8 GB', A.oct()), f('list.txt', '1 KB', A.oct())]),
     f('Contacts.csv', '84 KB', A.sep()), f('Notes.md', '5 KB', A.sep())], 'drive'),
 ]);
+/* developer and system files: their samples (each viewer makes its own bytes, R.<viewer>.sample; installer.exe on the
+   Desktop is the Programs viewer's; petstore.yaml is an OpenAPI document, js/openapi.js) */
+{
+  const at = name => R.TREE.children.find(x => x.name === name).children;
+  at('Downloads').push(f('fix-login.patch', '6 KB', A.today()), f('example.org.crt', '2 KB', A.mon()), f('Application.evtx', '1,1 MB', A.yesterday()),
+    f('Saved article.mht', '310 KB', A.thu()), f('page-load.cpuprofile', '880 KB', A.tue()));
+  R.TREE.children.find(x => x.name === 'Documents').children[0].children[0].children.push(f('petstore.yaml', '5 KB', A.today()));
+}
 /* a camera RAW in Pictures and a print in Downloads (R.gcode.sample; the RAW is painted like the other pictures) */
 R.TREE.children.find(c => c.name === 'Pictures').children.push(f('DSC_0412.NEF', '24 MB', A.sat()));
 R.TREE.children.find(c => c.name === 'Downloads').children.push(f('Vase.gcode', '6,8 MB', A.mon()));
@@ -303,6 +349,12 @@ Drag the edge of the left panel to make it narrower, and hide it with \`Ctrl B\`
 | Diagrams | .mmd | Included: Mermaid, drawn as you type |
 | Calendars | .ics | Included: in your time zone |
 | Contacts | .vcf | Included: with a QR code for each |
+| Diffs and patches | .diff, .patch | Included: side by side, in colour |
+| Certificates | .cer, .crt, .pem, .p7b, .csr | Included: valid or expired, at a glance |
+| Programs | .exe, .dll, .sys | Included: looked into, never run |
+| Event logs | .evtx | Included: filters and plain words |
+| Web archives | .mht, .mhtml | Included: no scripts, no trackers |
+| Profiles | .cpuprofile | Included: as a flame graph |
 | 3D printing | .gcode | Included: layer by layer |
 | Camera photos | .heic, RAW | Included: in Images |
 

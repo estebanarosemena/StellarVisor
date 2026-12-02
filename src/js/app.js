@@ -1213,6 +1213,21 @@ dtools.innerHTML = `<div class="seg" id="modeSeg" data-k="md code json table doc
   <button class="tb" data-t="reveal" id="tbReveal" title="${t('Show in folder')}" aria-label="${t('Show in folder')}">${ic('folder')}</button>
   <button class="tb save" data-t="save" data-k="md code json table docx pdf image diagram subs" id="tbSave" title="${t('Save (Ctrl S)')}" aria-label="${t('Save')}">${ic('save')}<i></i></button>
   <button class="tb" data-t="export" data-k="md" title="${t('Export')}" aria-label="${t('Export')}">${ic('share')}</button>`;
+/* developer and system files (js/diff.js, js/cert.js, js/pe.js, js/evtx.js, js/mht.js, js/prof.js): viewers in their
+   own files (VIEWS), read as bytes, with the sheet's tools. An OpenAPI or Swagger document in JSON or YAML is drawn as
+   its API reference (js/openapi.js), with a switch back to the tree or the text (devApi, from renderDoc) */
+Object.defineProperties(VIEWS, Object.fromEntries([['diff', 'diff'], ['cert', 'cert'], ['exe', 'pe'], ['evtx', 'evtx'], ['mht', 'mht'], ['prof', 'prof']].map(([k, m]) => [k, { get: () => R[m], enumerable: true }])));
+{
+  const add = (sel, kinds) => $$(sel, dtools).forEach(el => { el.dataset.k += ` ${kinds}`; });
+  add('.zoom, .papers, .dt-sep[data-k~="vcard"]', 'diff cert exe evtx mht'); add('#tbToc', 'diff cert exe evtx mht prof');
+}
+function devApi(d, k) {
+  if ((k !== 'json' && k !== 'code') || !R.openapi) return false;
+  const r = R.openapi.render(d, viewCtx(d), () => { if (k === 'json') renderJson(d.src); else renderCode(d.src, R.md.langOf(d.name)); });
+  if (!r) return false;
+  if (r.stats) { md.stats = r.stats; md.toc = r.toc || []; }
+  return true;
+}
 function syncTools() {
   const k = md.doc ? md.doc.kind : 'md';
   dtools.dataset.kind = k; mdDoc.dataset.kind = k; document.body.dataset.kind = k;
@@ -1446,7 +1461,8 @@ function renderDoc(animate) {
     layoutPages(R.mmd.prep(r.html), md.paged, sizeImages); fixImages();
     R.mmd.hydrate(mdBody, md.paged ? () => { if (md.doc === d && md.mode === 'read' && md.paged) renderDoc(false); } : null);  /* Mermaid blocks (js/diagram.js) */
     md.stats = [[R.num(r.words || 0), t('words')], [`${r.words ? Math.max(1, Math.round(r.words / 200)) : 0} min`, t('to read')], [r.toc.length, r.toc.length === 1 ? t('section') : t('sections')]];
-  } else if (k === 'code') renderCode(d.src, R.md.langOf(d.name));
+  } else if (devApi(d, k)) { /* an OpenAPI document: its API reference, or the tree or text with a switch (js/openapi.js) */ }
+  else if (k === 'code') renderCode(d.src, R.md.langOf(d.name));
   else if (k === 'json') renderJson(d.src);
   else if (k === 'table') renderTable(d.src);
   else if (k === 'image') renderImage();

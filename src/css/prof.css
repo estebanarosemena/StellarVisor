@@ -1,0 +1,49 @@
+/* StellarVisor · CPU profiles (js/prof.js): a flame graph on the sheet, the heaviest functions below it. Tokens only;
+   the canvas reads its colours from the same tokens. */
+.pg.prof-pg{width:min(var(--avail,1180px),1180px);padding:22px 24px 28px}
+.pg.prof-pg>.pf-head{position:sticky;top:var(--stick,64px);z-index:3;display:flex;flex-wrap:wrap;align-items:center;gap:8px 10px;margin:-22px -24px 14px;padding:14px 24px 12px;background:var(--sheet-bg);border-bottom:1px solid var(--line);border-radius:5px 5px 0 0}
+.pf-name{max-width:320px;font:600 15px var(--text);color:var(--ink);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pf-sel{max-width:340px;height:30px;padding:0 10px;border-radius:var(--r-s);border:1px solid var(--line);background:var(--raise);color:var(--ink);font:500 13px var(--text)}
+.pf-total{font-size:12.5px;color:var(--mute);font-variant-numeric:tabular-nums}
+.pf-q{margin-left:0}
+.pf-q input{width:200px}
+.pf-count{font-size:12.5px;color:var(--faint);font-variant-numeric:tabular-nums}
+.pf-head .btn svg{width:15px;height:15px}
+.pf-note{margin:0 0 12px;padding:8px 12px;border-radius:var(--r-s);background:color-mix(in oklab,var(--warn) 12%,transparent);color:var(--ink);font-size:12.5px}
+/* the graph */
+.pf-graph{margin:0 0 22px}
+.pf-crumbs{display:flex;flex-wrap:wrap;align-items:center;gap:2px 4px;margin:0 0 8px;font-size:12.5px;color:var(--mute)}
+.pf-crumbs[hidden]{display:none}
+.pf-crumbs svg{width:12px;height:12px;color:var(--faint);flex:none}
+.pf-crumbs span{font-weight:600;color:var(--ink);max-width:280px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pf-cb{max-width:220px;padding:2px 7px;border:0;border-radius:var(--r-xs);background:var(--raise);color:var(--mute);font:inherit;cursor:pointer;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pf-cb:hover{background:var(--raise2);color:var(--ink)}
+.pf-cb:focus-visible{outline:2px solid color-mix(in oklab,var(--accent) 70%,transparent);outline-offset:1px}
+.pf-wrap{position:relative;width:100%;min-height:24px;border:1px solid var(--line);border-radius:var(--r-s);padding:4px 0;background:var(--raise)}
+.pf-cv{display:block;width:100%;height:19px;border-radius:var(--r-xs);touch-action:manipulation}
+.pf-cv:focus-visible{outline:2px solid color-mix(in oklab,var(--accent) 70%,transparent);outline-offset:3px}
+.pf-tip{position:absolute;z-index:4;display:flex;flex-direction:column;gap:2px;max-width:360px;padding:8px 10px;border-radius:var(--r-s);border:1px solid var(--line2);background:var(--sheet-bg);box-shadow:var(--lift);pointer-events:none;font-size:12.5px;color:var(--mute);font-variant-numeric:tabular-nums}
+.pf-tip[hidden]{display:none}
+.pf-tip b{font-weight:600;color:var(--ink);overflow-wrap:anywhere}
+.pf-tip small{font-size:11.5px;color:var(--faint);overflow-wrap:anywhere}
+.pf-hint,.pf-more{margin:8px 0 0;font-size:12px;color:var(--faint)}
+.pf-more{color:var(--mute)}
+.pf-sr{position:absolute;width:1px;height:1px;margin:-1px;padding:0;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;border:0}
+/* the heaviest functions */
+.pf-heavy h3{margin:0 0 10px;font:500 16px var(--display);color:var(--ink)}
+.pf-tw{overflow-x:auto}
+.pf-tbl{width:100%;font-size:13px}
+.pf-tbl th{position:static;padding:9px 12px}
+.pf-tbl th.num,.pf-tbl td.num{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.pf-tbl th:focus-visible{outline:2px solid color-mix(in oklab,var(--accent) 70%,transparent);outline-offset:-2px}
+.pf-tbl td{padding:7px 12px;border-bottom:1px solid var(--line);color:var(--ink)}
+.pf-tbl td b{font-weight:500;overflow-wrap:anywhere}
+.pf-tbl td.pf-file{color:var(--mute);max-width:260px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pf-tbl tbody tr{cursor:pointer;transition:background-color calc(120ms*var(--f))}
+.pf-tbl tbody tr:hover{background:var(--raise)}
+.pf-tbl tbody tr.on{background:color-mix(in oklab,var(--accent) 10%,transparent)}
+.pf-tbl tbody tr:focus-visible{outline:2px solid color-mix(in oklab,var(--accent) 70%,transparent);outline-offset:-2px}
+@media (max-width:980px){
+  .pf-q input{width:150px}
+  .pf-tbl td.pf-file{max-width:160px}
+}

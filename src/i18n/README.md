@@ -11,8 +11,9 @@ the same rules.
   bar, the left panel, the palette, menus, toasts), `home`, `store`, `reader`, `viewers` (the catalog of viewers in
   `js/data.js`), `settings`, `guide` (the welcome guide), `privacy` (the photo privacy panel, `js/privacy.js`),
   `diagrams` (Mermaid diagrams, `js/diagram.js`), `media` (music and films: the Music and Videos viewers, their
-  players `js/audio.js` and `js/video.js`) and `making` (photos, 3D printing and charts: `js/photo.js`, `js/gcode.js`,
-  `js/chart.js`). The list is `AREAS` in `js/i18n.js`. The same key may appear in
+  players `js/audio.js` and `js/video.js`), `devtools` (developer and system files: diffs, certificates, programs,
+  event logs, web archives, OpenAPI and profiles, `js/devtools.js` and the viewers it lists, their catalog entries
+  too) and `making` (photos, 3D printing and charts: `js/photo.js`, `js/gcode.js`, `js/chart.js`). The list is `AREAS` in `js/i18n.js`. The same key may appear in
   several areas; all files of a language are merged, so keep a repeated key's translation identical.
 - **Interface (JavaScript):** `R.t('Open a file')`, `R.t('{n} of {total}', { n, total })`. `js/i18n.js` loads the
   dictionaries before any other script, so `R.t` also works in top-level constants.
