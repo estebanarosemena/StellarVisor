@@ -1,0 +1,71 @@
+/* StellarVisor · certificates and keys (js/cert.js): each certificate a section on the sheet, its chain on top; the
+   facts as a list of terms. js/pe.js shares the facts, chips and notes for a program's signer. Tokens only. */
+.pg.cert-pg{width:min(var(--avail,980px),980px);padding:30px 34px 36px}
+.ce-head h1{margin:0;font:500 26px/1.2 var(--display);letter-spacing:-.02em;color:var(--ink);overflow-wrap:anywhere}
+.ce-head{margin-bottom:18px}
+.ce-sub{margin:4px 0 0;font-size:13px;color:var(--mute)}
+.ce-note{display:flex;align-items:flex-start;gap:8px;margin:0 0 14px;padding:10px 12px;border-radius:var(--r-m);font-size:13px;line-height:1.5;color:var(--ink);background:color-mix(in oklab,var(--warn) 12%,transparent);box-shadow:inset 0 0 0 1px color-mix(in oklab,var(--warn) 30%,transparent)}
+.ce-note.soft{background:var(--raise);box-shadow:inset 0 0 0 1px var(--line);color:var(--mute)}
+.ce-note svg{flex:none;width:15px;height:15px;margin-top:2px;color:var(--warn)}
+.ce-note.soft svg{color:var(--ok)}
+/* the chain: leaf to root */
+.ce-chain{margin:0 0 22px}
+.ce-chain ol{display:flex;flex-wrap:wrap;align-items:stretch;gap:8px;margin:0 0 10px;padding:0;list-style:none}
+.ce-chain li{display:flex;align-items:center;gap:8px;min-width:0}
+.ce-chain li+li::before{content:'';width:14px;height:1.5px;flex:none;background:var(--line2)}
+.ce-link{display:grid;grid-template-columns:auto minmax(0,1fr);grid-template-rows:auto auto;column-gap:8px;align-items:center;max-width:260px;padding:8px 12px;border:1px solid var(--line);border-radius:var(--r-m);background:var(--raise);text-align:left;cursor:pointer;transition:background-color calc(140ms*var(--f)),border-color calc(140ms*var(--f))}
+.ce-link:hover{background:var(--raise2);border-color:var(--line2)}
+.ce-link:focus-visible{outline:2px solid color-mix(in oklab,var(--accent) 70%,transparent);outline-offset:1px}
+.ce-link>.ce-badge{grid-row:1/3;padding:5px}
+.ce-link span{font-size:13.5px;font-weight:600;color:var(--ink);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ce-link small{font-size:12px;color:var(--faint)}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+/* one certificate (or key, request, list) */
+.ce-sec{padding:20px 22px;margin:0 0 16px;border:1px solid var(--line);border-radius:var(--r-m);background:color-mix(in oklab,var(--raise) 60%,transparent);scroll-margin-top:calc(var(--stick,64px) + 12px)}
+.ce-top{display:flex;align-items:center;gap:12px}
+.ce-ic{flex:none;width:38px;height:38px;display:grid;place-items:center;border-radius:var(--r-m);color:var(--accent2);background:color-mix(in oklab,var(--accent2) 14%,transparent)}
+.ce-ic.bad{color:var(--bad);background:color-mix(in oklab,var(--bad) 14%,transparent)}
+.ce-ic svg{width:20px;height:20px}
+.ce-tt{flex:1;min-width:0}
+.md-body .ce-h,.ce-h{margin:0;font:500 19px/1.25 var(--display);letter-spacing:-.01em;color:var(--ink);overflow-wrap:anywhere}
+.ce-tt .ce-sub{margin-top:2px}
+.ce-badge{flex:none;display:inline-flex;align-items:center;gap:6px;padding:4px 10px 4px 8px;border-radius:var(--r-pill);font:600 12.5px var(--text);--c:var(--ok);color:color-mix(in oklab,var(--c) 75%,var(--ink));background:color-mix(in oklab,var(--c) 16%,transparent);box-shadow:inset 0 0 0 1px color-mix(in oklab,var(--c) 36%,transparent)}
+.ce-badge.warn{--c:var(--warn)}.ce-badge.bad{--c:var(--bad)}.ce-badge.info{--c:var(--accent2)}
+.ce-badge svg{width:14px;height:14px;color:var(--c)}
+.ce-badge b{font-weight:600}
+.ce-when{margin:12px 0 0;font-size:13.5px;line-height:1.5;color:var(--mute)}
+.ce-when b{font-weight:600;color:var(--ink)}
+.ce-facts{display:grid;grid-template-columns:minmax(120px,190px) minmax(0,1fr);gap:9px 18px;margin:16px 0 0}
+.ce-row{display:contents}
+.ce-row dt{font-size:12.5px;font-weight:500;color:var(--faint);padding-top:2px}
+.ce-row dd{margin:0;min-width:0;font-size:13.5px;line-height:1.5;color:var(--ink);overflow-wrap:anywhere}
+.ce-row code,.ce-fp code{font:400 12.5px/1.5 'Cascadia Mono',Consolas,monospace;color:var(--ink);background:none;padding:0;overflow-wrap:anywhere;word-break:break-all}
+.ce-attrs{display:flex;flex-direction:column;gap:3px}
+.ce-attr small{display:inline-block;min-width:120px;margin-right:8px;font-size:12px;color:var(--faint)}
+.ce-chips{display:flex;flex-wrap:wrap;gap:5px}
+.ce-chip{display:inline-flex;align-items:center;max-width:100%;padding:2px 9px;border-radius:var(--r-pill);font-size:12.5px;line-height:1.5;color:var(--ink);background:var(--raise2);overflow-wrap:anywhere}
+.ce-x{display:block}
+.ce-oid{display:block;font-size:11.5px;color:var(--faint);font-variant-numeric:tabular-nums}
+.ce-fps{display:flex;flex-direction:column;gap:6px;margin:16px 0 0;padding:12px 14px;border-radius:var(--r-m);background:var(--raise)}
+.ce-fp{display:grid;grid-template-columns:70px minmax(0,1fr) auto;align-items:center;gap:10px}
+.ce-fp small{font-size:12px;font-weight:600;color:var(--faint)}
+.ce-fp .tb{width:28px;height:28px}
+.ce-fp .tb svg{width:15px;height:15px}
+.ce-more{margin:14px 0 0}
+.ce-more summary{cursor:pointer;font-size:13px;font-weight:500;color:var(--accent2);width:max-content;border-radius:var(--r-xs)}
+.ce-more summary:focus-visible{outline:2px solid color-mix(in oklab,var(--accent) 70%,transparent);outline-offset:2px}
+.ce-more .ce-facts{margin-top:10px}
+.ce-acts{display:flex;flex-wrap:wrap;gap:8px;margin:16px 0 0}
+.ce-acts .btn svg{width:15px;height:15px}
+.ce-priv{background:color-mix(in oklab,var(--bad) 6%,transparent);border-color:color-mix(in oklab,var(--bad) 30%,transparent)}
+.ce-priv .ce-note{margin:14px 0 0;background:none;box-shadow:none;padding:0;color:var(--ink)}
+/* the compact summary (a program's signer, js/pe.js) */
+.ce-card.compact{padding:14px 16px;border:1px solid var(--line);border-radius:var(--r-m);background:var(--raise)}
+.ce-card.compact .ce-h{font-size:16px}
+.ce-card.compact .ce-ic{width:32px;height:32px}
+.ce-card.compact .ce-facts{margin-top:10px;grid-template-columns:minmax(100px,150px) minmax(0,1fr)}
+.desk.narrow .pg.cert-pg{padding:22px 20px 26px}
+.desk.narrow .ce-facts{grid-template-columns:minmax(0,1fr);gap:2px}
+.desk.narrow .ce-row dd{margin-bottom:8px}
+.desk.narrow .ce-top{flex-wrap:wrap}
+.desk.narrow .ce-attr small{min-width:0;display:block}

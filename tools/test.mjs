@@ -1092,6 +1092,204 @@ vm.runInContext(readFileSync(join(root, 'src/js', 'openapi.js'), 'utf8'), ctx, {
   });
 }
 
+// ---------- Windows event logs (js/evtx.js): the binary XML read whole, damaged chunks and records skipped and counted ----------
+vm.runInContext(readFileSync(join(root, 'src/js', 'evtx.js'), 'utf8'), ctx, { filename: 'evtx.js' });
+{
+  const E = R.evtx, S = new Uint8Array(E.sample('Application.evtx')), copy = () => S.slice();
+  const u32 = (b, p) => b[p] | b[p + 1] << 8 | b[p + 2] << 16 | (b[p + 3] << 24 >>> 0);
+  const put32 = (b, p, v) => { b[p] = v & 255; b[p + 1] = v >>> 8 & 255; b[p + 2] = v >>> 16 & 255; b[p + 3] = v >>> 24 & 255; };
+  /* the n-th record of the first chunk (its offset in the file) */
+  const rec = (b, n) => { let p = 4096 + 0x200; for (let i = 0; i < n; i++) p += u32(b, p + 4); return p; };
+  await test('evtx: the sample log is read whole, its templates reused', () => {
+    const r = E.parse(S);
+    ok(r.chunks === 2 && r.events.length === 37 && r.damaged === 0 && r.bad === 0, `events ${r.events.length}, damaged ${r.damaged}, bad ${r.bad}`);
+    ok(r.counts[0] === 1 && r.counts[6] === 3 && r.counts[4] === 1, `levels ${r.counts}`);
+    const by = id => r.events.filter(e => e.id === id);
+    const kp = by(41)[0]; ok(kp && kp.lv === 1 && kp.k === 0 && kp.prov === 'Microsoft-Windows-Kernel-Power' && kp.ch === 'System' && kp.pc === 'ORION-PC', 'Kernel-Power 41');
+    const fails = by(4625); ok(fails.length === 3 && fails.map(e => e.data.find(([k]) => k === 'TargetUserName')[1]).join() === 'administrator,ana,ana', 'one template, three sets of values');
+    ok(fails.every(e => e.k === 6 && e.kw === '0x8010000000000000' && e.q === ''), 'audit failure, no Qualifiers');
+    const on = by(4624)[0]; ok(on.uid === 'S-1-5-18' && /^\d{4}-\d\d-\d\dT08:02:00\.0000000Z$/.test(on.iso) && on.rid === '2105', `4624: ${on.uid} ${on.iso} ${on.rid}`);
+    ok(E.summary(on) === 'An account signed in · ana · At the keyboard', E.summary(on));
+    const scm = by(7036)[0]; ok(scm.q === '16384' && scm.data.map(x => x.join('=')).join() === 'param1=Windows Update,param2=running', '7036');
+    const app = by(1000)[0]; ok(app.lv === 2 && app.data.length === 7 && app.data[0][0] === '' && app.data[0][1] === 'PhotoStudio.exe', 'unnamed Data values');
+    const clr = by(1102)[0]; ok(clr && clr.data.some(([k, v]) => k === 'SubjectUserName' && v === 'ana'), 'UserData read from nested binary XML');
+    ok(r.events.every(e => !Number.isNaN(e.t)) && r.events[0].t < r.events[36].t, 'times');
+    ok(E.noteOf(kp) && E.noteOf(by(7036)[0]) && !E.noteOf(by(55)[0]), 'notes by provider and ID');
+  });
+  await test('evtx: open reads in slices, the view fills', async () => {
+    const V = E.open(S.buffer.slice(0), 'Application.evtx'); await V.ready;
+    ok(V.finished && V.events.length === 37 && V.done === V.total, `${V.events.length} of 37`);
+    const csv = E.toCsv(V.events);
+    ok(csv.startsWith('﻿Date and time,Level,Source,ID') && csv.trim().split('\r\n').length === 38, 'CSV');
+  });
+  await test('evtx: a chunk with a bad signature is skipped and counted', () => {
+    const b = copy(); b.set([88, 88, 88, 88], 4096);
+    const r = E.parse(b); ok(r.damaged === 1 && r.events.length === 13, `damaged ${r.damaged}, events ${r.events.length}`);
+    const z = copy(); z.fill(0, 4096, 4096 + 65536);   /* an unused (empty) chunk is not damage */
+    const rz = E.parse(z); ok(rz.damaged === 0 && rz.events.length === 13, 'an empty chunk');
+  });
+  await test('evtx: a record with a bad offset or size is counted, the rest read', () => {
+    const b = copy(); put32(b, rec(b, 1) + 34, 0x7ffffff0);   /* the second record's template points outside the chunk */
+    const r = E.parse(b); ok(r.bad === 1 && r.events.length === 36, `bad ${r.bad}, events ${r.events.length}`);
+    const c = copy(); put32(c, rec(c, 2) + 4, 16);   /* a size that can't be: the next record is found again */
+    const r2 = E.parse(c); ok(r2.bad === 1 && r2.events.length === 36, `size: bad ${r2.bad}, events ${r2.events.length}`);
+    const g = copy(); const p = rec(g, 3); g.fill(0xee, p + 24, p + 40);   /* garbage tokens */
+    const r3 = E.parse(g); ok(r3.bad === 1 && r3.events.length === 36, `tokens: bad ${r3.bad}, events ${r3.events.length}`);
+  });
+  await test('evtx: a cut file reads what it has and says so', () => {
+    const r = E.parse(S.slice(0, 4096 + 65536 + 3000));
+    ok(r.truncated && r.events.length > 24 && r.events.length < 37 && r.bad >= 1, `truncated ${r.truncated}, events ${r.events.length}, bad ${r.bad}`);
+    const h = E.parse(S.slice(0, 4096)); ok(h.events.length === 0 && h.damaged === 0, 'the header alone');
+    const half = E.parse(S.slice(0, 4096 + 300)); ok(half.events.length === 0 && half.damaged === 1, 'half a chunk header');
+  });
+  await test('evtx: what is not an event log is refused with a sentence', () => {
+    let rnd = 7; const junk = new Uint8Array(70000).map(() => (rnd = (rnd * 1103515245 + 12345) >>> 0) >>> 24);
+    for (const [b, re] of [[junk, /isn't a Windows event log/], [new Uint8Array(0), /empty/], [new TextEncoder().encode('\x30\0\0\0LfLe'), /\.evt\b/]]) {
+      let msg = ''; try { E.parse(b); } catch (e) { msg = e.message; }
+      ok(re.test(msg), `"${msg}"`);
+    }
+    const carved = E.parse(S.slice(4096, 4096 + 65536)); ok(carved.events.length === 24, 'a chunk on its own');
+  });
+  await test('evtx: event ID filters and values that explain themselves', () => {
+    ok(JSON.stringify(E.idsOf('4624, 7000-7045 x 41')) === '[[4624,4624],[7000,7045],[41,41]]', 'IDs');
+    ok(E.dataText('LogonType', '10') === '10 · Remote Desktop' && E.dataText('SubStatus', '0xC000006A') === '0xC000006A · Wrong password' && E.dataText('', 'S-1-5-18') === 'S-1-5-18 · Local System', 'values');
+    ok(E.provKey('Microsoft-Windows-Security-Auditing') === 'security' && E.provKey('Service Control Manager') === 'service-control-manager', 'providers');
+  });
+}
+
+// ---------- certificates and Windows programs (js/cert.js, js/pe.js): DER read safely, chains in order, private keys
+// never kept; a program's headers, imports, resources and signature, its digest checked ----------
+{
+  const cctx = Object.assign({}, ctx, { crypto: globalThis.crypto, atob, btoa, Blob, setTimeout });
+  cctx.window = cctx; cctx.R = Object.assign({}, ctx.R, { ext: n => { const m = /\.([^.]+)$/.exec(n || ''); return m ? m[1].toLowerCase() : ''; }, bytes: b => `${b} B` });
+  vm.createContext(cctx);
+  for (const f of ['cert.js', 'pe.js']) vm.runInContext(readFileSync(join(root, 'src/js', f), 'utf8'), cctx, { filename: f });
+  const C = cctx.R.cert, P = cctx.R.pe, W = C.der, enc = s => new TextEncoder().encode(s);
+  const REAL = `-----BEGIN CERTIFICATE-----
+MIIDVDCCAjygAwIBAgIUNybNuSsjUh+fSHzJZFfChw87v4IwDQYJKoZIhvcNAQEL
+BQAwKjEVMBMGA1UEAwwMdGVzdC5leGFtcGxlMREwDwYDVQQKDAhUZXN0IE9yZzAe
+Fw0yNjEyMDIyMTU3MjdaFw0yNzAxMDEyMTU3MjdaMCoxFTATBgNVBAMMDHRlc3Qu
+ZXhhbXBsZTERMA8GA1UECgwIVGVzdCBPcmcwggEiMA0GCSqGSIb3DQEBAQUAA4IB
+DwAwggEKAoIBAQC0daRTcviLlms+fBLjH/fRj1E1YNzgYJjpnvr49+BDAAyKgbLp
+jfmPxmaYiDyPIxakCrgwJ3Knuppl/+ansz7RP2RZAzAaU1wMci7pmMiZgS2HpTL9
+yslg4LS4oY6IjUMZa9sicsgk0z0IIKzlLBbYNjKRJG+Ov6PT3hUV3fJX8p3lrtg3
+l0QIxmEJpLHtr6+HHZVh8EH8Wd1FQ2YqjHwh97D8LyXiQA7gdXrpTaTH15YvuAeI
++VsZtAbaHh2c4Y7Gt0uQFM/KMHrkCUXiwsW+/FnApdzJ0pnDN6IVo3OTwXvFAejs
+mTthCpi6sknlCaiHrSJBNPLdEOmkXh2EeSM7AgMBAAGjcjBwMB0GA1UdDgQWBBTA
+SqYt7hu8Ch50ICvlN6JJKn51LjAfBgNVHSMEGDAWgBTASqYt7hu8Ch50ICvlN6JJ
+Kn51LjAPBgNVHRMBAf8EBTADAQH/MB0GA1UdEQQWMBSCDHRlc3QuZXhhbXBsZYcE
+CgAAATANBgkqhkiG9w0BAQsFAAOCAQEAYkdsS43pe8k4I8IvCvcK2Nf/Se0Ta/Z3
+U5fEvF5JzdIlNymZjkyoxwEibwaO0QI9pdPXkxNWYY0fTJ/YlCepN4jL/A4GOzV8
+MOHsve+09utcc7tv8e7gQGeBUQLuKagrTmWokZmpDdFzwD84tlnsfOT7Y2B6UpE2
+wPGf62eYNS7QdH09luVtkiOsMTauYjdLT5ID0keicha1FZVwYU8oXh/YCf+kNVUS
+sHyppJxl2xJekzjrcn0v5X654Qd/+Akpi73F/kDMWp8brh3ZOwwp2IEqndMYaEqC
+h+/cawPkF4/s6c7EvlTg0eY7nGv5Mm9+o3bkW/bBT7Sv9Ba+0509pg==
+-----END CERTIFICATE-----
+`;
+  await test('cert: ASN.1 reads nested DER and refuses lying lengths, truncation and deep nesting', () => {
+    const n = C.asn1(W.seq(W.int(5), W.seq(W.utf8('ñandú'), W.oid('1.2.840.113549.1.1.11')), W.ctx(0, W.null())));
+    ok(n.kids.length === 3 && C.str(n.kids[1].kids[0]) === 'ñandú' && C.oid(n.kids[1].kids[1]) === '1.2.840.113549.1.1.11', 'nested values');
+    ok(C.oid(C.asn1(W.oid('2.25.329800735698586629295641978511506172918'))) === '2.25.329800735698586629295641978511506172918', 'a long arc');
+    const lie = W.seq(W.int(1)); lie[1] = 60;
+    for (const bad of [lie, W.seq(W.int(1)).subarray(0, 3), new Uint8Array([0x30, 0x84, 0xff, 0xff, 0xff, 0xff, 0]), new Uint8Array([0x04, 0x80, 1, 2])]) {
+      let err = null; try { C.asn1(bad); } catch (e) { err = e; } ok(err && err.name === 'RangeError', `damaged DER gave ${err}`);
+    }
+    let deep = W.null(); for (let i = 0; i < 200; i++) deep = W.seq(deep);
+    let err = null; try { C.asn1(deep); } catch (e) { err = e; } ok(err && err.name === 'RangeError', 'deep nesting');
+    const indef = new Uint8Array([0x30, 0x80, 0x02, 0x01, 0x07, 0x00, 0x00]); ok(C.asn1(indef).kids.length === 1, 'BER indefinite length');
+  });
+  await test('cert: a real certificate (openssl) is read field by field, its fingerprint as openssl prints it', async () => {
+    const v = C.read(enc(REAL)); ok(v.format === 'PEM' && v.items.length === 1, `items ${v.items.length}`);
+    const c = v.items[0];
+    ok(c.title === 'test.example' && C.nameTitle(c.issuer) === 'test.example' && c.selfSigned && c.ca === true, 'names, self-signed CA');
+    ok(c.key.type === 'RSA' && c.key.bits === 2048 && c.key.exp === 65537 && c.sigAlg === 'SHA-256 with RSA', `key ${c.key.type} ${c.key.bits}`);
+    ok(c.serial.replace(/:/g, '') === '3726CDB92B23521F9F487CC96457C2870F3BBF82' && c.sans.map(s => `${s.type}:${s.v}`).join() === 'DNS:test.example,IP:10.0.0.1', `SANs ${c.sans.map(s => s.v)}`);
+    ok(c.notBefore.toISOString() === '2026-12-02T21:57:27.000Z' && c.notAfter.toISOString() === '2027-01-01T21:57:27.000Z', 'validity');
+    ok(C.status(c, Date.UTC(2026, 11, 10)).k === 'warn' && C.status(c, Date.UTC(2026, 11, 10)).text === 'Expires soon' && C.status(c, Date.UTC(2027, 5, 1)).k === 'bad' && C.status(c, Date.UTC(2025, 0, 1)).text === 'Not yet valid', 'status');
+    const fp = await C.fingerprints(c.der); ok(fp.sha256 === '78:EE:70:58:F2:1E:CD:01:FF:5D:91:AC:3E:A8:C1:4D:4E:7E:CD:AB:92:5A:8F:C6:C4:21:E2:44:39:39:10:5D', `fingerprint ${fp.sha256}`);
+    const der = C.read(c.der.slice()); ok(der.format === 'DER' && der.items[0].title === 'test.example', 'the same as raw DER');
+    const b64 = C.read(enc(C.b64of(c.der))); ok(b64.items[0] && b64.items[0].title === 'test.example', 'bare base64');
+  });
+  await test('cert: the sample chain comes in order, leaf to root; a missing issuer is said', async () => {
+    const pem = new TextDecoder().decode(new Uint8Array(C.sample()));
+    const blocks = pem.match(/-----BEGIN CERTIFICATE-----[\s\S]*?-----END CERTIFICATE-----\n/g); ok(blocks.length === 3, 'three blocks');
+    const v = C.read(enc([blocks[2], blocks[0], blocks[1]].join(''))), o = C.order(v.items);
+    ok(o.chain.map(c => c.title).join(' > ') === 'example.org > Stellar Sample TLS CA 2026 > Stellar Sample Root CA' && o.complete, `order ${o.chain.map(c => c.title)}`);
+    const leaf = o.chain[0];
+    ok(leaf.sans.length === 4 && leaf.sans[3].type === 'IP' && leaf.eku.includes('Server authentication (TLS)') && leaf.key.curve === 'P-256' && leaf.ocsp.length === 1 && leaf.crl.length === 1 && leaf.policies[0].startsWith('DV'), 'leaf extensions');
+    ok(C.status(leaf).k === 'ok' && o.chain[1].ca && o.chain[1].pathLen === 0, 'valid, CA');
+    const part = C.order(C.read(enc(blocks[0] + blocks[1])).items); ok(!part.complete && part.missing === 'Stellar Sample Root CA', 'incomplete chain');
+    const p7 = W.seq(W.oid('1.2.840.113549.1.7.2'), W.ctx(0, W.seq(W.int(1), W.set(), W.seq(W.oid('1.2.840.113549.1.7.1')), W.ctx(0, ...v.items.map(c => c.der)), W.set())));
+    const pv = C.read(p7.slice()); ok(pv.p7 && pv.items.length === 3, '.p7b');
+  });
+  await test('cert: a signing request and public keys (SPKI, OpenSSH with ssh-keygen fingerprints)', async () => {
+    const CSR = `-----BEGIN CERTIFICATE REQUEST-----
+MIIChDCCAWwCAQAwFjEUMBIGA1UEAwwLcmVxLmV4YW1wbGUwggEiMA0GCSqGSIb3
+DQEBAQUAA4IBDwAwggEKAoIBAQC0daRTcviLlms+fBLjH/fRj1E1YNzgYJjpnvr4
+9+BDAAyKgbLpjfmPxmaYiDyPIxakCrgwJ3Knuppl/+ansz7RP2RZAzAaU1wMci7p
+mMiZgS2HpTL9yslg4LS4oY6IjUMZa9sicsgk0z0IIKzlLBbYNjKRJG+Ov6PT3hUV
+3fJX8p3lrtg3l0QIxmEJpLHtr6+HHZVh8EH8Wd1FQ2YqjHwh97D8LyXiQA7gdXrp
+TaTH15YvuAeI+VsZtAbaHh2c4Y7Gt0uQFM/KMHrkCUXiwsW+/FnApdzJ0pnDN6IV
+o3OTwXvFAejsmTthCpi6sknlCaiHrSJBNPLdEOmkXh2EeSM7AgMBAAGgKTAnBgkq
+hkiG9w0BCQ4xGjAYMBYGA1UdEQQPMA2CC3JlcS5leGFtcGxlMA0GCSqGSIb3DQEB
+CwUAA4IBAQAwuab/e9KmCtr+6myMWDeIQUBD7mk3s2Lng5aYUGzgjD8zBzIG/DgZ
+V0yhQKbWPVcuvO1JAI+bUza4MHjXyYm7Z/5xRtI4lV1U74s5SsSMRYMhEMkGDGYf
+72jOOUcKJZXkXaAdgOifTfGtln3qf0KidC779fe44z+OZ/c1QTp1DkAdsD7xyjML
+PR/9yhiEG8yqK/K4G1+iyCgwT/BCygMiCcm+1KiK7pwtR35yEbAkbfXrZTgQyEjr
+3Ky75LcaFXP/cVekw1YXneihVU2dzkVO3bT5sTzRilN8Pb+ynMJqJqoUhNLQRHF+
+B8KZO4nFs9Czzn+c7GlL9OOS5S17pEMr
+-----END CERTIFICATE REQUEST-----
+`;
+    const real = C.read(enc(CSR)).items[0];
+    ok(real.kind === 'csr' && real.title === 'req.example' && real.sans[0].v === 'req.example' && real.key.bits === 2048, 'an openssl request');
+    const der = C.der.seq(C.der.seq(C.der.int(0), C.der.name([['2.5.4.3', 'req.example']]), C.fakeEc(), C.der.ctx(0, C.der.seq(C.der.oid('1.2.840.113549.1.9.14'), C.der.set(C.der.seq(C.der.seq(C.der.oid('2.5.29.17'), C.der.octet(C.der.seq(C.der.ctxp(2, enc('req.example')), C.der.ctxp(2, enc('www.req.example')))))))))), C.der.seq(C.der.oid('1.2.840.10045.4.3.2')), C.der.bits(new Uint8Array(70)));
+    const v = C.read(enc(C.pemOf('CERTIFICATE REQUEST', der))), q = v.items[0];
+    ok(q.kind === 'csr' && q.title === 'req.example' && q.sans.map(s => s.v).join() === 'req.example,www.req.example' && q.key.curve === 'P-256', 'CSR');
+    ok(C.read(der.slice()).items[0].kind === 'csr', 'a raw DER request is told from a certificate');
+    const pub = C.read(enc(C.pemOf('PUBLIC KEY', C.fakeRsa(3072)))).items[0]; ok(pub.kind === 'pub' && pub.type === 'RSA' && pub.bits === 3072, 'SPKI');
+    const ssh = C.read(enc('ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIMHTfVQo6cXqg02eKlcc5I3nIB57q6L/qe4ear8bDZX6 ana@example\nfrom="10.0.0.1" ssh-rsa AAAAB3NzaC1yc2EAAAADAQABAAABAQCtvebaorP+7DimyGof0u91jCgGIpP/MhcRatvjyb6AXr0gM113kutJUNQR3PQhYIt/+NhaQtpIMb6JtubdG2HdC0h8a7d41OltvDk7qsRZvj25wgE0meBrv5diAbRykFK7dokR7excxEUDq2AtuON9niw7VjoBsJUiB+GgxiJkDKf4H7yQ5qZ60EqY/ZQVwMhuYkavFtyu5YezU1/1iPAaEgxcuKFrG16Rwk3EOej/U6NTzoYhARqrDJqWsPN8pYlyf3OrAYGxYbqpftBR+fcQgXfU+VDNz30Zk2c74DAQEUd0xYxCPwYGd8Q++Nq3XDBy7TD6MXmvEVcYPrWtVqmV rsa test\n'));
+    ok(ssh.items.length === 2 && ssh.items[0].type === 'Ed25519' && ssh.items[0].comment === 'ana@example' && ssh.items[1].type === 'RSA' && ssh.items[1].bits === 2048, 'OpenSSH keys');
+    ok(await C.sshFingerprint(ssh.items[0].blob) === 'SHA256:1K8XHoizSzFwZDsSXQVa3op6pROTK2sU6loBQ6h+Qmw' && await C.sshFingerprint(ssh.items[1].blob) === 'SHA256:X5ioTA5EOch3OSwyEA+MXEcP5vvldzMmcwZ1j/14sO0', 'ssh-keygen fingerprints');
+  });
+  await test('cert: a private key says only what it is; its bytes are not kept', async () => {
+    const secret = new Uint8Array(64).fill(0xab);
+    const p8 = W.seq(W.int(0), W.seq(W.oid('1.2.840.113549.1.1.1'), W.null()), W.octet(W.seq(W.int(0), W.int(secret))));
+    const ec = W.seq(W.int(0), W.seq(W.oid('1.2.840.10045.2.1'), W.oid('1.3.132.0.34')), W.octet(secret));
+    const text = C.pemOf('CERTIFICATE', C.read(enc(REAL)).items[0].der) + C.pemOf('PRIVATE KEY', p8) + C.pemOf('ENCRYPTED PRIVATE KEY', secret) + '-----BEGIN RSA PRIVATE KEY-----\nProc-Type: 4,ENCRYPTED\nDEK-Info: AES-128-CBC,00\n\n' + C.b64of(secret) + '\n-----END RSA PRIVATE KEY-----\n' + C.pemOf('PRIVATE KEY', ec);
+    const v = await C.open(enc(text).buffer, 'mixed.pem');
+    const priv = v.items.filter(x => x.kind === 'private');
+    ok(priv.length === 4 && priv[0].type === 'RSA' && !priv[0].encrypted && priv[1].encrypted && priv[2].type === 'RSA' && priv[2].encrypted && priv[3].type === 'EC P-384', `kinds ${priv.map(p => p.type + p.encrypted)}`);
+    const keys = new Set(['kind', 'type', 'encrypted', 'format']); ok(priv.every(p => Object.keys(p).every(k => keys.has(k))), 'a private key item holds nothing but its kind');
+    const raw = await C.open(p8.slice().buffer, 'id.key'); ok(raw.items.length === 1 && raw.items[0].kind === 'private' && raw.items[0].type === 'RSA', 'raw DER PKCS#8');
+    let err = null; try { await C.open(enc('hello world, nothing here').buffer, 'x.pub'); } catch (e) { err = e; } ok(err && /Publisher/.test(err.message), 'a .pub that is no key');
+  });
+  await test('pe: the signed sample reads whole, and its digest and signature check out', async () => {
+    const buf = await P.sample(), u8 = new Uint8Array(buf), p = P.parse(u8);
+    for (let i = 0; i < 400; i++) { const b = u8.slice(); b[u8.length - 1 - ((i * 7919) % 1500)] ^= 0xff; try { P.parse(b); } catch (e) { ok(e.name === 'RangeError', `a damaged signature threw ${e}`); } }
+    ok(p.bits === 64 && p.machineName === 'x64' && p.subsystem === 2 && !p.dll && p.sections.map(s => s.name).join() === '.text,.rdata,.rsrc', 'headers and sections');
+    ok(p.imports.length === 3 && p.imports[0].dll === 'KERNEL32.dll' && p.imports[0].fns.length === 7 && p.imports[1].fns[0].name === 'MessageBoxW', 'imports');
+    ok(p.exports.length === 2 && p.exports[0].name === 'NvOptimusEnablement' && p.exportName === 'installer.exe', 'exports');
+    ok(p.version.strings.CompanyName === 'Stellar Sample Software' && p.version.strings.ProductVersion === '2.0.0' && p.version.file === '2.0.0.0', `version ${JSON.stringify(p.version)}`);
+    ok(p.manifest.level === 'requireAdministrator' && p.manifest.dpi === 'PerMonitorV2' && p.manifest.longPath && p.manifest.os.includes('Windows 10 / 11'), 'manifest');
+    ok(p.icon && p.icon.w === 32 && /^data:image\/x-icon;base64,/.test(p.icon.url), 'the biggest icon');
+    ok(/installer\.pdb$/.test(p.pdb) && (p.dllChars & 0x4140) === 0x4140 && p.overlay >= 4096, 'pdb, protections, overlay');
+    ok(p.sig && p.sig.cert && p.sig.cert.title === 'Stellar Sample Software' && p.sig.program === 'Stellar Sample installer' && p.sig.tsa === 'Stellar Sample Timestamping' && p.sig.time, 'signer, program, time stamp');
+    const c = await P.check(p, u8); ok(c.file === 'same' && c.signature === 'ok', `check ${JSON.stringify(c)}`);
+    const bad = u8.slice(); bad[0x400 + 30] ^= 1; const c2 = await P.check(P.parse(bad), bad); ok(c2.file === 'changed', 'a changed byte is seen');
+    const v = await P.open(buf, 'installer.exe'); ok(v.sections.every(s => s.entropy != null) && v.sections[0].entropy < 3, 'entropy');
+    ok(P.entropy(new Uint8Array(256).map((_, i) => i)) === 8, 'entropy of every byte once is 8');
+  });
+  await test('pe: damaged programs give a clear error or what could be read, never a hang', () => {
+    const img = P.sampleImage().img;
+    let err = null; try { P.parse(enc('MZ not really')); } catch (e) { err = e; } ok(err && /MZ|PE/.test(err.message), 'too short');
+    const lf = img.slice(); new DataView(lf.buffer).setUint32(0x3c, 0x7ffffff0, true); err = null; try { P.parse(lf); } catch (e) { err = e; } ok(err && /PE header/.test(err.message), 'bad e_lfanew');
+    const ns = img.slice(); new DataView(ns.buffer).setUint16(0x86, 60000, true); const p1 = P.parse(ns); ok(p1.warn.length > 0 && p1.sections.length > 3, 'section table out of range');
+    const cut = P.parse(img.slice(0, 0x700)); ok(cut.bits === 64 && cut.warn.length > 0, 'truncated: headers still read');
+    const p2 = P.parse(img.slice()); ok(p2.imports.length === 3 && !p2.sig, 'intact, unsigned copy');
+    for (let i = 0; i < 300; i++) { const b = img.slice(); const k = 0x80 + ((i * 7919) % 0x1200); b[k] ^= 0xff; b[k + 1] ^= 0x5a; try { P.parse(b); } catch (e) { ok(e && (e.name === 'RangeError' || /MZ|PE header/.test(e.message)), `odd error ${e}`); } }
+  });
+}
+
 // ---------- js/core.js's formatting helpers: sizes and times at the edge of a unit ----------
 await test('core: a size or a time that rounds up is written in the next unit', () => {
   const noop = () => {}, cc = { console, Math, Date, JSON, Map, Set, WeakMap, Promise, setTimeout: noop, clearTimeout: noop, requestAnimationFrame: () => 0, addEventListener: noop, performance: { now: () => 0 } };
