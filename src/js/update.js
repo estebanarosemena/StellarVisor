@@ -325,19 +325,25 @@ function paintSettings(el) {
   if (el && !last && !asking && invoke) check(false);
   const lt = $('#updLast'); if (lt) lt.textContent = lastNote();
   const cp = $('#updCopy'); if (cp) cp.textContent = copyNote() ? ` · ${copyNote()}` : '';
+  /* painted again while its button has the keyboard (Skip this version, a check that ends): the keyboard stays here
+     instead of dropping onto the page */
+  const had = b.contains(document.activeElement), r = last;
+  b.innerHTML = stateHTML();
+  const go = $('[data-su-open]', b); if (go) go.addEventListener('click', () => open(r));
+  if (had && !b.contains(document.activeElement)) { const to = go || $('[data-set="checkupd"]'); if (to) to.focus({ preventScroll: true }); }
+}
+function stateHTML() {
   const r = last;
-  if (asking && (!r || !r.ok || !r.newer)) { b.innerHTML = `<div class="su-ok su-ask" role="status"><span class="su-spin"></span><span>${t('Checking GitHub…')}</span></div>`; return; }
-  if (!invoke) { b.innerHTML = `<div class="su-ok">${ic('info')}<span>${t('This only works inside the app.')}</span></div>`; return; }
-  if (r && !r.ok) { b.innerHTML = `<div class="su-ok su-bad">${ic('alert')}<span>${t("Couldn't reach GitHub. Check your connection and try again.")}</span></div>`; return; }
-  if (!r || !r.newer) { b.innerHTML = r ? `<div class="su-ok">${ic('check')}<span>${t('You are on the latest version.')}</span></div>` : ''; return; }
+  if (asking && (!r || !r.ok || !r.newer)) return `<div class="su-ok su-ask" role="status"><span class="su-spin"></span><span>${t('Checking GitHub…')}</span></div>`;
+  if (!invoke) return `<div class="su-ok">${ic('info')}<span>${t('This only works inside the app.')}</span></div>`;
+  if (r && !r.ok) return `<div class="su-ok su-bad">${ic('alert')}<span>${t("Couldn't reach GitHub. Check your connection and try again.")}</span></div>`;
+  if (!r || !r.newer) return r ? `<div class="su-ok">${ic('check')}<span>${t('You are on the latest version.')}</span></div>` : '';
   const k = kindOf(r.current, r.latest);
   if (k === 'minor' && (stagedVer === r.latest || staging === r.latest)) {
     const ready = stagedVer === r.latest;
-    b.innerHTML = `<div class="su-new ${k}">${ready ? ic('sparkle') : '<span class="su-spin"></span>'}<div><b>${ready ? t('StellarVisor {v} is ready', { v: esc(r.latest) }) : t('Downloading {v} in the background…', { v: esc(r.latest) })}</b><span>${ready ? t('It installs by itself the next time you open StellarVisor.') : t('New features and fixes. It installs the next time you open StellarVisor.')}</span></div><button class="btn ${ready ? 'pri' : 'sec'} sm" data-su-open>${ready ? t('Update now') : t('See and update')}</button></div>`;
-  } else {
-    b.innerHTML = `<div class="su-new ${k}">${ic(k === 'patch' ? 'info' : 'sparkle')}<div><b>${k === 'patch' ? t('Minor update {v} available', { v: esc(r.latest) }) : t('New version {v} available', { v: esc(r.latest) })}</b><span>${k === 'patch' ? t('Small fixes. StellarVisor does not interrupt you for these.') : t('New features and fixes.')}</span></div><button class="btn pri sm" data-su-open>${t('See and update')}</button></div>`;
+    return `<div class="su-new ${k}">${ready ? ic('sparkle') : '<span class="su-spin"></span>'}<div><b>${ready ? t('StellarVisor {v} is ready', { v: esc(r.latest) }) : t('Downloading {v} in the background…', { v: esc(r.latest) })}</b><span>${ready ? t('It installs by itself the next time you open StellarVisor.') : t('New features and fixes. It installs the next time you open StellarVisor.')}</span></div><button class="btn ${ready ? 'pri' : 'sec'} sm" data-su-open>${ready ? t('Update now') : t('See and update')}</button></div>`;
   }
-  $('[data-su-open]', b).addEventListener('click', () => open(r));
+  return `<div class="su-new ${k}">${ic(k === 'patch' ? 'info' : 'sparkle')}<div><b>${k === 'patch' ? t('Minor update {v} available', { v: esc(r.latest) }) : t('New version {v} available', { v: esc(r.latest) })}</b><span>${k === 'patch' ? t('Small fixes. StellarVisor does not interrupt you for these.') : t('New features and fixes.')}</span></div><button class="btn pri sm" data-su-open>${t('See and update')}</button></div>`;
 }
 /* the release notes of this version, or of the new one when there is one */
 function openNotes() { openUrl(last && last.newer && last.url ? last.url : `${REL}/tag/v${R.VERSION}`); }
@@ -351,8 +357,8 @@ function boot() {
   setTimeout(auto, 3500);
   clearInterval(timer); timer = setInterval(auto, 6 * 3600 * 1000);
 }
-/* for screenshots in the preview */
-const demo = () => open({ current: R.VERSION, latest: '1.17.0', date: new Date().toISOString(), size: 9123456, mode: 'direct',
+/* for screenshots in the preview: the next feature version after this one */
+const demo = () => open({ current: R.VERSION, latest: R.VERSION.replace(/^(\d+)\.(\d+)\..*$/, (m, a, b) => `${a}.${+b + 1}.0`), date: new Date().toISOString(), size: 9123456, mode: 'direct',
   notes: '### New\n\n- **Updates by themselves**: StellarVisor checks GitHub when it opens.\n- A sharper PDF reader.\n\n### Fixes\n\n- The outline follows long documents.' });
 Object.assign(R.update, { check, open, boot, atStart, paintSettings, openNotes, copyNote, lastNote, demo,
   progressDemo: () => { demo(); running = true; progressView(); stepTo('download'); bar(.42); say(t('Downloading, {got} of {total}', { got: mb(3.8 * 1048576), total: mb(9123456) })); } });

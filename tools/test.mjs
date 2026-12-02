@@ -1,8 +1,8 @@
 // Unit tests for the readers that do not need a browser, run by CI after the interface checks and locally with
 // `node tools/test.mjs`: the Markdown renderer's sanitizer, the SQLite reader (also on damaged files), the 3D model
 // parsers, the ZIP reader and writer (with their checksum), the photo metadata reader and cleaner (a clean copy keeps
-// the picture's bytes), the subtitle, calendar and contact readers and writers, the QR encoder, and the music
-// player's tag readers and writers. The modules are
+// the picture's bytes), the subtitle, calendar and contact readers and writers, the QR encoder, the music
+// player's tag readers and writers, the update rules and the interface's sizes and times. The modules are
 // loaded as the page loads them, into a context with a `window`.
 import { readFileSync } from 'node:fs';
 import { join, dirname } from 'node:path';
@@ -830,6 +830,22 @@ await test('reading positions: a window saves its own places over what the other
   ok(Object.keys(kept).length === 80 && !kept.f0 && kept.f89, `kept ${Object.keys(kept).length}`);
   ok(Object.keys(mergePos(null, { x: { p: 1, at: 1 } }, ['x'], 80)).join() === 'x', 'nothing saved yet');
   ok(!('y' in mergePos({ y: null, z: 'bad' }, {}, [], 80)), 'a broken entry stayed');
+});
+// ---------- js/core.js's formatting helpers: sizes and times at the edge of a unit ----------
+await test('core: a size or a time that rounds up is written in the next unit', () => {
+  const noop = () => {}, cc = { console, Math, Date, JSON, Map, Set, WeakMap, Promise, setTimeout: noop, clearTimeout: noop, requestAnimationFrame: () => 0, addEventListener: noop, performance: { now: () => 0 } };
+  cc.window = cc; cc.matchMedia = () => ({ matches: false, addEventListener: noop });
+  cc.localStorage = { getItem: () => null, setItem: noop };
+  cc.document = { documentElement: { classList: { toggle: noop } }, addEventListener: noop, querySelector: () => null, querySelectorAll: () => [] };
+  cc.R = { t: ctx.R.t, num: (n, d = 0) => (+n).toFixed(d), i18n: { locale: 'en-US' } };
+  vm.createContext(cc); vm.runInContext(readFileSync(join(root, 'src/js/core.js'), 'utf8'), cc, { filename: 'core.js' });
+  const C = cc.R, KB = 1024, MB = KB * KB;
+  ok(C.bytes(0) === '0 B' && C.bytes(1023) === '1023 B' && C.bytes(1536) === '2 KB', `small sizes ${C.bytes(1023)} ${C.bytes(1536)}`);
+  ok(C.bytes(1023.6 * KB) === '1.0 MB' && C.bytes(1023.99 * MB) === '1.0 GB' && C.bytes(1.5 * MB) === '1.5 MB', `at the edge: ${C.bytes(1023.6 * KB)} ${C.bytes(1023.99 * MB)}`);
+  ok(C.mb(.9996) === '1.0 MB' && C.mb(.5) === '500 KB' && C.mb(2.4) === '2.4 MB', `R.mb: ${C.mb(.9996)} ${C.mb(.5)}`);
+  const ago = s => C.ago(Date.now() - s * 1000);
+  ok(ago(30) === 'just now' && ago(59 * 60 + 40) === '59 min ago' && ago(23 * 3600 + 50 * 60) === '23 h ago' && ago(26 * 3600) === 'yesterday' && ago(3 * 86400) === '3 days ago', `times: ${ago(59 * 60 + 40)} ${ago(23 * 3600 + 50 * 60)}`);
+  ok(C.ago(0) === '' && C.ext('a.TAR.GZ') === 'gz' && C.ext('noext') === '', 'no time, extensions');
 });
 
 if (fails.length) { console.error(`✗ ${fails.length} failed, ${passed} passed\n  ${fails.join('\n  ')}`); process.exit(1); }

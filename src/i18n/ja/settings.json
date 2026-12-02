@@ -161,7 +161,7 @@
  "Free software under the GNU GPLv3 license.": "GNU GPLv3 ライセンスのフリー ソフトウェアです。",
  "Built with": "使用技術",
  "Notification sound": "通知音",
- "Orbital, an original set made for StellarHub (CC0). The soft hover sound is based on “UI hover” by unfa on Freesound (CC0).": "Orbital（StellarHub のために作られたオリジナル、CC0）。控えめなホバー音は Freesound の unfa による「UI hover」（CC0）をもとにしています。",
+ "Orbital, an original set made for StellarHub (CC0). The soft hover sound is based on “UI hover” by unfa on Freesound (CC0).": "Orbital (StellarHub のために作られたオリジナル、CC0)。控えめなホバー音は Freesound の unfa による「UI hover」(CC0) をもとにしています。",
  "The notification sound is “UI_Single_Set 2_01” from “UI Utility Pack Vol 1” by JC Sounds on OpenGameArt, licensed under CC BY 4.0; trimmed, faded and loudness-normalized.": "通知音は、OpenGameArt で公開されている JC Sounds の「UI Utility Pack Vol 1」に含まれる「UI_Single_Set 2_01」です (CC BY 4.0 ライセンス)。トリミング、フェード、音量の正規化を行っています。",
  "A document has unsaved changes": "未保存の変更があるドキュメントがあります",
  "Changing the language reloads the window and they would be lost.": "言語を変更するとウィンドウが再読み込みされ、変更は失われます。",

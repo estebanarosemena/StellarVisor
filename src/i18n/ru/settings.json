@@ -159,7 +159,7 @@
  "desktop app": "настольное приложение",
  "preview": "демоверсия",
  "A very light reader and editor for your files, from the Stellar family: notes, code, data, PDF, Word, books, comics, e-mails, archives, databases, logs, fonts, images, music, videos, calendars, contacts and 3D models, offline.": "Очень лёгкая программа для чтения и правки ваших файлов из семейства Stellar: заметки, код, данные, PDF, Word, книги, комиксы, письма, архивы, базы данных, журналы, шрифты, изображения, музыка, видео, календари, контакты и 3D-модели — без интернета.",
- "The sheet at its actual size": "Лист в настоящем размере",
+ "The sheet at its actual size": "Реальный размер листа",
  "Up one folder in the explorer": "На папку выше в проводнике",
  "Read the folder again": "Перечитать папку",
  "Rust and Tauri, with pdf.js, pdf-lib, foliate-js, libarchive and Mermaid; file icons from Material Icon Theme (MIT); Unbounded and Onest fonts (OFL).": "Rust и Tauri, а также pdf.js, pdf-lib, foliate-js, libarchive и Mermaid; значки файлов: Material Icon Theme (MIT); шрифты Unbounded и Onest (OFL).",
