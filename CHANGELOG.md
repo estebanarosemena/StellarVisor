@@ -1,7 +1,58 @@
 # Changelog
 
 All notable changes to StellarVisor. Versions follow [Semantic Versioning](https://semver.org): small fixes are
-patches (1.0.x), new things and medium changes are minor versions (1.x.0).
+patches (1.0.x), new things and medium changes are minor versions (1.x.0), and a big step is a major version (2.0.0).
+
+## [2.0.0] - 2026-12-03
+
+Eleven new viewers, photos from phones and cameras, charts, and three deep review rounds over the whole app.
+StellarVisor now has thirty-one viewers for more than 160 kinds of file (twenty and 114 in 1.20).
+
+### Added
+- **Presentations** (.pptx, .ppsx, .potx, .pptm, .odp): each slide on its own sheet with its theme, text, shapes,
+  pictures, tables and charts, speaker notes, an outline of titles, thumbnails, and *Present* (F5, Shift F5).
+- **Jupyter notebooks** (.ipynb): Markdown cells, code with colours, outputs (text, HTML made safe, pictures, errors in
+  their colours), run counts, and *Outputs only*.
+- **Bank statements** (.ofx, .qfx, .qif): the transactions with a running balance, months, a breakdown by category or
+  payee, search, and the list saved as CSV.
+- **Electronic invoices** (UBL / XRechnung / Peppol, ZUGFeRD / Factur-X, Facturae, CFDI 3.3 and 4.0): a readable
+  invoice whose lines, taxes and totals are added up again, with a warning when they don't match; a switch to the XML.
+- **Diffs and patches** (.diff, .patch): side by side or unified, the changed words marked, files in the outline.
+- **Certificates and keys** (.cer, .crt, .der, .pem, .p7b, .csr, .pub, .key): who, by whom, until when, the chain and
+  fingerprints. A private key only says that it is one.
+- **Windows programs** (.exe, .dll, .sys…), read and never run: what they are, what they use, their version, and who
+  signed them and whether the file changed since.
+- **Windows event logs** (.evtx): filters, search, CSV, and what the most common events mean.
+- **Saved web pages** (.mht, .mhtml), shown without scripts and without the internet.
+- **API references** for OpenAPI and Swagger files (JSON or YAML), with a switch back to the text.
+- **CPU profiles** (.cpuprofile, .speedscope.json) as a flame graph.
+- **iPhone photos** (HEIC, HEIF) decoded by Windows itself, and **camera RAW** (Canon, Nikon, Sony, Fujifilm, Olympus,
+  Panasonic, Pentax, Samsung, DNG…) through the preview the camera saved, in the Images viewer with zoom, editing and
+  privacy.
+- **3D printing**: G-code layer by layer with the slicer's details, and .3mf models in the 3D viewer.
+- **Charts in tables**: lines, bars, dots or a histogram from a CSV's columns, saved as PNG.
+- The installer offers the new kinds (unticked) and arranges thirty-three kinds on its page.
+
+### Changed
+- No sound when StellarVisor closes.
+- Animations follow Windows' *reduce motion* everywhere.
+
+### Fixed
+- Three review rounds, section by section, fixed well over a hundred things. Among them:
+  - Almost every shortcut stopped answering while the focus mode's menu existed; keys acted behind Settings, the
+    update window and other dialogs.
+  - Two windows open at once wiped each other's reading positions; a document opened for the first time could start
+    part way down.
+  - A Markdown link or picture description could break out of its attribute; a lying ZIP or Word header got past the
+    size check; a path with '..' could climb out of a folder chosen for extracting.
+  - On Linux a pipe or a device in the folder tree froze the app, music and videos didn't load, and many kinds were
+    missing from Open with.
+  - Upgrading from 1.12–1.14 left a second copy behind; saving failed with very long or Chinese/Japanese names; two
+    clicks on Install started two installers.
+  - A clean photo copy broke some JPEGs; a 50-minute MP3 used gigabytes of memory for its waveform; a video restarted
+    from 0 after it ended.
+  - The Community's error says what happened; the store's carousel and its bar agree.
+  - Keyboard and screen-reader access across the app; translations reviewed in all seven languages.
 
 ## [1.20.0] - 2026-12-02
 

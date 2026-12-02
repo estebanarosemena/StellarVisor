@@ -1,7 +1,7 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
   "productName": "StellarVisor",
-  "version": "1.20.0",
+  "version": "2.0.0",
   "identifier": "com.estebanarosemena.stellarvisor",
   "build": {
     "frontendDist": "../src"

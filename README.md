@@ -3,8 +3,9 @@
 # 🪐 StellarVisor
 
 **A very light reader and editor for your files.**
-Markdown on a real sheet, Word documents you can edit, PDF, books, e-mails, archives, databases, code, logs, fonts, subtitles,
-calendars, contacts, diagrams, 3D models and prints, your images, your music and your videos: thirty-one kinds of file in one calm window.
+Markdown on a real sheet, Word documents and PDFs you can edit, presentations, notebooks, books, e-mails, archives, databases, code,
+logs, invoices, bank statements, certificates, fonts, subtitles, calendars, contacts, diagrams, 3D models and prints, your photos, your
+music and your videos: thirty-one viewers for more than 160 kinds of file, in one calm window.
 
 [![License: GPL v3](https://img.shields.io/badge/license-GPLv3-FF7A66.svg)](LICENSE)
 ![Windows | Linux](https://img.shields.io/badge/Windows%20%7C%20Linux-9ED6FF.svg)

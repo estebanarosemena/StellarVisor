@@ -1,4 +1,12 @@
-StellarVisor 1.20.0: music and video. Songs with their waveform, tags, lyrics and the folder as a playlist; videos with subtitles, chapters, frame by frame and picture-in-picture, streamed from the disk.
+StellarVisor 2.0.0: eleven new viewers, photos from phones and cameras, charts, and three deep review rounds. Thirty-one viewers for more than 160 kinds of file.
+
+- Presentations with a slide show, Jupyter notebooks, bank statements and electronic invoices whose sums are checked.
+- Diffs, certificates, Windows programs (who signed them), event logs, saved web pages, API references and CPU profiles.
+- iPhone photos (HEIC) decoded by Windows, camera RAW previews, G-code layer by layer, .3mf models, and charts in tables.
+- Well over a hundred fixes: shortcuts, two windows at once, Linux, security, keyboard and screen readers, translations.
+- No sound when it closes, and animations follow Windows' reduce motion.
+
+From 1.20.0: music and video. Songs with their waveform, tags, lyrics and the folder as a playlist; videos with subtitles, chapters, frame by frame and picture-in-picture, streamed from the disk.
 
 From 1.19.0: zoom pictures with the mouse wheel and drag them around; a picture opened from Windows shapes the window to it.
 
