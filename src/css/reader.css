@@ -562,6 +562,8 @@ body.focus .md-doc:not(.out-on) .md-out{display:none}
 body.focus .md-out-in{width:auto;padding:0}
 body.focus .md-stats{display:none}
 body.focus .rail,body.focus .fhot,body.focus .finfo{display:flex}
+/* a photo or a video takes the whole window in focus mode: the info beside the sheet would sit on it */
+body.focus:is([data-kind=image],[data-kind=video]) .finfo{display:none}
 body.focus .fmenu-o.on{display:block}
 .finfo{position:fixed;z-index:4;right:28px;top:84px;width:236px;flex-direction:column;gap:14px}
 .fi-file{display:flex;gap:11px;align-items:center}

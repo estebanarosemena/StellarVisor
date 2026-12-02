@@ -1099,7 +1099,7 @@ dtools.innerHTML = `<div class="seg" id="modeSeg" data-k="md code json table doc
   <button class="tb" data-t="export" data-k="md" title="${t('Export')}" aria-label="${t('Export')}">${ic('share')}</button>`;
 function syncTools() {
   const k = md.doc ? md.doc.kind : 'md';
-  dtools.dataset.kind = k; mdDoc.dataset.kind = k;
+  dtools.dataset.kind = k; mdDoc.dataset.kind = k; document.body.dataset.kind = k;
   $$('[data-k]', dtools).forEach(el => { el.hidden = !el.dataset.k.split(' ').includes(k); });
   /* a player that edits (tags, a trimmed copy) has Read / Edit and Save; one that only plays has neither */
   if (isMedia(k)) { const ed = CAN_EDIT(k); $('#modeSeg').hidden = !ed; $('#tbSave').hidden = !ed; }
