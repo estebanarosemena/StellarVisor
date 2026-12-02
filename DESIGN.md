@@ -72,7 +72,7 @@ header line and, in focus mode, in the info panel. Each keeps the sheet's langua
   numbered list, an editorial card; a viewer's page with its icon, a strip of facts, screenshots drawn in HTML
   (`js/mocks.js`, no images), what's new, formats and information.
 - Viewer icons: a squircle in the viewer's tone with the glyph in white and a faint orbit across it.
-- The button: *Open* for what is included (today, all twenty-six), *Coming soon* for a viewer still on its way; nothing
+- The button: *Open* for what is included (today, all thirty), *Coming soon* for a viewer still on its way; nothing
   pretends to download (a community viewer's *Get* really downloads it). A format a viewer does not open yet is named on its page as coming later.
 
 ## File icons

@@ -4,7 +4,7 @@
 
 **A very light reader and editor for your files.**
 Markdown on a real sheet, Word documents you can edit, PDF, books, e-mails, archives, databases, code, logs, fonts, subtitles,
-calendars, contacts, diagrams, 3D models, your images, your music and your videos: twenty-six kinds of file in one calm window.
+calendars, contacts, diagrams, 3D models, your images, your music and your videos: thirty kinds of file in one calm window.
 
 [![License: GPL v3](https://img.shields.io/badge/license-GPLv3-FF7A66.svg)](LICENSE)
 ![Windows | Linux](https://img.shields.io/badge/Windows%20%7C%20Linux-9ED6FF.svg)
@@ -20,7 +20,7 @@ calendars, contacts, diagrams, 3D models, your images, your music and your video
 </tr>
 <tr>
 <td align="center"><sub>Home: where you left off, a place to drop files, your recent files</sub></td>
-<td align="center"><sub>The Viewer store: the twenty-six viewers, all included</sub></td>
+<td align="center"><sub>The Viewer store: the thirty viewers, all included</sub></td>
 </tr>
 <tr>
 <td colspan="2"><img src="docs/img/light.png" alt="Light mode: editing a Word document over StellarHub's daylight sky" width="100%"></td>
@@ -87,8 +87,12 @@ moment.
 | **Event logs** | `.evtx` | Windows' events as a table (time, level, source, ID, details), filters by level, source and ID, search, CSV, and what the most common events mean in plain words; damaged chunks are skipped and counted |
 | **Web archives** | `.mht` `.mhtml` | A page saved by Edge, Chrome or Internet Explorer, with its own pictures, shown like an e-mail: no scripts, nothing loaded from the internet |
 | **Profiles** | `.cpuprofile` `.speedscope.json` | A CPU profile from Chrome, Edge or Node.js as a flame graph: zoom into a call, search a function, the time of each call and the heaviest functions |
+| **Presentations** | `.pptx` `.ppsx` `.potx` `.pptm` `.odp` | Every slide at its own shape with its text, shapes, pictures, tables, charts and SmartArt in the theme's colours and fonts, the speaker notes under it, slide titles as the outline and a grid of thumbnails; `F5` presents over the whole window (arrows, `Space`, a click, `Esc`), hidden slides skipped. Read only; macros never run |
+| **Jupyter notebooks** | `.ipynb` | Text cells through the Markdown reader, code in its language's colours with its run number, and what it printed: text, tables, PNG, JPEG and SVG charts, errors in their ANSI colours; the headings as the outline, *Outputs only* to hide the code. Nothing runs, nothing loads from the internet |
+| **Bank statements** | `.ofx` `.qfx` `.qif` | Every transaction with its running balance, per account; money in and out each month, where it went by category or payee, search, and the list saved as CSV. OFX 1 (SGML) and 2 (XML), Quicken QIF with its splits and either date order. The statement itself is never changed |
+| **Electronic invoices** | `.xml` `.xsig` | An e-invoice shown as the invoice: parties, lines, allowances, taxes, totals and payment, with every sum checked and a clear warning when one doesn't add up; the lines as CSV and a switch back to the XML. UBL 2.1 (XRechnung, Peppol; invoices and credit notes), CII (ZUGFeRD, Factur-X), Facturae 3.x (signed `.xsig` too) and CFDI 3.3 / 4.0 |
 
-The **Viewer store** shows all twenty-six, each with what it does today and what comes next for it (7z and RAR, Outlook
+The **Viewer store** shows all thirty, each with what it does today and what comes next for it (7z and RAR, Outlook
 `.msg`, SQL queries, glTF, logs of several GB). Official viewers come with the app; *Viewers > Community* lists viewers
 other people make, from a public catalog on GitHub: each download is checked against the catalog and runs in a
 sandbox of its own.
