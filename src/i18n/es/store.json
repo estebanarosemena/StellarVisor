@@ -99,7 +99,6 @@
  "Viewers made by other people. Each one runs apart from StellarVisor: it gets the file you open with it, never your disk or the internet.": "Visores hechos por otras personas. Cada uno funciona aparte de StellarVisor: recibe el archivo que abres con él, nunca tu disco ni internet.",
  "Make your own viewer": "Haz tu propio visor",
  "Couldn't load the Community": "No se pudo cargar la Comunidad",
- "Check your connection and try again.": "Comprueba la conexión y vuelve a intentarlo.",
  "Try again": "Reintentar",
  "Loading the Community…": "Cargando la Comunidad…",
  "From GitHub, only while this page is open.": "Desde GitHub, solo mientras esta página está abierta.",
@@ -113,5 +112,8 @@
  "Community viewer": "Visor de la Comunidad",
   "Sort": "Ordenar",
   "Most popular": "Más populares",
-  "Name (A–Z)": "Nombre (A–Z)"
+  "Name (A–Z)": "Nombre (A–Z)",
+ "The Community isn't available right now": "La Comunidad no está disponible ahora mismo",
+ "GitHub answered, but the Community's catalog isn't there (error {code}). It's not your connection: try again later.": "GitHub respondió, pero el catálogo de la Comunidad no está ahí (error {code}). No es tu conexión: vuelve a intentarlo más tarde.",
+ "The Community's catalog came in a form StellarVisor can't read. Try again later.": "El catálogo de la Comunidad llegó en un formato que StellarVisor no puede leer. Vuelve a intentarlo más tarde."
 }

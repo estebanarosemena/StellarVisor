@@ -241,7 +241,7 @@ const GUIDE_EN = `# Welcome to StellarVisor
 
 A **very lightweight** reader and editor for your files. Everything starts in reading mode; when you want to change something, press **Edit** or \`Ctrl E\`, and save with \`Ctrl S\`.
 
-> Each format is a viewer. All fourteen come included, and each one will keep growing. Everything works offline.
+> Each format is a viewer. They all come included, and each one will keep growing. Everything works offline.
 
 ## How it works
 
@@ -259,16 +259,22 @@ Drag the edge of the left panel to make it narrower, and hide it with \`Ctrl B\`
 | Code and text | 16 languages, .txt | Included |
 | JSON and data | .json, .yaml, .toml, .xml | Included |
 | Tables | .csv, .tsv | Included |
-| Images | .png, .jpg, .webp, .svg | Included |
-| PDF | .pdf | Included: for reading |
+| Images | .png, .jpg, .webp, .gif, .svg | Included: edit and crop them |
+| Music | .mp3, .flac, .wav, .ogg, .m4a | Included: with its cover and lyrics |
+| Videos | .mp4, .mkv, .webm, .mov | Included: with its subtitles |
+| PDF | .pdf | Included: read, highlight and sign |
 | Word | .docx | Included: read and edit the basics |
 | Archives | .zip | Included: look inside and extract |
-| Books | .epub | Included: remembers where you left off |
+| Books | .epub, .cbz | Included: remembers where you left off |
 | Fonts | .ttf, .otf, .woff2 | Included: with your text |
 | Emails | .eml | Included: with their attachments |
 | 3D models | .stl, .obj | Included: rotate and measure them |
 | Databases | .sqlite, .db | Included: read-only |
 | Logs | .log | Included: colors and filters by level |
+| Subtitles | .srt, .vtt, .ass | Included: fix and sync them |
+| Diagrams | .mmd | Included: Mermaid, drawn as you type |
+| Calendars | .ics | Included: in your time zone |
+| Contacts | .vcf | Included: with a QR code for each |
 
 ## Colored code
 

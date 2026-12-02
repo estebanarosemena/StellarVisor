@@ -184,6 +184,10 @@ const afterSide = () => { R.placeToasts(); layoutInds(true); markSnav(true); if 
 function setSideHidden(off, quiet) {
   sideHidden = off; R.save('sr.sideOff', off);
   document.body.classList.toggle('side-off', off);
+  /* hidden is out of reach: it only slid away, and Tab still went through its search, its tree and its buttons unseen
+     (the keyboard on it goes to the button that brings it back) */
+  const side = $('#side'), had = side.contains(document.activeElement);
+  side.inert = off; if (off && had) $('#sideBtn').focus({ preventScroll: true });
   const b = $('#sideBtn'); b.title = off ? t('Show the panel (Ctrl B)') : t('Hide the panel (Ctrl B)'); b.setAttribute('aria-label', off ? t('Show the panel') : t('Hide the panel')); b.classList.toggle('on', off);
   if (!quiet) sound(off ? 'panel_close' : 'panel_open');
   setTimeout(afterSide, 380);
@@ -366,8 +370,10 @@ $('#recents').addEventListener('click', e => { const b = e.target.closest('.rc')
 $('#recents').addEventListener('contextmenu', e => { const b = e.target.closest('.rc'); if (!b) return; const n = nodeOf(b.dataset.id); if (!n) return; e.preventDefault(); openCtx(...ctxPoint(e, b), n); });
 $('#hmCont').addEventListener('click', async e => {
   const b = e.target.closest('[data-cont]'); if (!b) return;
-  await openNode(nodeOf(b.dataset.cont));
-  if (b.dataset.edit) setTimeout(() => setMode('edit'), 420);
+  const n = nodeOf(b.dataset.cont); await openNode(n);
+  /* Edit only if this file is the one on screen (it may be gone from the disk, or another opened meanwhile: the
+     document already open went into Edit instead) */
+  if (b.dataset.edit) setTimeout(() => { if (view === 'md' && md.doc && md.doc.node === n) setMode('edit'); }, 420);
 });
 /* Home shows the start page, or the explorer when you open a folder (a place, a pinned folder, Abrir carpeta) */
 let hmMode = 'dash';
@@ -554,12 +560,19 @@ function trackOpen(doc) {
   while (opened.length > 14) { const k = opened.findIndex(x => !sameKey(x.key, key) && !drafts.has(x.key)); if (k < 0) break; const [gone] = opened.splice(k, 1); if (gone.doc && !inUse(gone.doc)) freeDoc(gone.doc); }
 }
 function paintOpen() {
-  const cur = md.doc ? docKey(md.doc) : null;
+  const cur = md.doc ? docKey(md.doc) : null, box = $('#openList');
+  /* the keyboard keeps its place: the row it was on (or its ×), or the row that took the place of the one closed (the
+     list is drawn again at every change, and the focus fell out of it onto the page) */
+  const a = document.activeElement, row = box.contains(a) && a.closest('.op'), fk = row ? row.dataset.k : null, onX = !!(row && a.closest('.op-x')), fi = row ? $$('.op', box).indexOf(row) : -1;
   $('#openN').textContent = opened.length || '';
-  $('#openList').innerHTML = opened.length ? opened.map(e => {
+  box.innerHTML = opened.length ? opened.map(e => {
     const on = cur != null && sameKey(e.key, cur), dirty = (on && md.dirty) || drafts.has(e.key);
-    return `<div class="si op${on ? ' on' : ''}" data-k="${esc(e.key)}" role="button" tabindex="0" title="${esc(e.node && e.node.real ? e.node.path : e.name)}">${fic(R.fileIcon(e.name))}<span class="si-t"><b>${esc(e.name)}</b></span>${dirty ? `<i class="op-dot" title="${t('Unsaved changes')}"></i>` : ''}<button class="op-x" data-close="${esc(e.key)}" aria-label="${t('Close {name}', { name: esc(e.name) })}" title="${t('Close')}">${ic('x')}</button></div>`;
+    return `<div class="si op${on ? ' on' : ''}" data-k="${esc(e.key)}" role="button" tabindex="0"${on ? ' aria-current="page"' : ''} title="${esc(e.node && e.node.real ? e.node.path : e.name)}">${fic(R.fileIcon(e.name))}<span class="si-t"><b>${esc(e.name)}</b></span>${dirty ? `<i class="op-dot" title="${t('Unsaved changes')}"></i>` : ''}<button class="op-x" data-close="${esc(e.key)}" aria-label="${t('Close {name}', { name: esc(e.name) })}" title="${t('Close')}">${ic('x')}</button></div>`;
   }).join('') : `<p class="sp-empty">${t('What you open will show up here.')}</p>`;
+  if (row) {
+    const rows = $$('.op', box), same = rows.find(x => x.dataset.k === fk), to = same || rows[Math.min(fi, rows.length - 1)];
+    if (to) (same && onX ? $('.op-x', to) : to).focus({ preventScroll: true });
+  }
 }
 function switchOpen(k) {
   const e = opened.find(x => sameKey(x.key, k)); if (!e) return;
@@ -650,6 +663,9 @@ const GRID_MAX = 600;
 function renderEx(animate, keepScroll) {
   if (!ex.cur) return;
   const y = grid.scrollTop;
+  /* the file the keyboard is on stays focused when the list is drawn again (a folder read again on coming back to the
+     window, a change of sort or view) */
+  const fa = document.activeElement, fid = grid.contains(fa) && fa.closest('.fi') ? fa.closest('.fi').dataset.id : null;
   thumbQ.length = 0;
   const all = exItems(), items = all.slice(0, GRID_MAX);
   grid.classList.toggle('list', ex.view === 'list');
@@ -657,6 +673,8 @@ function renderEx(animate, keepScroll) {
     : ex.searching ? `<div class="empty es es-sm"><b>${t('Searching…')}</b><p>${t('In your home folder and its subfolders.')}</p></div>`
     : `<div class="empty es es-sm"><b>${t('Nothing here')}</b><p>${ex.q ? t('No file is named “{q}”.', { q: esc(ex.q) }) : t('This folder is empty.')}</p></div>`;
   grid.scrollTop = keepScroll ? y : 0;
+  /* gone from the list (a folder opened with Enter): the first file of the new list, so the keyboard stays in it */
+  if (fid != null) { const all2 = $$('.fi', grid), el = all2.find(x => x.dataset.id === fid) || all2[0]; (el || grid).focus({ preventScroll: true }); }
   if (animate) assemble(grid, 0, 14, '.fi');
   watchThumbs(grid);
   $('#exBack').disabled = !ex.back.length; $('#exFwd').disabled = !ex.fwd.length; $('#exUp').disabled = !ex.cur.parent || !!ex.q;
@@ -720,7 +738,7 @@ function runSearch() {
   }, e => { if (tok !== searchTok) return; ex.searching = false; ex.results = []; renderEx(false); toast(t('The search failed'), { sub: errText(e), sound: 'error' }); });
 }
 exQ.addEventListener('input', () => { clearTimeout(qT); qT = setTimeout(() => { ex.q = exQ.value.trim(); runSearch(); }, NATIVE ? 260 : 60); });
-exQ.addEventListener('keydown', e => { if (e.key === 'Escape' && exQ.value) { e.stopPropagation(); exQ.value = ''; ex.q = ''; searchTok++; ex.searching = false; renderEx(true); } });
+exQ.addEventListener('keydown', e => { if (e.key === 'Escape' && exQ.value && !e.isComposing) { e.stopPropagation(); exQ.value = ''; ex.q = ''; searchTok++; ex.searching = false; renderEx(true); } });
 $('#exSort').addEventListener('click', e => {
   const r = e.currentTarget.getBoundingClientRect();
   /* the way in use has its check; the others keep its room empty, so the names line up */
@@ -832,6 +850,8 @@ function paintStFoot() {
 /* Oficiales: what comes with StellarVisor; Comunidad: what others make (its page says what is coming) */
 function setOrigin(o) {
   if (o !== st.origin) { st.origin = o; paintStFoot(); }
+  /* coming back to a Community that failed tries again (it kept showing the old failure until Try again) */
+  if (o === 'community' && comm.error && !comm.loading) comm.error = null;
   storeShow(o === 'community' ? 'community' : st.nav);
 }
 document.addEventListener('click', e => { const b = e.target.closest('[data-origin]'); if (b) setOrigin(b.dataset.origin); });
@@ -839,7 +859,7 @@ snav.addEventListener('click', e => { const b = e.target.closest('button[data-sp
 let sqT = 0;
 $('#stQ').addEventListener('input', () => { clearTimeout(sqT); sqT = setTimeout(() => { st.q = $('#stQ').value.trim(); st.q ? storeShow('search', { quick: true }) : storeShow(st.nav, { quick: true }); }, 80); });
 /* Esc empties the search, as in the explorer, and the section you were on comes back */
-$('#stQ').addEventListener('keydown', e => { if (e.key !== 'Escape' || !e.target.value) return; e.stopPropagation(); clearTimeout(sqT); e.target.value = ''; if (st.q) { st.q = ''; storeShow(st.nav, { quick: true }); } });
+$('#stQ').addEventListener('keydown', e => { if (e.key !== 'Escape' || !e.target.value || e.isComposing) return; e.stopPropagation(); clearTimeout(sqT); e.target.value = ''; if (st.q) { st.q = ''; storeShow(st.nav, { quick: true }); } });
 
 /* the button: Abrir for what is included, Pronto for what is coming (nothing pretends to download) */
 const getBtn = (m, size = '') => inst.has(m.id) ? `<button class="get open ${size}" data-openmod="${m.id}">${R.tc('action', 'Open')}</button>` : `<button class="get soon ${size}" data-soon="${m.id}">${t('Soon')}</button>`;
@@ -860,7 +880,7 @@ function pgDiscover() {
     return `<div class="hs${i === st.slide ? ' on' : ''}" style="--tone:${R.TONE[m.tone]}"><div class="hs-t"><span class="chip ${inst.has(m.id) ? 'ok' : 'acc'}">${h.eyebrow}</span><h2>${h.title}</h2><p>${h.sub}</p>
       <div class="hs-app">${appIcon(m, 'sm')}<span><b>${m.name}</b><small>${R.CAT[m.cat].t}</small></span>${gb(m)}<button class="lnk" data-detail="${m.id}">${t('See more')}</button></div></div>
       <div class="hs-art">${winMock(h.shot)}</div></div>`; }).join('')}
-    <div class="hc-dots">${R.HERO.map((_, i) => `<button data-slide="${i}" class="${i === st.slide ? 'on' : ''}" aria-label="${t('Featured {n}', { n: i + 1 })}"><i></i></button>`).join('')}</div></div>`;
+    <div class="hc-dots">${R.HERO.map((_, i) => `<button data-slide="${i}" class="${i === st.slide ? 'on' : ''}"${i === st.slide ? ' aria-current="true"' : ''} aria-label="${t('Featured {n}', { n: i + 1 })}"><i></i></button>`).join('')}</div></div>`;
   const all = R.TOP.map(R.modById).filter(Boolean);
   const chart = `<section data-asm><div class="s-head"><div><h2>${t('All viewers')}</h2><p>${t('All {n} at a glance', { n: all.length })}</p></div>${sortCtl()}</div>
     <div class="mgrid">${sortMods(all).map(modCard).join('')}</div></section>`;
@@ -897,19 +917,34 @@ const cvExts = v => (Array.isArray(v && v.extensions) ? v.extensions : []).map(e
 const cvTone = id => { let h = 0; for (const c of String(id)) h = (h * 31 + c.charCodeAt(0)) >>> 0; return Object.values(R.TONE)[h % Object.values(R.TONE).length]; };
 const openUrl = u => { if (NATIVE) N.openUrl(u).catch(() => {}); else window.open(u, '_blank', 'noopener'); };
 const hex = buf => [...new Uint8Array(buf)].map(b => b.toString(16).padStart(2, '0')).join('');
+/* a request to GitHub that gives up after 15 s (a connection that hangs left the page on "Loading…" for good) */
+const fetchSoon = (url, o = {}) => {
+  const ac = new AbortController(), tm = setTimeout(() => ac.abort(), 15e3);
+  return fetch(url, Object.assign({}, o, { signal: ac.signal })).then(async r => { const body = r.ok ? await r.json() : null; return { r, body }; }).finally(() => clearTimeout(tm));
+};
+/* comm.error says what went wrong, so the page tells it as it is: no connection (net), GitHub answered without the
+   catalog (http, with its code; the page used to blame the connection for a catalog that wasn't there) or a catalog
+   it can't read (bad) */
 async function commLoad(force) {
   if (comm.loading || (!force && comm.catalog && Date.now() - comm.at < 10 * 60e3)) return;
   comm.loading = true; comm.error = null;
   try {
-    const r = await fetch(`${C_RAW}catalog.json`, { cache: 'no-store' }); if (!r.ok) throw new Error(`HTTP ${r.status}`);
-    const cat = await r.json(); if (!cat || !Array.isArray(cat.viewers)) throw new Error('catalog');
+    let got; try { got = await fetchSoon(`${C_RAW}catalog.json`, { cache: 'no-store' }); } catch (e) { throw { why: e instanceof SyntaxError ? 'bad' : 'net' }; }
+    if (!got.r.ok) throw { why: 'http', code: got.r.status };
+    const cat = got.body; if (!cat || !Array.isArray(cat.viewers)) throw { why: 'bad' };
     comm.catalog = cat.viewers.filter(v => v && /^[a-z0-9][a-z0-9-]{0,47}$/.test(v.id) && v.files && typeof v.files['viewer.html'] === 'string' && typeof v.files['manifest.json'] === 'string');
     comm.at = Date.now();
-    try {
-      const ri = await fetch(`https://api.github.com/repos/${COMMUNITY_REPO}/issues?labels=viewer&state=all&per_page=100`, { headers: { Accept: 'application/vnd.github+json' } });
-      if (ri.ok) for (const i of await ri.json()) if (i && i.number) comm.issues[i.number] = { stars: (i.reactions && +i.reactions['+1']) || 0, comments: +i.comments || 0, url: String(i.html_url || '') };
-    } catch { /* stars and comments come next time */ }
-  } catch (e) { comm.error = String((e && e.message) || e); }
+  } catch (e) { comm.error = e && e.why ? e : { why: 'net' }; }
+  /* the stars and comments: waited for a moment (the list comes sorted by them), never longer (it showed nothing while
+     the API hung); late ones redraw the list where it is */
+  let late = false;
+  const stars = !comm.catalog || comm.error ? null : fetchSoon(`https://api.github.com/repos/${COMMUNITY_REPO}/issues?labels=viewer&state=all&per_page=100`, { headers: { Accept: 'application/vnd.github+json' } })
+    .then(({ body }) => {
+      if (Array.isArray(body)) for (const i of body) if (i && i.number) comm.issues[i.number] = { stars: (i.reactions && +i.reactions['+1']) || 0, comments: +i.comments || 0, url: String(i.html_url || '') };
+      if (late) repaintComm(true);
+    }, () => { /* stars and comments come next time */ });
+  if (stars) await Promise.race([stars, new Promise(r => setTimeout(r, 2500))]);
+  late = true;
   comm.loading = false;
   repaintComm();
 }
@@ -917,11 +952,13 @@ async function commInstalled() {
   if (!NATIVE) return;
   try { const list = await N.community.list(); comm.installed = new Map(list.map(x => [x.id, x.manifest || {}])); } catch { comm.installed = new Map(); }
 }
-const repaintComm = () => { if (view === 'store' && (st.page === 'community' || st.page === 'mine')) storeShow(st.page, { quick: true, keepScroll: true }); };
+/* still: drawn again where it is, without assembling (the stars that came late, a button that changed: every card
+   flew in again when one viewer was installed or removed) */
+const repaintComm = still => { if (view === 'store' && (st.page === 'community' || st.page === 'mine')) storeShow(st.page, still ? { instant: true, keepScroll: true } : { quick: true, keepScroll: true }); };
 async function commInstall(v) {
   if (!NATIVE) { toast(t('Community viewers install in the app'), { sub: t('The preview in a browser only shows the catalog.'), sound: 'unavailable' }); return; }
   if (comm.busy.has(v.id)) return;
-  comm.busy.add(v.id); repaintComm();
+  comm.busy.add(v.id); repaintComm(true);
   try {
     const files = [];
     for (const [name, sha] of Object.entries(v.files)) {
@@ -935,12 +972,12 @@ async function commInstall(v) {
     await N.community.install(v.id, files); await commInstalled();
     toast(t('{name} installed', { name: cvText(v, 'name') }), { sub: t('Files it reads open with it, and any file can be opened with it from the right-click menu.'), sound: 'success' });
   } catch (e) { toast(t("Couldn't install {name}", { name: cvText(v, 'name') }), { sub: errText(e), sound: 'error' }); }
-  comm.busy.delete(v.id); repaintComm();
+  comm.busy.delete(v.id); repaintComm(true);
 }
 async function commRemove(id) {
   try { await N.community.remove(id); await commInstalled(); toast(t('Viewer removed'), { sound: 'delete' }); }
   catch (e) { toast(t("Couldn't remove it"), { sub: errText(e), sound: 'error' }); }
-  repaintComm();
+  repaintComm(true);
 }
 /* the installed community viewer for a file: one that names its extension (a viewer for every file, "*", only from
    the right-click menu) */
@@ -957,11 +994,16 @@ function cvCard(v, installedOnly) {
 }
 function pgCommunity() {
   if (!comm.catalog && !comm.error && !comm.loading) commLoad();
+  /* the sort only once there is a list to sort */
   const head = `<div class="st-head" data-asm><div><h1>${t('Community')}</h1><p>${t('Viewers made by other people. Each one runs apart from StellarVisor: it gets the file you open with it, never your disk or the internet.')}</p></div>
-    <div class="cm-acts">${sortCtl()}<button class="btn sec" data-cweb="make">${ic('code')}${t('Make your own viewer')}</button></div></div>`;
+    <div class="cm-acts">${comm.catalog && comm.catalog.length > 1 ? sortCtl() : ''}<button class="btn sec" data-cweb="make">${ic('code')}${t('Make your own viewer')}</button></div></div>`;
   if (!comm.catalog) {
-    return head + (comm.error ? `<div class="empty es" data-asm><b>${t("Couldn't load the Community")}</b><p>${t('Check your connection and try again.')}</p><div class="es-act"><button class="btn sec sm" data-cretry>${ic('refresh')}${t('Try again')}</button></div></div>`
-      : `<div class="empty es" data-asm><b>${t('Loading the Community…')}</b><p>${t('From GitHub, only while this page is open.')}</p></div>`);
+    const er = comm.error;
+    const [title, text] = !er ? [] : er.why === 'http' ? [t("The Community isn't available right now"), t("GitHub answered, but the Community's catalog isn't there (error {code}). It's not your connection: try again later.", { code: er.code }).replace(` ${er.code}`, ` ${er.code}`)]  /* "error 404" on one line */
+      : er.why === 'bad' ? [t("Couldn't load the Community"), t("The Community's catalog came in a form StellarVisor can't read. Try again later.")]
+      : [t("Couldn't load the Community"), t("Couldn't reach GitHub. Check your connection and try again.")];
+    return head + (er ? `<div class="empty es" data-asm role="alert"><b>${title}</b><p>${text}</p><div class="es-act"><button class="btn sec sm" data-cretry>${ic('refresh')}${t('Try again')}</button></div></div>`
+      : `<div class="empty es" data-asm role="status"><b>${t('Loading the Community…')}</b><p>${t('From GitHub, only while this page is open.')}</p></div>`);
   }
   const stars = v => (comm.issues[v.issue] || {}).stars || 0;
   const list = [...comm.catalog].sort(st.sort === 'az' ? (a, b) => byText(cvText(a, 'name'), cvText(b, 'name')) : (a, b) => stars(b) - stars(a) || byText(cvText(a, 'name'), cvText(b, 'name')));
@@ -1048,7 +1090,17 @@ function storeShow(page, o = {}) {
   /* the last page asked for wins: a page that arrives while the previous one fades out (the Community's catalog) is not
      covered by it afterwards */
   const tok = st.tok = (st.tok || 0) + 1;
-  const fill = () => { if (tok !== st.tok) return; stPage.innerHTML = html; if (!o.keepScroll) stScroll.scrollTop = 0; heroTimer(); requestAnimationFrame(shelfArrows); };
+  const fill = () => {
+    if (tok !== st.tok) return;
+    /* the keyboard keeps a place on the page drawn again (it fell onto the page, and the sort lost it at the first
+       arrow): the same control if it is still there, a viewer's page its way back, back from it that viewer's card */
+    const a = document.activeElement, was = stPage.contains(a) && a.matches(':focus-visible') ? a : null, d = was ? was.dataset : {};
+    const id = d.cinstall || d.cremove || d.crate;
+    const same = !was ? null : was.matches('[data-ssort]') ? '[data-ssort]' : id ? `[data-cinstall="${CSS.escape(id)}"],[data-cremove="${CSS.escape(id)}"]`
+      : d.openmod || d.soon ? `[data-openmod="${CSS.escape(d.openmod || d.soon)}"],[data-soon="${CSS.escape(d.openmod || d.soon)}"]` : 'back' in d && st.mod ? `[data-detail="${CSS.escape(st.mod.id)}"]` : null;
+    stPage.innerHTML = html; if (!o.keepScroll) stScroll.scrollTop = 0; requestAnimationFrame(shelfArrows);
+    if (was) { const to = (same && $(same, stPage)) || $('.st-back', stPage); if (to) to.focus({ preventScroll: !!o.keepScroll || !('back' in d) }); }
+  };
   markSnav();
   if (o.instant) { fill(); return; }
   if (view !== 'store') { fill(); go('store'); return; }
@@ -1070,19 +1122,34 @@ function storeBack() {
   if (b === 'home' || b === 'md') { go(b); setTimeout(() => storeShow(st.nav, { instant: true }), 400); return; }
   storeShow(b === 'search' && st.q ? 'search' : b === 'detail' ? st.nav : b);
 }
-/* a shelf shows its arrows only when it has more than fits */
-function shelfArrows() { $$('.shelf', stPage).forEach(s => { const nav = s.closest('section') && s.closest('section').querySelector('.s-nav'); if (nav) nav.hidden = s.scrollWidth <= s.clientWidth + 4; }); }
-addEventListener('resize', () => { if (view === 'store') shelfArrows(); });
-/* the hero carousel turns every 7 s while it is on screen, and waits while the pointer is on it */
-let heroT = 0, heroHover = false;
-function setSlide(i) { st.slide = i; $$('.hs', stPage).forEach((s, k) => s.classList.toggle('on', k === i)); $$('.hc-dots button', stPage).forEach((b, k) => b.classList.toggle('on', k === i)); }
-function heroTimer() {
-  clearInterval(heroT);
-  if (st.page !== 'discover') return;
-  heroT = setInterval(() => { if (view !== 'store' || st.page !== 'discover' || document.hidden || heroHover || focus) return; setSlide((st.slide + 1) % R.HERO.length); }, 7000);
+/* a shelf shows its arrows only when it has more than fits, and the arrow toward an end it has reached is off */
+function shelfArrows() {
+  $$('.shelf', stPage).forEach(s => {
+    const nav = s.closest('section') && s.closest('section').querySelector('.s-nav'); if (!nav) return;
+    const max = s.scrollWidth - s.clientWidth; nav.hidden = max <= 4;
+    const [prev, next] = $$('.nb', nav); if (!prev || !next) return;
+    const had = document.activeElement;
+    prev.disabled = s.scrollLeft <= 4; next.disabled = s.scrollLeft >= max - 4;
+    /* the keyboard stays on the shelf when the arrow it pressed goes off at the end */
+    if ((had === prev && prev.disabled) || (had === next && next.disabled)) (had === prev ? next : prev).focus({ preventScroll: true });
+  });
 }
-stPage.addEventListener('pointerover', e => { heroHover = !!e.target.closest('.hero-c'); });
-stPage.addEventListener('pointerleave', () => { heroHover = false; });
+addEventListener('resize', () => { if (view === 'store') shelfArrows(); });
+stPage.addEventListener('scroll', e => { if (e.target.classList && e.target.classList.contains('shelf')) shelfArrows(); }, { capture: true, passive: true });
+/* the hero carousel turns when the bar under its dot is full (7 s, reader.css dotfill): the bar waits while the pointer
+   is on the hero, and the turn waits with it (a timer of its own turned with the bar half full, or let it sit full) */
+function setSlide(i) {
+  st.slide = i;
+  $$('.hs', stPage).forEach((s, k) => s.classList.toggle('on', k === i));
+  $$('.hc-dots button', stPage).forEach((b, k) => { b.classList.toggle('on', k === i); if (k === i) b.setAttribute('aria-current', 'true'); else b.removeAttribute('aria-current'); });
+}
+stPage.addEventListener('animationend', e => { if (e.animationName === 'dotfill' && view === 'store' && st.page === 'discover' && !focus) setSlide((st.slide + 1) % R.HERO.length); });
+/* back in the store: a bar that filled up while you were away turns now */
+function heroResume() {
+  if (st.page !== 'discover') return;
+  const dot = $('.hc-dots button.on', stPage), a = dot && dot.getAnimations({ subtree: true }).find(x => x.animationName === 'dotfill');
+  if (a && a.playState === 'finished') setSlide((st.slide + 1) % R.HERO.length);
+}
 stPage.addEventListener('click', e => {
   { const c = e.target.closest('[data-cinstall],[data-cremove],[data-crate],[data-cweb],[data-cretry]'); if (c && cvClick(c.dataset)) return; }
   const el = e.target.closest('[data-soon],[data-openmod],[data-reveal],[data-shelf],[data-slide],[data-back],[data-detail]'); if (!el) return;
@@ -1091,12 +1158,12 @@ stPage.addEventListener('click', e => {
   if (d.openmod) return openSomething(d.openmod);
   if ('reveal' in d) return st.file && st.file.real && N.reveal(st.file.path);
   if (d.shelf) { const s = el.closest('section').querySelector('.shelf'); s.scrollBy({ left: +d.shelf * s.clientWidth * .8, behavior: 'smooth' }); return; }
-  if (d.slide) { setSlide(+d.slide); heroTimer(); sound('tab_switch'); return; }
+  if (d.slide) { setSlide(+d.slide); sound('tab_switch'); return; }
   if ('back' in d) return storeBack();
   if (d.detail) return openDetail(R.modById(d.detail));
 });
 stPage.addEventListener('keydown', e => { if ((e.key === 'Enter' || e.key === ' ') && e.target.matches('[data-detail][role=button]')) { e.preventDefault(); openDetail(R.modById(e.target.dataset.detail)); } });
-enter.store = () => { markSnav(true); heroTimer(); placeInd($('#stOrigin'), true); };
+enter.store = () => { markSnav(true); heroResume(); placeInd($('#stOrigin'), true); };
 
 /* ================= the reader ================= */
 /* A document is a sheet on a desk: one endless sheet for Markdown, or A4 pages; code with its lines; JSON as a tree; a
@@ -2648,6 +2715,8 @@ ctx.addEventListener('keydown', e => {
 addEventListener('pointerdown', e => { if (!ctx.hidden && !e.target.closest('#ctx')) closeCtx(); }, true);
 addEventListener('wheel', () => closeCtx(), { passive: true });
 addEventListener('blur', () => closeCtx());
+/* a menu left where the window was before it changed size could sit half outside it */
+addEventListener('resize', () => closeCtx());
 /* the webview's own menu (Back, Reload, Inspect) is not StellarVisor's: only text keeps it (copy) */
 addEventListener('contextmenu', e => { if (NATIVE && !e.target.closest('input, textarea, .md-body')) e.preventDefault(); });
 
@@ -2732,6 +2801,7 @@ function closePal(quiet) {
 function palRun(i) { const it = palList[i]; if (!it) return; closePal(true); it.run(); }
 palQ.addEventListener('input', () => { palIdx = 0; paintPal(); });
 palQ.addEventListener('keydown', e => {
+  if (e.isComposing || e.keyCode === 229) return;  /* the input method's own Enter and arrows (Chinese, Japanese) */
   if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); if (!palList.length) return; palIdx = (palIdx + (e.key === 'ArrowDown' ? 1 : -1) + palList.length) % palList.length; sound('focus_move'); palHL(); }
   else if (e.key === 'Enter') { e.preventDefault(); palRun(palIdx); }
   /* Tab stays in the palette: it moves through the results like the arrows (it went on to the page behind the dim) */
@@ -2809,11 +2879,19 @@ document.addEventListener('click', e => {
   else if (a === 'guide') openGuide();
 });
 const typing = e => e.target.closest('input,textarea,[contenteditable]');
+/* a window of its own over the page (an update, a PDF signature, an image's Save a copy; Settings is asked apart): the
+   keys are its own and nothing moves behind it (Ctrl S behind Save a copy asked again, Ctrl N behind Settings made a
+   document, the arrows turned the photo behind it) */
+const otherModal = () => [...document.querySelectorAll('[aria-modal="true"]')].some(d => { const o = d.closest('.overlay'); return o ? o.classList.contains('on') && o.id !== 'palO' && o.id !== 'setO' : true; });
+const settingsOn = () => !!(R.settingsOpen && R.settingsOpen());
 addEventListener('keydown', e => {
+  /* a word being composed (Chinese, Japanese): its Enter, arrows and Esc belong to the input method */
+  if (e.isComposing || e.keyCode === 229) return;
+  if (otherModal()) return;
   const k = e.key.toLowerCase(), mod = e.ctrlKey || e.metaKey;
   if (mod && k === 'k') { e.preventDefault(); if (palOpen) closePal(); else openPal(); return; }
   if (mod && e.key === ',') { e.preventDefault(); closeCtx(); if (palOpen) closePal(true); R.openSettings(); return; }
-  if (mod && k === 'b' && !e.shiftKey && !typing(e) && !(md.doc && md.doc.kind === 'docx' && md.mode === 'edit')) { e.preventDefault(); if (!focus) setSideHidden(!sideHidden); return; }
+  if (mod && k === 'b' && !e.shiftKey && !typing(e) && !settingsOn() && !(md.doc && md.doc.kind === 'docx' && md.mode === 'edit')) { e.preventDefault(); if (!focus) setSideHidden(!sideHidden); return; }
   if (e.key === 'Escape') {
     if (!ctx.hidden) return closeCtx(true);
     if (R.settingsOpen()) return R.closeSettings();
@@ -2823,7 +2901,8 @@ addEventListener('keydown', e => {
     if (view === 'store' && st.page === 'detail' && !typing(e)) return storeBack();
     if (view === 'home' && hmMode === 'folder' && !typing(e)) return homeMode('dash');
   }
-  if (palOpen) return;
+  /* the palette and Settings keep the keys (Settings' own: Tab round it, Esc above) */
+  if (palOpen || settingsOn()) return;
   if (mod && k === 'o') { e.preventDefault(); pickFile(); return; }
   if (mod && k === 'n') { e.preventDefault(); newDoc(); return; }
   if (e.key === 'F5' || (NATIVE && mod && k === 'r')) { e.preventDefault(); if (view === 'home' && hmMode === 'folder') exRefresh(); else if (view === 'md' && tr.root) treeFollow(md.doc && md.doc.node); return; }
@@ -2851,7 +2930,7 @@ addEventListener('keydown', e => {
   if (view === 'home' && e.altKey && e.key === 'ArrowRight') { e.preventDefault(); exFwd(); return; }
   if (view === 'home' && hmMode === 'folder' && e.key === 'Backspace' && !typing(e)) { e.preventDefault(); exUp(); }
 });
-addEventListener('mouseup', e => { if (view === 'home' && e.button === 3) exBack(); if (view === 'home' && e.button === 4) exFwd(); });
+addEventListener('mouseup', e => { if (view !== 'home' || palOpen || settingsOn() || otherModal()) return; if (e.button === 3) exBack(); if (e.button === 4) exFwd(); });
 
 /* ================= boot ================= */
 async function boot() {

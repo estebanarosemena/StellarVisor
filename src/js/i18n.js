@@ -55,13 +55,14 @@ const fill = (s, vars) => vars ? s.replace(/\{(\w+)\}/g, (m, k) => (k in vars &&
 function t(s, vars) {
   if (s === undefined || s === null) return '';
   const k = String(s);
-  /* "125 %": a number never ends a line apart from its % */
-  return fill(dict[k] !== undefined && dict[k] !== '' ? dict[k] : k, vars).replace(/(\d) %/g, '$1 %');
+  /* "125 %": a number never ends a line apart from its % (a no-break space, written as an escape: the character
+     itself was lost once and the rule did nothing) */
+  return fill(dict[k] !== undefined && dict[k] !== '' ? dict[k] : k, vars).replace(/(\d) %/g, '$1\u00a0%');
 }
 /* the same English word can mean different things: tc('reader', 'Open') looks up "reader|Open" first, then "Open" */
 function tc(ctx, s, vars) {
   const k = ctx + '|' + s;
-  return dict[k] !== undefined && dict[k] !== '' ? fill(dict[k], vars) : t(s, vars);
+  return dict[k] !== undefined && dict[k] !== '' ? fill(dict[k], vars).replace(/(\d) %/g, '$1\u00a0%') : t(s, vars);
 }
 
 /* static text in index.html: <b data-t>Settings</b> translates its text; data-t-attr="title aria-label placeholder"

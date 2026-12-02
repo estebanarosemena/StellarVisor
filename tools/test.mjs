@@ -676,5 +676,27 @@ vm.runInContext(readFileSync(join(root, 'src/js', 'exif.js'), 'utf8'), ctx, { fi
   });
 }
 
+// ---------- translations: js/i18n.js itself, and the welcome guide in English against its translations ----------
+await test('i18n: a number keeps its % on the same line, in t and tc', () => {
+  const es = { '{n} %': '{n} %', 'zoom|{n} %': '{n} %' };
+  const ic = { console, JSON, document: { readyState: 'complete', querySelectorAll: () => [], documentElement: {} }, navigator: { languages: ['es-ES'] }, localStorage: { getItem: () => 'es', setItem() {} } };
+  ic.window = ic;
+  ic.XMLHttpRequest = function () { this.open = (m, url) => { this.url = url; }; this.overrideMimeType = () => {}; this.send = () => { this.status = 200; this.responseText = this.url.endsWith('/store.json') ? JSON.stringify(es) : '{}'; }; };
+  vm.createContext(ic); vm.runInContext(readFileSync(join(root, 'src/js/i18n.js'), 'utf8'), ic, { filename: 'i18n.js' });
+  ok(ic.R.t('{n} %', { n: 125 }) === '125 %', `t gave ${JSON.stringify(ic.R.t('{n} %', { n: 125 }))}`);
+  ok(ic.R.tc('zoom', '{n} %', { n: 5 }) === '5 %', `tc gave ${JSON.stringify(ic.R.tc('zoom', '{n} %', { n: 5 }))}`);
+});
+await test('welcome guide: English lists the same viewers as each translation', () => {
+  const dc = { console, window: null, R: { t: s => s, num: (n, d = 0) => (+n).toFixed(d), i18n: { lang: 'en', has: () => false } } };
+  dc.window = dc; vm.createContext(dc); vm.runInContext(readFileSync(join(root, 'src/js/data.js'), 'utf8'), dc, { filename: 'data.js' });
+  const rows = md => md.split('\n').filter(l => /^\| [^-]/.test(l)).length;
+  const en = dc.R.guideText();
+  ok(!/fourteen/i.test(en), 'the English guide still counts fourteen viewers');
+  for (const lang of ['es', 'pt', 'it', 'fr', 'zh', 'ja', 'ru']) {
+    const tr = JSON.parse(readFileSync(join(root, 'src/i18n', lang, 'guide.json'), 'utf8'))['Welcome guide'];
+    ok(rows(tr) === rows(en), `${lang}: ${rows(tr)} table rows, English ${rows(en)}`);
+  }
+});
+
 if (fails.length) { console.error(`✗ ${fails.length} failed, ${passed} passed\n  ${fails.join('\n  ')}`); process.exit(1); }
 console.log(`✓ ${passed} unit tests passed`);

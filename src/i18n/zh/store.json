@@ -99,7 +99,6 @@
  "Viewers made by other people. Each one runs apart from StellarVisor: it gets the file you open with it, never your disk or the internet.": "其他人制作的查看器。每个都与 StellarVisor 隔离运行：只收到你用它打开的文件，无法访问你的磁盘或互联网。",
  "Make your own viewer": "制作你自己的查看器",
  "Couldn't load the Community": "无法加载社区",
- "Check your connection and try again.": "请检查网络连接后重试。",
  "Try again": "重试",
  "Loading the Community…": "正在加载社区…",
  "From GitHub, only while this page is open.": "来自 GitHub，仅在此页面打开时连接。",
@@ -113,5 +112,8 @@
  "Community viewer": "社区查看器",
   "Sort": "排序",
   "Most popular": "最受欢迎",
-  "Name (A–Z)": "名称（A–Z）"
+  "Name (A–Z)": "名称（A–Z）",
+ "The Community isn't available right now": "社区暂时不可用",
+ "GitHub answered, but the Community's catalog isn't there (error {code}). It's not your connection: try again later.": "GitHub 已响应，但找不到社区的目录（错误 {code}）。不是你的网络问题，请稍后重试。",
+ "The Community's catalog came in a form StellarVisor can't read. Try again later.": "社区目录的格式 StellarVisor 无法读取。请稍后重试。"
 }

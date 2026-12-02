@@ -99,7 +99,6 @@
  "Viewers made by other people. Each one runs apart from StellarVisor: it gets the file you open with it, never your disk or the internet.": "Просмотрщики, созданные другими людьми. Каждый работает отдельно от StellarVisor: получает только файл, который вы в нём открываете, но не ваш диск и не интернет.",
  "Make your own viewer": "Создать свой просмотрщик",
  "Couldn't load the Community": "Не удалось загрузить сообщество",
- "Check your connection and try again.": "Проверьте подключение и повторите попытку.",
  "Try again": "Повторить",
  "Loading the Community…": "Загрузка сообщества…",
  "From GitHub, only while this page is open.": "С GitHub, только пока открыта эта страница.",
@@ -113,5 +112,8 @@
  "Community viewer": "Просмотрщик сообщества",
   "Sort": "Сортировка",
   "Most popular": "Самые популярные",
-  "Name (A–Z)": "Название (А–Я)"
+  "Name (A–Z)": "Название (А–Я)",
+ "The Community isn't available right now": "Сообщество сейчас недоступно",
+ "GitHub answered, but the Community's catalog isn't there (error {code}). It's not your connection: try again later.": "GitHub ответил, но каталога сообщества там нет (ошибка {code}). Дело не в подключении: повторите попытку позже.",
+ "The Community's catalog came in a form StellarVisor can't read. Try again later.": "Каталог сообщества пришёл в виде, который StellarVisor не может прочитать. Повторите попытку позже."
 }
