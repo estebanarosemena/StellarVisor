@@ -46,8 +46,8 @@
 ;   /OPTIONS=desktop,run   (the ones listed are turned on, the rest off)
 ;   /FILES=pdf,docx,md     (the kinds that open with StellarVisor, the rest get nothing; /FILES=all and /FILES=none
 ;                          work too. Without /FILES: the previous choice, or pdf,docx,md on a first install.)
-;   The kinds: pdf docx md txt epub eml ics (documents), csv json yaml toml xml log sqlite zip (data), images audio
-;   video fonts 3d mermaid subs vcf.
+;   The kinds: pdf docx md txt epub eml ics mermaid (documents), csv json yaml toml xml log sqlite zip (data), images
+;   audio video fonts 3d subs vcf.
 
 #ifndef AppVersion
   #error Pass the version: ISCC /DAppVersion=x.y.z /DAppExeSrc=<path of stellarvisor.exe> StellarVisor.iss
@@ -793,6 +793,9 @@ Root: HKA; Subkey: "Software\Classes\StellarVisor.{#Kind}\shell\open\command"; V
 #expr KindLines
 #expr Type("ics", "Calendar", "calendar", 0, "ics")
 #expr KindLines
+; (Mermaid in this column: its name is the longest of all, and the documents column has the room)
+#expr Type("mermaid", "Diagram", "diagram", 0, "mmd mermaid")
+#expr KindLines
 ; data
 #expr Type("csv", "Table", "table", 1, "csv tsv")
 #expr KindLines
@@ -821,8 +824,6 @@ Root: HKA; Subkey: "Software\Classes\StellarVisor.{#Kind}\shell\open\command"; V
 #expr Type("fonts", "Font", "font", 2, "ttf otf ttc woff woff2")
 #expr KindLines
 #expr Type("3d", "Model", "model", 2, "stl obj")
-#expr KindLines
-#expr Type("mermaid", "Diagram", "diagram", 2, "mmd mermaid")
 #expr KindLines
 #expr Type("subs", "Subtitles", "subtitles", 2, "srt vtt ass ssa sbv lrc")
 #expr KindLines
@@ -1235,12 +1236,13 @@ begin
   Name.OnClick := @KindClick;
 end;
 
-{ the page's columns: documents 34 % of the width, data 36 % (the longest names), media and more the rest }
+{ the page's columns: documents and data 35 % of the width each, media and more the rest; the longest names fit in
+  every language (at 100 %: "Diagrammes (Mermaid)" and "Bancos de dados SQLite", 127 px where 132 and 133 fit) }
 function ColLeft(G: Integer): Integer;
 begin
   case G of
     0: Result := 0;
-    1: Result := OptionsPage.SurfaceWidth * 34 div 100;
+    1: Result := OptionsPage.SurfaceWidth * 35 div 100;
   else
     Result := OptionsPage.SurfaceWidth * 70 div 100;
   end;
