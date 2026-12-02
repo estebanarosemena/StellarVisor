@@ -457,7 +457,7 @@ function paintTree() {
   title.textContent = root ? dispName(root) : t('Folder');
   title.title = root ? (root.real ? root.path : R.pathOf(root).map(x => x.name).join(' › ')) : '';
   $('[data-tr="up"]').disabled = !root || !root.parent; $('[data-tr="fold"]').disabled = !root;
-  if (!root) { tr.rows = []; tree.removeAttribute('aria-activedescendant'); tree.innerHTML = `<div class="es es-sm"><b>${t('No folder')}</b><p>${t('Open a file from a folder and you will see the folder here.')}</p><button class="btn sec sm" data-tr="pick">${ic('folder')}${t('Open folder')}</button></div>`; return; }
+  if (!root) { tr.rows = []; tree.removeAttribute('aria-activedescendant'); tree.innerHTML = `<div class="empty es es-sm"><b>${t('No folder')}</b><p>${t('Open a file from a folder and you will see the folder here.')}</p><button class="btn sec sm" data-tr="pick">${ic('folder')}${t('Open folder')}</button></div>`; return; }
   tr.rows = trRows();
   if (tr.cur >= tr.rows.length) tr.cur = tr.rows.length - 1;
   const curN = md.doc && md.doc.node;
@@ -654,8 +654,8 @@ function renderEx(animate, keepScroll) {
   const all = exItems(), items = all.slice(0, GRID_MAX);
   grid.classList.toggle('list', ex.view === 'list');
   grid.innerHTML = items.length ? items.map(card).join('') + (all.length > GRID_MAX ? `<p class="ex-more">${t('And {n} more items. Use search to find them.', { n: R.num(all.length - GRID_MAX) })}</p>` : '')
-    : ex.searching ? `<div class="es es-sm"><b>${t('Searching…')}</b><p>${t('In your home folder and its subfolders.')}</p></div>`
-    : `<div class="es es-sm"><b>${t('Nothing here')}</b><p>${ex.q ? t('No file is named “{q}”.', { q: esc(ex.q) }) : t('This folder is empty.')}</p></div>`;
+    : ex.searching ? `<div class="empty es es-sm"><b>${t('Searching…')}</b><p>${t('In your home folder and its subfolders.')}</p></div>`
+    : `<div class="empty es es-sm"><b>${t('Nothing here')}</b><p>${ex.q ? t('No file is named “{q}”.', { q: esc(ex.q) }) : t('This folder is empty.')}</p></div>`;
   grid.scrollTop = keepScroll ? y : 0;
   if (animate) assemble(grid, 0, 14, '.fi');
   watchThumbs(grid);
@@ -960,13 +960,13 @@ function pgCommunity() {
   const head = `<div class="st-head" data-asm><div><h1>${t('Community')}</h1><p>${t('Viewers made by other people. Each one runs apart from StellarVisor: it gets the file you open with it, never your disk or the internet.')}</p></div>
     <div class="cm-acts">${sortCtl()}<button class="btn sec" data-cweb="make">${ic('code')}${t('Make your own viewer')}</button></div></div>`;
   if (!comm.catalog) {
-    return head + (comm.error ? `<div class="es" data-asm><b>${t("Couldn't load the Community")}</b><p>${t('Check your connection and try again.')}</p><button class="btn sec" data-cretry>${ic('refresh')}${t('Try again')}</button></div>`
-      : `<div class="es" data-asm><b>${t('Loading the Community…')}</b><p>${t('From GitHub, only while this page is open.')}</p></div>`);
+    return head + (comm.error ? `<div class="empty es" data-asm><b>${t("Couldn't load the Community")}</b><p>${t('Check your connection and try again.')}</p><div class="es-act"><button class="btn sec sm" data-cretry>${ic('refresh')}${t('Try again')}</button></div></div>`
+      : `<div class="empty es" data-asm><b>${t('Loading the Community…')}</b><p>${t('From GitHub, only while this page is open.')}</p></div>`);
   }
   const stars = v => (comm.issues[v.issue] || {}).stars || 0;
   const list = [...comm.catalog].sort(st.sort === 'az' ? (a, b) => byText(cvText(a, 'name'), cvText(b, 'name')) : (a, b) => stars(b) - stars(a) || byText(cvText(a, 'name'), cvText(b, 'name')));
   return head + (list.length ? `<div class="mgrid">${list.map(v => cvCard(v)).join('')}</div>`
-    : `<div class="es" data-asm><b>${t('No community viewers yet')}</b><p>${t('Be the first: make one and publish it.')}</p></div>`)
+    : `<div class="empty es" data-asm><b>${t('No community viewers yet')}</b><p>${t('Be the first: make one and publish it.')}</p></div>`)
     + `<p class="cv-note" data-asm>${t('Stars are the 👍 on each viewer\'s page on GitHub; rating and commenting happen there.')}</p>`;
 }
 const cvByIdCat = id => (comm.catalog || []).find(v => v.id === id) || (comm.installed.has(id) ? Object.assign({ id }, comm.installed.get(id)) : null);
@@ -1004,7 +1004,7 @@ function pgUpdates() {
 function pgSearch() {
   const q = norm(st.q), list = sortMods(R.MODS).filter(m => norm(`${m.name} ${m.blurb} ${m.kind} ${m.ext.join(' ')} ${R.CAT[m.cat].t}`).includes(q));
   return `<div class="st-head" data-asm><div><h1>“${esc(st.q)}”</h1><p>${list.length === 1 ? t('{n} viewer', { n: 1 }) : t('{n} viewers', { n: list.length })}</p></div>${list.length > 1 ? sortCtl() : ''}</div>
-    ${list.length ? `<div class="rows2">${list.map(m => appRow(m)).join('')}</div>` : `<div class="es" data-asm><b>${t('No results')}</b><p>${t('Try a format, like pdf or csv.')}</p></div>`}`;
+    ${list.length ? `<div class="rows2">${list.map(m => appRow(m)).join('')}</div>` : `<div class="empty es" data-asm><b>${t('No results')}</b><p>${t('Try a format, like pdf or csv.')}</p></div>`}`;
 }
 /* the formats a module opens today (an included module may list some that come later) */
 const opensExt = m => m.builtin ? m.ext.filter(e => R.kindFor(`x.${e}`)) : m.ext;
