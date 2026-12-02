@@ -99,7 +99,6 @@
  "Viewers made by other people. Each one runs apart from StellarVisor: it gets the file you open with it, never your disk or the internet.": "ほかの人が作ったビューアーです。それぞれ StellarVisor から切り離されて動作し、受け取るのはそのビューアーで開いたファイルだけです。ディスクやインターネットにはアクセスしません。",
  "Make your own viewer": "自分のビューアーを作る",
  "Couldn't load the Community": "コミュニティを読み込めませんでした",
- "Check your connection and try again.": "接続を確認して、もう一度お試しください。",
  "Try again": "再試行",
  "Loading the Community…": "コミュニティを読み込んでいます…",
  "From GitHub, only while this page is open.": "GitHub から。このページを開いている間だけ接続します。",
@@ -113,5 +112,8 @@
  "Community viewer": "コミュニティのビューアー",
   "Sort": "並べ替え",
   "Most popular": "人気順",
-  "Name (A–Z)": "名前 (A–Z)"
+  "Name (A–Z)": "名前 (A–Z)",
+ "The Community isn't available right now": "コミュニティは現在利用できません",
+ "GitHub answered, but the Community's catalog isn't there (error {code}). It's not your connection: try again later.": "GitHub から応答はありましたが、コミュニティのカタログが見つかりません (エラー {code})。接続の問題ではありません。しばらくしてからもう一度お試しください。",
+ "The Community's catalog came in a form StellarVisor can't read. Try again later.": "受信したコミュニティのカタログは、StellarVisor で読み取れない形式でした。しばらくしてからもう一度お試しください。"
 }

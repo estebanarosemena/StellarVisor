@@ -832,6 +832,8 @@ function paintStFoot() {
 /* Oficiales: what comes with StellarVisor; Comunidad: what others make (its page says what is coming) */
 function setOrigin(o) {
   if (o !== st.origin) { st.origin = o; paintStFoot(); }
+  /* coming back to a Community that failed tries again (it kept showing the old failure until Try again) */
+  if (o === 'community' && comm.error && !comm.loading) comm.error = null;
   storeShow(o === 'community' ? 'community' : st.nav);
 }
 document.addEventListener('click', e => { const b = e.target.closest('[data-origin]'); if (b) setOrigin(b.dataset.origin); });
@@ -897,19 +899,34 @@ const cvExts = v => (Array.isArray(v && v.extensions) ? v.extensions : []).map(e
 const cvTone = id => { let h = 0; for (const c of String(id)) h = (h * 31 + c.charCodeAt(0)) >>> 0; return Object.values(R.TONE)[h % Object.values(R.TONE).length]; };
 const openUrl = u => { if (NATIVE) N.openUrl(u).catch(() => {}); else window.open(u, '_blank', 'noopener'); };
 const hex = buf => [...new Uint8Array(buf)].map(b => b.toString(16).padStart(2, '0')).join('');
+/* a request to GitHub that gives up after 15 s (a connection that hangs left the page on "Loading…" for good) */
+const fetchSoon = (url, o = {}) => {
+  const ac = new AbortController(), tm = setTimeout(() => ac.abort(), 15e3);
+  return fetch(url, Object.assign({}, o, { signal: ac.signal })).then(async r => { const body = r.ok ? await r.json() : null; return { r, body }; }).finally(() => clearTimeout(tm));
+};
+/* comm.error says what went wrong, so the page tells it as it is: no connection (net), GitHub answered without the
+   catalog (http, with its code; the page used to blame the connection for a catalog that wasn't there) or a catalog
+   it can't read (bad) */
 async function commLoad(force) {
   if (comm.loading || (!force && comm.catalog && Date.now() - comm.at < 10 * 60e3)) return;
   comm.loading = true; comm.error = null;
   try {
-    const r = await fetch(`${C_RAW}catalog.json`, { cache: 'no-store' }); if (!r.ok) throw new Error(`HTTP ${r.status}`);
-    const cat = await r.json(); if (!cat || !Array.isArray(cat.viewers)) throw new Error('catalog');
+    let got; try { got = await fetchSoon(`${C_RAW}catalog.json`, { cache: 'no-store' }); } catch (e) { throw { why: e instanceof SyntaxError ? 'bad' : 'net' }; }
+    if (!got.r.ok) throw { why: 'http', code: got.r.status };
+    const cat = got.body; if (!cat || !Array.isArray(cat.viewers)) throw { why: 'bad' };
     comm.catalog = cat.viewers.filter(v => v && /^[a-z0-9][a-z0-9-]{0,47}$/.test(v.id) && v.files && typeof v.files['viewer.html'] === 'string' && typeof v.files['manifest.json'] === 'string');
     comm.at = Date.now();
-    try {
-      const ri = await fetch(`https://api.github.com/repos/${COMMUNITY_REPO}/issues?labels=viewer&state=all&per_page=100`, { headers: { Accept: 'application/vnd.github+json' } });
-      if (ri.ok) for (const i of await ri.json()) if (i && i.number) comm.issues[i.number] = { stars: (i.reactions && +i.reactions['+1']) || 0, comments: +i.comments || 0, url: String(i.html_url || '') };
-    } catch { /* stars and comments come next time */ }
-  } catch (e) { comm.error = String((e && e.message) || e); }
+  } catch (e) { comm.error = e && e.why ? e : { why: 'net' }; }
+  /* the stars and comments: waited for a moment (the list comes sorted by them), never longer (it showed nothing while
+     the API hung); late ones redraw the list where it is */
+  let late = false;
+  const stars = !comm.catalog || comm.error ? null : fetchSoon(`https://api.github.com/repos/${COMMUNITY_REPO}/issues?labels=viewer&state=all&per_page=100`, { headers: { Accept: 'application/vnd.github+json' } })
+    .then(({ body }) => {
+      if (Array.isArray(body)) for (const i of body) if (i && i.number) comm.issues[i.number] = { stars: (i.reactions && +i.reactions['+1']) || 0, comments: +i.comments || 0, url: String(i.html_url || '') };
+      if (late) repaintComm(true);
+    }, () => { /* stars and comments come next time */ });
+  if (stars) await Promise.race([stars, new Promise(r => setTimeout(r, 2500))]);
+  late = true;
   comm.loading = false;
   repaintComm();
 }
@@ -917,11 +934,13 @@ async function commInstalled() {
   if (!NATIVE) return;
   try { const list = await N.community.list(); comm.installed = new Map(list.map(x => [x.id, x.manifest || {}])); } catch { comm.installed = new Map(); }
 }
-const repaintComm = () => { if (view === 'store' && (st.page === 'community' || st.page === 'mine')) storeShow(st.page, { quick: true, keepScroll: true }); };
+/* still: drawn again where it is, without assembling (the stars that came late, a button that changed: every card
+   flew in again when one viewer was installed or removed) */
+const repaintComm = still => { if (view === 'store' && (st.page === 'community' || st.page === 'mine')) storeShow(st.page, still ? { instant: true, keepScroll: true } : { quick: true, keepScroll: true }); };
 async function commInstall(v) {
   if (!NATIVE) { toast(t('Community viewers install in the app'), { sub: t('The preview in a browser only shows the catalog.'), sound: 'unavailable' }); return; }
   if (comm.busy.has(v.id)) return;
-  comm.busy.add(v.id); repaintComm();
+  comm.busy.add(v.id); repaintComm(true);
   try {
     const files = [];
     for (const [name, sha] of Object.entries(v.files)) {
@@ -935,12 +954,12 @@ async function commInstall(v) {
     await N.community.install(v.id, files); await commInstalled();
     toast(t('{name} installed', { name: cvText(v, 'name') }), { sub: t('Files it reads open with it, and any file can be opened with it from the right-click menu.'), sound: 'success' });
   } catch (e) { toast(t("Couldn't install {name}", { name: cvText(v, 'name') }), { sub: errText(e), sound: 'error' }); }
-  comm.busy.delete(v.id); repaintComm();
+  comm.busy.delete(v.id); repaintComm(true);
 }
 async function commRemove(id) {
   try { await N.community.remove(id); await commInstalled(); toast(t('Viewer removed'), { sound: 'delete' }); }
   catch (e) { toast(t("Couldn't remove it"), { sub: errText(e), sound: 'error' }); }
-  repaintComm();
+  repaintComm(true);
 }
 /* the installed community viewer for a file: one that names its extension (a viewer for every file, "*", only from
    the right-click menu) */
@@ -957,11 +976,16 @@ function cvCard(v, installedOnly) {
 }
 function pgCommunity() {
   if (!comm.catalog && !comm.error && !comm.loading) commLoad();
+  /* the sort only once there is a list to sort */
   const head = `<div class="st-head" data-asm><div><h1>${t('Community')}</h1><p>${t('Viewers made by other people. Each one runs apart from StellarVisor: it gets the file you open with it, never your disk or the internet.')}</p></div>
-    <div class="cm-acts">${sortCtl()}<button class="btn sec" data-cweb="make">${ic('code')}${t('Make your own viewer')}</button></div></div>`;
+    <div class="cm-acts">${comm.catalog && comm.catalog.length > 1 ? sortCtl() : ''}<button class="btn sec" data-cweb="make">${ic('code')}${t('Make your own viewer')}</button></div></div>`;
   if (!comm.catalog) {
-    return head + (comm.error ? `<div class="empty es" data-asm><b>${t("Couldn't load the Community")}</b><p>${t('Check your connection and try again.')}</p><div class="es-act"><button class="btn sec sm" data-cretry>${ic('refresh')}${t('Try again')}</button></div></div>`
-      : `<div class="empty es" data-asm><b>${t('Loading the Community…')}</b><p>${t('From GitHub, only while this page is open.')}</p></div>`);
+    const er = comm.error;
+    const [title, text] = !er ? [] : er.why === 'http' ? [t("The Community isn't available right now"), t("GitHub answered, but the Community's catalog isn't there (error {code}). It's not your connection: try again later.", { code: er.code }).replace(` ${er.code}`, ` ${er.code}`)]  /* "error 404" on one line */
+      : er.why === 'bad' ? [t("Couldn't load the Community"), t("The Community's catalog came in a form StellarVisor can't read. Try again later.")]
+      : [t("Couldn't load the Community"), t("Couldn't reach GitHub. Check your connection and try again.")];
+    return head + (er ? `<div class="empty es" data-asm role="alert"><b>${title}</b><p>${text}</p><div class="es-act"><button class="btn sec sm" data-cretry>${ic('refresh')}${t('Try again')}</button></div></div>`
+      : `<div class="empty es" data-asm role="status"><b>${t('Loading the Community…')}</b><p>${t('From GitHub, only while this page is open.')}</p></div>`);
   }
   const stars = v => (comm.issues[v.issue] || {}).stars || 0;
   const list = [...comm.catalog].sort(st.sort === 'az' ? (a, b) => byText(cvText(a, 'name'), cvText(b, 'name')) : (a, b) => stars(b) - stars(a) || byText(cvText(a, 'name'), cvText(b, 'name')));
