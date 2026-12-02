@@ -206,4 +206,6 @@ input.au-vol::-moz-range-thumb{width:13px;height:13px;border:0;border-radius:50%
 .desk.narrow .au-ctl{grid-template-columns:auto auto auto}
 .desk.narrow input.au-vol{display:none}
 .desk.narrow .au-mid-c{gap:2px}
-@media (prefers-reduced-motion:reduce){.au-ld i,.eq.run b,.au.wait.playing .au-play::after{animation:none}}
+/* the trim's sentence on a line of its own, its three buttons together below it */
+.desk.narrow .au-trim-t{flex:1 1 calc(100% - 32px)}
+.desk.narrow .au-trim .sp{display:none}@media (prefers-reduced-motion:reduce){.au-ld i,.eq.run b,.au.wait.playing .au-play::after{animation:none}}
