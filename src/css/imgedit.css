@@ -115,6 +115,9 @@ body.ie-on .finfo{display:none!important}
 html[data-lite="1"] .ie-panel{-webkit-backdrop-filter:none;backdrop-filter:none;background:var(--deep)}
 .ie.no-panel .ie-panel{display:none}
 @media (max-width:980px){.ie-panel{width:256px}}
+/* focus mode in a narrow window: the floating bar steps down below the window's buttons (dt-low); the stage and the panel
+   start below it instead of under it */
+body.focus.dt-low .ie{padding-top:114px}
 .ie-tabs{flex:none;margin:0 2px 6px 0}
 .ie-tabs button{height:30px;padding:0 6px;font-size:12px}
 .ie-panes{flex:1;min-height:0;overflow:auto;padding:0 6px 8px 4px;scrollbar-gutter:stable}
@@ -168,7 +171,8 @@ html[data-lite="1"] .ie-panel{-webkit-backdrop-filter:none;backdrop-filter:none;
 .ie-turns .btn{justify-content:flex-start;gap:7px;padding:0 9px;font-weight:500}
 .ie-turns .btn svg{width:16px;height:16px;flex:none}
 .ie-turns .btn span{overflow:hidden;text-overflow:ellipsis}
-.ie-rgeo{margin-top:2px}
+/* a long name (Réinitialiser le recadrage et la rotation) wraps instead of running out of the panel */
+.ie-rgeo{margin-top:2px;max-width:100%;height:auto;min-height:32px;padding-block:6px;white-space:normal;text-align:left;line-height:1.3}
 .ie-rgeo svg,.ie-foot .btn svg{width:14px;height:14px}
 .ie-foot{flex:none;display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px 2px 0;margin-right:2px;border-top:1px solid var(--line)}
 .ie-px{font-size:var(--fs-cap);color:var(--faint);font-variant-numeric:tabular-nums;white-space:nowrap}
