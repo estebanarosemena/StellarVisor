@@ -272,9 +272,21 @@ function pngChunks(b) {
   }
   return out;
 }
-async function inflate(bytes) {
+/* a compressed text chunk, unpacked up to 4 MB: a small chunk that unpacks to gigabytes (a zip bomb in a PNG) is let go
+   instead of filling the memory */
+async function inflate(bytes, max = 4 * 1048576) {
   if (typeof DecompressionStream === 'undefined') return null;
-  try { return new U8(await new Response(new Blob([bytes]).stream().pipeThrough(new DecompressionStream('deflate'))).arrayBuffer()); } catch { return null; }
+  let rd = null;
+  try {
+    rd = new Blob([bytes]).stream().pipeThrough(new DecompressionStream('deflate')).getReader();
+    const parts = []; let n = 0;
+    for (;;) {
+      const { done, value } = await rd.read(); if (done) break;
+      n += value.length; if (n > max) { rd.cancel().catch(() => {}); return null; }
+      parts.push(value);
+    }
+    return cat(parts);
+  } catch { if (rd) rd.cancel().catch(() => {}); return null; }
 }
 /* ImageMagick's "Raw profile type exif/APP1": a hex dump after a short header */
 function rawProfile(s) {
@@ -382,7 +394,12 @@ function userComment(e) {
   if (/^UNICODE/.test(code)) { let s = ''; const le = body[0] !== 0; for (let i = 0; i + 1 < body.length; i += 2) { const c = le ? body[i] | (body[i + 1] << 8) : (body[i] << 8) | body[i + 1]; if (!c) break; s += String.fromCharCode(c); } return s.trim(); }
   return clean(text(body)).trim();
 }
-const exifDate = s => { const m = /^(\d{4}):(\d\d):(\d\d)[ T](\d\d):(\d\d)(?::(\d\d))?/.exec(s || ''); return m ? { y: +m[1], mo: +m[2], d: +m[3], h: +m[4], mi: +m[5], s: +(m[6] || 0), raw: s } : null; };
+/* a camera without a clock writes "0000:00:00 00:00:00" (or blanks): no date, not the 30th of November 1899 */
+const exifDate = s => {
+  const m = /^(\d{4}):(\d\d):(\d\d)[ T](\d\d):(\d\d)(?::(\d\d))?/.exec(s || ''); if (!m) return null;
+  const o = { y: +m[1], mo: +m[2], d: +m[3], h: +m[4], mi: +m[5], s: +(m[6] || 0), raw: s };
+  return o.y >= 1000 && o.mo >= 1 && o.mo <= 12 && o.d >= 1 && o.d <= 31 && o.h < 24 && o.mi < 60 && o.s < 61 ? o : null;
+};
 
 async function read(input) {
   const b = input instanceof U8 ? input : new U8(input);

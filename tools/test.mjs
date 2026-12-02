@@ -653,6 +653,18 @@ vm.runInContext(readFileSync(join(root, 'src/js', 'exif.js'), 'utf8'), ctx, { fi
     const I = await X.read(new Uint8Array([0xFF, 0xD8, 0xFF, 0xE1, 0, 10, 0x45, 0x78, 0x69, 0x66, 0, 0, 0x49, 0x49])); ok(I.level === 'low' || I.level === 'none', 'a broken EXIF');
     ok(X.xmpCoord('41,24.5N') === 41 + 24.5 / 60 && X.xmpCoord('2,10,30W') < 0, 'XMP coordinates');
   });
+  await test('exif: a camera without a clock has no date; a PNG text that unpacks to gigabytes is let go', async () => {
+    const noClock = X.sampleSpec({ make: 'Cam', model: 'X1', software: 'fw', date: '0000:00:00 00:00:00', f: 2, fl: 4, iso: 100 });
+    const I = await X.read(cat(new Uint8Array([0xFF, 0xD8]), exifSeg(noClock), tables, scans));
+    ok(I.camera && I.camera.make === 'Cam' && !I.taken && !I.modified, `a date made of zeros: ${I.taken && I.taken.raw}`);
+    const { deflateSync } = await import('node:zlib');
+    const chunk = (type, data) => { const o = new Uint8Array(12 + data.length), dv = new DataView(o.buffer); dv.setUint32(0, data.length); o.set(enc(type), 4); o.set(data, 8); dv.setUint32(8 + data.length, X.crc32(o.subarray(4, 8 + data.length))); return o; };
+    const png = cat(new Uint8Array([137, 80, 78, 71, 13, 10, 26, 10]), chunk('IHDR', new Uint8Array([0, 0, 0, 1, 0, 0, 0, 1, 8, 2, 0, 0, 0])),
+      chunk('zTXt', cat(enc('Comment  '), deflateSync(Buffer.alloc(16 * 1048576, 97)))), chunk('zTXt', cat(enc('Note  '), deflateSync(Buffer.from('hello')))),
+      chunk('IDAT', new Uint8Array([120, 156, 99, 0, 1, 0, 0, 5, 0, 1])), chunk('IEND', new Uint8Array(0)));
+    const P = await X.read(png), texts = P.words ? P.words.texts : [];
+    ok(texts.some(([k, v]) => k === 'Note' && v === 'hello') && !texts.some(([k]) => k === 'Comment') && P.metaBytes > 0, `texts ${texts.map(x => x[0])}`);
+  });
 }
 
 if (fails.length) { console.error(`✗ ${fails.length} failed, ${passed} passed\n  ${fails.join('\n  ')}`); process.exit(1); }
