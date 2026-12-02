@@ -283,7 +283,10 @@ function attach(page, tb, opts = {}) {
     if (ui.ys == null) {
       /* a first guess: a date or text column across, the first numbers up */
       const across = kinds.findIndex(k => k === 'date'); ui.x = across >= 0 ? across : kinds.findIndex(k => k === 'text') >= 0 && nums.length ? kinds.findIndex(k => k === 'text') : 0;
-      ui.ys = nums.filter(j => j !== ui.x).slice(0, 2);
+      /* the first numbers, and the next only if they are of the same size (one axis: a small column would be flat) */
+      const up = nums.filter(j => j !== ui.x), top = j => { let m = 0; for (const v of colOf(tb, j).v) if (Number.isFinite(v)) m = Math.max(m, Math.abs(v)); return m; };
+      ui.ys = up.slice(0, 1);
+      if (up[1] != null) { const a = top(up[0]), b = top(up[1]); if (a && b && Math.max(a, b) / Math.min(a, b) <= 10) ui.ys.push(up[1]); }
       if (across < 0 && kinds[ui.x] === 'text') ui.kind = 'bar';
       if (across < 0 && kinds[ui.x] === 'num' && nums.length === 1) ui.kind = 'hist';
     }
