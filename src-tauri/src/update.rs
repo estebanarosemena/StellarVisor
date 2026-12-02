@@ -684,10 +684,26 @@ fn note_path(app: &AppHandle) -> Result<PathBuf, String> {
     Ok(app.path().app_data_dir().map_err(err)?.join("update-pending.json"))
 }
 
+/// An install is on its way: StellarVisor is about to close.
+static INSTALLING: AtomicBool = AtomicBool::new(false);
+
 /// Installs the downloaded update: checks it again, leaves the note for after the update, starts the updater (a copy
 /// of this program in the update folder) and closes StellarVisor; the updater runs the installer and opens it again.
+/// Once only: a second request meanwhile (a double click, the start's staged install and a click) would start a second
+/// updater, and two installers would run at the same time.
 #[tauri::command(async)]
 pub fn update_install(app: AppHandle, route: Option<String>) -> Result<(), String> {
+    if INSTALLING.swap(true, Ordering::AcqRel) {
+        return Ok(());
+    }
+    let r = install(app, route);
+    if r.is_err() {
+        INSTALLING.store(false, Ordering::Release);
+    }
+    r
+}
+
+fn install(app: AppHandle, route: Option<String>) -> Result<(), String> {
     let k = kind();
     if !k.installs() {
         return Err("mode".into());
@@ -765,7 +781,12 @@ pub fn update_after(app: AppHandle) -> Option<Note> {
 }
 
 /// At start: what a finished update left (the installer, its signature, the updater) goes; a staged one stays.
+/// Windows only: elsewhere nothing is ever downloaded, and the temporary folder (/tmp) is shared by every user of the
+/// computer, so its StellarVisor-update may be someone else's.
 pub fn cleanup(app: AppHandle) {
+    if !cfg!(windows) {
+        return;
+    }
     std::thread::spawn(move || {
         std::thread::sleep(Duration::from_secs(8));  // the updater that opened this copy is still closing
         if app.state::<Updater>().busy.load(Ordering::Acquire) {
