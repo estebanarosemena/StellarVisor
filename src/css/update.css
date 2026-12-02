@@ -73,6 +73,7 @@ html[data-int=min] .su-bar.indet span{animation:none;transform:none;width:100%;o
 /* asking GitHub: spinner in Settings > Updates and on its "Check now" button */
 .su-spin{display:inline-block;width:13px;height:13px;flex:none;border-radius:50%;border:2px solid currentColor;border-right-color:transparent;opacity:.85;animation:suOrbit calc(800ms + 400ms*(1 - var(--f))) linear infinite}
 html[data-int=min] .su-spin{animation-duration:2.4s}
+@keyframes suOrbit{to{transform:rotate(360deg)}}
 .su-ask .su-spin{color:var(--accent2)}
 .su-bad svg{color:var(--warn)}
 .btn.su-busy{cursor:progress}
