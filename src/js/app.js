@@ -29,7 +29,7 @@ $('#stQ').parentElement.insertAdjacentHTML('afterbegin', ic('search'));
 $('#exView').insertAdjacentHTML('beforeend', `<button data-v="grid" aria-label="${t('Grid')}" title="${t('Grid')}">${ic('grid')}</button><button data-v="list" aria-label="${t('List')}" title="${t('List')}">${ic('list')}</button>`);
 $('#mdFocusBtn').innerHTML = ic('expand'); $('#mdClose').innerHTML = ic('x');
 $('#dropIc').innerHTML = ic('down');
-const paintSound = () => { $('#sndBtn').innerHTML = ic(R.settings.sounds ? 'soundOn' : 'soundOff'); $('#sndBtn').title = R.settings.sounds ? t('Mute sounds') : t('Turn on sounds'); };
+const paintSound = () => { const b = $('#sndBtn'), tip = R.settings.sounds ? t('Mute sounds') : t('Turn on sounds'); b.innerHTML = ic(R.settings.sounds ? 'soundOn' : 'soundOff'); b.title = tip; b.setAttribute('aria-label', tip); };
 paintSound();
 
 /* ---------- segmented controls: the sliding indicator ---------- */
@@ -213,6 +213,7 @@ function buildDock() {
 function paintDock() {
   $$('.dk', dock).concat($$('.dk', topNav)).forEach(b => {
     b.classList.toggle('on', b.dataset.go === view);
+    if (b.dataset.go === view) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current');
     if (b.dataset.go === 'md') { const nm = md && md.doc ? md.doc.name : t('Document'); b.title = nm; b.setAttribute('aria-label', nm); }
   });
 }
@@ -355,7 +356,7 @@ function paintCont(r) {
   watchThumbs(box);
 }
 $('#recents').addEventListener('click', e => { const b = e.target.closest('.rc'); if (b) openNode(nodeOf(b.dataset.id)); });
-$('#recents').addEventListener('contextmenu', e => { const b = e.target.closest('.rc'); if (!b) return; const n = nodeOf(b.dataset.id); if (!n) return; e.preventDefault(); openCtx(e.clientX, e.clientY, n); });
+$('#recents').addEventListener('contextmenu', e => { const b = e.target.closest('.rc'); if (!b) return; const n = nodeOf(b.dataset.id); if (!n) return; e.preventDefault(); openCtx(...ctxPoint(e, b), n); });
 $('#hmCont').addEventListener('click', async e => {
   const b = e.target.closest('[data-cont]'); if (!b) return;
   await openNode(nodeOf(b.dataset.cont));
@@ -424,7 +425,7 @@ $('#sideHome').addEventListener('click', e => {
   const n = nodeOf(b.dataset.id); if (!n) return;
   n.dir ? openFolder(n) : openNode(n);
 });
-$('#sideHome').addEventListener('contextmenu', e => { const b = e.target.closest('.si'); if (!b) return; const n = nodeOf(b.dataset.id); if (!n) return; e.preventDefault(); openCtx(e.clientX, e.clientY, n); });
+$('#sideHome').addEventListener('contextmenu', e => { const b = e.target.closest('.si'); if (!b) return; const n = nodeOf(b.dataset.id); if (!n) return; e.preventDefault(); openCtx(...ctxPoint(e, b), n); });
 
 /* ================= the panel in the reader: the document's folder, as a tree ================= */
 const tree = $('#tree');
@@ -449,7 +450,7 @@ function paintTree() {
   title.textContent = root ? dispName(root) : t('Folder');
   title.title = root ? (root.real ? root.path : R.pathOf(root).map(x => x.name).join(' › ')) : '';
   $('[data-tr="up"]').disabled = !root || !root.parent; $('[data-tr="fold"]').disabled = !root;
-  if (!root) { tr.rows = []; tree.innerHTML = `<div class="es es-sm"><b>${t('No folder')}</b><p>${t('Open a file from a folder and you will see the folder here.')}</p><button class="btn sec sm" data-tr="pick">${ic('folder')}${t('Open folder')}</button></div>`; return; }
+  if (!root) { tr.rows = []; tree.removeAttribute('aria-activedescendant'); tree.innerHTML = `<div class="es es-sm"><b>${t('No folder')}</b><p>${t('Open a file from a folder and you will see the folder here.')}</p><button class="btn sec sm" data-tr="pick">${ic('folder')}${t('Open folder')}</button></div>`; return; }
   tr.rows = trRows();
   if (tr.cur >= tr.rows.length) tr.cur = tr.rows.length - 1;
   const curN = md.doc && md.doc.node;
@@ -457,9 +458,12 @@ function paintTree() {
     if (r.loading) return `<div class="tr ld" style="--d:${r.depth}"><span class="tw"></span><span class="tr-n">${t('Loading…')}</span></div>`;
     const n = r.n, open = n.dir && tr.open.has(trKey(n)), on = n === curN;
     const icon = n.dir ? fic(R.fileIcon(n.name, true) + (open ? '-open' : '')) : fic(R.fileIcon(n.name));
-    return `<div class="tr${n.dir ? ' dir' : ''}${open ? ' open' : ''}${on ? ' on' : ''}${i === tr.cur ? ' kb' : ''}${n.name.startsWith('.') ? ' dim' : ''}" role="treeitem" data-i="${i}" aria-level="${r.depth + 1}"${n.dir ? ` aria-expanded="${open}"` : ''}${on ? ' aria-selected="true"' : ''} style="--d:${r.depth}" title="${esc(n.real ? n.path : n.name)}"><span class="tw">${n.dir ? ic('chev') : ''}</span>${icon}<span class="tr-n">${esc(n.name)}</span>${isDirty(n) ? `<i class="op-dot" title="${t('Unsaved changes')}"></i>` : ''}</div>`;
+    return `<div class="tr${n.dir ? ' dir' : ''}${open ? ' open' : ''}${on ? ' on' : ''}${i === tr.cur ? ' kb' : ''}${n.name.startsWith('.') ? ' dim' : ''}" role="treeitem" id="tr-${i}" data-i="${i}" aria-level="${r.depth + 1}"${n.dir ? ` aria-expanded="${open}"` : ''}${on ? ' aria-selected="true"' : ''} style="--d:${r.depth}" title="${esc(n.real ? n.path : n.name)}"><span class="tw">${n.dir ? ic('chev') : ''}</span>${icon}<span class="tr-n">${esc(n.name)}</span>${isDirty(n) ? `<i class="op-dot" title="${t('Unsaved changes')}"></i>` : ''}</div>`;
   }).join('') : `<p class="sp-empty">${t('This folder is empty.')}</p>`;
+  markActive();
 }
+/* a screen reader follows the row the keyboard is on (the focus stays on the tree) */
+const markActive = () => { if (tr.cur >= 0 && $(`#tr-${tr.cur}`, tree)) tree.setAttribute('aria-activedescendant', `tr-${tr.cur}`); else tree.removeAttribute('aria-activedescendant'); };
 /* the folder you are in stays while the document is inside it; another document elsewhere brings its own folder */
 async function treeFollow(n) {
   if (!n || !n.parent) { paintTree(); return; }
@@ -498,9 +502,14 @@ function trAct(i) {
 function markTreeCur() {
   $$('.tr.kb', tree).forEach(x => x.classList.remove('kb'));
   const el = $(`.tr[data-i="${tr.cur}"]`, tree); if (el) { el.classList.add('kb'); el.scrollIntoView({ block: 'nearest' }); }
+  markActive();
 }
 tree.addEventListener('click', e => { const b = e.target.closest('.tr[data-i]'); if (b) trAct(+b.dataset.i); });
-tree.addEventListener('contextmenu', e => { const b = e.target.closest('.tr[data-i]'); if (!b) return; const r = tr.rows[+b.dataset.i]; if (!r || !r.n) return; e.preventDefault(); tr.cur = +b.dataset.i; markTreeCur(); openCtx(e.clientX, e.clientY, r.n); });
+tree.addEventListener('contextmenu', e => {
+  /* the menu key on the tree itself: the row the keyboard is on */
+  const b = e.target.closest('.tr[data-i]') || (e.target === tree && tr.cur >= 0 ? $(`.tr[data-i="${tr.cur}"]`, tree) : null); if (!b) return;
+  const r = tr.rows[+b.dataset.i]; if (!r || !r.n) return; e.preventDefault(); tr.cur = +b.dataset.i; markTreeCur(); openCtx(...ctxPoint(e, b), r.n);
+});
 tree.addEventListener('focus', () => { if (tr.cur < 0 && tr.rows.length) { const j = tr.rows.findIndex(r => r.n && md.doc && r.n === md.doc.node); tr.cur = j >= 0 ? j : 0; markTreeCur(); } });
 tree.addEventListener('keydown', e => {
   if (!tr.rows.length || e.ctrlKey || e.altKey || e.metaKey) return;
@@ -590,7 +599,13 @@ $('#openList').addEventListener('click', e => {
   const x = e.target.closest('[data-close]'); if (x) { e.stopPropagation(); return closeOpen(x.dataset.close); }
   const r = e.target.closest('.op'); if (r) switchOpen(r.dataset.k);
 });
-$('#openList').addEventListener('keydown', e => { const r = e.target.closest('.op'); if (!r) return; if (e.key === 'Enter') { e.preventDefault(); switchOpen(r.dataset.k); } else if (e.key === 'Delete') { e.preventDefault(); closeOpen(r.dataset.k); } });
+/* Enter or Space on a row shows it, Delete closes it; on its × button Enter and Space are the button's own (they
+   showed the document instead of closing it) */
+$('#openList').addEventListener('keydown', e => {
+  const r = e.target.closest('.op'); if (!r) return;
+  if ((e.key === 'Enter' || e.key === ' ') && !e.target.closest('.op-x')) { e.preventDefault(); switchOpen(r.dataset.k); }
+  else if (e.key === 'Delete') { e.preventDefault(); closeOpen(r.dataset.k); }
+});
 
 /* ================= Home: the explorer ================= */
 /* the greeting follows the hour each time Home shows (the app may stay open from morning to night) */
@@ -650,7 +665,7 @@ function renderEx(animate, keepScroll) {
   if (bytes) foot.push(R.bytes(bytes));
   $('#exFoot').innerHTML = `<span>${foot.join(' · ')}</span><span class="ef-hint">${ex.q ? t('In your home folder and its subfolders') : t('Right-click a file for more options · drag one here to open it')}</span>`;
   sideOn();
-  $$(':scope > button', $('#exView')).forEach(b => b.classList.toggle('on', b.dataset.v === ex.view));
+  $$(':scope > button', $('#exView')).forEach(b => { b.classList.toggle('on', b.dataset.v === ex.view); b.setAttribute('aria-pressed', String(b.dataset.v === ex.view)); });
   placeInd($('#exView'), !animate);
 }
 let exTok = 0;
@@ -673,11 +688,12 @@ grid.addEventListener('click', e => {
 grid.addEventListener('contextmenu', e => {
   const b = e.target.closest('.fi'); if (!b) return; e.preventDefault();
   $$('.fi.sel', grid).forEach(x => x.classList.remove('sel')); b.classList.add('sel');
-  const n = nodeOf(b.dataset.id); if (n) openCtx(e.clientX, e.clientY, n);
+  const n = nodeOf(b.dataset.id); if (n) openCtx(...ctxPoint(e, b), n);
 });
 $('#crumbs').addEventListener('click', e => { if (e.target.closest('.crumb[data-home]')) return homeMode('dash'); const b = e.target.closest('.crumb[data-id]'); if (b) exGo(nodeOf(b.dataset.id)); });
-const exBack = () => { if (!ex.back.length) { if (view === 'home' && hmMode === 'folder') homeMode('dash'); return; } const from = ex.cur, p = ex.back[ex.back.length - 1]; exGo(p, false, () => { ex.back.pop(); ex.fwd.push(from); }); };
-const exFwd = () => { if (!ex.fwd.length) return; const from = ex.cur, p = ex.fwd[ex.fwd.length - 1]; exGo(p, false, () => { ex.fwd.pop(); ex.back.push(from); }); };
+/* only while the explorer is on screen: on the start page Alt ← and the mouse's back button changed the hidden folder */
+const exBack = () => { if (hmMode !== 'folder') return; if (!ex.back.length) { if (view === 'home' && hmMode === 'folder') homeMode('dash'); return; } const from = ex.cur, p = ex.back[ex.back.length - 1]; exGo(p, false, () => { ex.back.pop(); ex.fwd.push(from); }); };
+const exFwd = () => { if (hmMode !== 'folder' || !ex.fwd.length) return; const from = ex.cur, p = ex.fwd[ex.fwd.length - 1]; exGo(p, false, () => { ex.fwd.pop(); ex.back.push(from); }); };
 const exUp = () => { if (ex.cur && ex.cur.parent && !ex.q) exGo(ex.cur.parent); };
 async function exRefresh() {
   if (ex.q) return runSearch();
@@ -700,7 +716,8 @@ exQ.addEventListener('input', () => { clearTimeout(qT); qT = setTimeout(() => { 
 exQ.addEventListener('keydown', e => { if (e.key === 'Escape' && exQ.value) { e.stopPropagation(); exQ.value = ''; ex.q = ''; searchTok++; ex.searching = false; renderEx(true); } });
 $('#exSort').addEventListener('click', e => {
   const r = e.currentTarget.getBoundingClientRect();
-  showMenu(r.left - 140, r.bottom + 6, SORTS.map(([k, t]) => [k === ex.sort ? 'check' : 'sparkle', t, () => { ex.sort = k; R.save('sr.sort', k); sound('tab_switch'); renderEx(true); }, null, k === ex.sort ? 'acc' : '']));
+  /* the way in use has its check; the others keep its room empty, so the names line up */
+  showMenu(r.left - 140, r.bottom + 6, SORTS.map(([k, t]) => [k === ex.sort ? 'check' : null, t, () => { ex.sort = k; R.save('sr.sort', k); sound('tab_switch'); renderEx(true); }, null, k === ex.sort ? 'acc' : '']), e.currentTarget);
 });
 /* the keyboard in the grid: arrows move, Enter opens, a letter jumps to the next name that starts with it */
 grid.addEventListener('keydown', e => {
@@ -793,7 +810,7 @@ function paintSnav() {
 }
 function markSnav(instant) {
   const key = st.q || st.origin === 'community' ? null : st.nav;
-  $$('button', snav).forEach(b => b.classList.toggle('on', b.dataset.sp === key));
+  $$('button', snav).forEach(b => { b.classList.toggle('on', b.dataset.sp === key); if (b.dataset.sp === key) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current'); });
   const on = $('button.on', snav), ind = $('.ind', snav); if (!ind) return;
   if (!on || !on.offsetHeight) { ind.style.opacity = 0; return; }
   if (instant) ind.style.transition = 'none';
@@ -1069,7 +1086,7 @@ stPage.addEventListener('click', e => {
   if ('back' in d) return storeBack();
   if (d.detail) return openDetail(R.modById(d.detail));
 });
-stPage.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.matches('[data-detail][role=button]')) openDetail(R.modById(e.target.dataset.detail)); });
+stPage.addEventListener('keydown', e => { if ((e.key === 'Enter' || e.key === ' ') && e.target.matches('[data-detail][role=button]')) { e.preventDefault(); openDetail(R.modById(e.target.dataset.detail)); } });
 enter.store = () => { markSnav(true); heroTimer(); placeInd($('#stOrigin'), true); };
 
 /* ================= the reader ================= */
@@ -2558,21 +2575,49 @@ function openCtx(x, y, n) {
   ].filter(Boolean);
   showMenu(x, y, ctxActs);
 }
-/* one menu for every list of actions: [icon, label, run, hint, class] or 'sep' */
-function showMenu(x, y, acts) {
-  ctxActs = acts;
-  ctx.innerHTML = ctxActs.map((a, i) => a === 'sep' ? '<div class="cx-sep"></div>' : `<button class="cx-i ${a[4] || ''}" data-i="${i}" role="menuitem">${ic(a[0])}<span>${esc(a[1])}${a[3] ? `<small>${esc(a[3])}</small>` : ''}</span></button>`).join('');
+/* a menu asked for from the keyboard (the menu key, Shift F10, Enter on a button): it opens at the element, with its
+   first item focused; with the mouse, where the pointer is, and the arrows still reach it */
+let keyAt = -1e9;
+addEventListener('keydown', () => { keyAt = performance.now(); }, true);
+const byKey = () => performance.now() - keyAt < 500;
+/* where a menu opens for a right click: the pointer, or under the element when the keyboard asked */
+const ctxPoint = (e, el) => { if (!byKey() || !el) return [e.clientX, e.clientY]; const r = el.getBoundingClientRect(); return [r.left + Math.min(24, r.width / 2), r.bottom - 4]; };
+/* one menu for every list of actions: [icon, label, run, hint, class] or 'sep' (icon null: its room stays empty) */
+let ctxFrom = null;
+function showMenu(x, y, acts, opener) {
+  ctxActs = acts; ctxFrom = opener || document.activeElement;
+  ctx.innerHTML = ctxActs.map((a, i) => a === 'sep' ? '<div class="cx-sep" role="separator"></div>' : `<button class="cx-i ${a[4] || ''}" data-i="${i}" role="menuitem" tabindex="-1">${a[0] ? ic(a[0]) : '<svg class="i" viewBox="0 0 24 24" aria-hidden="true"></svg>'}<span>${esc(a[1])}${a[3] ? `<small>${esc(a[3])}</small>` : ''}</span></button>`).join('');
+  ctx.tabIndex = -1; ctx.style.outline = 'none';
   ctx.hidden = false;
   const w = ctx.offsetWidth, h = ctx.offsetHeight;
   ctx.style.left = `${Math.max(8, Math.min(x, innerWidth - w - 8))}px`; ctx.style.top = `${Math.max(8, Math.min(y, innerHeight - h - 8))}px`;
   sound('dropdown');
   anim(ctx, [{ opacity: 0, transform: 'scale(.94)' }, { opacity: 1, transform: 'none' }], { d: 260, e: EASE.spring, clear: true });
+  const first = $('.cx-i', ctx);
+  (byKey() && first ? first : ctx).focus({ preventScroll: true });
 }
-function closeCtx() { if (ctx.hidden) return; ctx.hidden = true; $$('.fi.sel').forEach(x => x.classList.remove('sel')); }
-ctx.addEventListener('click', e => { const b = e.target.closest('.cx-i'); if (!b) return; const a = ctxActs[+b.dataset.i]; closeCtx(); a[2](); });
+/* restore: the focus goes back where it was before the menu (Esc, Tab, an item chosen) */
+function closeCtx(restore) {
+  if (ctx.hidden) return; const inside = ctx.contains(document.activeElement);
+  ctx.hidden = true; $$('.fi.sel').forEach(x => x.classList.remove('sel'));
+  if (restore && inside && ctxFrom && ctxFrom.isConnected) ctxFrom.focus({ preventScroll: true });
+  ctxFrom = null;
+}
+ctx.addEventListener('click', e => { const b = e.target.closest('.cx-i'); if (!b) return; const a = ctxActs[+b.dataset.i]; closeCtx(true); a[2](); });
+/* the arrows go through the items (round), Home and End to the ends; Tab leaves the menu as Esc does */
+ctx.addEventListener('keydown', e => {
+  const items = $$('.cx-i', ctx), i = items.indexOf(document.activeElement);
+  let j = -1;
+  if (e.key === 'ArrowDown') j = (i + 1) % items.length; else if (e.key === 'ArrowUp') j = i < 0 ? items.length - 1 : (i - 1 + items.length) % items.length;
+  else if (e.key === 'Home') j = 0; else if (e.key === 'End') j = items.length - 1;
+  else if (e.key === 'Tab') { e.preventDefault(); e.stopPropagation(); closeCtx(true); return; }
+  else return;
+  e.preventDefault(); e.stopPropagation();
+  if (items[j]) { items[j].focus({ preventScroll: true }); sound('focus_move'); }
+});
 addEventListener('pointerdown', e => { if (!ctx.hidden && !e.target.closest('#ctx')) closeCtx(); }, true);
-addEventListener('wheel', closeCtx, { passive: true });
-addEventListener('blur', closeCtx);
+addEventListener('wheel', () => closeCtx(), { passive: true });
+addEventListener('blur', () => closeCtx());
 /* the webview's own menu (Back, Reload, Inspect) is not StellarVisor's: only text keeps it (copy) */
 addEventListener('contextmenu', e => { if (NATIVE && !e.target.closest('input, textarea, .md-body')) e.preventDefault(); });
 
@@ -2631,8 +2676,12 @@ function palHL(instant) {
   const top = on.offsetTop, bot = top + on.offsetHeight;
   if (top < palRes.scrollTop + 30) palRes.scrollTop = top - 30; else if (bot > palRes.scrollTop + palRes.clientHeight) palRes.scrollTop = bot - palRes.clientHeight + 8;
 }
+let palFrom = null;
 function openPal() {
   if (palOpen) return; closeCtx(); closeFmenu(true);
+  /* Settings would cover it (the palette opened half hidden under the sheet): it closes first */
+  if (R.settingsOpen && R.settingsOpen()) R.closeSettings();
+  palFrom = document.activeElement;
   palOpen = true; palQ.value = ''; palIdx = 0; palO.classList.add('on'); paintPal(); sound('palette_open');
   anim($('.scrim', palO), [{ opacity: 0 }, { opacity: 1 }], { d: 220 });
   anim($('.pal', palO), [{ opacity: 0, transform: 'translate3d(0,-10px,0) scale(.98)' }, { opacity: 1, transform: 'none' }], { d: 460, e: EASE.spring });
@@ -2643,13 +2692,17 @@ function closePal(quiet) {
   anim($('.scrim', palO), [{ opacity: 1 }, { opacity: 0 }], { d: 180 });
   anim($('.pal', palO), [{ opacity: 1, transform: 'none' }, { opacity: 0, transform: 'translate3d(0,-6px,0) scale(.985)' }], { d: 200, e: EASE.io })
     .finished.then(() => { if (!palOpen) palO.classList.remove('on'); }, () => {});
-  palQ.blur();
+  /* the focus goes back where it was (Esc, a click outside); an item run takes it wherever it goes */
+  const back = palFrom; palFrom = null;
+  if (palO.contains(document.activeElement)) { if (back && back.isConnected && back !== document.body && !palO.contains(back)) back.focus({ preventScroll: true }); else palQ.blur(); }
 }
 function palRun(i) { const it = palList[i]; if (!it) return; closePal(true); it.run(); }
 palQ.addEventListener('input', () => { palIdx = 0; paintPal(); });
 palQ.addEventListener('keydown', e => {
   if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); if (!palList.length) return; palIdx = (palIdx + (e.key === 'ArrowDown' ? 1 : -1) + palList.length) % palList.length; sound('focus_move'); palHL(); }
   else if (e.key === 'Enter') { e.preventDefault(); palRun(palIdx); }
+  /* Tab stays in the palette: it moves through the results like the arrows (it went on to the page behind the dim) */
+  else if (e.key === 'Tab') { e.preventDefault(); if (!palList.length) return; palIdx = (palIdx + (e.shiftKey ? -1 : 1) + palList.length) % palList.length; sound('focus_move'); palHL(); }
   else if (e.key.length === 1 || e.key === 'Backspace') { if (!e.repeat && !e.isComposing) sound('key_type'); }
 });
 palRes.addEventListener('click', e => { const b = e.target.closest('.it'); if (b) palRun(+b.dataset.i); });
@@ -2726,10 +2779,10 @@ const typing = e => e.target.closest('input,textarea,[contenteditable]');
 addEventListener('keydown', e => {
   const k = e.key.toLowerCase(), mod = e.ctrlKey || e.metaKey;
   if (mod && k === 'k') { e.preventDefault(); if (palOpen) closePal(); else openPal(); return; }
-  if (mod && e.key === ',') { e.preventDefault(); R.openSettings(); return; }
+  if (mod && e.key === ',') { e.preventDefault(); closeCtx(); if (palOpen) closePal(true); R.openSettings(); return; }
   if (mod && k === 'b' && !e.shiftKey && !typing(e) && !(md.doc && md.doc.kind === 'docx' && md.mode === 'edit')) { e.preventDefault(); if (!focus) setSideHidden(!sideHidden); return; }
   if (e.key === 'Escape') {
-    if (!ctx.hidden) return closeCtx();
+    if (!ctx.hidden) return closeCtx(true);
     if (R.settingsOpen()) return R.closeSettings();
     if (palOpen) return closePal();
     if (fmOpen) return closeFmenu();
