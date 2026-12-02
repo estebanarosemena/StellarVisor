@@ -737,9 +737,10 @@ R.pdf.mode = edit => {
 R.pdf.undo = undo;
 
 /* ---------- the signature: drawn once in a small window, then placed on the pages ---------- */
-let sig = null, signBox = null, signKeys = null;
+let sig = null, signBox = null, signKeys = null, signBack = null;
 function openSign() {
   if (signBox) return;
+  signBack = document.activeElement;  /* where the focus goes back to when it closes (the Signature tool, Draw another) */
   const o = document.createElement('div'); o.className = 'overlay on pdf-sign';
   o.innerHTML = `<div class="scrim"></div><div class="sg-card" role="dialog" aria-modal="true" aria-label="${t('Your signature')}">
     <div class="sg-head"><b>${t('Your signature')}</b><span class="sg-inks">${['#141A2A', '#1E40AF'].map((c, i) => `<button class="wcol${i ? '' : ' on'}" data-ink="${c}" style="--s:${c}" title="${t('Color {value}', { value: c })}" aria-label="${t('Color {value}', { value: c })}"></button>`).join('')}</span></div>
@@ -793,7 +794,12 @@ function openSign() {
   o.querySelector('[data-sg=cancel]').focus({ preventScroll: true });
   R.sound('panel_open');
 }
-function closeSign() { if (!signBox) return; removeEventListener('keydown', signKeys, true); signKeys = null; signBox.remove(); signBox = null; R.sound('panel_close'); }
+function closeSign() {
+  if (!signBox) return;
+  removeEventListener('keydown', signKeys, true); signKeys = null; signBox.remove(); signBox = null; R.sound('panel_close');
+  const b = signBack; signBack = null;
+  if (b && b !== document.body && b.isConnected && document.activeElement === document.body) b.focus({ preventScroll: true });
+}
 
 /* ---------- drawing the marks on a canvas (printing) ---------- */
 const inOrder = ms => [...ms.filter(m => m.type === 'retext').map(m => ({ ...m, type: 'cover' })), ...ms];  /* the covers under everything, as on screen */
