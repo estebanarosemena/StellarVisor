@@ -230,7 +230,8 @@ const THUMB = {
   'Mountains.heic': 'linear-gradient(160deg,#b8d8f2,#6c8fb4 46%,#2c3f5c 47%,#1a2638)',
   'Portrait.webp': 'radial-gradient(circle at 50% 40%,#e9b49a 0 17%,transparent 18%),radial-gradient(ellipse at 50% 104%,#3d5a80 0 42%,transparent 43%),linear-gradient(#cfd8e3,#9aaabd)',
   'City at night.jpg': 'linear-gradient(180deg,#0b1430,#1d2b55 62%,#f4c26b 63%,#0b1222 66%,#141d36)',
-  'screenshot-2026-11-28.png': 'linear-gradient(180deg,#18233d 0 18%,#0b1222 18%),linear-gradient(90deg,#9ed6ff 0 30%,transparent 30%)',
+  /* a window: its bar, and a side panel below it (the panel was drawn under the opaque window and never showed) */
+  'screenshot-2026-11-28.png': 'linear-gradient(90deg,rgba(158,214,255,.42) 0 30%,transparent 30%) 0 100%/100% 82% no-repeat,linear-gradient(180deg,#18233d 0 18%,#0b1222 18%)',
 };
 const THUMB_EXT = new Set(['png', 'jpg', 'jpeg', 'webp', 'gif', 'avif', 'bmp', 'svg']);
 const sampleArt = n => THUMB[n.name] || 'linear-gradient(135deg,#18233d,#2f5a86)';
@@ -572,7 +573,8 @@ function closeDocView() {
   if (d.book) saveBookPos();
   stopMedia();
   setFocus(false, { instant: true });
-  go('home');
+  /* from the reader; closed from the panel while you are in the store, you stay there */
+  if (view === 'md') go('home');
   md.doc = null; md.dirty = false; md.toc = []; md.stats = [];
   setTimeout(() => {
     if (md.doc) return;
@@ -591,8 +593,9 @@ $('#openList').addEventListener('click', e => {
 $('#openList').addEventListener('keydown', e => { const r = e.target.closest('.op'); if (!r) return; if (e.key === 'Enter') { e.preventDefault(); switchOpen(r.dataset.k); } else if (e.key === 'Delete') { e.preventDefault(); closeOpen(r.dataset.k); } });
 
 /* ================= Home: the explorer ================= */
-const hr = new Date().getHours();
-$('#hello').textContent = hr < 6 ? t('Good evening') : hr < 12 ? t('Good morning') : hr < 20 ? t('Good afternoon') : t('Good evening');
+/* the greeting follows the hour each time Home shows (the app may stay open from morning to night) */
+const paintHello = () => { const hr = new Date().getHours(); $('#hello').textContent = hr < 6 ? t('Good evening') : hr < 12 ? t('Good morning') : hr < 20 ? t('Good afternoon') : t('Good evening'); };
+paintHello();
 function paintCaps() {
   const mine = R.MODS.filter(m => inst.has(m.id)), n = mine.length;
   $('#caps').innerHTML = `<span class="hs-ics">${mine.slice(0, 5).map(m => appIcon(m, 'xs')).join('')}</span><span class="hs-t"><b>${n === 1 ? t('{n} viewer installed', { n }) : t('{n} viewers installed', { n })}</b> · ${t('everything works offline')}</span><button class="lnk" data-act="store">${t('See the store')}</button>`;
@@ -729,7 +732,7 @@ const freshen = () => {
   const before = listSig(ex.cur), cur = ex.cur;
   loadDir(cur, true).then(() => { if (view === 'home' && !ex.q && ex.cur === cur && listSig(cur) !== before) renderEx(false, true); }, () => {});
 };
-enter.home = () => { sideOn(); paintRecents(); freshen(); };
+enter.home = () => { paintHello(); sideOn(); paintRecents(); freshen(); };
 addEventListener('focus', freshen);
 
 /* ---------- opening things ---------- */
@@ -1036,7 +1039,8 @@ function openDetail(m, o = {}) {
   storeShow('detail', { mod: m, file: o.file, back });
 }
 function storeBack() {
-  const b = st.back || 'discover';
+  /* back to the reader only while it still has a document (it may have been closed from the panel meanwhile) */
+  const b = st.back === 'md' && !md.doc ? 'home' : st.back || 'discover';
   if (b === 'home' || b === 'md') { go(b); setTimeout(() => storeShow(st.nav, { instant: true }), 400); return; }
   storeShow(b === 'search' && st.q ? 'search' : b === 'detail' ? st.nav : b);
 }
@@ -2682,7 +2686,12 @@ R.reader = {
   /* a new file next to the open document, never the document itself (js/diagram.js's image export) */
   saveCopy: (bytes, name, filter, mime) => md.doc ? saveCopy(md.doc, bytes, name, filter, mime) : Promise.resolve(null),
 };
-R.onSetting = k => { if (k === 'sounds' || k === 'import') paintSound(); if (k === 'recent' || k === 'reset' || k === 'import') { if (k === 'recent') posMap = {}; paintRecents(); paintSound(); } if (k === 'reset') { sideW(SIDE_MAX); if (sideHidden) setSideHidden(false, true); } if (k === 'reset') { ex.view = 'grid'; ex.sort = 'name'; if (view === 'explorer') renderEx(true); }
+R.onSetting = k => { if (k === 'sounds' || k === 'import') paintSound(); if (k === 'recent' || k === 'reset' || k === 'import') { if (k === 'recent') posMap = {}; paintRecents(); paintSound(); } if (k === 'reset') { sideW(SIDE_MAX); if (sideHidden) setSideHidden(false, true); } if (k === 'reset') {
+    /* the explorer and the store go back to their first way of listing (the explorer is Home's folder mode) */
+    ex.view = 'grid'; ex.sort = 'name'; if (ex.cur) renderEx(false, true);
+    st.sort = 'pop'; try { localStorage.removeItem('sr.storeSort'); } catch { /* kept */ }
+    if (view === 'store' && st.page !== 'detail') storeShow(st.page, { instant: true, keepScroll: true });
+  }
   if (k === 'corners' || k === 'density' || k === 'reset' || k === 'import' || k === 'zoom' || k === 'theme' || k === 'mode') requestAnimationFrame(() => { layoutInds(true); markSnav(true); }); };
 const unsaved = () => md.dirty || drafts.size > 0;
 /* Settings asks before a change that reloads the window (the language) */
