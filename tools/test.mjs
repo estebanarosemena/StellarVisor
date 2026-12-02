@@ -1307,5 +1307,102 @@ await test('core: a size or a time that rounds up is written in the next unit', 
   ok(C.ago(0) === '' && C.ext('a.TAR.GZ') === 'gz' && C.ext('noext') === '', 'no time, extensions');
 });
 
+// ---------- office, notebooks and money (js/oxml.js, invoice.js, bank.js, ipynb.js, slides.js): every sum checked, junk never throws past a message ----------
+ctx.btoa ??= btoa; ctx.atob ??= atob; ctx.Intl ??= Intl; ctx.addEventListener ??= () => {};
+for (const f of ['oxml.js', 'invoice.js', 'bank.js', 'ipynb.js', 'slides.js']) vm.runInContext(readFileSync(join(root, 'src/js', f), 'utf8'), ctx, { filename: f });
+{
+  const X = R.oxml, I = R.invoice, B = R.bank, N = R.ipynb, S = R.slides, enc = s => new TextEncoder().encode(s).buffer;
+  await test('oxml: namespaces, entities, CDATA and a broken file', () => {
+    const d = X.parse('<?xml version="1.0"?><a:r xmlns:a="u"><a:b k="1 &amp; 2">x &lt; y</a:b><c><![CDATA[<raw>]]></c><d/></a:r>'), r = X.rootOf(d);
+    ok(X.ln(r) === 'r' && X.attr(X.kid(r, 'b'), 'k') === '1 & 2' && X.val(r, 'b') === 'x < y' && X.val(r, 'c') === '<raw>', 'the tree');
+    ok(X.rootOf(X.parse('<a><b>unclosed')) && X.rootOf(X.parse('')) == null, 'broken and empty');
+    ok(X.decodeXml(new Uint8Array([0xEF, 0xBB, 0xBF, 0x3C, 0x61, 0x2F, 0x3E]).buffer).replace(/^﻿/, '') === '<a/>', 'a BOM');
+  });
+  const tax = (code, rate, base, amt) => `<Tax><TaxTypeCode>${code}</TaxTypeCode><TaxRate>${rate}</TaxRate><TaxableBase><TotalAmount>${base}</TotalAmount></TaxableBase><TaxAmount><TotalAmount>${amt}</TotalAmount></TaxAmount></Tax>`;
+  const CII = grand => `<rsm:CrossIndustryInvoice xmlns:rsm="urn:un:unece:uncefact:data:standard:CrossIndustryInvoice:100" xmlns:ram="r" xmlns:udt="u"><rsm:ExchangedDocumentContext><ram:GuidelineSpecifiedDocumentContextParameter><ram:ID>urn:cen.eu:en16931:2017</ram:ID></ram:GuidelineSpecifiedDocumentContextParameter></rsm:ExchangedDocumentContext><rsm:ExchangedDocument><ram:ID>F-1</ram:ID><ram:TypeCode>380</ram:TypeCode><ram:IssueDateTime><udt:DateTimeString format="102">20261101</udt:DateTimeString></ram:IssueDateTime></rsm:ExchangedDocument><rsm:SupplyChainTradeTransaction><ram:IncludedSupplyChainTradeLineItem><ram:AssociatedDocumentLineDocument><ram:LineID>1</ram:LineID></ram:AssociatedDocumentLineDocument><ram:SpecifiedTradeProduct><ram:Name>Paper</ram:Name></ram:SpecifiedTradeProduct><ram:SpecifiedLineTradeAgreement><ram:NetPriceProductTradePrice><ram:ChargeAmount>2.50</ram:ChargeAmount></ram:NetPriceProductTradePrice></ram:SpecifiedLineTradeAgreement><ram:SpecifiedLineTradeDelivery><ram:BilledQuantity unitCode="C62">4</ram:BilledQuantity></ram:SpecifiedLineTradeDelivery><ram:SpecifiedLineTradeSettlement><ram:ApplicableTradeTax><ram:CategoryCode>S</ram:CategoryCode><ram:RateApplicablePercent>20</ram:RateApplicablePercent></ram:ApplicableTradeTax><ram:SpecifiedTradeSettlementLineMonetarySummation><ram:LineTotalAmount>10.00</ram:LineTotalAmount></ram:SpecifiedTradeSettlementLineMonetarySummation></ram:SpecifiedLineTradeSettlement></ram:IncludedSupplyChainTradeLineItem><ram:ApplicableHeaderTradeAgreement><ram:SellerTradeParty><ram:Name>Vendeur SARL</ram:Name></ram:SellerTradeParty><ram:BuyerTradeParty><ram:Name>Acheteur</ram:Name></ram:BuyerTradeParty></ram:ApplicableHeaderTradeAgreement><ram:ApplicableHeaderTradeDelivery/><ram:ApplicableHeaderTradeSettlement><ram:InvoiceCurrencyCode>EUR</ram:InvoiceCurrencyCode><ram:ApplicableTradeTax><ram:CalculatedAmount>2.00</ram:CalculatedAmount><ram:TypeCode>VAT</ram:TypeCode><ram:BasisAmount>10.00</ram:BasisAmount><ram:CategoryCode>S</ram:CategoryCode><ram:RateApplicablePercent>20</ram:RateApplicablePercent></ram:ApplicableTradeTax><ram:SpecifiedTradeSettlementHeaderMonetarySummation><ram:LineTotalAmount>10.00</ram:LineTotalAmount><ram:TaxBasisTotalAmount>10.00</ram:TaxBasisTotalAmount><ram:TaxTotalAmount currencyID="EUR">2.00</ram:TaxTotalAmount><ram:GrandTotalAmount>${grand}</ram:GrandTotalAmount><ram:DuePayableAmount>12.00</ram:DuePayableAmount></ram:SpecifiedTradeSettlementHeaderMonetarySummation></ram:ApplicableHeaderTradeSettlement></rsm:SupplyChainTradeTransaction></rsm:CrossIndustryInvoice>`;
+  const FE = `<fe:Facturae xmlns:fe="http://www.facturae.gob.es/formato/Versiones/Facturaev3_2_2.xml"><FileHeader><SchemaVersion>3.2.2</SchemaVersion></FileHeader><Parties><SellerParty><TaxIdentification><TaxIdentificationNumber>B12345678</TaxIdentificationNumber></TaxIdentification><LegalEntity><CorporateName>Vendedor SL</CorporateName></LegalEntity></SellerParty><BuyerParty><LegalEntity><CorporateName>Comprador</CorporateName></LegalEntity></BuyerParty></Parties><Invoices><Invoice><InvoiceHeader><InvoiceNumber>7</InvoiceNumber><InvoiceSeriesCode>A</InvoiceSeriesCode><InvoiceDocumentType>FC</InvoiceDocumentType><InvoiceClass>OO</InvoiceClass></InvoiceHeader><InvoiceIssueData><IssueDate>2026-10-01</IssueDate><InvoiceCurrencyCode>EUR</InvoiceCurrencyCode></InvoiceIssueData><TaxesOutputs>${tax('01', '21.00', '100.00', '21.00')}</TaxesOutputs><TaxesWithheld>${tax('04', '15.00', '100.00', '15.00')}</TaxesWithheld><InvoiceTotals><TotalGrossAmount>100.00</TotalGrossAmount><TotalGrossAmountBeforeTaxes>100.00</TotalGrossAmountBeforeTaxes><TotalTaxOutputs>21.00</TotalTaxOutputs><TotalTaxesWithheld>15.00</TotalTaxesWithheld><InvoiceTotal>106.00</InvoiceTotal><TotalOutstandingAmount>106.00</TotalOutstandingAmount><TotalExecutableAmount>106.00</TotalExecutableAmount></InvoiceTotals><Items><InvoiceLine><ItemDescription>Servicio</ItemDescription><Quantity>2</Quantity><UnitPriceWithoutTax>50.00</UnitPriceWithoutTax><TotalCost>100.00</TotalCost><GrossAmount>100.00</GrossAmount><TaxesOutputs>${tax('01', '21.00', '100.00', '21.00')}</TaxesOutputs></InvoiceLine></Items></Invoice></Invoices><ds:Signature xmlns:ds="http://www.w3.org/2000/09/xmldsig#"/></fe:Facturae>`;
+  const CFDI = total => `<cfdi:Comprobante xmlns:cfdi="http://www.sat.gob.mx/cfd/4" Version="4.0" Serie="A" Folio="15" Fecha="2026-11-02T10:00:00" SubTotal="200.00" Moneda="MXN" Total="${total}" TipoDeComprobante="I" LugarExpedicion="06600"><cfdi:Emisor Rfc="AAA010101AAA" Nombre="EMISOR SA" RegimenFiscal="601"/><cfdi:Receptor Rfc="XAXX010101000" Nombre="PUBLICO" UsoCFDI="S01"/><cfdi:Conceptos><cfdi:Concepto ClaveProdServ="01010101" Cantidad="2" ClaveUnidad="H87" Descripcion="Libro" ValorUnitario="100.00" Importe="200.00"><cfdi:Impuestos><cfdi:Traslados><cfdi:Traslado Base="200.00" Impuesto="002" TipoFactor="Tasa" TasaOCuota="0.160000" Importe="32.00"/></cfdi:Traslados></cfdi:Impuestos></cfdi:Concepto></cfdi:Conceptos><cfdi:Impuestos TotalImpuestosTrasladados="32.00"><cfdi:Traslados><cfdi:Traslado Base="200.00" Impuesto="002" TipoFactor="Tasa" TasaOCuota="0.160000" Importe="32.00"/></cfdi:Traslados></cfdi:Impuestos><cfdi:Complemento><tfd:TimbreFiscalDigital xmlns:tfd="t" UUID="ABC" FechaTimbrado="2026-11-02T10:01:00"/></cfdi:Complemento></cfdi:Comprobante>`;
+  const bad = inv => inv.checks.filter(c => !c.ok).map(c => c.key).join();
+  await test('invoice: the UBL sample (XRechnung) adds up', () => {
+    const P = I.parse(new TextDecoder().decode(I.sample())), v = P.list[0];
+    ok(v.std === 'UBL' && v.number === 'RE-2026-0412' && v.currency === 'EUR' && v.lines.length === 3 && v.totals.payable === 679.75, `the invoice ${v.std} ${v.number} ${v.totals.payable}`);
+    ok(v.checks.length >= 10 && !bad(v), `checks: ${bad(v)}`);
+    const wrong = I.parse(new TextDecoder().decode(I.sample()).replace('<cbc:PayableAmount currencyID="EUR">679.75', '<cbc:PayableAmount currencyID="EUR">697.75')).list[0];
+    ok(bad(wrong) === 'payable', `a wrong amount due: ${bad(wrong)}`);
+  });
+  await test('invoice: CII (Factur-X), Facturae with a withholding and CFDI 4.0, and their wrong sums', () => {
+    const c = I.parse(CII('12.00')).list[0];
+    ok(c.std === 'CII' && /EN 16931/.test(c.label) && c.number === 'F-1' && c.issue === '2026-11-01' && c.seller.name === 'Vendeur SARL' && !bad(c), `cii ${c.label} ${bad(c)}`);
+    ok(bad(I.parse(CII('12.50')).list[0]).includes('inclusive'), 'cii: a grand total that is off');
+    const F = I.parse(FE), f = F.list[0];
+    ok(f.std === 'Facturae' && f.number === 'A7' && f.totals.withheld === 15 && f.totals.inclusive === 106 && F.signed && !bad(f), `facturae ${f.number} ${bad(f)}`);
+    const m = I.parse(CFDI('232.00')).list[0];
+    ok(m.std === 'CFDI' && m.label === 'CFDI 4.0' && m.number === 'A-15' && m.currency === 'MXN' && m.stamp && m.stamp.uuid === 'ABC' && !bad(m), `cfdi ${bad(m)}`);
+    ok(bad(I.parse(CFDI('240.00')).list[0]) === 'inclusive', 'cfdi: a total that is off');
+  });
+  await test('invoice: other XML and junk are not invoices; a .xsig that is not XML says so', () => {
+    for (const s of ['', '<root/>', '<Invoice><cbc:ID>1', '\x00\x01garbage', '<Invoice><Note>x</Note></Invoice>', '<a>'.repeat(5000)]) ok(I.parse(s) == null, `took ${JSON.stringify(s.slice(0, 20))} for an invoice`);
+    ok(I.isInvoice({ name: 'a.xml', src: CII('12.00') }) && !I.isInvoice({ name: 'a.xml', src: '<config/>' }) && !I.isInvoice({ name: 'a.json', src: CII('12.00') }), 'which .xml is an invoice');
+    let err = ''; try { I.open(enc('PK\x03\x04 a zip')); } catch (e) { err = e.message; }
+    ok(/isn't XML/.test(err), err);
+  });
+  await test('bank: OFX 1 (SGML) sample, its months and where the money went', () => {
+    const v = B.open(B.sample('x.ofx'), 'x.ofx'), a = v.accounts[0];
+    ok(v.fmt === 'OFX 1 (SGML)' && a.currency === 'EUR' && a.txs.length === 45 && a.chrono[a.chrono.length - 1].bal === 6150.21 && a.chrono[0].bal === 4370, `the account ${a.txs.length} ${a.chrono[0].bal}`);
+    const M = B.months(a.txs); ok(M.length === 3 && M[0].key === '2026-09' && M[0].n === 15 && M[0].in === 2898.48, 'the months');
+    ok(B.breakdown(a.txs, 'payee').out[0].label === 'Rent · Calle Mayor 12', 'where it went');
+  });
+  await test('bank: OFX 2 (XML), QIF with splits and day/month dates, amounts, CSV', () => {
+    const x = `<?xml version="1.0"?><?OFX OFXHEADER="200" VERSION="211"?><OFX><CREDITCARDMSGSRSV1><CCSTMTTRNRS><CCSTMTRS><CURDEF>USD</CURDEF><CCACCTFROM><ACCTID>4111</ACCTID></CCACCTFROM><BANKTRANLIST><STMTTRN><TRNTYPE>DEBIT</TRNTYPE><DTPOSTED>20240105</DTPOSTED><TRNAMT>-12.50</TRNAMT><FITID>1</FITID><NAME>Shop &amp; Co</NAME></STMTTRN><STMTTRN><TRNTYPE>CREDIT</TRNTYPE><DTPOSTED>20240107</DTPOSTED><TRNAMT>100</TRNAMT><FITID>2</FITID><PAYEE><NAME>Refund</NAME></PAYEE></STMTTRN></BANKTRANLIST><LEDGERBAL><BALAMT>-300.00</BALAMT><DTASOF>20240131</DTASOF></LEDGERBAL></CCSTMTRS></CCSTMTTRNRS></CREDITCARDMSGSRSV1></OFX>`;
+    const X2 = B.parse(x, 'a.qfx'), c = X2.accounts[0].chrono;
+    ok(X2.fmt === 'OFX 2 (XML)' && X2.accounts[0].type === 'card' && c[0].payee === 'Shop & Co' && c[0].bal === -400 && c[1].bal === -300, 'ofx xml');
+    const q = '!Account\nNSavings\nTBank\n^\n!Type:Bank\nD31/01/2024\nT-5.00\nPA\nSFood\nEone\n$-3.00\nSFun\n$-2.00\n^\nD02/02/2024\nU1.000,50\nPB\nL[Checking]\n^\n';
+    const Q = B.parse(q, 'a.qif'), t0 = Q.accounts[0].txs[0];
+    ok(Q.order === 'dmy' && Q.accounts[0].id === 'Savings' && t0.date === '2024-01-31' && t0.splits.length === 2 && Q.accounts[0].txs[1].amount === 1000.5, 'qif');
+    const csv = B.toCsv(Q.accounts[0].chrono.map(x => ({ x, a: Q.accounts[0] })), Q);
+    ok(/^﻿?Date,Account,Payee/.test(csv) && csv.includes('2024-01-31,Savings,A,,Food | Fun,-5.00'), 'csv');
+    const amt = { '1,234.56': 1234.56, '1.234,56': 1234.56, '(12.50)': -12.5, '-12,5': -12.5, '12-': -12, '€ 3.50': 3.5, abc: null, '': null };
+    for (const [s, v] of Object.entries(amt)) ok(B.amount(s) === v, `amount ${s} -> ${B.amount(s)}`);
+  });
+  await test('bank: junk and other files fail with a message, never a hang', () => {
+    let err = ''; try { B.parse('hello', 'a.qif'); } catch (e) { err = e.message; } ok(err === 'not_qif', err);
+    err = ''; try { B.open(enc('\x00\x01\x02 junk'), 'a.ofx'); } catch (e) { err = e.message; } ok(/bank statement/.test(err), `ofx junk: ${err}`);
+    const t0 = Date.now(); try { B.parse('<OFX>' + '<STMTTRN><TRNAMT>1'.repeat(20000), 'a.ofx'); } catch { /* a message is fine */ } ok(Date.now() - t0 < 3000, 'slow on a broken file');
+  });
+  await test('notebook: v4 sample, v3, the sanitizer and ANSI colours', () => {
+    const nb = N.open(N.sample());
+    ok(nb.cells.length === 9 && nb.cells.filter(c => c.type === 'code').length === 5 && nb.lang === 'python', `the sample ${nb.cells.length}`);
+    const v3 = N.parse(JSON.stringify({ nbformat: 3, worksheets: [{ cells: [{ cell_type: 'heading', level: 2, source: 'Old' }, { cell_type: 'code', input: 'print(1)', prompt_number: 3, outputs: [{ output_type: 'pyout', text: '1', prompt_number: 3 }] }] }] }));
+    ok(v3.cells.length === 2 && v3.cells[0].type === 'markdown' && /## Old/.test(v3.cells[0].source) && v3.cells[1].count === 3, 'nbformat 3');
+    const xss = ['<img src=x onerror=alert(1)>', '<a href="javascript:alert(1)">x</a>', '<a href="java&#115;cript:alert(1)">y</a>', '<div onclick="x()">a</div>', '<scr<script>ipt>alert(1)</script>', '<svg><script>alert(1)</script></svg>', '<iframe src="https://x"></iframe>', '<style>body{}</style>b'];
+    for (const s of xss) { const h = N.cleanHtml(s); ok(!/<script|<iframe|<style|\son\w+=|javascript:/i.test(h), `kept: ${h}`); }
+    ok(N.cleanHtml('<p title="a&quot; onmouseover=&quot;x">t</p>') === '<p title="a&quot; onmouseover=&quot;x">t</p>', 'a quote inside a value stays inside it');
+    ok(/<table/.test(N.cleanHtml('<table class="dataframe"><tr><td>1</td></tr></table>')), 'a pandas table stays');
+    const a = N.ansi('\x1b[0;31mKeyError\x1b[0m: <x> \x1b[1;32mok\x1b[0m');
+    ok(a.includes('<span class="a-r">KeyError</span>') && a.includes('&lt;x&gt;') && /a-g a-bold/.test(a), a);
+  });
+  await test('notebook: not JSON, not a notebook', () => {
+    let err = ''; try { N.parse('{bad'); } catch (e) { err = e.message; } ok(/isn't valid JSON/.test(err), err);
+    err = ''; try { N.parse('{"a":1}'); } catch (e) { err = e.message; } ok(/isn't a Jupyter notebook/.test(err), err);
+  });
+  await test('slides: the sample deck, its titles, hidden slide, notes, table and chart', async () => {
+    const D = await S.open(S.sample(), 'deck.pptx');
+    ok(D.W === 12192000 && D.H === 6858000 && D.slides.length === 6, `the deck ${D.slides.length}`);
+    ok(D.slides[0].title === 'Stellar Reading Report' && D.slides.filter(s => s.hidden).length === 1 && D.slides.some(s => s.notes), 'titles, hidden, notes');
+    const kinds = D.slides.map((s, i) => S.model(D, i).nodes.map(n => n.t).join(' ')).join(' | ');
+    ok(/tbl/.test(kinds) && /chart/.test(kinds), kinds);
+    for (let i = 0; i < D.slides.length; i++) ok(S.slideHtml(D, i).html.length > 100, `slide ${i + 1} draws nothing`);
+  });
+  await test('slides: shapes, numbering and colours', () => {
+    ok(S.autonum('arabicPeriod', 3) === '3.' && S.autonum('romanUcPeriod', 4) === 'IV.' && S.autonum('alphaLcParenR', 2) === 'b)', `autonum ${S.autonum('romanUcPeriod', 4)}`);
+    for (const p of ['rect', 'roundRect', 'ellipse', 'triangle', 'rightArrow', 'chevron', 'star5', 'nonsense']) { const g = S.preset(p, 100, 50, {}); ok(g && typeof g.d === 'string' && g.d.startsWith('M'), `preset ${p}`); }
+  });
+  await test('slides: not a zip, an old .ppt, a zip with no presentation', async () => {
+    const msg = async (b, name = 'x.pptx') => { try { await S.open(b, name); return ''; } catch (e) { return e.message; } };
+    ok(/valid presentation/.test(await msg(new Uint8Array([1, 2, 3, 4]).buffer)), 'junk');
+    ok(/old PowerPoint/.test(await msg(new Uint8Array([0xD0, 0xCF, 0x11, 0xE0, 0xA1, 0xB1, 0x1A, 0xE1, 0, 0, 0, 0]).buffer, 'x.ppt')), 'an old .ppt');
+    ok(/valid presentation|no slides/.test(await msg(await R.zip.make([['readme.txt', 'hi']]))), 'a zip of something else');
+  });
+}
 if (fails.length) { console.error(`✗ ${fails.length} failed, ${passed} passed\n  ${fails.join('\n  ')}`); process.exit(1); }
 console.log(`✓ ${passed} unit tests passed`);
