@@ -1107,7 +1107,9 @@ function syncTools() {
   if (isMedia(k)) { const ed = CAN_EDIT(k); $('#modeSeg').hidden = !ed; $('#tbSave').hidden = !ed; }
   $('#tbReveal').hidden = !(NATIVE && md.doc && md.doc.node && md.doc.node.real);
   $$('[data-t=prev], [data-t=next]', dtools).forEach(b => { if (md.doc && md.doc.kind === 'image' && !md.doc.node && !md.doc.inZip) b.hidden = true; });
-  const parent = md.doc && (md.doc.inZip || md.doc.inMail), zb = $('#tbZip'); zb.hidden = !parent; if (parent) { zb.title = t('Back to {name}', { name: parent.doc.name }); zb.innerHTML = ic(md.doc.inMail ? 'mail' : 'zip'); }
+  const parent = md.doc && (md.doc.inZip || md.doc.inMail), zb = $('#tbZip'); zb.hidden = !parent; if (parent) { zb.title = t('Back to {name}', { name: parent.doc.name }); zb.setAttribute('aria-label', zb.title); zb.innerHTML = ic(md.doc.inMail ? 'mail' : 'zip'); }
+  /* a Word document's margins: its own, not the last document's */
+  if (md.doc && md.doc.docx) $('[data-wsel=margins]', dtools).value = md.doc.docx.margins || 'normal';
   $('#zv').textContent = `${ivOn() ? md.iv.percent : Math.round(md.zoom * 100)} %`;
   $$('.pp', dtools).forEach(b => b.classList.toggle('on', b.dataset.paper === md.paper));
   const tp = $('#tbPages'); tp.innerHTML = ic(md.paged ? 'pages' : 'scroll'); tp.title = md.paged ? t('A4 pages (switch to one continuous sheet)') : t('One continuous sheet (switch to A4 pages)'); tp.setAttribute('aria-label', tp.title);
@@ -1117,10 +1119,18 @@ function syncTools() {
   dtools.classList.toggle('editing', md.mode === 'edit');
   $('#mdDirty').hidden = !md.dirty;
   $('#mdSaved').hidden = md.dirty || !md.doc || !md.doc.node || !CAN_EDIT(md.doc.kind);
+  lowTools();
   requestAnimationFrame(() => placeInd($('#modeSeg'), true));
+}
+/* focus mode: the floating tools go down below the window's buttons when a narrow window would put them under them */
+function lowTools() {
+  const b = document.body; if (!focus) { b.classList.remove('dt-low'); return; }
+  b.classList.remove('dt-low'); const r = dtools.getBoundingClientRect();
+  b.classList.toggle('dt-low', r.width > 0 && r.right > innerWidth - 176);
 }
 /* the sheet keeps its A4 width; a narrower window scales it down to fit, on top of the reader's zoom */
 function fitZoom() {
+  lowTools();
   const w = mdScroll.clientWidth; if (!w) return;
   /* the sheet narrows down to 560 px; below that the whole desk is scaled. The desk's own side padding (wider when the
      focus outline sits beside the sheet) is taken out of the room the sheet has */
@@ -1295,7 +1305,7 @@ function renderDoc(animate) {
     const r = R.md.render(d.src); md.toc = r.toc; md.words = r.words;
     layoutPages(R.mmd.prep(r.html)); fixImages();
     R.mmd.hydrate(mdBody, md.paged ? () => { if (md.doc === d && md.mode === 'read' && md.paged) renderDoc(false); } : null);  /* Mermaid blocks (js/diagram.js) */
-    md.stats = [[R.num(r.words || 0), t('words')], [`${Math.max(1, Math.round(r.words / 200))} min`, t('to read')], [r.toc.length, t('sections')]];
+    md.stats = [[R.num(r.words || 0), t('words')], [`${Math.max(1, Math.round(r.words / 200))} min`, t('to read')], [r.toc.length, r.toc.length === 1 ? t('section') : t('sections')]];
   } else if (k === 'code') renderCode(d.src, R.md.langOf(d.name));
   else if (k === 'json') renderJson(d.src);
   else if (k === 'table') renderTable(d.src);
@@ -1441,7 +1451,7 @@ function renderJson(src) {
   mdBody.innerHTML = `<div class="pg md-body wide json-pg"><div class="jt-root">${node(v, null, 0)}</div></div>`;
   if (v && typeof v === 'object') md.toc = (Array.isArray(v) ? v.slice(0, JSON_MAX).map((_, i) => `[${i}]`) : Object.keys(v).slice(0, JSON_MAX)).map((t, i) => ({ lv: 1, text: String(t), id: `jk-${i}` }));
   const top = v && typeof v === 'object' ? (Array.isArray(v) ? v.length : Object.keys(v).length) : 1;
-  md.stats = [[R.num(top), Array.isArray(v) ? t('items') : t('keys')], [R.num(count), t('values')], [t('Valid'), 'JSON', t('Valid JSON')]];
+  md.stats = [[R.num(top), Array.isArray(v) ? (top === 1 ? t('item') : t('items')) : (top === 1 ? t('key') : t('keys'))], [R.num(count), count === 1 ? t('value') : t('values')], [t('Valid'), 'JSON', t('Valid JSON')]];
 }
 /* tables: CSV or TSV (comma, semicolon or tab, found from the first line), the header fixed, sorted by any column */
 const TABLE_MAX = 5000;
@@ -1463,10 +1473,10 @@ function parseCsv(src, name = '') {
 function renderTable(src) {
   const tb = md.table = md.table && md.table.src === src ? md.table : Object.assign(parseCsv(src, md.doc.name), { src, col: -1, dir: 1 });
   mdBody.className = 'pages';
-  mdBody.innerHTML = `<div class="pg md-body wide table-pg"><table class="tv"><thead><tr><th class="rn">#</th>${tb.head.map((h, i) => `<th data-col="${i}" class="${tb.col === i ? (tb.dir > 0 ? 'asc' : 'desc') : ''}"><span>${esc(h)}</span>${ic('up', 'so')}</th>`).join('')}</tr></thead><tbody></tbody></table></div>`;
+  mdBody.innerHTML = `<div class="pg md-body wide table-pg"><table class="tv"><thead><tr><th class="rn">#</th>${tb.head.map((h, i) => `<th data-col="${i}" tabindex="0" aria-sort="${tb.col === i ? (tb.dir > 0 ? 'ascending' : 'descending') : 'none'}" class="${tb.col === i ? (tb.dir > 0 ? 'asc' : 'desc') : ''}"><span>${esc(h)}</span>${ic('up', 'so')}</th>`).join('')}</tr></thead><tbody></tbody></table></div>`;
   paintRows();
   const sepName = { ',': t('comma'), ';': t('semicolon'), '\t': t('tab') }[tb.sep];
-  md.stats = [[R.num(tb.rows.length), t('rows')], [tb.head.length, t('columns')], [sepName, t('separator'), t('separated by {name}', { name: sepName })]];
+  md.stats = [[R.num(tb.rows.length), tb.rows.length === 1 ? t('row') : t('rows')], [tb.head.length, tb.head.length === 1 ? t('column') : t('columns')], [sepName, t('separator'), t('separated by {name}', { name: sepName })]];
 }
 const numOf = s => +String(s).replace(/\s/g, '').replace(',', '.');
 function paintRows() {
@@ -1487,7 +1497,7 @@ mdBody.addEventListener('click', e => {
   const th = e.target.closest('.tv th[data-col]'); if (!th || !md.table) return;
   const c = +th.dataset.col, t = md.table;
   t.dir = t.col === c ? -t.dir : 1; t.col = c; sound('tab_switch');
-  $$('.tv th', mdBody).forEach(h => h.classList.remove('asc', 'desc')); th.classList.add(t.dir > 0 ? 'asc' : 'desc');
+  $$('.tv th[data-col]', mdBody).forEach(h => { h.classList.remove('asc', 'desc'); h.setAttribute('aria-sort', 'none'); }); th.classList.add(t.dir > 0 ? 'asc' : 'desc'); th.setAttribute('aria-sort', t.dir > 0 ? 'ascending' : 'descending');
   paintRows();
 });
 /* images: fitted to the window or at their own size; the arrows walk the folder */
@@ -1687,7 +1697,7 @@ function renderLog() {
   paintLog();
   const q = $('.lg-q input', mdBody); let qt = 0;
   q.addEventListener('input', () => { clearTimeout(qt); qt = setTimeout(() => { L.q = q.value; paintLog(); }, 140); });
-  md.stats = [[R.num(L.lines.length), t('lines')], [R.num(L.counts[0]), L.counts[0] === 1 ? t('error') : t('errors')], [R.num(L.counts[1]), L.counts[1] === 1 ? t('warning') : t('warnings')]];
+  md.stats = [[R.num(L.lines.length), L.lines.length === 1 ? t('line') : t('lines')], [R.num(L.counts[0]), L.counts[0] === 1 ? t('error') : t('errors')], [R.num(L.counts[1]), L.counts[1] === 1 ? t('warning') : t('warnings')]];
 }
 function paintLog() {
   const L = md.doc.log, q = L.q.trim().toLowerCase(), box = $('.lgv', mdBody); if (!box) return;
@@ -1756,10 +1766,10 @@ function renderDb() {
   const tt = md.table;
   mdBody.className = 'pages';
   mdBody.innerHTML = `<div class="db-bar">${db.tables.map((x, i) => `<button class="db-t${i === ti ? ' on' : ''}" data-tb="${i}">${ic('sheet')}<span>${esc(x.name)}</span></button>`).join('')}${db.views.length ? `<span class="db-more">${db.views.length === 1 ? t('{n} view', { n: 1 }) : t('{n} views', { n: db.views.length })} · ${db.indexes === 1 ? t('{n} index', { n: 1 }) : t('{n} indexes', { n: db.indexes })}</span>` : ''}</div>
-    <div class="pg md-body wide table-pg">${note ? `<div class="es es-sm"><b>${esc(tbl ? tbl.name : t('No tables'))}</b><p>${esc(note)}</p></div>` : `<table class="tv"><thead><tr><th class="rn">#</th>${head.map((h, i) => `<th data-col="${i}" class="${tt.col === i ? (tt.dir > 0 ? 'asc' : 'desc') : ''}"><span>${esc(h)}</span>${ic('up', 'so')}</th>`).join('')}</tr></thead><tbody></tbody></table>${count > rows.length ? `<p class="cv-cut">${t('Showing the first {n} rows of {total}.', { n: R.num(rows.length), total: R.num(count) })}</p>` : ''}`}</div>
+    <div class="pg md-body wide table-pg">${note ? `<div class="es es-sm"><b>${esc(tbl ? tbl.name : t('No tables'))}</b><p>${esc(note)}</p></div>` : `<table class="tv"><thead><tr><th class="rn">#</th>${head.map((h, i) => `<th data-col="${i}" tabindex="0" aria-sort="${tt.col === i ? (tt.dir > 0 ? 'ascending' : 'descending') : 'none'}" class="${tt.col === i ? (tt.dir > 0 ? 'asc' : 'desc') : ''}"><span>${esc(h)}</span>${ic('up', 'so')}</th>`).join('')}</tr></thead><tbody></tbody></table>${count > rows.length ? `<p class="cv-cut">${t('Showing the first {n} rows of {total}.', { n: R.num(rows.length), total: R.num(count) })}</p>` : ''}`}</div>
     ${tbl && tbl.sql ? `<details class="db-sql"><summary>${t('How “{name}” is made', { name: esc(tbl.name) })}</summary><pre><code>${R.md.highlight(tbl.sql, 'sql')}</code></pre></details>` : ''}`;
   if (!note) paintRows();
-  md.stats = [[db.tables.length, db.tables.length === 1 ? t('table') : t('tables')], [R.num(count), t('rows'), t('{n} rows in “{name}”', { n: R.num(count), name: tbl ? tbl.name : '' })], [head.length, t('columns')]];
+  md.stats = [[db.tables.length, db.tables.length === 1 ? t('table') : t('tables')], [R.num(count), count === 1 ? t('row') : t('rows'), t('{n} rows in “{name}”', { n: R.num(count), name: tbl ? tbl.name : '' })], [head.length, head.length === 1 ? t('column') : t('columns')]];
 }
 mdBody.addEventListener('click', e => {
   if (!md.doc || md.doc.kind !== 'db') return;
@@ -1826,9 +1836,9 @@ mdBody.addEventListener('click', e => {
   const s = e.target.closest('[data-mfsave]'); if (s) { e.stopPropagation(); saveAttachment(+s.dataset.mfsave); return; }
   const r = e.target.closest('[data-mf]'); if (r) openAttachment(+r.dataset.mf);
 });
-/* rows that open something (a file in an archive, an attachment) open with Enter or Space too */
+/* rows that open something (a file in an archive, an attachment) and a table's column headers work with Enter or Space too */
 mdBody.addEventListener('keydown', e => {
-  if ((e.key === 'Enter' || e.key === ' ') && e.target.matches('[data-zp], [data-mf]')) { e.preventDefault(); e.target.click(); }
+  if ((e.key === 'Enter' || e.key === ' ') && e.target.matches('[data-zp], [data-mf], .tv th[data-col]')) { e.preventDefault(); e.target.click(); }
 });
 /* fonts: the font itself on the sheet, with your text at several sizes, its characters, its weights and its names */
 const fontErr = e => /font|decode|load|network|bounds|offset/i.test(errText(e)) || (e && /SyntaxError|NetworkError|RangeError/.test(e.name)) ? t("It isn't a valid font or it's damaged.") : errText(e);
@@ -1901,7 +1911,7 @@ function renderDocx() {
   x.words = (body.textContent.match(/[\p{L}\p{N}]+/gu) || []).length;
   md.toc = x.toc; md.words = x.words;
   const pages = $$('.pg', mdBody).length;
-  md.stats = [[R.num(x.words), t('words')], [pages, pages === 1 ? t('page') : t('pages')], [x.toc.length, t('sections')]];
+  md.stats = [[R.num(x.words), t('words')], [pages, pages === 1 ? t('page') : t('pages')], [x.toc.length, x.toc.length === 1 ? t('section') : t('sections')]];
 }
 /* Word editing: the sheet itself is edited (one continuous sheet while editing, A4 pages when reading); saving writes
    a new .docx next to the original, never over it, because a document can hold things this editor does not keep */
@@ -1963,14 +1973,14 @@ async function saveDocx() {
   const stem = d.name.replace(/\.docx$/i, ''), name = d.node || d.inZip || d.inMail || d.real ? t('{name} (edited).docx', { name: stem }) : `${stem}.docx`;
   if (!NATIVE) {
     const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([bytes], { type: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document' })); a.download = name; a.click();
-    setTimeout(() => URL.revokeObjectURL(a.href), 4000); md.dirty = false; syncTools(); paintInfo(); toast(t('Document ready'), { sub: name, sound: 'success' }); return;
+    setTimeout(() => URL.revokeObjectURL(a.href), 4000); if (md.doc === d) md.dirty = false; drafts.delete(docKey(d)); syncTools(); paintInfo(); paintOpen(); paintTree(); paintDock(); toast(t('Document ready'), { sub: name, sound: 'success' }); return;
   }
   let path; try { path = await N.saveDialog(d.node && d.node.real ? d.node.path.replace(/[^\\/]+$/, name) : name, [{ name: t('Word document'), extensions: ['docx'] }]); } catch (e) { toast(t("Couldn't open the dialog"), { sub: errText(e), sound: 'error' }); return; }
   if (!path) return;
   /* the same file however its path is written (slashes, case, a trailing dot): never the original */
   const samePath = (a, b) => { const n = p => String(p).replace(/[\\/]+/g, '/').replace(/[. ]+$/, '').toLowerCase(); return n(a) === n(b); };
   if (d.node && d.node.real && samePath(path, d.node.path)) { toast(t('Choose another name'), { sub: t("StellarVisor saves the changes in a copy and doesn't replace the original document."), sound: 'warning' }); return; }
-  try { const e = await N.writeBytes(path, bytes, true); if (md.doc === d) md.dirty = false; drafts.delete(docKey(d));  /* another document opened meanwhile keeps its own changes */ syncTools(); paintInfo(); paintDock(); toast(t('Saved as a copy'), { sub: path, sound: 'success', action: t('Open the copy'), onAction: () => openPath(e.path || path) }); }
+  try { const e = await N.writeBytes(path, bytes, true); if (md.doc === d) md.dirty = false; drafts.delete(docKey(d));  /* another document opened meanwhile keeps its own changes */ syncTools(); paintInfo(); paintOpen(); paintTree(); paintDock(); toast(t('Saved as a copy'), { sub: path, sound: 'success', action: t('Open the copy'), onAction: () => openPath(e.path || path) }); }
   catch (e) { toast(t("Couldn't save"), { sub: errText(e), sound: 'error' }); }
 }
 let untitledDocx = 0;
@@ -2051,7 +2061,7 @@ async function stepImage(dir) {
 }
 const tocHTML = () => {
   const min = Math.min(...md.toc.map(t => t.lv), 6);
-  return md.toc.length ? '<i class="ind"></i>' + md.toc.map(t => `<a data-h="${t.id}" class="l${t.lv - min + 1}" style="--lv:${t.lv - min}" title="${esc(t.text)}">${esc(t.text)}</a>`).join('')
+  return md.toc.length ? '<i class="ind"></i>' + md.toc.map(t => `<a href="#${esc(t.id)}" data-h="${esc(t.id)}" class="l${t.lv - min + 1}" style="--lv:${t.lv - min}" title="${esc(t.text)}">${esc(t.text)}</a>`).join('')
     : `<div class="es es-sm"><b>${t('No sections')}</b><p>${md.doc && md.doc.kind === 'md' ? t('Use # to make sections and they will show up here.') : t('This document has no sections.')}</p></div>`;
 };
 function paintToc() { $('#toc').innerHTML = tocHTML(); }
@@ -2120,7 +2130,7 @@ function jumpTo(id) {
   mdScroll.scrollBy({ top: el.getBoundingClientRect().top - st0 - 96, behavior: 'smooth' });
   el.classList.remove('flash'); void el.offsetWidth; el.classList.add('flash');
 }
-$('#toc').addEventListener('click', e => { const a = e.target.closest('a[data-h]'); if (a) jumpTo(a.dataset.h); });
+$('#toc').addEventListener('click', e => { const a = e.target.closest('a[data-h]'); if (a) { e.preventDefault(); jumpTo(a.dataset.h); } });
 /* links in a document: the web in the browser, another file next to this one in StellarVisor, #anchors here */
 mdBody.addEventListener('click', e => {
   const a = e.target.closest('a[href]'); if (!a) return;
@@ -2202,7 +2212,7 @@ mdSrc.addEventListener('input', () => {
   if (md.doc.kind === 'diagram') R.mmd.live(mdBody, md.doc);
   if (md.doc.kind !== 'md') return;
   clearTimeout(edT); edT = setTimeout(() => { const r = R.md.render(md.doc.src); md.toc = r.toc; md.words = r.words;
-    md.stats = [[R.num(r.words || 0), t('words')], [`${Math.max(1, Math.round(r.words / 200))} min`, t('to read')], [r.toc.length, t('sections')]];
+    md.stats = [[R.num(r.words || 0), t('words')], [`${Math.max(1, Math.round(r.words / 200))} min`, t('to read')], [r.toc.length, r.toc.length === 1 ? t('section') : t('sections')]];
     paintToc(); paintStats(); paintInfo(); }, 220 + Math.min(1500, md.doc.src.length / 1024));  /* a big file waits longer: its outline costs more */
 });
 /* typing into the source through the browser's own editing, so Ctrl Z undoes it */
@@ -2236,7 +2246,7 @@ function fmt(k) {
 }
 dtools.addEventListener('click', e => { const b = e.target.closest('[data-fmt]'); if (b) fmt(b.dataset.fmt); });
 mdSrc.addEventListener('keydown', e => {
-  if (e.key === 'Tab' && !e.ctrlKey && !e.altKey) { e.preventDefault(); insertSrc(md.doc.kind === 'md' ? '  ' : '    '); return; }
+  if (e.key === 'Tab' && !e.ctrlKey && !e.altKey && !e.shiftKey) { e.preventDefault(); insertSrc(md.doc.kind === 'md' ? '  ' : '    '); return; }
   const mod = e.ctrlKey || e.metaKey;
   if (mod && !e.shiftKey && md.doc.kind === 'md' && (e.key === 'b' || e.key === 'i')) { e.preventDefault(); fmt(e.key === 'b' ? 'bold' : 'italic'); }
 });
@@ -2328,8 +2338,9 @@ document.addEventListener('click', e => {
 let untitled = 0;
 function newDoc() {
   untitled++;
-  openMd({ name: untitled > 1 ? t('Untitled {n}.md', { n: untitled }) : t('Untitled.md'), node: null, kind: 'md', key: `new:${untitled}`, src: t('# Untitled\n\nWrite here. Use **bold**, *italic*, lists and `code`.\n') }, { focus });
-  setTimeout(() => setMode('edit'), 420);
+  const doc = { name: untitled > 1 ? t('Untitled {n}.md', { n: untitled }) : t('Untitled.md'), node: null, kind: 'md', key: `new:${untitled}`, src: t('# Untitled\n\nWrite here. Use **bold**, *italic*, lists and `code`.\n') };
+  openMd(doc, { focus });
+  setTimeout(() => { if (md.doc === doc) setMode('edit'); }, 420);
 }
 
 /* ---------- find in the document (Ctrl F): every match marked, the current one in the accent; in edit mode the
@@ -2347,7 +2358,9 @@ function clearHits() {
 }
 /* the source is searched while text is edited; a Word document being edited is searched on its sheet */
 const srcFind = () => md.mode === 'edit' && md.doc && md.doc.kind !== 'docx' && md.doc.kind !== 'pdf' && !VIEWS[md.doc.kind];
+/* keep: the page was drawn again (a sort, a filter, typing): the same match stays the current one and nothing scrolls */
 function runFind(keep) {
+  const was = hitI;
   clearHits(); srcHits = [];
   const q = fq.value.normalize('NFC'), nq = fold1(q);
   if (q && md.doc) {
@@ -2372,14 +2385,16 @@ function runFind(keep) {
     }
   }
   const n = srcFind() ? srcHits.length : hits.length;
-  hitI = n ? Math.min(keep ? Math.max(hitI, 0) : 0, n - 1) : -1;
-  paintFind(true);
+  hitI = n ? Math.min(keep ? Math.max(was, 0) : 0, n - 1) : -1;
+  paintFind(!keep);
 }
 function paintFind(scroll) {
   const n = srcFind() ? srcHits.length : hits.length;
   $('#findN').textContent = n ? t('{n} of {total}', { n: hitI + 1, total: R.num(n) }) : fq.value ? t('No results') : '';
   fb.classList.toggle('none', !!fq.value && !n);
-  if (!n || !scroll) return;
+  if (!n) return;
+  if (!srcFind()) hits.forEach((m, i) => m.classList.toggle('cur', i === hitI));
+  if (!scroll) return;
   const st0 = mdScroll.getBoundingClientRect().top;
   if (srcFind()) {
     const at = srcHits[hitI], line = mdSrc.value.slice(0, at).split('\n').length - 1;
@@ -2387,7 +2402,6 @@ function paintFind(scroll) {
     mdScroll.scrollBy({ top: mdSrc.getBoundingClientRect().top - st0 + line * 25.4 * md.ez - mdScroll.clientHeight / 3, behavior: 'smooth' });
     return;
   }
-  hits.forEach((m, i) => m.classList.toggle('cur', i === hitI));
   const el = hits[hitI];
   for (let d = el.parentElement.closest('details'); d; d = d.parentElement.closest('details')) d.open = true;
   mdScroll.scrollBy({ top: el.getBoundingClientRect().top - st0 - mdScroll.clientHeight / 3, behavior: 'smooth' });
@@ -2486,9 +2500,13 @@ function openFmenu() {
   if (fmOpen) return; fmOpen = true; paintFmenu(); fmenuO.classList.add('on'); sound('panel_open');
   anim(fmenu, [{ opacity: 0, transform: 'translate3d(-18px,0,0) scale(.98)' }, { opacity: 1, transform: 'none' }], { d: 480, e: EASE.spring });
   assemble(fmenu, 60, 30, ':scope > *, .fm-rec > *');
+  const first = $('.fm-rec .si.on', fmenu) || $('.fm-rec .si, .fm-a', fmenu); if (first) first.focus({ preventScroll: true });
 }
 function closeFmenu(quiet) {
   if (!fmOpen) return; fmOpen = false; if (!quiet) sound('panel_close');
+  /* the keyboard goes back to the mark it came from; after the mouse, nowhere (the rail stays faint) */
+  const a = document.activeElement;
+  if (fmenu.contains(a)) { const m = $('[data-f=menu]', rail); if (m && a.matches(':focus-visible')) m.focus({ preventScroll: true }); else a.blur(); }
   anim(fmenu, [{ opacity: 1, transform: 'none' }, { opacity: 0, transform: 'translate3d(-14px,0,0) scale(.985)' }], { d: 200, e: EASE.io })
     .finished.then(() => { if (!fmOpen) fmenuO.classList.remove('on'); }, () => {});
 }
@@ -2500,7 +2518,7 @@ function onFocusAct(f) {
   if (f === 'full') return setFocus(false);
   if (f === 'open') { closeFmenu(true); return pickFile(); }
   if (f === 'search') { closeFmenu(true); return openPal(); }
-  if (f === 'reveal') { closeFmenu(true); return N.reveal(md.doc.node.path); }
+  if (f === 'reveal') { closeFmenu(true); return N.reveal(md.doc.node.path).catch(err => toast(t("Couldn't show it"), { sub: errText(err), sound: 'error' })); }
   if (f === 'print') { closeFmenu(true); return printDoc(); }
   if (f === 'html') { closeFmenu(true); return saveHtml(); }
 }
