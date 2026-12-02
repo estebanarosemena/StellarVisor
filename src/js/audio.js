@@ -1144,13 +1144,15 @@ function abPress(which) {
 /* the speed menu: closed by a choice, a click elsewhere or Esc; its button says whether it is open */
 function closePop(quiet) {
   const pop = $('.au-pop'); if (!pop || pop.hidden) return false;
+  const inside = pop.contains(document.activeElement);
   pop.hidden = true; const b = $('.au-rate'); if (b) b.setAttribute('aria-expanded', 'false');
+  if (inside && b) b.focus({ preventScroll: true });   /* the focus was on a speed: back to its button, not lost */
   if (!quiet) snd('panel_close');
   return true;
 }
 if (typeof addEventListener === 'function') addEventListener('pointerdown', e => { if (P && P.root && !(e.target.closest && e.target.closest('.au-spd'))) closePop(true); }, true);
 function vol(v) { const a = P.a; a.volume = Math.max(0, Math.min(1, v)); if (a.volume > 0) a.muted = false; }
-function act(k, el) {
+function act(k, el, kb) {
   const a = P.a, V = P.d.view, T = V.track;
   if (k === 'play') toggle();
   else if (k === 'back') seek(-5, true);
@@ -1160,7 +1162,12 @@ function act(k, el) {
   else if (k === 'loop') cycleLoop();
   else if (k === 'ab') abPress();
   else if (k === 'mute') { a.muted = !a.muted; if (!a.muted && a.volume === 0) a.volume = 0.6; snd(a.muted ? 'toggle_off' : 'toggle_on'); }
-  else if (k === 'rate') { const pop = $('.au-pop'); if (!pop.hidden) closePop(); else { pop.hidden = false; el.setAttribute('aria-expanded', 'true'); snd('panel_open'); } }
+  else if (k === 'rate') {
+    const pop = $('.au-pop'); if (!pop.hidden) { closePop(); return; }
+    pop.hidden = false; el.setAttribute('aria-expanded', 'true'); snd('panel_open');
+    /* opened from the keyboard: the focus goes to the speed that is on (the arrows walk the menu, Esc comes back) */
+    if (kb) { const on = pop.querySelector('[aria-checked=true]') || pop.querySelector('button'); if (on) on.focus({ preventScroll: true }); }
+  }
   else if (k === 'selplay' && T.sel) { seek(T.sel.a); P.selEnd = T.sel.b; if (a.paused) toggle(); }
   else if (k === 'selclear') { T.sel = null; paintSel(); snd('toggle_off'); }
   else if (k === 'savetrim') saveTrim(P.d, P.ctx);
@@ -1171,7 +1178,7 @@ function act(k, el) {
 function bindView(root) {
   root.addEventListener('click', e => {
     const b = e.target.closest('[data-au]');
-    if (b && root.contains(b) && b.matches('button')) { if (!b.disabled) act(b.dataset.au, b); }
+    if (b && root.contains(b) && b.matches('button')) { if (!b.disabled) act(b.dataset.au, b, !e.detail); }
     const r = e.target.closest('[data-rate]'); if (r) { setRate(+r.dataset.rate); closePop(true); snd('tab_switch'); }
     const s = e.target.closest('[data-song]'); if (s) goTo(+s.dataset.song, true);
     const ln = e.target.closest('.au-ln'); if (ln) { const c = P.d.view.track.lyr.cues[+ln.dataset.ln]; if (c) { seek(c.start / 1000); P.lyrHold = 0; if (P.a.paused) toggle(); } }
@@ -1243,6 +1250,13 @@ if (typeof addEventListener === 'function') addEventListener('keydown', e => {
   if (document.querySelector('.overlay.on, .ctx:not([hidden]), #ctx:not([hidden]), .fmenu-o.on, #pal.on') || (R.settingsOpen && R.settingsOpen())) return;
   const k = e.key, a = P.a;
   if ((k === ' ' || k === 'Enter') && e.target.closest('button, a, [role=button]')) return;
+  /* in the speed menu: the arrows go from speed to speed, Tab leaves it (closed, from its button) */
+  const pop = e.target.closest('.au-pop');
+  if (pop && k === 'Tab') { closePop(true); return; }
+  if (pop && /^(ArrowUp|ArrowDown|Home|End)$/.test(k)) {
+    const it = [...pop.querySelectorAll('button')], i = it.indexOf(e.target), j = k === 'Home' ? 0 : k === 'End' ? it.length - 1 : (i + (k === 'ArrowDown' ? 1 : -1) + it.length) % it.length;
+    if (it[j]) it[j].focus({ preventScroll: true }); e.preventDefault(); return;
+  }
   if (k === ' ' || k === 'k' || k === 'K' || k === 'MediaPlayPause') toggle();
   else if (k === 'ArrowLeft' || k === 'j' || k === 'J') seek(e.shiftKey ? -15 : -5, true);
   else if (k === 'ArrowRight') seek(e.shiftKey ? 15 : 5, true);
