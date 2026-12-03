@@ -12,6 +12,8 @@ music and your videos: thirty-one viewers for more than 160 kinds of file, in on
 ![Rust + Tauri 2](https://img.shields.io/badge/Rust-Tauri%202-F4C26B.svg)
 [![Release](https://img.shields.io/github/v/release/estebanarosemena/StellarVisor?color=7FE0B4)](https://github.com/estebanarosemena/StellarVisor/releases/latest)
 
+**[📂 Everything it opens](FORMATS.md)** · **[⬇️ Download](https://github.com/estebanarosemena/StellarVisor/releases/latest)** · **[📝 What's new](CHANGELOG.md)**
+
 ![StellarVisor: a document on a real sheet, its folder beside it](docs/img/reader.png)
 
 <table>

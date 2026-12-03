@@ -96,5 +96,9 @@ for (const ev of used) if (!files.has(ev) && !files.has(`${ev}_1`) && ev !== 'na
   for (const [, k] of iss.matchAll(/(?:\{cm:|CustomMessage\(')(\w+)/g)) if (!/^(Type|Kind|Group)$/.test(k) && !en.has(k)) fail(`StellarVisor.iss asks for a message it doesn't define: ${k}`);
 }
 
+/* FORMATS.md, the list of everything it opens, is generated from the catalog and must match it */
+try { execFileSync(process.execPath, [join(root, 'tools', 'formats.mjs'), '--check'], { stdio: 'pipe' }); }
+catch { fail('FORMATS.md is out of date: run node tools/formats.mjs'); }
+
 if (fails.length) { console.error(fails.map(f => `✗ ${f}`).join('\n')); process.exit(1); }
 console.log(`✓ interface checks passed (version ${conf})`);
