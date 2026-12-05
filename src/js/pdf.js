@@ -723,7 +723,7 @@ document.addEventListener('pointermove', onMove);
 document.addEventListener('pointerup', onUp);
 document.addEventListener('pointercancel', onUp);
 document.addEventListener('keydown', e => {
-  const st = S; if (!st || !st.edit || !st.h.body.isConnected || st.h.body.hidden) return;
+  const st = S; if (!e.key || !st || !st.edit || !st.h.body.isConnected || st.h.body.hidden) return;
   /* only while the reader is the screen in view, with no dialog, menu or palette over it */
   if (!document.querySelector('#v-md.is-on') || document.querySelector('.overlay.on, #ctx:not([hidden]), .fmenu-o.on')) return;
   if (document.querySelector('.pdf-sign')) return;
