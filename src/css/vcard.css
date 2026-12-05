@@ -11,8 +11,9 @@
 .vc-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:10px}
 .vc-grid .es{grid-column:1/-1}
 .vc-card{display:flex;align-items:flex-start;gap:12px;width:100%;min-width:0;padding:12px 14px;text-align:left;border:1px solid var(--line);border-radius:var(--r-m);background:var(--raise);cursor:pointer;transition:background-color calc(140ms*var(--f)),border-color calc(140ms*var(--f))}
-/* a card out of sight is not laid out or painted (an address book of thousands, photos and all) */
-.vc-grid>.vc-card{content-visibility:auto;contain-intrinsic-size:auto 240px auto 86px}
+/* a card out of sight is not laid out or painted (an address book of thousands, photos and all). The height it is
+   taken for is its content's (inside its padding and border), measured on the rows on screen by js/vcard.js */
+.vc-grid>.vc-card{content-visibility:auto;contain-intrinsic-size:auto 220px auto var(--vc-h,54px)}
 .vc-card:hover{background:var(--raise2);border-color:var(--line2)}
 .vc-card.on{border-color:color-mix(in oklab,var(--accent) 60%,transparent);background:color-mix(in oklab,var(--accent) 8%,var(--raise))}
 .vc-card:focus-visible{outline:2px solid color-mix(in oklab,var(--accent) 70%,transparent);outline-offset:-2px}
