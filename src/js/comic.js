@@ -162,7 +162,7 @@ function preload() {
   const c = S.c, mine = S;
   for (const k of [S.si + 1, S.si + 2, S.si - 1]) {
     for (const i of S.slots[k] || []) {
-      urlOf(i).then(u => { if (S !== mine || c.pages[i].w) return; const im = new Image(); im.src = u; return im.decode().then(() => learn(i, im.naturalWidth, im.naturalHeight)); }).catch(() => {});
+      urlOf(i).then(u => { if (S !== mine || c.pages[i].w) return; const im = new Image(); im.src = u; return im.decode().then(() => { if (S && S.c === c) learn(i, im.naturalWidth, im.naturalHeight); }); }).catch(() => {});  /* another comic may have come while it decoded: its page i is not this one */
     }
   }
 }
