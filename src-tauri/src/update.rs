@@ -645,7 +645,27 @@ fn download(up: &Updater, stage: bool) -> Result<(), Fail> {
     let staged = Staged { ver: ver.clone(), name: info.name.clone(), sha256: digest };
     fs::write(dir.join("staged.json"), serde_json::to_vec(&staged).map_err(err)?)?;
     let ready = !stage || up.now.load(Ordering::Relaxed);
-    up.set(if ready { "ready" } else { "staged" }, &ver, |_| {});
+    // the end is said under the status lock, which update_cancel takes too: a Cancel that came in the moment since the
+    // check above is seen here (staged.json goes again), one that comes after finds "ready" or "staged" and takes
+    // staged.json away itself. Either way the next start doesn't install an update that was cancelled.
+    let cancelled = match up.st.lock() {
+        Ok(mut s) => {
+            let c = up.cancel.load(Ordering::Relaxed);
+            let word = if c {
+                "cancelled"
+            } else if ready {
+                "ready"
+            } else {
+                "staged"
+            };
+            *s = Status { st: word.into(), ver: ver.clone(), ts: now(), ..Default::default() };
+            c
+        }
+        Err(_) => up.cancel.load(Ordering::Relaxed),
+    };
+    if cancelled {
+        rm(&dir.join("staged.json"));
+    }
     Ok(())
 }
 
@@ -687,7 +707,14 @@ pub fn update_state(up: State<'_, Updater>) -> Status {
 
 #[tauri::command]
 pub fn update_cancel(up: State<'_, Updater>) {
+    // under the status lock, as download() says its end: a Cancel pressed as the check ended ("ready" or "staged" is
+    // already said, and the window takes it as cancelled) takes staged.json away, so the next start doesn't install it.
+    // The checked file stays: another Update now reuses it.
+    let st = up.st.lock();
     up.cancel.store(true, Ordering::Relaxed);
+    if st.as_ref().is_ok_and(|s| s.st == "ready" || s.st == "staged") {
+        rm(&update_dir().join("staged.json"));
+    }
 }
 
 /// the version downloaded in the background and waiting for this start, or None
