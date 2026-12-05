@@ -2350,7 +2350,9 @@ mdBody.addEventListener('load', e => {
   if (md.doc !== h.d || view !== 'md' || performance.now() > h.until) { bookHold = null; return; }
   const at = bookScrollTo(h.a); if (at != null && Math.abs(at - mdScroll.scrollTop) > 1) mdScroll.scrollTop = at;
 }, true);
-['wheel', 'pointerdown', 'keydown', 'touchstart'].forEach(ev => mdScroll.addEventListener(ev, () => { bookHold = null; }, { passive: true }));
+/* (a key or a click anywhere counts: Page Down with the focus outside the book, a chapter chosen in the outline) */
+['wheel', 'touchstart'].forEach(ev => mdScroll.addEventListener(ev, () => { bookHold = null; }, { passive: true }));
+['keydown', 'pointerdown'].forEach(ev => addEventListener(ev, () => { bookHold = null; }, { capture: true, passive: true }));
 /* Word: the document turned into HTML when it opened, laid out on A4 pages (Word documents are always paged) */
 function renderDocx() {
   const d = md.doc, x = d.docx, editing = md.mode === 'edit';
