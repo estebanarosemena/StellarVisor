@@ -27,6 +27,9 @@ and the updater says what went wrong in your language.
   once instead of at every value; presentations draw each slide once in Present mode; books read a chapter's pictures
   first and then build it in one pass.
 
+- **Long books** show their first page in about 2 s instead of 16, and fill in the rest without freezing: chapters
+  are laid out when they come near the screen and pictures are read only then. A big calendar opens in short slices
+  (its longest pause went from 0.8 s to 0.13 s).
 ### Fixed
 - Invoices and bank statements use the currency's own decimals (yen 0, dinar 3), so correct totals no longer fail
   their check; amounts like 1.234.567 are read; an OFX 1 file that sometimes closes a value no longer loses
@@ -56,6 +59,20 @@ and the updater says what went wrong in your language.
 - Uninstalling also deletes a downloaded update that was never installed. Texts the app no longer shows were removed
   from the translations.
 
+- **Start-up:** if one part of the app fails to load, StellarVisor still opens and the other kinds of file still open.
+- Word copies keep footnotes as real footnotes and table cells keep their shading; a footnote's number is no longer
+  raised twice and its links keep their address. Printing a paged document no longer prints the sheet's page numbers.
+- Databases: a generated (computed) column no longer shifts every later column, and defaults written as `DEFAULT(7)`
+  are read. G-code with comments in brackets no longer turns extrusions into travel moves.
+- Searching a long OpenAPI document finds endpoints that weren't drawn yet, and Chinese, Japanese or Korean typing in
+  its search is no longer lost.
+- Music tags: clearing the artist or the year no longer brings back the album artist or the original year; lyrics
+  timed in MPEG frames follow the song at any sample rate. Variable-frame-rate videos step one real frame at a time.
+- Photo clean copies also remove metadata hidden between the scans of a progressive JPEG; photos too wide for Windows'
+  encoder say so instead of "no codec".
+- Installing a community viewer explains a bad or incomplete file in your language.
+- Keys held with Ctrl or Alt (Ctrl+Home, Ctrl+0) reach the app again from 3D models, charts, profiles, G-code and
+  event lists.
 ### Safer
 - Crafted or damaged files (pictures' metadata, RAW previews, PNG text bombs, fonts, HEIC, diffs, OpenAPI, event logs,
   SQLite, 3D models, G-code, certificates, Windows programs) are read in bounded time and memory instead of freezing
@@ -75,6 +92,9 @@ and the updater says what went wrong in your language.
 - 3D models turn, zoom and reset with the keyboard; the chart kinds are one radio group with arrow keys; the video
   player's buttons and the music list keep the focus where it belongs.
 - Toasts are announced from the first one; the logo is a button, search fields are named, decoration is hidden.
+- No more buttons inside buttons: the open-documents list, store cards and mail attachments have one button for each
+  action. The video timeline and volume, and the RAW preview's note, can be reached with Tab; Escape from a slide show
+  returns to its Present button; focus moves with the section when Settings opens on one.
 
 ## [2.0.0] - 2026-12-03
 
