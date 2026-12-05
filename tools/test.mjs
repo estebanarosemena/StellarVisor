@@ -192,6 +192,32 @@ await test('word: a numbered list goes on counting after a paragraph, and a dama
   ok(depth <= 11, `a level of 4000 nested ${depth} lists`);
   ok(/<li value="\d+">odd/.test(x.html), 'a level that is not a number lost its item');
 });
+await test('word: pictures are put in place once the text is read; one file shown twice is read once', async () => {
+  const W = 'xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" xmlns:r="r" xmlns:wp="wp" xmlns:a="a" xmlns:pic="pic" xmlns:mc="mc" xmlns:v="v"';
+  const pic = (rid, descr = '') => `<w:r><w:drawing><wp:inline><wp:extent cx="952500" cy="476250"/><wp:docPr id="1" descr="${descr}"/><a:graphic><a:graphicData><pic:pic><pic:blipFill><a:blip r:embed="${rid}"/></pic:blipFill></pic:pic></a:graphicData></a:graphic></wp:inline></w:drawing></w:r>`;
+  const body = `<w:p>${pic('rId1', 'Logo')}<w:r><w:t>text</w:t></w:r>${pic('rId1', 'Again')}</w:p>`
+    + `<w:p><w:r><mc:AlternateContent><mc:Choice>${pic('rId9')}</mc:Choice><mc:Fallback><w:pict><v:imagedata r:id="rId1" o:title="Old"/></w:pict></mc:Fallback></mc:AlternateContent></w:r></w:p>`
+    + `<w:p><w:pPr><w:pStyle w:val="Heading1"/></w:pPr>${pic('rId1')}</w:p>`
+    + `<w:p><w:pPr><w:pStyle w:val="Code"/></w:pPr><w:r><w:t>let x = 1;</w:t></w:r>${pic('rId1')}</w:p>`
+    + `<w:p>${pic('rId2')}${pic('rId3', 'Web')}${pic('rId4', 'Metafile')}<w:r><w:t>end</w:t></w:r></w:p>`;
+  const rel = (id, target, ext) => `<Relationship Id="${id}" Type="image" Target="${target}"${ext ? ' TargetMode="External"' : ''}/>`;
+  const buf = R.zip.make([
+    ['word/document.xml', `<?xml version="1.0"?><w:document ${W}><w:body>${body}</w:body></w:document>`],
+    ['word/styles.xml', `<?xml version="1.0"?><w:styles ${W}><w:style w:styleId="Heading1"><w:name w:val="heading 1"/></w:style><w:style w:styleId="Code"><w:name w:val="Code"/></w:style></w:styles>`],
+    ['word/_rels/document.xml.rels', `<?xml version="1.0"?><Relationships>${rel('rId1', 'media/image1.png')}${rel('rId2', 'media/gone.png')}${rel('rId3', 'https://example.com/a.png', true)}${rel('rId4', 'media/image4.emf')}</Relationships>`],
+    ['word/media/image1.png', new Uint8Array([137, 80, 78, 71, 1, 2, 3])], ['word/media/image4.emf', new Uint8Array([1, 2, 3])]]);
+  const made = [];
+  ctx.URL = { createObjectURL: () => { made.push(`blob:${made.length}`); return made[made.length - 1]; }, revokeObjectURL: () => {} };
+  let x; try { x = await wordHtml(buf); } finally { delete ctx.URL; }
+  const imgs = x.html.match(/<img [^>]*>/g) || [];
+  ok(made.length === 1 && x.urls.length === 1, `the picture shown four times was read ${made.length} times`);
+  ok(imgs.length === 4 && imgs.every(i => i.includes('src="blob:0"')), `pictures: ${imgs.join(' ')}`);
+  ok(imgs[0].includes('alt="Logo"') && imgs[0].includes('width="100" height="50"') && imgs[1].includes('alt="Again"'), `size or description: ${imgs[0]} ${imgs[1]}`);
+  ok(!x.html.includes('data-dxp'), 'a picture mark was left in the page');
+  ok(/<code>let x = 1;<\/code>/.test(x.html), `a code block kept its picture: ${x.html}`);
+  ok(!x.toc.length, 'a heading with only a picture went into the outline');
+  ok((x.html.match(/class="img-off"/g) || []).length === 2 && x.html.includes('>Web<') && x.html.includes('>Metafile<'), `a linked picture or one in another format: ${x.html}`);
+});
 await test('word: a damaged or foreign file says what it is', async () => {
   let err = ''; try { await wordHtml(new Uint8Array([1, 2, 3, 4]).buffer); } catch (e) { err = e.message; }
   ok(err === 'not_zip', `not a zip: ${err}`);
@@ -233,6 +259,20 @@ await test('word writer: a centred block centres its paragraphs, in Word\'s orde
     ok(out.length === s.length && out.split('\n').length === 2, 'a comment changed where the text is');
     ok(JSON.stringify(JSON.parse(out)) === '{"a\\"//b":[1],"c":"\\\\"}', `an escaped quote or backslash in a string: ${out}`);
     ok(stripJsonComments('{"a": 1}') === '{"a": 1}', 'plain JSON changed');
+  });
+  await test('archives: equal names (and a file named like a folder) are made unique, as Windows compares them', () => {
+    const zipNames = fnOf('zipNames'), j = v => JSON.stringify(v);
+    ok(j(zipNames(['a.txt', 'b.txt'])) === '["a.txt","b.txt"]', 'distinct names changed');
+    ok(j(zipNames(['a.txt', 'A.TXT', 'a.txt', 'a (2).txt'])) === '["a.txt","A (2).TXT","a (3).txt","a (2) (2).txt"]', `repeats: ${j(zipNames(['a.txt', 'A.TXT', 'a.txt', 'a (2).txt']))}`);
+    ok(j(zipNames(['docs', 'docs/x.md', 'Docs/Y.md', '.env', '.env'])) === '["docs (2)","docs/x.md","Docs/Y.md",".env",".env (2)"]', `a file named like a folder, a name that is all extension: ${j(zipNames(['docs', 'docs/x.md', 'Docs/Y.md', '.env', '.env']))}`);
+    ok(j(zipNames(['d.v1/read me', 'd.v1/read me'])) === '["d.v1/read me","d.v1/read me (2)"]', 'a dot in the folder taken for the extension');
+    const many = zipNames(Array(20000).fill('same.bin')), t0 = Date.now(), again = zipNames(Array(20000).fill('same.bin'));
+    ok(new Set(many.map(s => s.toLowerCase())).size === 20000 && again[19999] === 'same (20000).bin' && Date.now() - t0 < 500, 'twenty thousand entries with one name');
+  });
+  await test('code: a text\'s size in UTF-8 is counted without a copy of it', () => {
+    const utf8Len = fnOf('utf8Len'), big = 'é日🎉a'.repeat(30000);
+    for (const s of ['', 'a', 'é', '日本', '🎉', '\uD800', 'x\uDC00', '\uD83D', big, 'a'.repeat(65535) + '🎉' + 'b'])
+      ok(utf8Len(s) === new TextEncoder().encode(s).length, `${s.length} characters: ${utf8Len(s)} ≠ ${new TextEncoder().encode(s).length}`);
   });
   await test('find: text is folded (lower case, no accents) at its own length', () => {
     const a = app.indexOf('const FOLD = '), b = app.indexOf('\n', app.indexOf('const fold1 = '));

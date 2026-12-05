@@ -1402,7 +1402,7 @@ async function openDoc(n, kind, o = {}) {
     } catch (e) {
       /* the engine's own word (errText makes a sentence of it): too_big, or bad_path for what isn't a regular file */
       const raw = (typeof e === 'string' ? e : e && e.message) || '', big = raw === 'too_big';
-      if (/os error [23]/.test(raw)) dropRecent(n.path);
+      if (/os error [23]\b/.test(raw)) dropRecent(n.path);
       if (tok === openTok) toast(big ? t('The file is too large') : t("Couldn't open the file"), { sub: big ? t('StellarVisor opens texts up to 64 MB and images up to 256 MB.') : `${n.name}: ${raw === 'bad_path' ? t("It isn't a file: it may be a folder, a device or a pipe.") : kind === 'font' ? fontErr(e) : docxErr(e)}`, sound: 'error' });
       return;
     }
@@ -1420,11 +1420,11 @@ async function openDoc(n, kind, o = {}) {
   else if (VIEWS[kind]) { try { view = await VIEWS[kind].open(VIEWS[kind].sample(n.name), n.name); } catch (e) { toast(t("Couldn't read the file"), { sub: `${n.name}: ${errText(e)}`, sound: 'error' }); return; } if (tok !== openTok) { freeDoc({ kind, view }); return; } }
   else if (kind === 'model') { try { model = await R.model.open(R.model.sample(), n.name); } catch (e) { toast(t("Couldn't read the model"), { sub: `${n.name}: ${docxErr(e)}`, sound: 'error' }); return; } if (tok !== openTok) return; }
   else if (kind === 'db') { db = R.sqlite.open(R.sqlite.sample()); }
-  else if (kind === 'font') { try { font = await R.font.open(await (await fetch('fonts/unbounded-latin.woff2')).arrayBuffer(), 'Unbounded.woff2'); } catch (e) { toast(t("Couldn't read the font"), { sub: errText(e), sound: 'error' }); return; } if (tok !== openTok) return; }
-  else if (kind === 'epub') { try { book = await R.epub.open(await R.epub.sample()); } catch (e) { toast(t("Couldn't read the book"), { sub: docxErr(e), sound: 'error' }); return; } if (tok !== openTok) return; }
-  else if (kind === 'comic') { try { comic = await R.comic.open(await R.comic.sample(), n.name); } catch (e) { toast(t("Couldn't read the comic"), { sub: docxErr(e), sound: 'error' }); return; } if (tok !== openTok) return; }
+  else if (kind === 'font') { try { font = await R.font.open(await (await fetch('fonts/unbounded-latin.woff2')).arrayBuffer(), 'Unbounded.woff2'); } catch (e) { toast(t("Couldn't read the font"), { sub: errText(e), sound: 'error' }); return; } if (tok !== openTok) { freeDoc({ kind, font }); return; } }
+  else if (kind === 'epub') { try { book = await R.epub.open(await R.epub.sample()); } catch (e) { toast(t("Couldn't read the book"), { sub: docxErr(e), sound: 'error' }); return; } if (tok !== openTok) { freeDoc({ kind, book }); return; } }
+  else if (kind === 'comic') { try { comic = await R.comic.open(await R.comic.sample(), n.name); } catch (e) { toast(t("Couldn't read the comic"), { sub: docxErr(e), sound: 'error' }); return; } if (tok !== openTok) { freeDoc({ kind, comic }); return; } }
   else if (kind === 'zip') { try { zip = await openZip(await sampleZip()); } catch (e) { toast(t("Couldn't read the file"), { sub: errText(e), sound: 'error' }); return; } if (tok !== openTok) return; }
-  else if (kind === 'docx') { try { docx = await R.docx.toHtml(await R.docx.sample(n.name)); } catch (e) { toast(t("Couldn't read the document"), { sub: errText(e), sound: 'error' }); return; } if (tok !== openTok) return; }
+  else if (kind === 'docx') { try { docx = await R.docx.toHtml(await R.docx.sample(n.name)); } catch (e) { toast(t("Couldn't read the document"), { sub: errText(e), sound: 'error' }); return; } if (tok !== openTok) { freeDoc({ kind, docx }); return; } }
   else if (kind === 'pdf') { const buf = R.pdf.sample(n.name); url = URL.createObjectURL(new Blob([buf], { type: 'application/pdf' })); }
   else if (kind !== 'image') src = draft ? draft.src : n.src ?? R.docFor(n.name);
   if (kind === 'community' && !cvBuf) { toast(t('Community viewers open files in the app'), { sound: 'unavailable' }); return; }
@@ -1450,7 +1450,10 @@ async function openBrowserFile(file, o = {}) {
   else if (kind === 'comic') { try { doc.comic = await R.comic.open(await file.arrayBuffer(), file.name); } catch (e) { toast(t("Couldn't read the comic"), { sub: `${file.name}: ${docxErr(e)}`, sound: 'error' }); return; } }
   else if (kind === 'zip') { try { doc.zip = await openZip(await file.arrayBuffer()); } catch (e) { toast(t("Couldn't read the file"), { sub: `${file.name}: ${docxErr(e)}`, sound: 'error' }); return; } }
   else if (kind === 'docx') { try { doc.docx = await R.docx.toHtml(await file.arrayBuffer()); } catch (e) { toast(t("Couldn't read the document"), { sub: `${file.name}: ${docxErr(e)}`, sound: 'error' }); return; } }
-  else if (BIN(kind)) doc.url = await imgUrl(file, file.name); else doc.src = await file.text();
+  else if (BIN(kind)) doc.url = await imgUrl(file, file.name);
+  /* a text past the app's own limit is said so, as the app says it, never read whole into the page */
+  else if (file.size > 64 * 1048576) { toast(t('The file is too large'), { sub: t('StellarVisor opens texts up to 64 MB and images up to 256 MB.'), sound: 'error' }); return; }
+  else doc.src = await file.text();
   if (tok !== openTok) { freeDoc(doc); return; }
   openMd(doc, o);
 }
@@ -1462,8 +1465,9 @@ function openMd(doc, o = {}) {
     const left = md.doc; drafts.set(docKey(left), { doc: left, src: left.src });
     if (!left.node || !left.node.real) toast(t('“{name}” has unsaved changes', { name: left.name }), { sub: t("You'll find it in search (Ctrl K), under Unsaved."), sound: false, action: t('Go back'), onAction: () => reopenDraft(docKey(left)) });
   }
-  /* a document kept as a draft keeps its picture (an image left in Edit comes back to it); freeDoc lets it go later */
-  if (md.doc && md.doc.url && md.doc !== doc && !inUse(md.doc)) URL.revokeObjectURL(md.doc.url);
+  /* a document kept as a draft keeps its picture (an image left in Edit comes back to it); freeDoc lets it go later. A
+     picture let go is forgotten too, so nothing draws from an address that no longer exists */
+  if (md.doc && md.doc.url && md.doc !== doc && !inUse(md.doc)) { URL.revokeObjectURL(md.doc.url); md.doc.url = null; }
   if (md.doc && md.doc !== doc && !md.dirty && !inUse(md.doc) && !(doc.inMail && doc.inMail.doc === md.doc) && !(doc.inZip && doc.inZip.doc === md.doc)) freeDoc(md.doc);
   if (md.doc && md.doc.book) saveBookPos();
   md.doc = doc; md.dirty = !!doc.dirty; md.mode = 'read'; md.table = null;
@@ -1651,6 +1655,18 @@ function fixImages() {
     });
   });
 }
+/* the bytes a text takes in UTF-8 (its size on the sheet's stats), counted a piece at a time into one small buffer: no
+   copy of a 64 MB file is made to measure it. A pair of surrogates is never cut between two pieces */
+function utf8Len(s) {
+  const enc = new TextEncoder(), buf = new Uint8Array(Math.min(3 * 65536, 3 * s.length));
+  let n = 0;
+  for (let i = 0; i < s.length;) {
+    let e = Math.min(s.length, i + 65536);
+    if (e < s.length && (s.charCodeAt(e - 1) & 0xFC00) === 0xD800) e--;
+    n += enc.encodeInto(s.slice(i, e), buf).written; i = e;
+  }
+  return n;
+}
 /* code and text: numbered lines in the language's colours; very long files show their first 20 000 lines */
 const CODE_MAX = 20000;
 function renderCode(src, lang, note = '') {
@@ -1659,7 +1675,7 @@ function renderCode(src, lang, note = '') {
   const nums = Array.from({ length: lines.length }, (_, i) => i + 1).join('\n');
   mdBody.className = 'pages';
   mdBody.innerHTML = `<div class="pg md-body wide code-pg">${note}<div class="cv"><pre class="ln" aria-hidden="true">${nums}</pre><pre class="cc"><code>${lines.join('\n')}</code></pre></div>${cut ? `<p class="cv-cut">${t('Showing the first {n} of {total} lines.', { n: R.num(CODE_MAX), total: R.num(all.length) })}</p>` : ''}</div>`;
-  const lname = R.md.langName(lang) || t('Text'), size = R.bytes(new Blob([src]).size);
+  const lname = R.md.langName(lang) || t('Text'), size = R.bytes(utf8Len(src));
   md.stats = [[R.num(all.length), all.length === 1 ? t('line') : t('lines')], [lname, t('language'), lname], [size, t('size'), size]];
 }
 /* JSON: a tree that folds (two levels open), each type in its colour; not valid, the text with where it fails */
@@ -1721,7 +1737,32 @@ function renderJson(src) {
   mdBody.className = 'pages';
   mdBody.innerHTML = `<div class="pg md-body wide json-pg"><div class="jt-root">${node(v, null, 0)}</div></div>`;
   /* a branch left folded is drawn when it opens, with a budget of its own */
-  jsonLazy = lazy.length ? { box: $('.jt-root', mdBody), fill: el => { const i = +el.dataset.lz, it = lazy[i]; el.removeAttribute('data-lz'); if (!it) return; lazy[i] = null; budget = JSON_EAGER; el.lastElementChild.innerHTML = kidsOf(it[0], it[1]); refind(); } } : null;
+  const fill = (el, b = JSON_EAGER) => { const i = +el.dataset.lz, it = lazy[i]; el.removeAttribute('data-lz'); if (!it) return 0; lazy[i] = null; budget = b; el.lastElementChild.innerHTML = kidsOf(it[0], it[1]); return 1; };
+  /* find (Ctrl F) reaches the branches never drawn: a folded one whose keys or values hold the words (as the tree writes
+     them, folded as find folds) is drawn one level at a time, and below it only the branches that hold them too, in
+     the page's order, until about as many matches as find marks (3000) are on the sheet. Each branch is looked
+     through once per search */
+  const textOf = x => x === null ? 'null' : typeof x === 'string' ? `"${x.length > 2000 ? x.slice(0, 2000) + '…' : x}"` : String(x);
+  const hit = (s, nq) => (/^[\x00-\x7f]*$/.test(s) ? s.toLowerCase() : fold1(s.normalize('NFC'))).includes(nq);  /* (plain ASCII has nothing to fold but its case) */
+  const has = (x, nq, memo) => {
+    if (x === null || typeof x !== 'object') return hit(textOf(x), nq);
+    if (memo.has(x)) return memo.get(x);
+    const arr = Array.isArray(x), ks = arr ? null : Object.keys(x), len = arr ? x.length : ks.length;
+    let r = hit(arr ? `[${len}]` : `{${len}}`, nq);
+    for (let i = 0; !r && i < len && i < JSON_MAX; i++) r = (!arr && hit(ks[i], nq)) || has(arr ? x[i] : x[ks[i]], nq, memo);
+    memo.set(x, r); return r;
+  };
+  const seek = nq => {
+    const memo = new Map(), stack = $$('details[data-lz]', jsonLazy.box).reverse(); let shown = 0, drawn = 0;
+    while (stack.length && shown < 3000 && drawn < 200000) {
+      const el = stack.pop(), it = lazy[+el.dataset.lz]; if (!it || !has(it[0], nq, memo)) continue;
+      const x = it[0], arr = Array.isArray(x), ks = arr ? null : Object.keys(x);
+      for (let i = 0; i < (arr ? x.length : ks.length) && i < JSON_MAX; i++) { const c = arr ? x[i] : x[ks[i]]; if ((!arr && hit(ks[i], nq)) || ((c === null || typeof c !== 'object') && hit(textOf(c), nq))) shown++; drawn++; }
+      fill(el, 0);
+      stack.push(...$$('details[data-lz]', el).reverse());
+    }
+  };
+  jsonLazy = lazy.length ? { box: $('.jt-root', mdBody), fill: el => { if (fill(el)) refind(); }, seek } : null;
   if (v && typeof v === 'object') md.toc = (Array.isArray(v) ? v.slice(0, JSON_MAX).map((_, i) => `[${i}]`) : Object.keys(v).slice(0, JSON_MAX)).map((t, i) => ({ lv: 1, text: String(t), id: `jk-${i}` }));
   const top = v && typeof v === 'object' ? (Array.isArray(v) ? v.length : Object.keys(v).length) : 1;
   md.stats = [[R.num(top), Array.isArray(v) ? (top === 1 ? t('item') : t('items')) : (top === 1 ? t('key') : t('keys'))], [R.num(count), count === 1 ? t('value') : t('values')], [t('Valid'), 'JSON', t('Valid JSON')]];
@@ -1771,13 +1812,14 @@ function paintRows() {
   if (tb.col >= 0) {
     /* each row's key is read once (not twice per comparison), and the words are compared by one collator */
     const c = tb.col, num = rows.every(r => r[c] === undefined || r[c] === '' || !isNaN(numOf(r[c])));
-    const keys = rows.map(r => num ? numOf(r[c] ?? '') || 0 : String(r[c] ?? '')), cmp = num ? null : new Intl.Collator(R.i18n.locale, { numeric: true, sensitivity: 'base' }).compare;
+    const keys = rows.map(r => num ? numOf(r[c] ?? '') || 0 : String(r[c] ?? '')), cmp = num ? null : NAME_ORDER.compare;
     const order = keys.map((_, i) => i).sort((a, b) => tb.dir * (num ? keys[a] - keys[b] : cmp(keys[a], keys[b])));
     rows = order.map(i => rows[i]);
   }
-  const shown = rows.slice(0, TABLE_MAX);
+  /* the first rows, as many as make about 400 000 cells: a table thousands of columns wide is not drawn as millions */
+  const max = Math.max(1, Math.min(TABLE_MAX, Math.floor(400000 / (tb.head.length + 1)))), shown = rows.slice(0, max);
   $('tbody', mdBody).innerHTML = shown.map((r, i) => `<tr><td class="rn">${i + 1}</td>${tb.head.map((_, j) => `<td>${esc(r[j] ?? '')}</td>`).join('')}</tr>`).join('')
-    + (rows.length > TABLE_MAX ? `<tr class="tv-cut"><td colspan="${tb.head.length + 1}">${t('Showing {n} of {total} rows.', { n: R.num(TABLE_MAX), total: R.num(rows.length) })}</td></tr>` : '');
+    + (rows.length > max ? `<tr class="tv-cut"><td colspan="${tb.head.length + 1}">${t('Showing {n} of {total} rows.', { n: R.num(max), total: R.num(rows.length) })}</td></tr>` : '');
   refind();
 }
 mdBody.addEventListener('click', e => {
@@ -1848,6 +1890,8 @@ async function openZip(buf) {
   const z = await R.zip.open(buf);
   /* each entry is shown by its cleaned path (no '..', no drive letters, no characters Windows refuses) and read by its own */
   const files = [...z.files.values()].filter(f => !f.name.endsWith('/') && !/(^|\/)__MACOSX\//.test(f.name)).map(f => ({ ...f, raw: f.name, name: zipPath(null, f.name) })).filter(f => f.name);
+  /* two entries that clean to the same path (or that Windows sees as one: case) are both listed, opened and extracted */
+  zipNames(files.map(f => f.name)).forEach((name, i) => { files[i].name = name; });
   return { z, files, cwd: '', total: files.reduce((s, f) => s + f.full, 0), packed: files.reduce((s, f) => s + f.size, 0) };
 }
 /* the preview's sample archive, made on the spot */
@@ -1866,13 +1910,16 @@ const zipDirs = (zv, cwd) => {
     if (i < 0) files.push(f);
     else { const d = rest.slice(0, i), cur = dirs.get(d) || { name: d, count: 0, full: 0 }; cur.count++; cur.full += f.full; dirs.set(d, cur); }
   }
-  return { dirs: [...dirs.values()].sort((a, b) => a.name.localeCompare(b.name, R.i18n.locale, { numeric: true })), files: files.sort((a, b) => a.name.localeCompare(b.name, R.i18n.locale, { numeric: true })) };
+  return { dirs: [...dirs.values()].sort(byName), files: files.sort(byName) };  /* one collator (byName), not one per comparison */
 };
+/* an entry's date in the listing: one formatter, made the first time */
+let zipDateF = null;
+const zipDate = () => zipDateF || (zipDateF = new Intl.DateTimeFormat(R.i18n.locale, { day: 'numeric', month: 'short', year: 'numeric' }));
 function renderZip() {
   const d = md.doc, zv = d.zip, { dirs, files } = zipDirs(zv, zv.cwd);
   const base = f => f.name.slice(zv.cwd.length);
   const crumbs = [['', d.name], ...zv.cwd.split('/').filter(Boolean).map((p, i, a) => [a.slice(0, i + 1).join('/') + '/', p])];
-  const date = w => w ? new Date(w).toLocaleDateString(R.i18n.locale, { day: 'numeric', month: 'short', year: 'numeric' }) : '';
+  const date = w => w ? zipDate().format(w) : '';
   const nFiles = n => n === 1 ? t('{n} file', { n: 1 }) : t('{n} files', { n: R.num(n) });
   mdBody.className = 'pages';
   mdBody.innerHTML = `<div class="pg md-body wide zip-pg">
@@ -1891,6 +1938,22 @@ function renderZip() {
    refuses, no trailing dots or spaces, and no device names (CON, NUL, COM1...) */
 const zipPath = (zv, name) => name.split('/').filter(p => p && p !== '.' && p !== '..').map(p => p.replace(/[<>:"|?*\u0000-\u001f]/g, '_').replace(/[. ]+$/, '')).filter(Boolean)
   .map(p => /^(con|prn|aux|nul|com\d|lpt\d|conin\$|conout\$)(\.|$)/i.test(p) ? `_${p}` : p).join('/');
+/* the cleaned paths of an archive's files made unique, the way Windows compares them (case aside): a repeat, or a file
+   with the name of a folder another path goes through (a file "a" and "a/b.txt"), gets " (2)", " (3)"... before its
+   extension, so "extract all" never writes one over another nor fails on it, and each row opens its own file. The next
+   number of each name is kept (thousands of entries with one name are not counted up from 2 each time) */
+function zipNames(names) {
+  const dirs = new Set(), used = new Set(), next = new Map();
+  for (const n of names) { const low = n.toLowerCase(); for (let i = low.indexOf('/'); i >= 0; i = low.indexOf('/', i + 1)) dirs.add(low.slice(0, i)); }
+  return names.map(n => {
+    const low = n.toLowerCase(), slash = n.lastIndexOf('/'), dot = n.lastIndexOf('.'), cut = dot > slash + 1 ? dot : n.length;
+    let name = n, k = next.get(low) || 2;
+    while (used.has(name.toLowerCase()) || dirs.has(name.toLowerCase())) name = `${n.slice(0, cut)} (${k++})${n.slice(cut)}`;
+    if (name !== n) next.set(low, k);
+    used.add(name.toLowerCase());
+    return name;
+  });
+}
 /* bytes taken out of something (an archive, an e-mail) made into a document of their kind; false when they cannot be read */
 async function fillFromBytes(doc, data) {
   const kind = doc.kind, base = doc.name, buf = () => data.slice().buffer;
@@ -1915,7 +1978,7 @@ async function fillFromBytes(doc, data) {
     return true;
   } catch (e) { toast(t("Couldn't read it"), { sub: `${base}: ${kind === 'font' ? fontErr(e) : docxErr(e)}`, sound: 'error' }); return false; }
 }
-const freeDoc = d => { if (isMedia(d.kind)) freeMedia(d); if (d.view && !isMedia(d.kind) && VIEWS[d.kind] && VIEWS[d.kind].free) VIEWS[d.kind].free(d); if (d.ie) R.imgedit.free(d); if (d.url) URL.revokeObjectURL(d.url); [d.docx, d.book, d.comic, d.mail].forEach(x => x && x.urls.forEach(u => URL.revokeObjectURL(u))); if (d.font && d.font.face) document.fonts.delete(d.font.face); };
+const freeDoc = d => { if (isMedia(d.kind)) freeMedia(d); if (d.view && !isMedia(d.kind) && VIEWS[d.kind] && VIEWS[d.kind].free) VIEWS[d.kind].free(d); if (d.ie) R.imgedit.free(d); if (d.url) { URL.revokeObjectURL(d.url); d.url = null; } [d.docx, d.book, d.comic, d.mail].forEach(x => x && x.urls.forEach(u => URL.revokeObjectURL(u))); if (d.font && d.font.face) document.fonts.delete(d.font.face); };
 /* a document something can still come back to: a draft, or a draft opened from it (its Back button returns to it) */
 const inUse = d => [...drafts.values(), ...opened.filter(e => e.doc)].some(x => { for (let c = x.doc, n = 0; c && n < 32; c = (c.inZip || c.inMail || {}).doc, n++) if (c === d) return true; return false; });
 async function openInZip(name, zd = md.doc) {
@@ -2085,7 +2148,7 @@ function renderModel() {
   if (view3d) { view3d.destroy(); view3d = null; }
   mdBody.className = 'pages';
   mdBody.innerHTML = `<div class="pdfv mdl-v"><canvas class="mdl" aria-label="${esc(d.name)}"></canvas><p class="mdl-hint">${t('Drag to turn · scroll to zoom · double-click to start over')}</p></div>`;
-  const fmt = v => (Math.round(v * 100) / 100).toLocaleString(R.i18n.locale);
+  const fmt = v => readerFmt('dims', () => new Intl.NumberFormat(R.i18n.locale)).format(Math.round(v * 100) / 100);
   md.stats = [[R.num(m.tris), t('triangles')], (dims => [dims, t('dimensions'), dims])(m.size.map(fmt).join(' × ')), [R.ext(d.name).toUpperCase(), t('format'), R.ext(d.name).toUpperCase()]];
   try { view3d = R.model.mount($('.mdl', mdBody), m, getComputedStyle(R.ROOT).getPropertyValue('--accent').trim(), () => setTimeout(() => { if (md.doc === d) renderModel(); }, 400)); if (md.wire) view3d.wire(true); }
   catch (e) { mdBody.innerHTML = `<div class="empty es"><b>${t("Can't show it in 3D")}</b><p>${esc(docxErr(e))}</p></div>`; view3d = null; }
@@ -2100,9 +2163,12 @@ async function saveModelPng() {
   try { await N.writeBytes(path, bytes, true); toast(t('Image saved'), { sub: path, sound: 'success' }); } catch (e) { toast(t("Couldn't save"), { sub: errText(e), sound: 'error' }); }
 }
 /* e-mails: the message as a letter on the sheet, its attachments as rows that open or save */
+/* the reader's date and number formatters, each made once (the language changes only with a reload) */
+const READER_FMT = new Map();
+const readerFmt = (k, make) => READER_FMT.get(k) || READER_FMT.set(k, make()).get(k);
 function renderMail() {
   const d = md.doc, m = d.mail;
-  const when = m.date ? m.date.toLocaleString(R.i18n.locale, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', hour: '2-digit', minute: '2-digit' }) : '';
+  const when = m.date ? readerFmt('mailWhen', () => new Intl.DateTimeFormat(R.i18n.locale, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', hour: '2-digit', minute: '2-digit' })).format(m.date) : '';
   const who = s => esc(s).replace(/&lt;([^&]+)&gt;/g, '<span class="ml-addr">&lt;$1&gt;</span>');
   mdBody.className = 'pages';
   mdBody.innerHTML = `<div class="pg md-body mail-pg">
@@ -2113,7 +2179,7 @@ function renderMail() {
     </header>
     <div class="ml-body">${m.html || `<p class="ml-empty">${t('This email has no text.')}</p>`}</div>
   </div>`;
-  md.stats = [[R.num(m.words), t('words')], [m.files.length, m.files.length === 1 ? t('attachment') : t('attachments')], (dd => [dd || '—', t('date'), dd ? t('from {date}', { date: dd }) : null])(m.date ? m.date.toLocaleDateString(R.i18n.locale, { day: 'numeric', month: 'short' }) : '')].filter(x => x[2] !== null || x[1] !== t('date'));
+  md.stats = [[R.num(m.words), t('words')], [m.files.length, m.files.length === 1 ? t('attachment') : t('attachments')], (dd => [dd || '—', t('date'), dd ? t('from {date}', { date: dd }) : null])(m.date ? readerFmt('mailDay', () => new Intl.DateTimeFormat(R.i18n.locale, { day: 'numeric', month: 'short' })).format(m.date) : '')].filter(x => x[2] !== null || x[1] !== t('date'));
 }
 async function openAttachment(i) {
   const md0 = md.doc, f = md0.mail.files[i]; if (!f) return;
@@ -2265,7 +2331,7 @@ dtools.addEventListener('click', e => { const b = e.target.closest('[data-w]'); 
 dtools.addEventListener('mousedown', e => { if (e.target.closest('[data-w]')) e.preventDefault(); });
 dtools.addEventListener('change', e => { const s = e.target.closest('[data-wsel]'); if (s) { wsel(s.dataset.wsel, s.value); if (s.dataset.wsel !== 'margins') s.value = ''; } });
 mdBody.addEventListener('keydown', e => {
-  if (!md.doc || md.doc.kind !== 'docx' || md.mode !== 'edit' || !(e.ctrlKey || e.metaKey) || e.altKey) return;
+  if (!e.key || !md.doc || md.doc.kind !== 'docx' || md.mode !== 'edit' || !(e.ctrlKey || e.metaKey) || e.altKey) return;
   const k = e.key.toLowerCase(); if (k === 'b' || k === 'i' || k === 'u') { e.preventDefault(); wcmd({ b: 'bold', i: 'italic', u: 'underline' }[k]); }
 });
 async function saveDocx() {
@@ -2350,7 +2416,7 @@ async function saveImage() {
 /* an image from an archive: the arrows walk the images in the same folder of the archive */
 function stepZipImage(dir) {
   const { doc: zd, path } = md.doc.inZip, folder = path.slice(0, path.lastIndexOf('/') + 1);
-  const list = zd.zip.files.filter(f => f.name.startsWith(folder) && !f.name.slice(folder.length).includes('/') && R.kindFor(f.name) === 'image').map(f => f.name).sort((a, b) => a.localeCompare(b, R.i18n.locale, { numeric: true }));
+  const list = zd.zip.files.filter(f => f.name.startsWith(folder) && !f.name.slice(folder.length).includes('/') && R.kindFor(f.name) === 'image').map(f => f.name).sort((a, b) => NAME_ORDER.compare(a, b));
   const i = list.indexOf(path); if (list.length < 2 || i < 0) { toast(t('There are no more images in this folder'), { sound: 'unavailable' }); return; }
   openInZip(list[(i + dir + list.length) % list.length], zd);
 }
@@ -2358,12 +2424,12 @@ async function stepImage(dir) {
   if (md.doc && md.doc.inZip) return stepZipImage(dir);
   const n = md.doc && md.doc.node; if (!n || !n.parent) return;
   if (NATIVE) { try { await loadDir(n.parent); } catch { return; } }
-  const list = (n.parent.children || []).filter(c => !c.dir && R.kindFor(c.name) === 'image').sort((a, b) => a.name.localeCompare(b.name, R.i18n.locale, { numeric: true }));
+  const list = (n.parent.children || []).filter(c => !c.dir && R.kindFor(c.name) === 'image').sort(byName);
   const i = list.indexOf(n); if (list.length < 2 || i < 0) { toast(t('There are no more images in this folder'), { sound: 'unavailable' }); return; }
   openNode(list[(i + dir + list.length) % list.length], { focus });
 }
 const tocHTML = () => {
-  const min = Math.min(...md.toc.map(t => t.lv), 6);
+  let min = 6; for (const x of md.toc) if (x.lv < min) min = x.lv;  /* (not spread into Math.min: a file of 200 000 headings would throw) */
   return md.toc.length ? '<i class="ind"></i>' + md.toc.map(t => `<a href="#${esc(t.id)}" data-h="${esc(t.id)}" class="l${t.lv - min + 1}" style="--lv:${t.lv - min}" title="${esc(t.text)}">${esc(t.text)}</a>`).join('')
     : `<div class="empty es es-sm"><b>${t('No sections')}</b><p>${md.doc && md.doc.kind === 'md' ? t('Use # to make sections and they will show up here.') : t('This document has no sections.')}</p></div>`;
 };
@@ -2562,6 +2628,7 @@ function fmt(k) {
 }
 dtools.addEventListener('click', e => { const b = e.target.closest('[data-fmt]'); if (b) fmt(b.dataset.fmt); });
 mdSrc.addEventListener('keydown', e => {
+  if (!e.key) return;  /* (a key event without a key: autofill) */
   if (e.key === 'Tab' && !e.ctrlKey && !e.altKey && !e.shiftKey) { e.preventDefault(); insertSrc(md.doc.kind === 'md' ? '  ' : '    '); return; }
   const mod = e.ctrlKey || e.metaKey, k = e.key.toLowerCase();  /* with Caps Lock on too */
   if (mod && !e.shiftKey && !e.altKey && md.doc.kind === 'md' && (k === 'b' || k === 'i')) { e.preventDefault(); fmt(k === 'b' ? 'bold' : 'italic'); }
@@ -2692,6 +2759,7 @@ function runFind(keep) {
       /* what is not the document's text is passed over a whole branch at a time: labels, page and line numbers, buttons,
          and drawings (a diagram's or a chart's SVG: a mark inside its text or its styles would break the drawing), and
          a diagram's hidden side (its source, or the drawing while the source shows) */
+      if (jsonLazy && nq && jsonLazy.box.isConnected) jsonLazy.seek(nq);  /* a big JSON tree's branches never drawn */
       const walker = document.createTreeWalker(mdBody, NodeFilter.SHOW_ELEMENT | NodeFilter.SHOW_TEXT, { acceptNode: n => n.nodeType === 3 ? NodeFilter.FILTER_ACCEPT : n.matches(FIND_SKIP) ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_SKIP });
       const texts = []; while (walker.nextNode()) texts.push(walker.currentNode);
       for (const t of texts) {
