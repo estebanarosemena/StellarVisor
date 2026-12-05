@@ -129,16 +129,25 @@ function open(buf) {
     tables: tables.map(t => ({ name: t.name, sql: t.sql, root: t.root, noRowid: /\)\s*(strict\s*,\s*)?without\s+rowid\b/i.test(t.sql), cols: columns(t.sql) })),
     views: master.filter(m => m.type === 'view').map(v => v.name), indexes: master.filter(m => m.type === 'index' && m.sql).length,
     read: (t, limit = 2000) => {
-      /* a row written before ALTER TABLE added a column has fewer values: the column's default stands in for them */
-      const fill = v => { for (let j = v.length; j < t.cols.length; j++) v.push(t.cols[j].dflt ?? null); return v; };
+      /* a record holds the columns that are stored, in `order` (a VIRTUAL generated column isn't: it is computed when
+         read, so it shows empty here); a row written before ALTER TABLE added a column has fewer values: the
+         column's default stands in for them */
+      const place = (vals, order) => {
+        const v = new Array(t.cols.length).fill(null);
+        order.forEach((j, k) => { v[j] = k < vals.length ? vals[k] : t.cols[j].dflt ?? null; });
+        /* values past the columns read from the definition (one it couldn't read) are kept, not dropped */
+        for (let k = order.length; k < vals.length; k++) v.push(vals[k]);
+        return v;
+      };
+      const stored = t.cols.map((_, j) => j).filter(j => !t.cols[j].virt);
       if (t.noRowid) {
         /* its rows hold the primary key's columns first, then the others in the table's order */
-        const { rows, count } = walkIndex(t.root, limit), pk = t.cols.pk || [], order = [...pk, ...t.cols.map((_, j) => j).filter(j => !pk.includes(j))];
-        return { count, rows: rows.map(vals => { const v = new Array(t.cols.length); order.forEach((j, k) => { v[j] = k < vals.length ? vals[k] : t.cols[j].dflt ?? null; }); return v; }) };
+        const { rows, count } = walkIndex(t.root, limit), pk = t.cols.pk || [], order = [...pk, ...stored.filter(j => !pk.includes(j))];
+        return { count, rows: rows.map(vals => place(vals, order)) };
       }
       const { rows, count } = walk(t.root, limit);
       const ipk = t.cols.findIndex(c => c.ipk);
-      return { count, rows: rows.map(r => { const v = fill(r.vals.slice()); if (ipk >= 0 && v[ipk] == null) v[ipk] = r.rowid; return v; }) };
+      return { count, rows: rows.map(r => { const v = place(r.vals, stored); if (ipk >= 0 && v[ipk] == null) v[ipk] = r.rowid; return v; }) };
     },
   };
 }
@@ -147,17 +156,23 @@ const masked = s => s.replace(/"(?:[^"]|"")*"|'(?:[^']|'')*'|`(?:[^`]|``)*`|\[[^
 /* a quoted name as written ("a ""b""" is a "b") */
 const unq = s => { const c = s[0], e = s[s.length - 1]; if (s.length < 2 || !((c === '"' || c === '\'' || c === '`') && e === c) && !(c === '[' && e === ']')) return s; const x = s.slice(1, -1); return c === '[' ? x : x.split(c + c).join(c); };
 /* a DEFAULT that is a plain value (a text, a number, NULL, TRUE or FALSE, a BLOB); undefined for an expression */
-function literal(s) {
+function literal(s, whole = false) {
   let m;
   s = s.trim();
-  if ((m = /^\(\s*(.*?)\s*\)$/s.exec(s))) return literal(m[1]);
-  if ((m = /^'((?:[^']|'')*)'/.exec(s))) return m[1].replace(/''/g, "'");
-  if ((m = /^[xX]'([0-9a-fA-F]*)'/.exec(s))) return { blob: m[1].length >> 1 };
-  if ((m = /^0x([0-9a-fA-F]+)\b/i.exec(s))) return parseInt(m[1], 16);
-  if ((m = /^[-+]?(?:\d+(?:\.\d*)?|\.\d+)(?:e[-+]?\d+)?/i.exec(s))) return Number(m[0]);
-  if (/^null\b/i.test(s)) return null;
-  if (/^true\b/i.test(s)) return 1;
-  if (/^false\b/i.test(s)) return 0;
+  /* DEFAULT (…): what the brackets hold must be a plain value and nothing more ((1+2) is an expression) */
+  if (s[0] === '(') {
+    const ms = masked(s); let d = 0, i = 0;
+    for (; i < ms.length; i++) { if (ms[i] === '(') d++; else if (ms[i] === ')' && !--d) break; }
+    return i < ms.length ? literal(s.slice(1, i), true) : undefined;
+  }
+  const val = (re, f) => { const x = re.exec(s); if (!x || (whole && x[0].length !== s.length)) return false; m = f(x); return true; };
+  if (val(/^'((?:[^']|'')*)'/, x => x[1].replace(/''/g, "'"))) return m;
+  if (val(/^[xX]'([0-9a-fA-F]*)'/, x => ({ blob: x[1].length >> 1 }))) return m;
+  if (val(/^[-+]?0x([0-9a-fA-F]+)\b/i, x => (x[0][0] === '-' ? -1 : 1) * parseInt(x[1], 16))) return m;
+  if (val(/^[-+]?(?:\d+(?:\.\d*)?|\.\d+)(?:e[-+]?\d+)?/i, x => Number(x[0]))) return m;
+  if (val(/^null\b/i, () => null)) return m;
+  if (val(/^true\b/i, () => 1)) return m;
+  if (val(/^false\b/i, () => 0)) return m;
   return undefined;
 }
 /* column names, types and plain defaults (and the INTEGER PRIMARY KEY, which lives in the row id) from the CREATE
@@ -183,11 +198,16 @@ function columns(sql) {
   }
   const cols = parts.filter(p => !/^(constraint|primary\s+key|unique|check|foreign\s+key)\b/i.test(p)).map(p => {
     const m = NAME.exec(p), name = m ? unq(m[1]) : p, rest = m ? p.slice(m[0].length) : '', mr = masked(rest);
-    const type = (/^([a-z_][\w ]*?)(\(|\s+(not|null|primary|default|unique|check|references|collate|generated|constraint|as)\b|$)/i.exec(rest) || [])[1] || '';
-    const d = /\bdefault\s+/i.exec(mr), dflt = d ? literal(rest.slice(d.index + d[0].length)) : undefined;
+    /* no type when the definition starts with a constraint ("x AS (a*2)", "x NOT NULL") */
+    const type = /^(?:not|null|primary|default|unique|check|references|collate|generated|constraint|as)\b/i.test(rest) ? ''
+      : (/^([a-z_][\w ]*?)(\(|\s+(not|null|primary|default|unique|check|references|collate|generated|constraint|as)\b|$)/i.exec(rest) || [])[1] || '';
+    /* DEFAULT 5, DEFAULT(5), DEFAULT'x' */
+    const d = /\bdefault\b\s*/i.exec(mr), dflt = d ? literal(rest.slice(d.index + d[0].length)) : undefined;
     const pk = /\bprimary\s+key\b/i.test(mr);
     if (pk && !pkNames) pkNames = [name];
-    return { name, type, dflt, ipk: /^integer$/i.test(type.trim()) && pk && !/\bprimary\s+key\s+desc\b/i.test(mr) };
+    /* a generated column, unless STORED, is VIRTUAL: computed when read, never written in the row */
+    const virt = /\bas\s*\(/i.test(mr) && !/\)\s*stored\b/i.test(mr);
+    return { name, type, dflt, virt, ipk: /^integer$/i.test(type.trim()) && pk && !/\bprimary\s+key\s+desc\b/i.test(mr) };
   });
   const lower = cols.map(c => c.name.toLowerCase());
   cols.pk = (pkNames || []).map(n => lower.indexOf(String(n).toLowerCase())).filter((j, k, all) => j >= 0 && all.indexOf(j) === k);
