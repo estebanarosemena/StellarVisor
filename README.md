@@ -7,6 +7,12 @@ Markdown on a real sheet, Word documents and PDFs you can edit, presentations, n
 logs, invoices, bank statements, certificates, fonts, subtitles, calendars, contacts, diagrams, 3D models and prints, your photos, your
 music and your videos: thirty-four viewers for more than 160 kinds of file, in one calm window.
 
+<!-- FOR THE MERGER (round 6): the new-type groups A (office/docs) and C (data/maps/code) change the counts in this
+README; they are left as group B set them, not guessed. After merging A and C, recount and update: "thirty-four
+viewers" and "more than 160 kinds of file" (the line above), "the thirty-four viewers" (the store picture's caption),
+"all thirty-four" (the Viewer store paragraph), the "What it opens" table and the Roadmap's ticked and open lists;
+the installer's kinds (packaging/StellarVisor.iss, 11 per column) too if a group added one. Then delete this note. -->
+
 [![License: GPL v3](https://img.shields.io/badge/license-GPLv3-FF7A66.svg)](LICENSE)
 ![Windows | Linux](https://img.shields.io/badge/Windows%20%7C%20Linux-9ED6FF.svg)
 ![Rust + Tauri 2](https://img.shields.io/badge/Rust-Tauri%202-F4C26B.svg)
