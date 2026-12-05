@@ -823,10 +823,11 @@ grid.addEventListener('keydown', e => {
   if (e.key === 'ArrowRight') j = i + 1; else if (e.key === 'ArrowLeft') j = i - 1;
   else if (e.key === 'Home') j = 0; else if (e.key === 'End') j = items.length - 1;
   else if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
-    const r = items[i].getBoundingClientRect(), down = e.key === 'ArrowDown';
-    const row = items.filter(x => { const q = x.getBoundingClientRect(); return down ? q.top > r.top + 4 : q.top < r.top - 4; });
-    const target = down ? row.filter(x => x.getBoundingClientRect().top === row[0].getBoundingClientRect().top) : row.filter(x => x.getBoundingClientRect().top === row[row.length - 1].getBoundingClientRect().top);
-    if (target.length) j = items.indexOf(target.reduce((best, x) => Math.abs(x.getBoundingClientRect().left - r.left) < Math.abs(best.getBoundingClientRect().left - r.left) ? x : best));
+    /* each card measured once (it was measured again for every comparison: thousands of rects a key in a big folder) */
+    const rs = items.map(x => x.getBoundingClientRect()), r = rs[i], down = e.key === 'ArrowDown';
+    const row = rs.map((q, k) => k).filter(k => (down ? rs[k].top > r.top + 4 : rs[k].top < r.top - 4));
+    const top = row.length ? rs[row[down ? 0 : row.length - 1]].top : 0, target = row.filter(k => rs[k].top === top);
+    if (target.length) j = target.reduce((best, k) => (Math.abs(rs[k].left - r.left) < Math.abs(rs[best].left - r.left) ? k : best));
   } else if (e.key.length === 1 && /\S/.test(e.key) && !e.ctrlKey && !e.altKey && !e.metaKey) {
     const ch = norm(e.key), order = [...items.slice(i + 1), ...items.slice(0, i + 1)];
     const hit = order.find(x => norm(x.querySelector('b').textContent).startsWith(ch)); if (hit) j = items.indexOf(hit);
