@@ -1462,6 +1462,8 @@ await test('core: a size or a time that rounds up is written in the next unit', 
   const ago = s => C.ago(Date.now() - s * 1000);
   ok(ago(30) === 'just now' && ago(59 * 60 + 40) === '59 min ago' && ago(23 * 3600 + 50 * 60) === '23 h ago' && ago(26 * 3600) === 'yesterday' && ago(3 * 86400) === '3 days ago', `times: ${ago(59 * 60 + 40)} ${ago(23 * 3600 + 50 * 60)}`);
   ok(C.ago(0) === '' && C.ext('a.TAR.GZ') === 'gz' && C.ext('noext') === '', 'no time, extensions');
+  /* a time that is not one (a broken recent list, a date past what a Date holds) writes nothing; it threw */
+  ok(['abc', NaN, 1e20, -1e20, {}, '12x'].every(v => C.ago(v) === '') && C.ago(String(Date.now() - 30e3)) === 'just now', 'broken times');
   /* a disk of terabytes in TB (it was "1862.6 GB"); an older file's date as the language writes it, the year after 300 days */
   ok(C.bytes(1023.99 * 1024 * MB) === '1.0 TB' && C.bytes(2e12) === '1.8 TB' && C.bytes(900 * 1024 * MB) === '900.0 GB', `terabytes: ${C.bytes(2e12)} ${C.bytes(900 * 1024 * MB)}`);
   for (const days of [8, 40, 299, 301, 900]) {
@@ -1494,6 +1496,25 @@ await test('i18n: numbers in the language\'s own way, the same as before they we
     }
     ok(ic.R.num(3) === (3).toLocaleString(locale, { minimumFractionDigits: 0, maximumFractionDigits: 0 }), 'no decimals by default');
   }
+});
+
+// ---------- js/i18n.js: one dictionary file per language, the area files without it ----------
+await test('i18n: the dictionary of a language is read in one request, and from its areas when that file is missing', () => {
+  const noop = () => {};
+  const run = files => {
+    const asked = [], ic = { console, Math, Date, JSON, Map, Set, Intl, Object, String, Number };
+    ic.window = ic; ic.navigator = { languages: ['es-ES'], language: 'es-ES' };
+    ic.localStorage = { getItem: () => null, setItem: noop };
+    ic.XMLHttpRequest = class { open(m, u) { this.u = u; } overrideMimeType() {} send() { asked.push(this.u); const f = files(this.u); this.status = f ? 200 : 404; this.responseText = f || ''; } };
+    ic.document = { readyState: 'complete', documentElement: {}, querySelectorAll: () => [], addEventListener: noop };
+    vm.createContext(ic); vm.runInContext(readFileSync(join(root, 'src/js/i18n.js'), 'utf8'), ic, { filename: 'i18n.js' });
+    return { asked, R: ic.R };
+  };
+  const disk = u => { try { return readFileSync(join(root, 'src', u), 'utf8'); } catch { return null; } };
+  const one = run(disk), split = run(u => (/^i18n\/es\.json$/.test(u) ? null : disk(u)));
+  ok(one.asked.length === 1 && one.asked[0] === 'i18n/es.json', `asked ${one.asked.join(', ')}`);
+  ok(split.asked.length === 1 + one.R.i18n.AREAS.length, `fallback asked ${split.asked.length}`);
+  for (const k of ['Open file', 'Welcome guide', '{n} files', 'Settings']) ok(one.R.t(k) === split.R.t(k) && one.R.t(k) !== k, `"${k}": ${one.R.t(k).slice(0, 40)} vs ${split.R.t(k).slice(0, 40)}`);
 });
 
 // ---------- js/data.js: a file's viewer, looked up once per extension ----------

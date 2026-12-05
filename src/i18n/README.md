@@ -15,6 +15,9 @@ the same rules.
   event logs, web archives, OpenAPI and profiles, `js/devtools.js` and the viewers it lists, their catalog entries
   too) and `making` (photos, 3D printing and charts: `js/photo.js`, `js/gcode.js`, `js/chart.js`). The list is `AREAS` in `js/i18n.js`. The same key may appear in
   several areas; all files of a language are merged, so keep a repeated key's translation identical.
+- The app reads each language as one file, `src/i18n/<lang>.json`, made from the area files by
+  `node tools/i18n-bundle.mjs` (one request before the first paint instead of fourteen). The area files stay the source:
+  after changing one, run the tool; `tools/check.mjs` fails while a bundle is out of date.
 - **Interface (JavaScript):** `R.t('Open a file')`, `R.t('{n} of {total}', { n, total })`. `js/i18n.js` loads the
   dictionaries before any other script, so `R.t` also works in top-level constants.
 - **Static HTML:** `<b data-t>Settings</b>` translates its text; `data-t-attr="title aria-label placeholder"`

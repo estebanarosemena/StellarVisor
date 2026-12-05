@@ -389,7 +389,9 @@ R.bytes = b => {
   return b / 1073741824 < 1023.95 ? `${R.num(b / 1073741824, 1)} GB` : `${R.num(b / 1099511627776, 1)} TB`;
 };
 R.ago = ms => {
-  if (!ms) return '';
+  /* a time that is not one (a broken recent list, a file dated past what a Date holds) writes nothing: formatted, it
+     threw, and the whole list it was in was not drawn */
+  ms = +ms; if (!ms || !Number.isFinite(new Date(ms).getTime())) return '';
   const s = (Date.now() - ms) / 1000;
   if (s < 60) return R.t('just now');
   /* (59 min 40 s is "59 min ago", not "60 min ago"; 23 h 50 min "23 h ago") */

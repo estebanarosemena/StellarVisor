@@ -100,5 +100,10 @@ for (const ev of used) if (!files.has(ev) && !files.has(`${ev}_1`) && ev !== 'na
 try { execFileSync(process.execPath, [join(root, 'tools', 'formats.mjs'), '--check'], { stdio: 'pipe' }); }
 catch { fail('FORMATS.md is out of date: run node tools/formats.mjs'); }
 
+/* each language's dictionary in one file (src/i18n/<lang>.json, what the app reads at the start) is made from the area
+   files and must match them */
+try { execFileSync(process.execPath, [join(root, 'tools', 'i18n-bundle.mjs'), '--check'], { stdio: 'pipe' }); }
+catch { fail('src/i18n/<lang>.json is out of date: run node tools/i18n-bundle.mjs'); }
+
 if (fails.length) { console.error(fails.map(f => `✗ ${f}`).join('\n')); process.exit(1); }
 console.log(`✓ interface checks passed (version ${conf})`);
