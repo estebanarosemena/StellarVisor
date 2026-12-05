@@ -1613,6 +1613,10 @@ B8KZO4nFs9Czzn+c7GlL9OOS5S17pEMr
     ok(/PKCS #12/.test(await why(p12.slice().buffer, 'id.der')), 'a .der');
     ok(/PKCS #12/.test(await why(enc(C.pemOf('PKCS12', p12)).buffer, 'id.pem')), 'a PEM of it');
     ok(/DH PARAMETERS/.test(await why(enc('-----BEGIN DH PARAMETERS-----\nMAYCAQUCAQI=\n-----END DH PARAMETERS-----\n').buffer, 'dh.pem')), 'an unread block');
+    /* a PKCS #7 holding revocation lists and no certificate: not "It also holds 2 revocation lists." as the reason */
+    const crlOnly = W.seq(W.oid('1.2.840.113549.1.7.2'), W.ctx(0, W.seq(W.int(1), W.set(), W.seq(W.oid('1.2.840.113549.1.7.1')), W.ctx(1, W.seq(), W.seq()), W.set())));
+    const r7 = await why(crlOnly.slice().buffer, 'lists.p7b');
+    ok(r7 && !/also holds/.test(r7), `a PKCS #7 of only revocation lists: ${r7}`);
   });
   await test('pe: the signed sample reads whole, and its digest and signature check out', async () => {
     const buf = await P.sample(), u8 = new Uint8Array(buf), p = P.parse(u8);
