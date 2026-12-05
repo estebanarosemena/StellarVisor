@@ -102,11 +102,12 @@ function sheet(hooks) {
    more), so a chapter that is plain XHTML goes to the HTML parser, its self-closed tags written open and closed first
    (<a id="x"/>, <div/>, <title/>: the HTML parser would leave them open; </br> would be read as a second line break),
    and the blank after </body> left out (the HTML parser would put it inside the body).
-   One with XML of its own (prefixed tags like <svg:svg>, CDATA, an inline DTD) keeps the XML parser, and one the XML
-   parser refuses is read as HTML, as before */
+   One with XML of its own (prefixed tags like <svg:svg>, an inline DTD, CDATA in its body: in the head it only wraps a
+   style, which is not shown) keeps the XML parser, and one the XML parser refuses is read as HTML, as before */
 const VOIDS = new Set(['area', 'base', 'br', 'col', 'embed', 'hr', 'img', 'input', 'link', 'meta', 'param', 'source', 'track', 'wbr']);
 const openTags = src => src.replace(/<\/body\s*>\s*(?:<\/html\s*>\s*)?$/i, '').replace(/<\/br\s*>/gi, '').replace(/<([A-Za-z][^\s/>]*)((?:[^>"']|"[^"]*"|'[^']*')*?)\/>/g, (m, tag, at) => VOIDS.has(tag.toLowerCase()) ? m : `<${tag}${at}></${tag}>`);
-const chapter = src => !/<\/?[A-Za-z][\w.-]*:|<!\[CDATA\[|<!DOCTYPE[^>]*\[/i.test(src) ? new DOMParser().parseFromString(openTags(src), 'text/html')
+const plain = src => !/<\/?[A-Za-z][\w.-]*:|<!DOCTYPE[^>]*\[/i.test(src) && !src.includes('<![CDATA[', Math.max(0, src.search(/<body[\s>]/i)));
+const chapter = src => plain(src) ? new DOMParser().parseFromString(openTags(src), 'text/html')
   : xml(src, 'application/xhtml+xml') || new DOMParser().parseFromString(src, 'text/html');
 
 /* a part's text: a BOM says its encoding; otherwise UTF-8 when it is valid UTF-8, else the encoding its XML declaration
