@@ -185,6 +185,8 @@ function mount(canvas, model, color, onLost) {
   canvas.addEventListener('wheel', wheel, { passive: false }); canvas.addEventListener('dblclick', dbl);
   /* the keyboard too: the arrows turn it (Shift: faster), + and - come closer or go back, 0 or Home start again */
   const key = e => {
+    /* with Ctrl, Alt or Meta held the key is the app's (Ctrl+Home, Ctrl+0, Alt+Left...): leave it alone */
+    if (e.ctrlKey || e.altKey || e.metaKey) return;
     const k = e.key, s = e.shiftKey ? .35 : .12;
     if (k === 'ArrowLeft' || k === 'ArrowRight') st.ry += (k === 'ArrowLeft' ? -1 : 1) * s;
     else if (k === 'ArrowUp' || k === 'ArrowDown') st.rx = Math.max(-1.55, Math.min(1.55, st.rx + (k === 'ArrowUp' ? -1 : 1) * s));
