@@ -401,9 +401,11 @@ function patchOrientation(tb, o) {
 
 /* ---------- opening: a blob URL of a JPEG the webview draws, and what to say about it ---------- */
 const info = new Map();   /* url -> { kind, note, problem, w, h, camera } (decorate() reads it) */
+/* the app revokes a photo's URL when it closes, and never tells this file: the oldest notes go once there are many */
+const remember = (url, o) => { info.set(url, o); if (info.size > 200) info.delete(info.keys().next().value); return url; };
 const native = () => (window.__TAURI__ && window.__TAURI__.core ? window.__TAURI__.core.invoke : null);
-const failed = (kind, problem, detail) => { const url = URL.createObjectURL(new Blob([], { type: 'image/jpeg' })); info.set(url, { kind, problem, detail }); return url; };
-const done = (kind, bytes, extra) => { const url = URL.createObjectURL(new Blob([bytes], { type: 'image/jpeg' })); info.set(url, Object.assign({ kind }, extra)); return url; };
+const failed = (kind, problem, detail) => remember(URL.createObjectURL(new Blob([], { type: 'image/jpeg' })), { kind, problem, detail });
+const done = (kind, bytes, extra) => remember(URL.createObjectURL(new Blob([bytes], { type: 'image/jpeg' })), Object.assign({ kind }, extra));
 
 async function openHeic(b) {
   const invoke = native();
