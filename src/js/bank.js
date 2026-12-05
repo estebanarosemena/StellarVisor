@@ -30,7 +30,11 @@ function digitsOf(cur) {
 }
 
 /* an amount as banks write it: 1,234.56 or 1.234,56 or (12.50) or -12,5 (a missing or odd one: null) */
+/* (most are written plainly, -1234.56: those are read at once, as the long way below reads them; a statement of 50 000
+   lines spent half a second here) */
+const PLAIN = /^[+-]?\d+(?:\.\d+)?$/;
 function amount(s) {
+  if (typeof s === 'string' && PLAIN.test(s)) { const n = parseFloat(s); return isFinite(n) ? n : null; }
   let v = String(s ?? '').trim().replace(/[\s '’]/g, '').replace(/^[^\d.,()+-]+|[^\d.,)-]+$/g, '');
   if (!v) return null;
   let neg = false;
@@ -48,7 +52,7 @@ function amount(s) {
 
 /* ---------- OFX: one reader for both flavours ---------- */
 /* &amp; &#233; &#xE9; (a number past Unicode's last is left as written) */
-const unent = s => s.replace(/&(lt|gt|amp|quot|apos|nbsp|#\d{1,7}|#x[0-9a-f]{1,6});/gi, (m, e) => {
+const unent = s => !s.includes('&') ? s : s.replace(/&(lt|gt|amp|quot|apos|nbsp|#\d{1,7}|#x[0-9a-f]{1,6});/gi, (m, e) => {
   const named = { lt: '<', gt: '>', amp: '&', quot: '"', apos: "'", nbsp: ' ' }[e.toLowerCase()];
   if (named != null) return named;
   const n = /^#x/i.test(e) ? parseInt(e.slice(2), 16) : +e.slice(1);
@@ -61,24 +65,28 @@ const unent = s => s.replace(/&(lt|gt|amp|quot|apos|nbsp|#\d{1,7}|#x[0-9a-f]{1,6
 const LEAF = new Set(['TRNTYPE', 'DTPOSTED', 'DTUSER', 'DTAVAIL', 'TRNAMT', 'FITID', 'CORRECTFITID', 'CORRECTACTION', 'SRVRTID', 'CHECKNUM', 'REFNUM', 'SIC', 'PAYEEID', 'NAME', 'EXTDNAME', 'MEMO',
   'INV401KSOURCE', 'CURRATE', 'CURSYM', 'CURDEF', 'BANKID', 'BRANCHID', 'BROKERID', 'ACCTID', 'ACCTTYPE', 'ACCTKEY', 'BALAMT', 'DTASOF', 'DTSTART', 'DTEND', 'CODE', 'SEVERITY', 'MESSAGE',
   'TRNUID', 'DTSERVER', 'LANGUAGE', 'ORG', 'FID', 'ADDR1', 'ADDR2', 'ADDR3', 'CITY', 'STATE', 'POSTALCODE', 'COUNTRY', 'PHONE']);
+const NONE = [];
 function ofxTree(body) {
   const closed = new Set([...body.matchAll(/<\/([A-Za-z0-9_.]+)\s*>/g)].map(m => m[1].toUpperCase()));
   const root = { n: '#', c: [] }, stack = [root];
   const re = /<(\/?)([A-Za-z0-9_.]+)[^>]*>([^<]*)/g;
   let m, count = 0;
   while ((m = re.exec(body))) {
-    const name = m[2].toUpperCase(), txt = m[3].replace(/\s+$/, '').replace(/^\s+/, '');
+    const name = m[2].toUpperCase(), txt = m[3].trim();
     if (m[1]) { for (let i = stack.length - 1; i > 0; i--) if (stack[i].n === name) { stack.length = i; break; } continue; }
     if (++count > 3e6) throw new Error('too_big');
-    const el = { n: name, c: [], v: unent(txt) };
+    /* a value has no children: they all share one empty list until one turns out to be a group (a list of its own for
+       each of hundreds of thousands of values kept the memory busy) */
+    const el = { n: name, c: NONE, v: unent(txt) };
     stack[stack.length - 1].c.push(el);
-    if (!txt && closed.has(name) && !LEAF.has(name)) stack.push(el);
+    if (!txt && closed.has(name) && !LEAF.has(name)) { el.c = []; stack.push(el); }
   }
   return root;
 }
 const oKid = (el, n) => el && el.c.find(x => x.n === n) || null;
-const oVal = (el, p) => { for (const n of p.split('/')) el = oKid(el, n); return el ? el.v : ''; };
-function oAll(el, n, out = []) { if (!el) return out; for (const x of el.c) { if (x.n === n) out.push(x); else oAll(x, n, out); } return out; }
+const PATHS = new Map();
+const oVal = (el, p) => { let ps = PATHS.get(p); if (!ps) PATHS.set(p, ps = p.split('/')); for (const n of ps) el = oKid(el, n); return el ? el.v : ''; };
+function oAll(el, n, out = []) { if (!el || !el.c.length) return out; for (const x of el.c) { if (x.n === n) out.push(x); else oAll(x, n, out); } return out; }
 /* 20240115120000.000[-5:EST] -> 2024-01-15 */
 const ofxDate = s => { const m = /^(\d{4})(\d{2})(\d{2})/.exec(String(s || '').trim()); return m ? `${m[1]}-${m[2]}-${m[3]}` : ''; };
 const TYPE_ACCT = { CHECKING: 'checking', SAVINGS: 'savings', MONEYMRKT: 'savings', CREDITLINE: 'credit', CD: 'savings' };
