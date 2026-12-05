@@ -4,7 +4,8 @@
    from the XML with every text escaped, so nothing in a document can run. */
 (() => {
 const R = window.R = window.R || {};
-const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+const ESC = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
+const esc = s => String(s).replace(/[&<>"']/g, c => ESC[c]);
 
 /* ---------- ZIP ---------- */
 /* part names are found however they were written (case, backslashes); a part that would unpack to more than 200 MB is
@@ -28,9 +29,11 @@ async function inflate(data, max) {
 }
 async function unzip(buf) {
   const b = new Uint8Array(buf), dv = new DataView(b.buffer, b.byteOffset, b.byteLength);
-  let e = b.length - 22;
-  while (e >= 0 && dv.getUint32(e, true) !== 0x06054b50) e--;
-  if (e < 0) throw new Error('not_zip');
+  /* the end record is in the last 22 bytes, or before a comment of at most 64 KB: a large file that isn't a ZIP is
+     not searched to its first byte */
+  let e = b.length - 22; const stop = Math.max(0, e - 65535);
+  while (e >= stop && dv.getUint32(e, true) !== 0x06054b50) e--;
+  if (e < stop) throw new Error('not_zip');
   const count = dv.getUint16(e + 10, true), files = new Map();
   let p = dv.getUint32(e + 16, true);
   if (count === 0xFFFF || p === 0xFFFFFFFF) throw new Error('zip64');
@@ -65,7 +68,8 @@ const CRC_T = new Uint32Array(256).map((_, n) => { let c = n; for (let k = 0; k 
 const crc32 = b => { let c = 0xFFFFFFFF; for (let i = 0; i < b.length; i++) c = CRC_T[(c ^ b[i]) & 255] ^ (c >>> 8); return (c ^ 0xFFFFFFFF) >>> 0; };
 const xml = s => s ? new DOMParser().parseFromString(s, 'application/xml') : null;
 const kids = (el, name) => el ? [...el.children].filter(c => !name || c.tagName === name) : [];
-const kid = (el, name) => el ? [...el.children].find(c => c.tagName === name) || null : null;
+/* (the children walked as they are: no copy of them is made for every property a run looks up) */
+const kid = (el, name) => { if (!el) return null; for (const c of el.children) if (c.tagName === name) return c; return null; };
 const val = (el, name, attr = 'w:val') => { const k = kid(el, name); return k ? k.getAttribute(attr) : null; };
 const on = (el, name) => { const k = kid(el, name); if (!k) return false; const v = k.getAttribute('w:val'); return v == null || !/^(0|false|none)$/i.test(v); };
 /* rows and cells, also the ones wrapped in content controls */
@@ -279,9 +283,11 @@ async function toHtml(buf) {
   let html = body ? await blocks(body) : '';
   /* footnotes and endnotes: numbered where they are referred to, and listed at the end */
   if (notes.length) {
-    const endXml = xml(await z.text(`${dir}endnotes.xml`)), find = (x, tag, id) => x && [...x.getElementsByTagName(tag)].find(n => n.getAttribute('w:id') === id);
+    /* each note by its id, found once (not by walking every note for every reference) */
+    const endXml = xml(await z.text(`${dir}endnotes.xml`)), byId = (x, tag) => { const m = new Map(); if (x) for (const n of x.getElementsByTagName(tag)) { const id = n.getAttribute('w:id'); if (!m.has(id)) m.set(id, n); } return m; };
+    const fns = byId(notesXml, 'w:footnote'), ens = byId(endXml, 'w:endnote');
     let list = '';
-    for (const n of notes) { const el = n.kind === 'w:footnoteReference' ? find(notesXml, 'w:footnote', n.id) : find(endXml, 'w:endnote', n.id); list += `<li>${el ? (await blocks(el, true)) : ''}</li>`; }
+    for (const n of notes) { const el = (n.kind === 'w:footnoteReference' ? fns : ens).get(n.id); list += `<li>${el ? (await blocks(el, true)) : ''}</li>`; }
     html += `<h6 class="dx-notes-h">${esc(R.t('Notes'))}</h6><ol class="dx-notes">${list}</ol>`;
   }
   return { html, toc, words, urls };
@@ -289,8 +295,7 @@ async function toHtml(buf) {
 
 /* a ZIP with its files stored as they are (the preview's samples): [[name, text or bytes], ...] -> ArrayBuffer */
 function makeZip(list) {
-  const crcT = new Uint32Array(256).map((_, n) => { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320 ^ (c >>> 1) : c >>> 1; return c >>> 0; });
-  const crc = b => { let c = 0xFFFFFFFF; for (const x of b) c = crcT[(c ^ x) & 255] ^ (c >>> 8); return (c ^ 0xFFFFFFFF) >>> 0; };
+  const crc = crc32;
   const files = list.map(([n, d]) => [new TextEncoder().encode(n), typeof d === 'string' ? new TextEncoder().encode(d) : d]);
   const parts = [], central = []; let off = 0;
   const u16 = v => [v & 255, (v >> 8) & 255], u32 = v => [v & 255, (v >> 8) & 255, (v >> 16) & 255, (v >>> 24) & 255];

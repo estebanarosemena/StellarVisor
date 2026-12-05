@@ -1417,8 +1417,8 @@ async function openDoc(n, kind, o = {}) {
     done();
     if (tok !== openTok) { freeDoc({ kind, url, view }); return; }
   } else if (kind === 'mail') { mail = R.mail.open(R.mail.sample()); }
-  else if (VIEWS[kind]) { view = await VIEWS[kind].open(VIEWS[kind].sample(n.name), n.name); if (tok !== openTok) return; }
-  else if (kind === 'model') { model = R.model.open(R.model.sample(), n.name); }
+  else if (VIEWS[kind]) { try { view = await VIEWS[kind].open(VIEWS[kind].sample(n.name), n.name); } catch (e) { toast(t("Couldn't read the file"), { sub: `${n.name}: ${errText(e)}`, sound: 'error' }); return; } if (tok !== openTok) { freeDoc({ kind, view }); return; } }
+  else if (kind === 'model') { try { model = await R.model.open(R.model.sample(), n.name); } catch (e) { toast(t("Couldn't read the model"), { sub: `${n.name}: ${docxErr(e)}`, sound: 'error' }); return; } if (tok !== openTok) return; }
   else if (kind === 'db') { db = R.sqlite.open(R.sqlite.sample()); }
   else if (kind === 'font') { try { font = await R.font.open(await (await fetch('fonts/unbounded-latin.woff2')).arrayBuffer(), 'Unbounded.woff2'); } catch (e) { toast(t("Couldn't read the font"), { sub: errText(e), sound: 'error' }); return; } if (tok !== openTok) return; }
   else if (kind === 'epub') { try { book = await R.epub.open(await R.epub.sample()); } catch (e) { toast(t("Couldn't read the book"), { sub: docxErr(e), sound: 'error' }); return; } if (tok !== openTok) return; }
@@ -1506,6 +1506,7 @@ function renderDoc(animate) {
   R.imgedit.unmount();  /* the image editor is drawn again by Edit */
   stopMedia();  /* a player draws itself again (render), from where it was */
   if (md.iv) { md.iv.destroy(); md.iv = null; }
+  jsonLazy = null;  /* the folded branches of the last JSON tree (and the values they hold) */
   md.toc = []; md.stats = [];
   if (k === 'md') {
     const r = R.md.render(d.src); md.toc = r.toc; md.words = r.words;
@@ -1663,48 +1664,70 @@ function renderCode(src, lang, note = '') {
 }
 /* JSON: a tree that folds (two levels open), each type in its colour; not valid, the text with where it fails */
 const JSON_MAX = 400;
-/* comments and trailing commas (JSONC, VS Code's settings) are taken out, strings left alone */
+/* comments and trailing commas (JSONC, VS Code's settings) are taken out, strings left alone; each one becomes as many
+   spaces (a comment's line breaks stay), so a mistake is found at the same place. What lies between them is copied in
+   one piece, never character by character */
 function stripJsonComments(s) {
-  let out = '', i = 0, inStr = false;
-  const blank = t => t.replace(/[^\n]/g, ' ');
-  while (i < s.length) {
-    const c = s[i], n = s[i + 1];
-    if (inStr) { out += c; if (c === '\\') { out += n || ''; i += 2; continue; } if (c === '"') inStr = false; i++; continue; }
-    if (c === '"') { inStr = true; out += c; i++; continue; }
-    if (c === '/' && n === '/') { const e = s.indexOf('\n', i); const end = e < 0 ? s.length : e; out += blank(s.slice(i, end)); i = end; continue; }
-    if (c === '/' && n === '*') { const e = s.indexOf('*/', i + 2); const end = e < 0 ? s.length : e + 2; out += blank(s.slice(i, end)); i = end; continue; }
-    if (c === ',') { let k = i + 1; while (k < s.length && /\s/.test(s[k])) k++; if (s[k] === '}' || s[k] === ']') { out += ' '; i++; continue; } }
-    out += c; i++;
+  const n = s.length, blank = t => t.replace(/[^\n]/g, ' '), ws = /\s*/y;
+  let out = '', from = 0, i = 0;
+  while (i < n) {
+    const c = s.charCodeAt(i);
+    if (c === 34) { i++; while (i < n) { const d = s.charCodeAt(i); i += d === 92 ? 2 : 1; if (d === 34) break; } continue; }  /* a string */
+    if (c === 47 && (s.charCodeAt(i + 1) === 47 || s.charCodeAt(i + 1) === 42)) {
+      const line = s.charCodeAt(i + 1) === 47, e = line ? s.indexOf('\n', i) : s.indexOf('*/', i + 2), end = e < 0 ? n : line ? e : e + 2;
+      out += s.slice(from, i) + blank(s.slice(i, end)); i = from = end; continue;
+    }
+    if (c === 44) { ws.lastIndex = i + 1; ws.test(s); const k = ws.lastIndex; if (s[k] === '}' || s[k] === ']') { out += `${s.slice(from, i)} `; from = ++i; continue; } }
+    i++;
   }
-  return out;
+  return from ? out + s.slice(from) : s;
 }
+/* past this many values drawn, a folded branch is drawn when it is opened (a big file's tree stays light) */
+const JSON_EAGER = 20000;
+let jsonLazy = null;
 function renderJson(src) {
   let v;
-  try { v = JSON.parse(stripJsonComments(src.replace(/^\uFEFF/, ''))); }
+  /* plain JSON as it is; only what doesn't read is looked at for comments and trailing commas */
+  const raw = src.replace(/^\uFEFF/, '');
+  try { v = JSON.parse(raw); } catch { v = undefined; }
+  if (v === undefined) try { v = JSON.parse(stripJsonComments(raw)); }
   catch (e) {
     const m = /position (\d+)/.exec(e.message), pos = m ? +m[1] : -1, line = pos >= 0 ? src.slice(0, pos).split('\n').length : 0;
     renderCode(src, 'json', `<div class="jv-err">${ic('x')}<span><b>${t('This JSON is not valid')}</b><small>${esc(e.message)}${line ? ` · ${t('line {n}', { n: line })}` : ''}</small></span></div>`);
     md.stats[1] = [t('Not valid'), 'JSON', t('Invalid JSON')];
     return;
   }
-  let count = 0;
+  let count = 0, budget = JSON_EAGER;
+  const lazy = [];
+  /* the values a branch holds (as many as the tree would draw), without drawing them */
+  const tally = x => { if (x === null || typeof x !== 'object') return 1; const arr = Array.isArray(x), ks = arr ? null : Object.keys(x), len = arr ? x.length : ks.length; let c = 1; for (let i = 0; i < len && i < JSON_MAX; i++) c += tally(arr ? x[i] : x[ks[i]]); return c; };
   const val = x => x === null ? '<span class="tk-k">null</span>' : typeof x === 'string' ? `<span class="tk-s">"${esc(x.length > 2000 ? x.slice(0, 2000) + '…' : x)}"</span>`
     : typeof x === 'number' ? `<span class="tk-n">${x}</span>` : `<span class="tk-k">${x}</span>`;
+  /* an array's indexes are never listed (a million items would make a million numbers to show 400) */
+  const kidsOf = (x, depth) => {
+    const arr = Array.isArray(x), ks = arr ? null : Object.keys(x), len = arr ? x.length : ks.length, out = [];
+    for (let i = 0; i < len && i < JSON_MAX; i++) out.push(node(arr ? x[i] : x[ks[i]], arr ? null : ks[i], depth + 1, depth === 0 ? `jk-${i}` : null));
+    return out.join('') + (len > JSON_MAX ? `<div class="jt-more">${t('and {n} more', { n: R.num(len - JSON_MAX) })}</div>` : '');
+  };
   const node = (x, key, depth, id) => {
-    count++;
     const k = key == null ? '' : `<span class="tk-f">${esc(key)}</span><span class="jt-p">:</span> `;
-    if (x === null || typeof x !== 'object') return `<div class="jt-l"${id ? ` id="${id}"` : ''}>${k}${val(x)}</div>`;
-    const arr = Array.isArray(x), keys = arr ? x.map((_, i) => i) : Object.keys(x);
-    const kids = keys.slice(0, JSON_MAX).map((kk, i) => node(x[kk], arr ? null : kk, depth + 1, depth === 0 ? `jk-${i}` : null)).join('')
-      + (keys.length > JSON_MAX ? `<div class="jt-more">${t('and {n} more', { n: R.num(keys.length - JSON_MAX) })}</div>` : '');
-    return `<details class="jt"${depth < 2 ? ' open' : ''}${id ? ` id="${id}"` : ''}><summary>${k}<span class="jt-b">${arr ? `[${keys.length}]` : `{${keys.length}}`}</span></summary><div class="jt-c">${kids}</div></details>`;
+    if (x === null || typeof x !== 'object') { count++; budget--; return `<div class="jt-l"${id ? ` id="${id}"` : ''}>${k}${val(x)}</div>`; }
+    const arr = Array.isArray(x), len = arr ? x.length : Object.keys(x).length, open = depth < 2;
+    const head = `<summary>${k}<span class="jt-b">${arr ? `[${len}]` : `{${len}}`}</span></summary>`;
+    if (!open && budget <= 0) { count += tally(x); return `<details class="jt" data-lz="${lazy.push([x, depth]) - 1}"${id ? ` id="${id}"` : ''}>${head}<div class="jt-c"></div></details>`; }
+    count++; budget--;
+    return `<details class="jt"${open ? ' open' : ''}${id ? ` id="${id}"` : ''}>${head}<div class="jt-c">${kidsOf(x, depth)}</div></details>`;
   };
   mdBody.className = 'pages';
   mdBody.innerHTML = `<div class="pg md-body wide json-pg"><div class="jt-root">${node(v, null, 0)}</div></div>`;
+  /* a branch left folded is drawn when it opens, with a budget of its own */
+  jsonLazy = lazy.length ? { box: $('.jt-root', mdBody), fill: el => { const i = +el.dataset.lz, it = lazy[i]; el.removeAttribute('data-lz'); if (!it) return; lazy[i] = null; budget = JSON_EAGER; el.lastElementChild.innerHTML = kidsOf(it[0], it[1]); refind(); } } : null;
   if (v && typeof v === 'object') md.toc = (Array.isArray(v) ? v.slice(0, JSON_MAX).map((_, i) => `[${i}]`) : Object.keys(v).slice(0, JSON_MAX)).map((t, i) => ({ lv: 1, text: String(t), id: `jk-${i}` }));
   const top = v && typeof v === 'object' ? (Array.isArray(v) ? v.length : Object.keys(v).length) : 1;
   md.stats = [[R.num(top), Array.isArray(v) ? (top === 1 ? t('item') : t('items')) : (top === 1 ? t('key') : t('keys'))], [R.num(count), count === 1 ? t('value') : t('values')], [t('Valid'), 'JSON', t('Valid JSON')]];
 }
+/* (a details' toggle doesn't bubble: caught on the way down) */
+mdBody.addEventListener('toggle', e => { const el = e.target; if (jsonLazy && el.open && el.dataset && el.dataset.lz != null && jsonLazy.box.contains(el)) jsonLazy.fill(el); }, true);
 /* tables: CSV or TSV (comma, semicolon or tab, found from the first line), the header fixed, sorted by any column */
 const TABLE_MAX = 5000;
 function parseCsv(src, name = '') {
@@ -1712,15 +1735,18 @@ function parseCsv(src, name = '') {
   /* a first line with none of them (one column, or an empty file) is a CSV: comma */
   const best = [['\t', cnt('\t')], [';', cnt(';')], [',', cnt(',')]].sort((a, b) => b[1] - a[1])[0];
   const sep = R.ext(name) === 'tsv' ? '\t' : best[1] > 1 ? best[0] : ',';
-  const rows = []; let row = [], cell = '', q = false;
-  for (let i = 0; i < src.length; i++) {
-    const c = src[i];
-    if (q) { if (c === '"') { if (src[i + 1] === '"') { cell += '"'; i++; } else q = false; } else cell += c; continue; }
-    if (c === '"' && cell === '') q = true;
-    else if (c === sep) { row.push(cell); cell = ''; }
-    else if (c === '\n') { row.push(cell); rows.push(row); row = []; cell = ''; }
-    else if (c !== '\r') cell += c;
+  /* a cell's text is taken in pieces (from `from` up to the next quote, separator or line end), never a character at a
+     time; a quote opens only at the start of a cell, "" inside quotes is one quote, a lone \r outside them goes */
+  const rows = [], S = sep.charCodeAt(0), n = src.length; let row = [], cell = '', q = false, from = 0;
+  for (let i = 0; i < n; i++) {
+    const c = src.charCodeAt(i);
+    if (q) { if (c === 34) { cell += src.slice(from, i); if (src.charCodeAt(i + 1) === 34) { cell += '"'; i++; } else q = false; from = i + 1; } continue; }
+    if (c === 34) { if (cell === '' && from === i) { q = true; from = i + 1; } }
+    else if (c === S) { row.push(cell + src.slice(from, i)); cell = ''; from = i + 1; }
+    else if (c === 10) { row.push(cell + src.slice(from, i)); rows.push(row); row = []; cell = ''; from = i + 1; }
+    else if (c === 13) { cell += src.slice(from, i); from = i + 1; }
   }
+  cell += src.slice(from);
   if (cell !== '' || row.length) { row.push(cell); rows.push(row); }
   return { sep, head: rows.shift() || [], rows };
 }
@@ -1743,11 +1769,11 @@ const numOf = s => +String(s).replace(/\s/g, '').replace(',', '.');
 function paintRows() {
   const tb = md.table; let rows = tb.rows;
   if (tb.col >= 0) {
+    /* each row's key is read once (not twice per comparison), and the words are compared by one collator */
     const c = tb.col, num = rows.every(r => r[c] === undefined || r[c] === '' || !isNaN(numOf(r[c])));
-    rows = [...rows].sort((a, b) => {
-      const x = a[c] ?? '', y = b[c] ?? '';
-      return tb.dir * (num ? (numOf(x) || 0) - (numOf(y) || 0) : String(x).localeCompare(String(y), R.i18n.locale, { numeric: true, sensitivity: 'base' }));
-    });
+    const keys = rows.map(r => num ? numOf(r[c] ?? '') || 0 : String(r[c] ?? '')), cmp = num ? null : new Intl.Collator(R.i18n.locale, { numeric: true, sensitivity: 'base' }).compare;
+    const order = keys.map((_, i) => i).sort((a, b) => tb.dir * (num ? keys[a] - keys[b] : cmp(keys[a], keys[b])));
+    rows = order.map(i => rows[i]);
   }
   const shown = rows.slice(0, TABLE_MAX);
   $('tbody', mdBody).innerHTML = shown.map((r, i) => `<tr><td class="rn">${i + 1}</td>${tb.head.map((_, j) => `<td>${esc(r[j] ?? '')}</td>`).join('')}</tr>`).join('')
@@ -1798,6 +1824,8 @@ function renderImage() {
     if (md.iv) { md.iv.destroy(); md.iv = null; }
     md.iv = R.imgview.attach($('.imgv', mdBody), img, { change: () => { const z = $('#zv'); if (z) z.textContent = `${md.iv ? md.iv.percent : 100} %`; const f = $('#tbFit'), on = !!(md.iv && md.iv.fitted); f.classList.toggle('on', on); f.setAttribute('aria-pressed', on); } });
     img.addEventListener('load', () => {
+      /* a picture left before it was decoded (the arrows, another file) still loads: its size is not the next one's */
+      if (md.doc !== d || !img.isConnected) return;
       md.stats[0] = [`${img.naturalWidth} × ${img.naturalHeight}`, t('pixels')]; paintStats(); paintInfo();
       if (winFit && focus && md.doc === d) { winFit = false; fitWindowTo(img.naturalWidth, img.naturalHeight); }
     }, { once: true });
@@ -1968,11 +1996,12 @@ function renderLog() {
     <div class="lgv"></div></div>`;
   paintLog();
   const q = $('.lg-q input', mdBody); let qt = 0;
-  q.addEventListener('input', () => { clearTimeout(qt); qt = setTimeout(() => { L.q = q.value; paintLog(); }, 140); });
+  q.addEventListener('input', () => { clearTimeout(qt); qt = setTimeout(() => { if (md.doc !== d) return; L.q = q.value; paintLog(); }, 140); });
   md.stats = [[R.num(L.lines.length), L.lines.length === 1 ? t('line') : t('lines')], [R.num(L.counts[0]), L.counts[0] === 1 ? t('error') : t('errors')], [R.num(L.counts[1]), L.counts[1] === 1 ? t('warning') : t('warnings')]];
 }
 function paintLog() {
-  const L = md.doc.log, q = L.q.trim().toLowerCase(), box = $('.lgv', mdBody); if (!box) return;
+  const L = md.doc && md.doc.log, box = $('.lgv', mdBody); if (!L || !box) return;
+  const q = L.q.trim().toLowerCase();
   /* a search without accents: each line lower-cased and folded once, the first time a search needs it */
   const fast = t => t.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
   const fq = q && fast(q), hay = q ? (L.fold || (L.fold = L.lines.map(l => fast(l.length > 4000 ? l.slice(0, 4000) : l)))) : null;
@@ -2180,8 +2209,9 @@ function renderDocx() {
   /* the outline from the headings that are there now (edits included) */
   const hs = $$('h1, h2, h3, h4, h5, h6', mdBody).filter(h => !h.classList.contains('dx-notes-h')), seen = new Set(); let n = 0;
   x.toc = hs.map(h => { if (!h.id || seen.has(h.id)) { do h.id = `h-w${n++}`; while (document.getElementById(h.id) && document.getElementById(h.id) !== h); } seen.add(h.id); return { id: h.id, lv: +h.tagName[1], text: h.textContent.trim() }; }).filter(t => t.text);
-  const body = mdBody.cloneNode(true); $$('.pn', body).forEach(p => p.remove());
-  x.words = (body.textContent.match(/[\p{L}\p{N}]+/gu) || []).length;
+  /* the words on the pages (not their numbers), page by page: no copy of the whole document is made to count them */
+  const sheets = $$('.pg-in', mdBody);
+  x.words = (sheets.length ? sheets : $$('.pg', mdBody)).reduce((a, el) => a + (el.textContent.match(/[\p{L}\p{N}]+/gu) || []).length, 0);
   md.toc = x.toc; md.words = x.words;
   const pages = $$('.pg', mdBody).length;
   md.stats = [[R.num(x.words), t('words')], [pages, pages === 1 ? t('page') : t('pages')], [x.toc.length, x.toc.length === 1 ? t('section') : t('sections')]];
@@ -2354,7 +2384,7 @@ function paintInfo() {
   spy();
 }
 /* the outline follows the reading position; the bar at the top shows how far you are */
-let spyQ = false, spyLock = null;
+let spyQ = false, spyLock = null, spyOn = null;
 ['wheel', 'pointerdown', 'keydown', 'touchstart'].forEach(ev => mdScroll.addEventListener(ev, () => { if (spyLock) { spyLock = null; requestAnimationFrame(spy); } }, { passive: true }));
 function spy() {
   spyQ = false; if (!md.doc) return;
@@ -2364,16 +2394,25 @@ function spy() {
   if (view === 'md' && md.mode === 'read' && (max > 0 || md.doc.kind === 'comic' || md.doc.seen != null)) savePos(p);
   const pct = $('#fPct'); if (pct) { pct.textContent = `${Math.round(p * 100)} %`; $('#fBar').style.setProperty('--v', p.toFixed(3)); }
   if (md.mode !== 'read' || !md.toc.length) return;
-  const st0 = mdScroll.getBoundingClientRect().top;
-  let cur = md.toc[0].id;
-  /* headings come in page order: the first one below the line ends the search */
-  for (const t of md.toc) { const el = document.getElementById(t.id); if (!el) continue; if (el.getBoundingClientRect().top - st0 <= 120) cur = t.id; else break; }
+  const st0 = mdScroll.getBoundingClientRect().top, toc = md.toc;
+  let cur = toc[0].id, linear = true;
+  /* headings come in page order: the first one below the line ends the search. A long outline (a book, a long README)
+     is searched by halves, as long as every heading is on the sheet */
+  if (toc.length > 48) {
+    let lo = 0, hi = toc.length - 1, last = -1;
+    while (lo <= hi) {
+      const mid = (lo + hi) >> 1, el = document.getElementById(toc[mid].id); if (!el) break;
+      if (el.getBoundingClientRect().top - st0 <= 120) { last = mid; lo = mid + 1; } else hi = mid - 1;
+    }
+    if (lo > hi) { linear = false; if (last >= 0) cur = toc[last].id; }
+  }
+  if (linear) for (const t of toc) { const el = document.getElementById(t.id); if (!el) continue; if (el.getBoundingClientRect().top - st0 <= 120) cur = t.id; else break; }
   if (max > 0 && top >= max - 2) cur = md.toc[md.toc.length - 1].id;
   /* a section chosen in the outline stays chosen, even a short one near the end the page cannot scroll up to */
   if (spyLock && md.toc.some(t => t.id === spyLock)) cur = spyLock;
   if (md.doc.kind === 'comic') cur = R.comic.tocAt() || cur;  /* a comic's bookmarks follow its pages */
-  const box = $('#toc'); let on = null;
-  $$('a', box).forEach(a => { const y = a.dataset.h === cur; a.classList.toggle('on', y); if (y) on = a; });
+  const box = $('#toc'); let on = spyOn && spyOn.isConnected && spyOn.dataset.h === cur && box.contains(spyOn) ? spyOn : null;
+  if (!on) { $$('a.on', box).forEach(a => a.classList.remove('on')); on = $$('a', box).find(a => a.dataset.h === cur) || null; if (on) on.classList.add('on'); spyOn = on; }
   const ind = $('.ind', box);
   if (ind && on && on.offsetHeight) { ind.style.height = `${on.offsetHeight}px`; ind.style.transform = `translateY(${on.offsetTop}px)`; ind.style.opacity = 1; }
 }
@@ -2487,9 +2526,10 @@ mdSrc.addEventListener('input', () => {
   md.doc.src = mdSrc.value; if (md.doc.node && !md.doc.node.real) md.doc.node.src = md.doc.src; markDirty(); growSrc();
   if (md.doc.kind === 'diagram') R.mmd.live(mdBody, md.doc);
   if (md.doc.kind !== 'md') return;
-  clearTimeout(edT); edT = setTimeout(() => { const r = R.md.render(md.doc.src); md.toc = r.toc; md.words = r.words;
+  /* the outline of this document only: another one opened meanwhile keeps its own */
+  const d = md.doc; clearTimeout(edT); edT = setTimeout(() => { if (md.doc !== d || md.mode !== 'edit') return; const r = R.md.render(d.src); md.toc = r.toc; md.words = r.words;
     md.stats = [[R.num(r.words || 0), t('words')], [`${r.words ? Math.max(1, Math.round(r.words / 200)) : 0} min`, t('to read')], [r.toc.length, r.toc.length === 1 ? t('section') : t('sections')]];
-    paintToc(); paintStats(); paintInfo(); }, 220 + Math.min(1500, md.doc.src.length / 1024));  /* a big file waits longer: its outline costs more */
+    paintToc(); paintStats(); paintInfo(); }, 220 + Math.min(1500, d.src.length / 1024));  /* a big file waits longer: its outline costs more */
 });
 /* typing into the source through the browser's own editing, so Ctrl Z undoes it */
 function insertSrc(text, s = mdSrc.selectionStart, e = mdSrc.selectionEnd, selFrom, selTo) {
@@ -2624,7 +2664,11 @@ function newDoc() {
 const fb = $('#findbar'), fq = $('#findQ');
 let hits = [], hitI = -1, srcHits = [];
 const FOLD = { á: 'a', à: 'a', ä: 'a', â: 'a', ã: 'a', é: 'e', è: 'e', ë: 'e', ê: 'e', í: 'i', ì: 'i', ï: 'i', î: 'i', ó: 'o', ò: 'o', ö: 'o', ô: 'o', õ: 'o', ú: 'u', ù: 'u', ü: 'u', û: 'u', ç: 'c', ñ: 'n' };
-const fold1 = s => { let o = ''; for (const ch of s) { const l = ch.toLowerCase(); o += l.length === ch.length ? (FOLD[l] || l) : ch; } return o; };
+/* lower case and without the accents FOLD knows, at the same length (a match's place is the text's place). Folded by the
+   engine in one go, unless it has the two letters whose lower case is not their own alone (a dotted capital I grows
+   longer; a Greek capital sigma depends on where it is in its word): those texts, character by character */
+const FOLD_RE = new RegExp(`[${Object.keys(FOLD).join('')}]`, 'g');
+const fold1 = s => { if (!/[\u0130\u03a3]/.test(s)) return s.toLowerCase().replace(FOLD_RE, c => FOLD[c]); let o = ''; for (const ch of s) { const l = ch.toLowerCase(); o += l.length === ch.length ? (FOLD[l] || l) : ch; } return o; };
 function clearHits() {
   if (!hits.length) return;
   const parents = new Set();
@@ -2632,6 +2676,7 @@ function clearHits() {
   parents.forEach(p => p.normalize());
   hits = []; hitI = -1;
 }
+const FIND_SKIP = '.cb-lang, .pn, .ln, .tb, .lg-l > i, .rn, svg, style, script, template, .mmd-bar, .mmd:not(.show-src) > .mmd-code, .mmd.show-src > .mmd-view';
 /* the source is searched while text is edited; a Word document being edited is searched on its sheet */
 const srcFind = () => md.mode === 'edit' && md.doc && md.doc.kind !== 'docx' && md.doc.kind !== 'pdf' && !VIEWS[md.doc.kind];
 /* keep: the page was drawn again (a sort, a filter, typing): the same match stays the current one and nothing scrolls */
@@ -2644,7 +2689,10 @@ function runFind(keep) {
       const low = fold1(mdSrc.value); let i = low.indexOf(nq);
       while (i >= 0 && srcHits.length < 5000) { srcHits.push(i); i = low.indexOf(nq, i + nq.length); }
     } else {
-      const walker = document.createTreeWalker(mdBody, NodeFilter.SHOW_TEXT, { acceptNode: t => t.parentElement.closest('.cb-lang, .pn, .ln, .tb, .lg-l > i, .rn') ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT });
+      /* what is not the document's text is passed over a whole branch at a time: labels, page and line numbers, buttons,
+         and drawings (a diagram's or a chart's SVG: a mark inside its text or its styles would break the drawing), and
+         a diagram's hidden side (its source, or the drawing while the source shows) */
+      const walker = document.createTreeWalker(mdBody, NodeFilter.SHOW_ELEMENT | NodeFilter.SHOW_TEXT, { acceptNode: n => n.nodeType === 3 ? NodeFilter.FILTER_ACCEPT : n.matches(FIND_SKIP) ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_SKIP });
       const texts = []; while (walker.nextNode()) texts.push(walker.currentNode);
       for (const t of texts) {
         if (t.nodeValue !== t.nodeValue.normalize('NFC')) t.nodeValue = t.nodeValue.normalize('NFC');

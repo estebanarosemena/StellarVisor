@@ -79,6 +79,9 @@ function theme() {
 const done = new Map();       /* theme key + source -> { svg } | { err } */
 const pending = new Map();
 let queue = Promise.resolve(), seq = 0;
+/* how many drawings are kept: at least every one of the document on screen, or A4 pages (laid out again once the
+   diagrams are drawn) would find some of them gone and draw, and lay out, again and again */
+let keepMax = 120;
 /* what Mermaid drew, cleaned again: no script or foreign document, no on* attribute, links only inside the drawing */
 function scrub(svg) {
   const tpl = document.createElement('template'); tpl.innerHTML = svg;
@@ -95,7 +98,9 @@ function scrub(svg) {
   /* its class names get a prefix, in the drawing and in its own styles: Mermaid's "note", "row" or "bar" must not take
      the app's .note or .row (a popover, a list row) */
   for (const el of [root, ...root.querySelectorAll('[class]')]) { const c = el.getAttribute('class'); if (c) el.setAttribute('class', c.trim().split(/\s+/).map(x => `m-${x}`).join(' ')); }
-  for (const st of root.querySelectorAll('style')) st.textContent = st.textContent.replace(/@import[^;]*;/gi, '').replace(/\.(-?[_a-zA-Z][\w-]*)/g, '.m-$1');
+  /* its styles reach nothing outside the drawing either (a classDef's url() to the internet, in the drawing and in the
+     SVG it saves) */
+  for (const st of root.querySelectorAll('style')) st.textContent = st.textContent.replace(/@import[^;]*;/gi, '').replace(/url\(\s*(?!['"]?#)[^)]*\)/gi, 'none').replace(/\.(-?[_a-zA-Z][\w-]*)/g, '.m-$1');
   /* its own size (a small diagram is not blown up), never wider than the sheet (diagram.css) */
   const vb = (root.getAttribute('viewBox') || '').split(/[\s,]+/).map(Number);
   if (vb.length === 4 && vb[2] > 0) { root.setAttribute('width', Math.ceil(vb[2])); root.removeAttribute('height'); }
@@ -116,7 +121,7 @@ function draw(src, th = theme()) {
     try { const out = await m.render(id, src); r = { svg: scrub(out.svg) }; if (!r.svg) r = { err: t('Unknown error') }; }
     catch (e) { r = { err: errOf(e) }; }
     finally { for (const x of [id, `d${id}`, `i${id}`]) { const el = document.getElementById(x); if (el && !el.closest('.mmd')) el.remove(); } }
-    done.set(key, r); if (done.size > 120) done.delete(done.keys().next().value);
+    done.set(key, r); while (done.size > keepMax) done.delete(done.keys().next().value);
     return r;
   });
   queue = p.catch(() => {});
@@ -172,6 +177,7 @@ function prep(html) {
 function hydrate(root, relayout) {
   const pres = root.querySelectorAll('pre.mmd-src[data-mmd]'); if (!pres.length) return;
   const th = theme(), jobs = [];
+  keepMax = Math.max(keepMax, root.querySelectorAll('[data-mmd-fig]').length + pres.length + 8);
   pres.forEach(pre => {
     const src = pre.querySelector('code').textContent;
     const box = document.createElement('div'); box.innerHTML = figHtml(src, null); const fig = box.firstElementChild;

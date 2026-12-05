@@ -136,6 +136,13 @@ await test('zip round trip with UTF-8 names', async () => {
   ok(await z.text('carpeta/datos.csv') === 'a,b\n1,2\n', 'csv differs');
   ok([...z.files.values()].some(f => f.name === 'Léeme.txt'), 'the name lost its accent');
 });
+await test('zip: an archive with a long comment opens; a large file that is no archive is refused at once', async () => {
+  const buf = new Uint8Array(await R.zip.make([['a.txt', 'hola']])), note = 60000, out = new Uint8Array(buf.length + note);
+  out.set(buf); out.fill(65, buf.length); new DataView(out.buffer).setUint16(buf.length - 2, note, true);
+  ok(await (await R.zip.open(out.buffer)).text('a.txt') === 'hola', 'the comment hid the archive');
+  const t0 = Date.now(); let err = ''; try { await R.zip.open(new Uint8Array(40 << 20).buffer); } catch (e) { err = e.message; }
+  ok(err === 'not_zip' && Date.now() - t0 < 300, `40 MB of zeros: ${err}, ${Date.now() - t0} ms`);
+});
 await test('zip checksum catches a damaged file', async () => {
   const buf = new Uint8Array(await R.zip.make([['a.txt', 'contenido original']]));
   const i = buf.indexOf('c'.charCodeAt(0), 30); buf[i] = 'x'.charCodeAt(0);
@@ -203,10 +210,27 @@ await test('word writer: a centred block centres its paragraphs, in Word\'s orde
     c = parseCsv('one\ntwo'); ok(c.sep === ',' && j(c.head) === '["one"]' && j(c.rows) === '[["two"]]', `one column: ${j(c)}`);
     c = parseCsv(''); ok(c.sep === ',' && !c.head.length && !c.rows.length, `empty: ${j(c)}`);
     ok(parseCsv('a,b;c', 'x.tsv').sep === '\t', 'a .tsv file is separated by tabs whatever its first line has');
+    c = parseCsv('a,b\r\n"x\r\ny",z"q"\r\n"a""b",c\r\n'); ok(j(c.rows) === '[["x\\r\\ny","z\\"q\\""],["a\\"b","c"]]', `quotes over lines, a quote inside a cell: ${j(c.rows)}`);
+    c = parseCsv('a,b\n1,\r2\n3'); ok(j(c.rows) === '[["1","2"],["3"]]', `a lone carriage return: ${j(c.rows)}`);
+    c = parseCsv('a,"b'); ok(j(c.head) === '["a","b"]', `a quote never closed: ${j(c)}`);
   });
   await test('json: comments and trailing commas are taken out, strings are left alone', () => {
     const v = JSON.parse(stripJsonComments('{\n  // a comment\n  "url": "http://x/*y*/",\n  /* block */ "list": [1, 2,],\n}'));
     ok(v.url === 'http://x/*y*/' && v.list.length === 2, JSON.stringify(v));
+    const s = '{"a\\"//b": [1 , ] /* x\ny */, "c": "\\\\"} // end';
+    const out = stripJsonComments(s);
+    ok(out.length === s.length && out.split('\n').length === 2, 'a comment changed where the text is');
+    ok(JSON.stringify(JSON.parse(out)) === '{"a\\"//b":[1],"c":"\\\\"}', `an escaped quote or backslash in a string: ${out}`);
+    ok(stripJsonComments('{"a": 1}') === '{"a": 1}', 'plain JSON changed');
+  });
+  await test('find: text is folded (lower case, no accents) at its own length', () => {
+    const a = app.indexOf('const FOLD = '), b = app.indexOf('\n', app.indexOf('const fold1 = '));
+    const fold1 = vm.runInContext(`(() => { ${app.slice(a, b)}\nreturn fold1; })()`, ctx);
+    ok(fold1('Canción ÁRBOL Über') === 'cancion arbol uber', `accents: ${fold1('Canción ÁRBOL Über')}`);
+    /* a dotted capital I and a Greek capital sigma: each folded on its own, so a match stays where the text has it */
+    const I = String.fromCharCode(0x130), S = String.fromCharCode(0x3a3), s = `${I}stanbul ${S}OFO${S} Café`;
+    ok(fold1(s).length === s.length, 'the folded text is not as long as the text');
+    ok(fold1(s).endsWith('cafe') && fold1(s)[0] === I && fold1(s).includes(`${String.fromCharCode(0x3c3)}ofo${String.fromCharCode(0x3c3)}`), `per-character folding: ${fold1(s)}`);
   });
 }
 

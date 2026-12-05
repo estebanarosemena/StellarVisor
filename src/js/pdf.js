@@ -253,14 +253,16 @@ function text(p) {
 /* after the first pages: every page's size and text, a little at a time; Ctrl F then finds in the whole PDF */
 async function background(st) {
   const idle = () => new Promise(r => (window.requestIdleCallback || setTimeout)(r, { timeout: 120 }));
+  /* the pages of this drawing only: one drawn again (the same document) starts its own walk, and this one stops */
+  const pages = st.pages;
   await new Promise(r => setTimeout(r, 350));
-  for (const p of st.pages) {
-    if (S !== st) return;
+  for (const p of pages) {
+    if (S !== st || st.pages !== pages) return;
     await getPage(p).catch(() => {});
     if (p.i < TEXT_MAX) await text(p);
     if (p.i % 8 === 7) await idle();
   }
-  if (S === st) st.h.refind();
+  if (S === st && st.pages === pages) st.h.refind();
 }
 /* the PDF's links: the web opens outside (app.js), a place in the document scrolls there */
 async function links(p) {
@@ -605,11 +607,16 @@ function onUp(e) {
 /* the text selected with the highlighter: its lines, one mark per page */
 function hlSelection() {
   const st = S, s = getSelection(); if (!st || !s.rangeCount || s.isCollapsed) return;
-  const rects = [...s.getRangeAt(0).getClientRects()].filter(r => r.width > .5 && r.height > .5);
+  const range = s.getRangeAt(0), rects = [...range.getClientRects()].filter(r => r.width > .5 && r.height > .5);
+  /* only the pages the selection runs over are looked at (not every page of a long PDF for every piece) */
+  const pageOf = n => { const e = n && (n.nodeType === 1 ? n : n.parentElement), pe = e && e.closest('.pdf-pg[data-p]'); return pe ? +pe.dataset.p : -1; };
+  const a = pageOf(range.startContainer), z = pageOf(range.endContainer);
+  const near = a >= 0 && z >= a ? st.pages.slice(a, z + 1) : st.pages, boxes = new Map();
+  const boxOf = q => { let b = boxes.get(q); if (!b) boxes.set(q, b = q.el.getBoundingClientRect()); return b; };
   const by = new Map();
   for (const r of rects) {
     const cx = r.left + r.width / 2, cy = r.top + r.height / 2;
-    const p = st.pages.find(q => { if (!q.vp1) return false; const b = q.el.getBoundingClientRect(); return cx >= b.left && cx <= b.right && cy >= b.top && cy <= b.bottom; });
+    const p = near.find(q => { if (!q.vp1) return false; const b = boxOf(q); return cx >= b.left && cx <= b.right && cy >= b.top && cy <= b.bottom; });
     if (!p) continue;
     const b = p.el.getBoundingClientRect(), fx = p.w / b.width, fy = p.h / b.height;
     const box = [(r.left - b.left) * fx, (r.top - b.top) * fy, r.width * fx, r.height * fy];
