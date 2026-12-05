@@ -1147,15 +1147,18 @@ let thumbR = null, thumbSrc = null, thumbT = 0, thumbMaking = false;
 function thumbsSoon() { clearTimeout(thumbT); thumbT = setTimeout(paintThumbs, 90); }
 async function paintThumbs() {
   if (!E || pref.tab !== 'filters') return;
-  const st = E.st, cvs = E.panel.querySelectorAll('.ie-fxt canvas'); if (!cvs.length) return;
+  const st = E.st; let cvs = E.panel.querySelectorAll('.ie-fxt canvas'); if (!cvs.length) return;
   if (!thumbSrc || thumbSrc.st !== st) {
     if (thumbMaking) return;   /* already being made: it paints them when it is ready */
     thumbMaking = true;
     let img; try { img = await shrink(st.prev, 480); } finally { thumbMaking = false; }
-    if (!E || E.st !== st) { if (img !== st.prev && img.close) img.close(); return; }   /* the editor closed meanwhile: nothing kept */
+    /* the editor closed meanwhile: nothing kept (another one opened meanwhile: its own thumbnails, now) */
+    if (!E || E.st !== st) { if (img !== st.prev && img.close) img.close(); if (E) thumbsSoon(); return; }
     if (thumbSrc) { const im = thumbSrc.img; if (im !== thumbSrc.st.prev && im.close) im.close(); }
     thumbSrc = { st, img }; if (thumbR) { thumbR.free(); thumbR = null; }
     if (pref.tab !== 'filters') return;
+    /* the panel may have been drawn again while it was made: the thumbnails on screen now */
+    cvs = E.panel.querySelectorAll('.ie-fxt canvas'); if (!cvs.length) return;
   }
   const src = thumbSrc.img, sk = src.width / st.W, c = cropOf(st), dpr = Math.min(2, window.devicePixelRatio || 1), w = Math.round(THW * dpr), h = Math.round(THH * dpr);
   const k = Math.max(w / c.w, h / c.h), view = [k, 0, 0, k, w / 2 - (c.x + c.w / 2) * k, h / 2 - (c.y + c.h / 2) * k];
