@@ -199,12 +199,25 @@ function open(buf) {
   const cidUrl = id => { let p = byCid.get(id); if (!p) { try { p = byCid.get(decodeURIComponent(id)); } catch { /* not encoded */ } } if (!p || !/^image\//.test(p.type)) return null; usedCid.add(p); if (!cidBlob.has(p)) cidBlob.set(p, blob(p)); return cidBlob.get(p); };
   /* the body: each text part in its order, of the versions of it the one shown (see parts) */
   const text = p => /^text\/(plain|html)$/.test(p.type) && !p.attach && !p.name;
-  const bodies = all.filter(p => text(p) && !p.alt);
+  let bodies = all.filter(p => text(p) && !p.alt);
   let blocked = 0;
+  const said = new Map();
   const html = new Map(bodies.map(p => {
-    if (p.type === 'text/plain') return [p, plain(decodeText(p.data, p.charset), p.flowed, p.delsp)];
-    const c = clean(decodeText(p.data, p.charset), cidUrl); blocked += c.blocked; return [p, c.html];
+    const s = decodeText(p.data, p.charset); said.set(p, s);
+    if (p.type === 'text/plain') return [p, plain(s, p.flowed, p.delsp)];
+    const c = clean(s, cidUrl); blocked += c.blocked; return [p, c.html];
   }));
+  /* a plain copy of the HTML sent beside it (in multipart/mixed, not as its alternative) is shown once: a text part
+     whose words are the HTML's words (addresses left out: the HTML keeps them in its links) goes, like an alt */
+  if (bodies.some(p => p.type === 'text/html') && bodies.some(p => p.type === 'text/plain')) {
+    const key = s => (s.replace(/\bhttps?:\/\/\S+|\bmailto:\S+/gi, ' ').match(/[\p{L}\p{N}]+/gu) || []).join(' ').toLowerCase();
+    const seen = new Set(bodies.filter(p => p.type === 'text/html').map(p => key(html.get(p).replace(/<span class="img-off"[^>]*><span>[^<]*<\/span><\/span>/g, ' ').replace(/<[^>]+>/g, ' ').replace(/&(?:amp|lt|gt|quot|#39);/g, ' '))));
+    seen.delete('');
+    const twice = bodies.filter(p => p.type === 'text/plain' && seen.has(key(said.get(p))));
+    for (const p of twice) html.delete(p);
+    if (twice.length) bodies = bodies.filter(p => html.has(p));
+  }
+  said.clear();
   /* a picture sent "inline" between two pieces of the text (Apple Mail puts one where it was dropped in the message)
      is shown there; one the HTML shows by its cid already isn't shown twice */
   const first = all.indexOf(bodies[0]), last = all.indexOf(bodies[bodies.length - 1]), placed = new Set();

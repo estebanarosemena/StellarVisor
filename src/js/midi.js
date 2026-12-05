@@ -27,7 +27,7 @@ const text = b => { try { return utf8.decode(b); } catch { return latin.decode(b
 function parse(buf) {
   let b = u8(buf);
   if (ascii(b, 0, 4) === 'RIFF' && ascii(b, 8, 4) === 'RMID') {
-    let p = 12; while (p + 8 <= b.length) { const n = b[p + 4] | (b[p + 5] << 8) | (b[p + 6] << 16) | (b[p + 7] << 24); if (ascii(b, p, 4) === 'data') { b = b.subarray(p + 8, p + 8 + n); break; } p += 8 + n + (n & 1); }
+    let p = 12; while (p + 8 <= b.length) { const n = (b[p + 4] | (b[p + 5] << 8) | (b[p + 6] << 16) | (b[p + 7] << 24)) >>> 0;   /* unsigned: a damaged length never walks back */ if (ascii(b, p, 4) === 'data') { b = b.subarray(p + 8, p + 8 + n); break; } p += 8 + n + (n & 1); }
   }
   if (ascii(b, 0, 4) !== 'MThd' || b.length < 14) throw bad();
   const dv = new DataView(b.buffer, b.byteOffset, b.byteLength), hl = dv.getUint32(4);
@@ -52,9 +52,9 @@ function parse(buf) {
       if (st & 0x80) { q++; if (st < 0xF0) run = st; } else if (run) st = run; else { truncated = true; break; }
       if (st === 0xFF) {
         const type = b[q++], n = vlq(), data = b.subarray(q, Math.min(end, q + n)); q += n;
-        if (type === 0x51 && n === 3) tempos.push({ tick, us: (data[0] << 16) | (data[1] << 8) | data[2] });
+        if (type === 0x51 && n === 3) { const us = (data[0] << 16) | (data[1] << 8) | data[2]; if (us) tempos.push({ tick, us }); }   /* a tempo of 0 would stop the clock */
         else if (type === 0x03 && !T.name) T.name = text(data).trim().slice(0, 120);
-        else if (type === 0x58 && n >= 2 && !metas.time) metas.time = `${data[0]}/${1 << data[1]}`;
+        else if (type === 0x58 && n >= 2 && data[1] < 8 && !metas.time) metas.time = `${data[0]}/${1 << data[1]}`;
         else if (type === 0x59 && n >= 2 && !metas.key) { const sf = (data[0] << 24) >> 24, minor = data[1] === 1; if (sf >= -7 && sf <= 7) metas.key = minor ? `${MKEYS[sf + 7]} ${t('minor')}` : `${KEYS[sf + 7]} ${t('major')}`; }
         else if (type === 0x06 && metas.markers.length < 500) metas.markers.push({ tick, text: text(data).trim().slice(0, 120) });
         else if ((type === 0x05 || (type === 0x01 && data[0] !== 0x40 && tick > 0)) && metas.lyrics.length < 20000) metas.lyrics.push({ tick, text: text(data).slice(0, 120) });
@@ -87,7 +87,7 @@ function parse(buf) {
   const progs = Array.from({ length: 16 }, () => []);
   for (const T of tracks) for (const x of T.progs || []) progs[x.ch].push(x);
   progs.forEach(l => l.sort((a, b2) => a.tick - b2.tick));
-  const progAt = (ch, tick) => { const l = progs[ch]; let r = l.length && l[0].tick <= tick ? l[0].prog : 0; for (const x of l) { if (x.tick <= tick) r = x.prog; else break; } return r; };
+  const progAt = (ch, tick) => { const l = progs[ch]; let lo = 0, hi = l.length; while (lo < hi) { const m = (lo + hi) >> 1; if (l[m].tick <= tick) lo = m + 1; else hi = m; } return lo ? l[lo - 1].prog : 0; };
   for (const n of notes) { n.s = sec(n.t0); n.e = sec(n.t1); n.prog = n.ch === 9 ? -1 : progAt(n.ch, n.t0); }
   notes.sort((a, b2) => a.s - b2.s || a.pitch - b2.pitch);
   for (const m of metas.markers) m.s = sec(m.tick);
@@ -135,19 +135,22 @@ function playNote(ac, out, n, at, rate = 1) {
 let P = null;
 const playing = () => !!(P && P.on);
 if (R.media && R.media.playing) { const before = R.media.playing; R.media.playing = () => before() || playing(); }
+/* keep: the sound device stays open for the next start (a seek while playing: dragging the position bar would
+   otherwise open and close one per step); the notes already scheduled go silent with their bus */
 function stop(keep) {
   if (!P) return;
   P.on = false; clearInterval(P.timer); P.timer = 0;
-  try { P.bus.disconnect(); } catch { /* gone */ }
+  try { P.bus.disconnect(); P.comp.disconnect(); } catch { /* gone */ }
   if (!keep) { try { P.ac.close(); } catch { /* closed */ } P = null; }
 }
 function start(V, from, paint) {
-  stop();
-  const AC = window.AudioContext || window.webkitAudioContext; if (!AC) throw new Error(t('This PC can’t play sound here.'));
-  const ac = new AC(), comp = ac.createDynamicsCompressor(), bus = ac.createGain();
+  const reuse = P && P.V === V && P.ac.state !== 'closed' ? P.ac : null;
+  stop(!!reuse);
+  const AC = window.AudioContext || window.webkitAudioContext; if (!reuse && !AC) throw new Error(t('This PC can’t play sound here.'));
+  const ac = reuse || new AC(), comp = ac.createDynamicsCompressor(), bus = ac.createGain();
   bus.gain.value = V.vol ?? .9; comp.threshold.value = -14; comp.ratio.value = 6;
   bus.connect(comp).connect(ac.destination);
-  P = { ac, bus, V, on: true, t0: ac.currentTime + .08, from, idx: 0, timer: 0, paint };
+  P = { ac, bus, comp, V, on: true, t0: ac.currentTime + .08, from, idx: 0, timer: 0, paint };
   /* the first note that sounds at or after "from" */
   let lo = 0, hi = V.m.notes.length; while (lo < hi) { const m = (lo + hi) >> 1; if (V.m.notes[m].s < from - V.m.maxLen) lo = m + 1; else hi = m; }
   P.idx = lo;

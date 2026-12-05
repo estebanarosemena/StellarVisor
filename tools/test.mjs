@@ -659,6 +659,12 @@ await test('mail as programs send it: format=flowed, a footer beside the HTML, a
     /* a mailing list's footer in text after an HTML message with its plain version */
     const list = R.mail.open(crlf(['Content-Type: multipart/mixed; boundary="m"', '', '--m', 'Content-Type: multipart/alternative; boundary="a"', '', '--a', 'Content-Type: text/plain', '', 'Hola a todos', '--a', 'Content-Type: text/html', '', '<p>Hola a <b>todos</b></p>', '--a--', '--m', 'Content-Type: text/plain', 'Content-Disposition: inline', '', 'lista mailing list', '--m--', '']));
     ok(list.html.includes('<b>todos</b>') && !list.html.includes('Hola a todos') && list.html.includes('lista mailing list') && !list.files.length, `footer: ${list.html}`);
+    /* the plain and HTML copies of one text sent side by side (multipart/mixed): shown once, the HTML; a different text stays */
+    const pair = (plainText, htmlText) => R.mail.open(crlf(['Content-Type: multipart/mixed; boundary="m"', '', '--m', 'Content-Type: text/plain; charset=utf-8', '', ...plainText, '--m', 'Content-Type: text/html; charset=utf-8', '', htmlText, '--m--', '']));
+    const twice = pair(['Hola a  todos,', 'mira https://example.com/a & lo demás.'], '<p>Hola a <b>todos</b>,</p><p>mira <a href="https://example.com/a">https://example.com/a</a> &amp; lo demás.</p>');
+    ok(twice.html.trim() === '<p>Hola a <b>todos</b>,</p><p>mira <a href="https://example.com/a" target="_blank" rel="noopener">https://example.com/a</a> &amp; lo demás.</p>' && !twice.files.length, `same text twice: ${twice.html}`);
+    const both = pair(['Hola a todos'], '<p>Adiós a todos</p>');
+    ok(both.html.includes('Hola a todos') && both.html.includes('<p>Adiós a todos</p>') && !both.files.length, `two texts: ${both.html}`);
     /* Apple Mail: a picture dropped between two pieces of the text is shown there, not as an attachment */
     const png = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==';
     const apple = R.mail.open(crlf(['Content-Type: multipart/alternative; boundary="A1"', '', '--A1', 'Content-Type: text/plain', '', 'Mira', '--A1', 'Content-Type: multipart/mixed; boundary="A2"', '', '--A2', 'Content-Type: text/html', '', '<div>Mira esta foto:</div>', '--A2', 'Content-Disposition: inline; filename=foto.png', 'Content-Type: image/png; name="foto.png"', 'Content-Transfer-Encoding: base64', '', png, '--A2', 'Content-Type: text/html', '', '<div>Bonita</div>', '--A2--', '--A1--', '']));
@@ -2619,6 +2625,12 @@ for (const f of ['archive.js', 'raster.js', 'mesh.js', 'audiokit.js', 'midi.js',
     ok(R.midi.parse(new Uint8Array(R.midi.sample()).slice(0, 200)).notes.length > 0, 'cut');
     ok(R.midi.noteName(60) === 'C4', `C4: ${R.midi.noteName(60)}`);
     await throwsMsg(() => R.midi.parse(enc('MThd hello')), /MIDI/);
+    /* an RMID whose chunk length reads as negative (0xFFFFFFF8) is refused, not walked back forever */
+    await throwsMsg(() => R.midi.parse(cat(enc('RIFF'), new Uint8Array(4), enc('RMIDjunk'), new Uint8Array([0xF8, 0xFF, 0xFF, 0xFF, 0, 0, 0, 0]))), /MIDI/);
+    /* each note's instrument is the last program change before it on its channel; a tempo of 0 is left out */
+    const ev = [0, 0xFF, 0x51, 3, 0, 0, 0, 0, 0x90, 60, 90, 96, 0x80, 60, 0, 0, 0xC0, 40, 0, 0x90, 62, 90, 96, 0x80, 62, 0, 0, 0xC0, 0, 0, 0xC1, 7, 0, 0x90, 64, 90, 96, 0x80, 64, 0, 0, 0xFF, 0x2F, 0];
+    const m2 = R.midi.parse(cat(enc('MThd'), new Uint8Array([0, 0, 0, 6, 0, 0, 0, 1, 0, 96]), enc('MTrk'), new Uint8Array([0, 0, 0, ev.length]), new Uint8Array(ev)));
+    ok(m2.notes.map(n => n.prog).join() === '0,40,0' && m2.bpm === 120 && Math.abs(m2.dur - 1.5) < 1e-9, `programs ${m2.notes.map(n => n.prog)}, bpm ${m2.bpm}, ${m2.dur}`);
   });
   await test('playlist: M3U, PLS, XSPF and cue sheets; paths beside the list, folded, never on the web', () => {
     const P = R.playlist;
