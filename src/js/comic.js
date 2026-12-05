@@ -308,13 +308,16 @@ function paintStrip() {
   if (S.io) S.io.disconnect();
   /* a thumbnail is drawn when it comes near and let go when it is far (a long comic would otherwise keep every one it
      was scrolled past); one asked for and passed by before its turn is not drawn */
-  const queue = [], near = new Set(), mine = S; let busy = 0;
+  const queue = [], near = new Set(), within = new Set(), mine = S; let busy = 0;
+  /* it keeps the width it had, so the strip doesn't move under you */
+  const release = el => { const cv = el.firstElementChild; cv.style.width = `${cv.offsetWidth}px`; cv.width = cv.height = 1; delete el.dataset.st; };
   const pump = () => {
     while (busy < 2 && queue.length) {
       const el = queue.shift();
       if (!near.has(el)) { delete el.dataset.st; continue; }
       busy++;
-      thumb(+el.dataset.cmxp, el.firstElementChild).finally(() => { if (el.dataset.st === 'q') el.dataset.st = 'ok'; busy--; if (S === mine) pump(); });
+      /* (scrolled far off while it was drawn: let go at once, as no later notice would come for it) */
+      thumb(+el.dataset.cmxp, el.firstElementChild).finally(() => { if (el.dataset.st === 'q') { el.dataset.st = 'ok'; if (S === mine && !within.has(el)) release(el); } busy--; if (S === mine) pump(); });
     }
   };
   const io = new IntersectionObserver(es => {
@@ -322,11 +325,10 @@ function paintStrip() {
     pump();
   }, { root: S.strip, rootMargin: '0px 300px' });
   const far = new IntersectionObserver(es => {
-    /* it keeps the width it had, so the strip doesn't move under you */
-    for (const e of es) if (!e.isIntersecting && e.target.dataset.st === 'ok') { const cv = e.target.firstElementChild; cv.style.width = `${cv.offsetWidth}px`; cv.width = cv.height = 1; delete e.target.dataset.st; }
+    for (const e of es) { if (e.isIntersecting) within.add(e.target); else { within.delete(e.target); if (e.target.dataset.st === 'ok') release(e.target); } }
   }, { root: S.strip, rootMargin: '0px 3000px' });
   box.querySelectorAll('.cmx-th').forEach(el => { io.observe(el); far.observe(el); });
-  S.io = { disconnect: () => { io.disconnect(); far.disconnect(); near.clear(); queue.length = 0; } };
+  S.io = { disconnect: () => { io.disconnect(); far.disconnect(); near.clear(); within.clear(); queue.length = 0; } };
   markStrip(true);
 }
 async function thumb(i, cv) {
