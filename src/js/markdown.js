@@ -38,6 +38,10 @@ const HTML_START = /^ {0,3}<\/?([a-zA-Z][\w-]*)(?=[\s>/]|$)/;
 /* named and numbered entities stay entities (&nbsp; &copy; &#169;); they can never make a tag */
 const keepEntities = s => s.replace(/&amp;(#\d{1,7}|#x[0-9a-f]{1,6}|[a-z][a-z0-9]{1,31});/gi, '&$1;');
 
+/* an inline link's or picture's address ( url "title" ), with balanced parentheses, or <url>; the patterns are made
+   once (one this size takes longer to make than to run on a paragraph) */
+const URL_RE = '(&lt;[^&]*?&gt;|(?:[^()\\s]|\\([^()\\s]*\\)){0,2000})(?:\\s+(?:&quot;[^&]*?&quot;|&#39;[^&]*?&#39;))?';
+const IMG_RE = new RegExp(`!\\[([^\\[\\]]{0,1000})\\]\\(\\s*${URL_RE}\\s*\\)`, 'g'), LINK_RE = new RegExp(`\\[([^\\[\\]]{0,1000})\\]\\(\\s*${URL_RE}\\s*\\)`, 'g');
 /* inline content: code spans, escapes, the allowed inline HTML, autolinks, links (inline, reference and bare),
    images, emphasis, strikethrough and hard line breaks. Pieces already made are kept aside as \u0001n\u0001 so later
    passes (emphasis) never reach inside an address. */
@@ -45,11 +49,11 @@ function inline(s, refs = {}) {
   const keep = [], put = h => { keep.push(h); return `\u0001${keep.length - 1}\u0001`; };
   s = s.replace(/[\u0000\u0001]/g, '');
   /* comments inside a paragraph say nothing */
-  s = s.replace(/<!--[\s\S]*?-->/g, '');
+  if (s.includes('<!--')) s = s.replace(/<!--[\s\S]*?-->/g, '');
   /* code spans: any run of backticks closed by the same run */
-  s = s.replace(/(`+)([\s\S]*?[^`])\1(?!`)/g, (_, b, c) => put(`<code>${esc(c.replace(/^ (.*) $/s, '$1'))}</code>`));
+  if (s.includes('`')) s = s.replace(/(`+)([\s\S]*?[^`])\1(?!`)/g, (_, b, c) => put(`<code>${esc(c.replace(/^ (.*) $/s, '$1'))}</code>`));
   /* a backslash before punctuation makes it plain text */
-  s = s.replace(/\\([!-/:-@[-`{-~])/g, (_, c) => put(esc(c)));
+  if (s.includes('\\')) s = s.replace(/\\([!-/:-@[-`{-~])/g, (_, c) => put(esc(c)));
   /* hard line breaks: two spaces or a backslash at the end of a line */
   if (s.includes('\n')) {
     /* line by line: no pattern ever backtracks over a long run of spaces */
@@ -57,34 +61,32 @@ function inline(s, refs = {}) {
     s = ls.map((x, k) => { if (k === ls.length - 1) return x; const t = x.trimEnd(); return t.endsWith('\\') ? t.slice(0, -1) + put('<br>') : x.length - t.length >= 2 ? t + put('<br>') : x; }).join('\n');
   }
   /* autolinks and the allowed inline tags */
-  s = s.replace(/<((?:https?:\/\/|mailto:)[^\s<>]{1,2000})>/gi, (_, u) => put(`<a href="${esc(u)}" target="_blank" rel="noopener">${esc(u)}</a>`));
-  s = s.replace(/<\/?[a-zA-Z][\w-]*(?:\s[^<>]{0,2000})?\/?>/g, t => { const name = /^<\/?([a-zA-Z][\w-]*)/.exec(t)[1].toLowerCase(); return TAGS.has(name) ? put(cleanTag(t.replace(/\s*\/>$/, '>'))) : t; });
+  if (s.includes('<')) s = s.replace(/<((?:https?:\/\/|mailto:)[^\s<>]{1,2000})>/gi, (_, u) => put(`<a href="${esc(u)}" target="_blank" rel="noopener">${esc(u)}</a>`));
+  if (s.includes('<')) s = s.replace(/<\/?[a-zA-Z][\w-]*(?:\s[^<>]{0,2000})?\/?>/g, t => { const name = /^<\/?([a-zA-Z][\w-]*)/.exec(t)[1].toLowerCase(); return TAGS.has(name) ? put(cleanTag(t.replace(/\s*\/>$/, '>'))) : t; });
   s = keepEntities(esc(s));
   /* images and links: inline ( url "title" ) with balanced parentheses, or <url>; then references [text][ref], [ref] */
-  const URL_RE = '(&lt;[^&]*?&gt;|(?:[^()\\s]|\\([^()\\s]*\\)){0,2000})(?:\\s+(?:&quot;[^&]*?&quot;|&#39;[^&]*?&#39;))?';
   /* what goes inside an attribute (an address, a picture's description) is text: a piece kept aside there (a tag, code)
      gives only its text, never its markup, whose quotes would end the attribute and start others */
   const flat = v => v.replace(/\u0001(\d+)\u0001/g, (_, i) => keep[+i].replace(/<[^>]*>/g, ''));
   const href = u => safeUrl(flat(u).replace(/^&lt;|&gt;$/g, '').replace(/&(?!amp;|lt;|gt;|quot;|#39;)/g, '&amp;'));
-  s = s.replace(new RegExp(`!\\[([^\\[\\]]{0,1000})\\]\\(\\s*${URL_RE}\\s*\\)`, 'g'), (_, a, u) => put(`<img alt="${flat(a)}" data-src="${href(u)}">`));
-  s = s.replace(new RegExp(`\\[([^\\[\\]]{0,1000})\\]\\(\\s*${URL_RE}\\s*\\)`, 'g'), (_, t, u) => `${put(`<a href="${href(u)}" target="_blank" rel="noopener">`)}${t}${put('</a>')}`);
+  if (s.includes('](')) s = s.replace(IMG_RE, (_, a, u) => put(`<img alt="${flat(a)}" data-src="${href(u)}">`));
+  if (s.includes('](')) s = s.replace(LINK_RE, (_, t, u) => `${put(`<a href="${href(u)}" target="_blank" rel="noopener">`)}${t}${put('</a>')}`);
   const fns = refs.__fn || {};
-  s = s.replace(/\[\^([^\]\s]{1,100})\]/g, (all, k) => { const f = fns[k.toLowerCase()]; if (!f) return all; if (!f.n) { refs.__fnN = (refs.__fnN || 0) + 1; f.n = refs.__fnN; } f.cites = (f.cites || 0) + 1; return put(`<sup class="fn" id="fnref-${f.id}${f.cites > 1 ? `-${f.cites}` : ''}"><a href="#fn-${f.id}">${f.n}</a></sup>`); });
+  if (refs.__fn && s.includes('[^')) s = s.replace(/\[\^([^\]\s]{1,100})\]/g, (all, k) => { const f = fns[k.toLowerCase()]; if (!f) return all; if (!f.n) { refs.__fnN = (refs.__fnN || 0) + 1; f.n = refs.__fnN; } f.cites = (f.cites || 0) + 1; return put(`<sup class="fn" id="fnref-${f.id}${f.cites > 1 ? `-${f.cites}` : ''}"><a href="#fn-${f.id}">${f.n}</a></sup>`); });
   const ref = k => refs[k.toLowerCase().replace(/\s+/g, ' ').trim()];
-  s = s.replace(/!\[([^\[\]]{0,1000})\]\[([^\[\]]{0,300})\]/g, (all, a, k) => { const u = ref(k || a); return u ? put(`<img alt="${flat(a)}" data-src="${safeUrl(esc(u))}">`) : all; });
-  s = s.replace(/\[([^\[\]]{1,1000})\](?:\[([^\[\]]{0,300})\])?(?!\(|\u0001)/g, (all, t, k) => { const u = ref(k || t); return u ? `${put(`<a href="${safeUrl(esc(u))}" target="_blank" rel="noopener">`)}${t}${put('</a>')}` : all; });
+  if (s.includes('][')) s = s.replace(/!\[([^\[\]]{0,1000})\]\[([^\[\]]{0,300})\]/g, (all, a, k) => { const u = ref(k || a); return u ? put(`<img alt="${flat(a)}" data-src="${safeUrl(esc(u))}">`) : all; });
+  if (s.includes(']')) s = s.replace(/\[([^\[\]]{1,1000})\](?:\[([^\[\]]{0,300})\])?(?!\(|\u0001)/g, (all, t, k) => { const u = ref(k || t); return u ? `${put(`<a href="${safeUrl(esc(u))}" target="_blank" rel="noopener">`)}${t}${put('</a>')}` : all; });
   /* bare addresses become links */
-  const inLink = []; { let open = -1; s.replace(/\u0001(\d+)\u0001/g, (t, n, at) => { const h = keep[+n]; if (h.startsWith('<a ') && !h.endsWith('</a>')) open = at; else if (h === '</a>' && open >= 0) { inLink.push([open, at]); open = -1; } return t; }); }
-  s = s.replace(/(^|[\s(])(https?:\/\/[^\s<\u0001]{1,2000}[^\s<\u0001.,;:!?)'"\]])/g, (all, p, u, at) => inLink.some(([a, b]) => at > a && at < b) ? all : `${p}${put(`<a href="${u}" target="_blank" rel="noopener">${u}</a>`)}`);
+  const inLink = []; if (s.includes('\u0001')) { let open = -1; s.replace(/\u0001(\d+)\u0001/g, (t, n, at) => { const h = keep[+n]; if (h.startsWith('<a ') && !h.endsWith('</a>')) open = at; else if (h === '</a>' && open >= 0) { inLink.push([open, at]); open = -1; } return t; }); }
+  if (s.includes('http')) s = s.replace(/(^|[\s(])(https?:\/\/[^\s<\u0001]{1,2000}[^\s<\u0001.,;:!?)'"\]])/g, (all, p, u, at) => inLink.some(([a, b]) => at > a && at < b) ? all : `${p}${put(`<a href="${u}" target="_blank" rel="noopener">${u}</a>`)}`);
   /* emphasis: strong first (it may hold an em), then em; underscores never inside a word (snake_case) */
-  s = s.replace(/\*\*\*(?=[^\s*])([^*\n]*?[^\s*])\*\*\*/g, '<strong><em>$1</em></strong>')
-    .replace(/\*\*(?=\S)([^\n]*?\S)\*\*/g, '<strong>$1</strong>')
-    .replace(/(^|[^\w])__(?=\S)([^\n]*?\S)__(?!\w)/g, '$1<strong>$2</strong>')
-    .replace(/\*(?=[^\s*])([^*\n]*?[^\s*])\*/g, '<em>$1</em>')
-    .replace(/\*(?=[^\s*])([^\s*])\*/g, '<em>$1</em>')
-    .replace(/(^|[^\w])_(?=[^\s_])([^_\n]*?[^\s_])_(?!\w)/g, '$1<em>$2</em>')
-    .replace(/~~(?=\S)([^~\n]*?\S)~~/g, '<del>$1</del>')
-    .replace(/\n/g, ' ');
+  /* each pass only where its mark is (a paragraph goes through all of them, and most have none of the marks) */
+  if (s.includes('**')) s = s.replace(/\*\*\*(?=[^\s*])([^*\n]*?[^\s*])\*\*\*/g, '<strong><em>$1</em></strong>').replace(/\*\*(?=\S)([^\n]*?\S)\*\*/g, '<strong>$1</strong>');
+  if (s.includes('__')) s = s.replace(/(^|[^\w])__(?=\S)([^\n]*?\S)__(?!\w)/g, '$1<strong>$2</strong>');
+  if (s.includes('*')) s = s.replace(/\*(?=[^\s*])([^*\n]*?[^\s*])\*/g, '<em>$1</em>').replace(/\*(?=[^\s*])([^\s*])\*/g, '<em>$1</em>');
+  if (s.includes('_')) s = s.replace(/(^|[^\w])_(?=[^\s_])([^_\n]*?[^\s_])_(?!\w)/g, '$1<em>$2</em>');
+  if (s.includes('~~')) s = s.replace(/~~(?=\S)([^~\n]*?\S)~~/g, '<del>$1</del>');
+  if (s.includes('\n')) s = s.replace(/\n/g, ' ');
   for (let n = 0; n < 4 && s.includes('\u0001'); n++) s = s.replace(/\u0001(\d+)\u0001/g, (_, i) => keep[+i]);
   return s;
 }
@@ -150,7 +152,9 @@ function render(src, off = 0, ids = {}, depth = 0) {
     if ((m = FENCE.exec(l))) {
       const ind = m[1].length, mark = m[2], lang = m[3].toLowerCase().replace(/^\{?\.?/, '').replace(/[,}].*$/, ''), buf = []; i++;
       const close = new RegExp(`^ {0,3}${mark[0] === '`' ? '`' : '~'}{${mark.length},}\\s*$`);
-      while (i < lines.length && !close.test(lines[i])) buf.push(lines[i++].replace(new RegExp(`^ {0,${ind}}`), ''));
+      /* the fence's own indent comes off each line (up to that many spaces) */
+      const unindent = x => { let k = 0; while (k < ind && x.charCodeAt(k) === 32) k++; return k ? x.slice(k) : x; };
+      while (i < lines.length && !close.test(lines[i])) buf.push(unindent(lines[i++]));
       i++;
       /* a Mermaid diagram: drawn by js/diagram.js once the page is on screen; until then (and in an export) its text */
       if (lang === 'mermaid') { out.push(`<pre class="mmd-src" data-mmd><span class="cb-lang">Mermaid</span><code>${esc(buf.join('\n'))}</code></pre>`); continue; }
@@ -283,15 +287,17 @@ const LANG_NAME = { rust: 'Rust', js: 'JavaScript', py: 'Python', toml: 'TOML', 
   conf: '', env: '', gitignore: '' };
 const COMMENT = { slash: '\\/\\/.*|\\/\\*[\\s\\S]*?\\*\\/', hash: '#.*', dash: '--.*', both: '\\/\\/.*|#.*|\\/\\*[\\s\\S]*?\\*\\/' };
 const RE_CACHE = {}, KW_CACHE = {};
+/* the text between two tokens (spaces, brackets, operators) is most often nothing to escape */
+const gap = s => /[&<>"']/.test(s) ? esc(s) : s;
 function markup(code) {
   const re = /(<!--[\s\S]*?-->)|(<\/?[\w:.-]+)|([\w:.-]+)(?=\s*=)|("[^"]*"|'[^']*')|(\/?>)/g;
   let out = '', last = 0, m;
   while ((m = re.exec(code))) {
-    out += esc(code.slice(last, m.index)); last = re.lastIndex;
+    out += gap(code.slice(last, m.index)); last = re.lastIndex;
     const [t, c, tag, attr, s, end] = m;
     out += c ? `<span class="tk-c">${esc(c)}</span>` : tag ? `<span class="tk-k">${esc(tag)}</span>` : attr ? `<span class="tk-f">${esc(attr)}</span>` : s ? `<span class="tk-s">${esc(s)}</span>` : `<span class="tk-k">${esc(end || t)}</span>`;
   }
-  return out + esc(code.slice(last));
+  return out + gap(code.slice(last));
 }
 function highlight(code, lang) {
   lang = ALIAS[lang] || lang;
@@ -306,7 +312,7 @@ function highlight(code, lang) {
   const isKw = w => kw.has(ci ? w.toLowerCase() : w);
   let out = '', last = 0, m;
   while ((m = re.exec(code))) {
-    out += esc(code.slice(last, m.index)); last = re.lastIndex;
+    out += gap(code.slice(last, m.index)); last = re.lastIndex;
     const [, c, s, n, f, w] = m;
     if (c) out += `<span class="tk-c">${esc(c)}</span>`;
     else if (s) out += `<span class="tk-s">${esc(s)}</span>`;
@@ -314,20 +320,20 @@ function highlight(code, lang) {
     else if (f) out += isKw(f) ? `<span class="tk-k">${f}</span>` : `<span class="tk-f">${f}</span>`;
     else if (w) out += isKw(w) ? `<span class="tk-k">${w}</span>` : /^[A-Z]/.test(w) && !ci ? `<span class="tk-t">${w}</span>` : w;
   }
-  return out + esc(code.slice(last));
+  return out + gap(code.slice(last));
 }
 /* one highlighted line per entry: a span cut by a line break is closed at the end of the line and opened again at the
    start of the next one (comments and strings over several lines) */
 function highlightLines(code, lang) {
-  const lines = highlight(code, lang).split('\n'), out = [];
+  const lines = highlight(code, lang).split('\n'), out = new Array(lines.length);
   let carry = '';
-  for (let l of lines) {
-    l = carry + l; carry = '';
-    const opens = [...l.matchAll(/<span class="([^"]+)">|<\/span>/g)];
-    let depth = 0, cls = '';
-    for (const o of opens) { if (o[1]) { depth++; cls = o[1]; } else depth--; }
-    if (depth > 0) { l += '</span>'; carry = `<span class="${cls}">`; }
-    out.push(l);
+  /* the highlighter never puts a span inside another: a line is left inside one when its last span opens after the
+     last one closes */
+  for (let k = 0; k < lines.length; k++) {
+    const l = carry + lines[k], o = l.lastIndexOf('<span class="');
+    carry = '';
+    if (o >= 0 && o > l.lastIndexOf('</span>')) { carry = l.slice(o, l.indexOf('>', o) + 1); out[k] = `${l}</span>`; }
+    else out[k] = l;
   }
   return out;
 }
