@@ -109,6 +109,17 @@ const openTags = src => src.replace(/<\/body\s*>\s*(?:<\/html\s*>\s*)?$/i, '').r
 const chapter = src => !/<\/?[A-Za-z][\w.-]*:|<!\[CDATA\[|<!DOCTYPE[^>]*\[/i.test(src) ? new DOMParser().parseFromString(openTags(src), 'text/html')
   : xml(src, 'application/xhtml+xml') || new DOMParser().parseFromString(src, 'text/html');
 
+/* a part's text: a BOM says its encoding; otherwise UTF-8 when it is valid UTF-8, else the encoding its XML declaration
+   or <meta charset> names (an older book written in ISO-8859-1 or Windows-1252 showed its accents as �); a damaged
+   UTF-8 one as before (only its bad bytes as �) */
+const decode = b => {
+  if (b[0] === 0xFF && b[1] === 0xFE) return new TextDecoder('utf-16le').decode(b);
+  if (b[0] === 0xFE && b[1] === 0xFF) return new TextDecoder('utf-16be').decode(b);
+  try { return new TextDecoder('utf-8', { fatal: true }).decode(b); } catch { /* not UTF-8 */ }
+  const head = new TextDecoder('latin1').decode(b.subarray(0, 1024)), m = /<\?xml[^>]*?encoding\s*=\s*["']([\w.:-]+)["']/i.exec(head) || /<meta[^>]+charset\s*=\s*["']?([\w.:-]+)/i.exec(head);
+  try { return new TextDecoder(m ? m[1] : 'utf-8').decode(b); } catch { return new TextDecoder().decode(b); }
+};
+
 /* what the reader gets: the TOC keeps the entries that point at an anchor on the sheet; without one, the headings */
 function result({ title = '', author = '', html, toc = [], sh, urls, chapters }) {
   /* the anchors: the ones the walk wrote (sh.ids) and the parts' own; the whole sheet is not searched for every id */
@@ -123,13 +134,13 @@ async function open(buf) {
   /* not a ZIP: a Kindle book (MOBI, AZW, AZW3) or a FictionBook (.fb2), read by js/ebook.js */
   const head = ArrayBuffer.isView(buf) ? new Uint8Array(buf.buffer, buf.byteOffset, buf.byteLength) : new Uint8Array(buf);
   if (!(head[0] === 0x50 && head[1] === 0x4B) && R.ebook) return R.ebook.open(buf);
-  const z = await R.zip.open(buf);
-  const container = xml(await z.text('META-INF/container.xml').catch(() => null));  /* damaged or missing: the .opf is looked for */
+  const z = await R.zip.open(buf), text = async p => { const b = await z.read(p); return b ? decode(b) : null; };
+  const container = xml(await text('META-INF/container.xml').catch(() => null));  /* damaged or missing: the .opf is looked for */
   const rootfile = byLocal(container, 'rootfile')[0];
   const opfPath = rootfile ? dec(rootfile.getAttribute('full-path') || '') : [...z.files.values()].map(f => f.name).find(n => /\.opf$/i.test(n));
-  let opf = xml(await z.text(opfPath || '').catch(() => null));
+  let opf = xml(await text(opfPath || '').catch(() => null));
   let opfP = opfPath;
-  if (!opf) { opfP = [...z.files.values()].map(f => f.name).find(n => /\.opf$/i.test(n)); opf = opfP ? xml(await z.text(opfP).catch(() => null)) : null; }
+  if (!opf) { opfP = [...z.files.values()].map(f => f.name).find(n => /\.opf$/i.test(n)); opf = opfP ? xml(await text(opfP).catch(() => null)) : null; }
   if (!opf) {
     /* a zipped FictionBook (.fbz) */
     const fb2 = [...z.files.values()].map(f => f.name).find(n => /\.fb2$/i.test(n));
@@ -176,7 +187,7 @@ async function open(buf) {
   for (let i = 0; i < spine.length; i++) {
     /* a long book read in pieces of about 40 ms: the window keeps answering (stored chapters are read without waiting) */
     if (performance.now() - t0 > 40) { await new Promise(r => setTimeout(r, 0)); t0 = performance.now(); }
-    const it = spine[i]; let src = null; try { src = await z.text(it.href); } catch { src = null; } if (!src) continue;
+    const it = spine[i]; let src = null; try { src = await text(it.href); } catch { src = null; } if (!src) continue;
     const doc = chapter(src);
     const body = doc.body || byLocal(doc, 'body')[0]; if (!body) continue;
     html += `<section class="bk-ch" id="c${i}">${await sh.walk(body, it.href, `c${i}`)}</section>`;
@@ -185,13 +196,13 @@ async function open(buf) {
   const toc = [];
   const navItem = Object.values(items).find(it => /\bnav\b/.test(it.props));
   if (navItem) {
-    const nav = xml(await z.text(navItem.href).catch(() => null), 'application/xhtml+xml');  /* a damaged one: the headings instead */
+    const nav = xml(await text(navItem.href).catch(() => null), 'application/xhtml+xml');  /* a damaged one: the headings instead */
     const tocNav = byLocal(nav, 'nav').find(n => /toc/.test(n.getAttribute('epub:type') || n.getAttributeNS('http://www.idpf.org/2007/ops', 'type') || '')) || byLocal(nav, 'nav')[0];
     const lis = (ol, lv) => { for (const li of [...(ol ? ol.children : [])].filter(c => c.localName === 'li')) { const a = [...li.children].find(c => c.localName === 'a' || c.localName === 'span'); const href = a && a.getAttribute('href'); const t = href && target(navItem.href, href); if (a && t && t.id) toc.push({ id: t.id, lv, text: a.textContent.replace(/\s+/g, ' ').trim() }); lis([...li.children].find(c => c.localName === 'ol'), lv + 1); } };
     lis(tocNav && [...tocNav.children].find(c => c.localName === 'ol'), 1);
   }
   if (!toc.length) {
-    const ncxItem = Object.values(items).find(it => /ncx/.test(it.type)), ncx = ncxItem && xml(await z.text(ncxItem.href).catch(() => null));
+    const ncxItem = Object.values(items).find(it => /ncx/.test(it.type)), ncx = ncxItem && xml(await text(ncxItem.href).catch(() => null));
     const pts = (el, lv) => { for (const p of [...(el ? el.children : [])].filter(c => c.localName === 'navPoint')) { const label = byLocal(p, 'text')[0], content = byLocal(p, 'content')[0], t = content && target(ncxItem.href, content.getAttribute('src') || ''); if (label && t && t.id) toc.push({ id: t.id, lv, text: label.textContent.replace(/\s+/g, ' ').trim() }); pts(p, lv + 1); } };
     if (ncx) pts(byLocal(ncx, 'navMap')[0], 1);
   }
@@ -212,5 +223,5 @@ function sample() {
     ['OEBPS/content.opf', opf], ['OEBPS/nav.xhtml', nav], ...chapters.map(([t, ps], i) => [`OEBPS/c${i}.xhtml`, ch(t, ps)])]);
 }
 
-R.epub = { open, sample, sheet, result, safeId, chapter, openTags };
+R.epub = { open, sample, sheet, result, safeId, chapter, openTags, decode };
 })();
