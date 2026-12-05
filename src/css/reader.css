@@ -876,7 +876,11 @@ mark.hit.cur{background:var(--accent);color:var(--on-accent);box-shadow:0 0 0 2p
     width:auto!important;max-width:none!important;min-height:0!important;height:auto!important;padding:0!important;margin:0!important;background:#fff!important;border:0!important;box-shadow:none!important;color:#141A2A}
   body.printing .pages{display:block!important}
   body.printing .pages.paged .pg{break-after:page}
-  body.printing .pn,body.printing mark.hit{all:unset}
+  /* the sheet's page numbers count the screen's A4 pages, not the paper's (they printed as a stray line after each
+     page's text): left out */
+  body.printing .pn{display:none!important}
+  body.printing mark.hit{all:unset}
+  body.printing .book .bk-ch{content-visibility:visible!important}
   body.printing .md-body pre{white-space:pre-wrap;break-inside:avoid}
   body.printing .md-body h1,body.printing .md-body h2,body.printing .md-body h3{break-after:avoid}
 }
@@ -976,6 +980,9 @@ mark.hit.cur{background:var(--accent);color:var(--on-accent);box-shadow:0 0 0 2p
 .book :is(h1,h2,h3,h4)+p,.book .bk-ch>p:first-child,.book blockquote p,.book li p,.book figure p{text-indent:0}
 .book :is(h1,h2,h3){font-family:var(--bk-font);letter-spacing:0;text-align:center;margin:1.6em 0 1em}
 .book .bk-ch{padding-top:1.2em}
+/* a long book: only the chapters near the screen are laid out and painted (a book of 60 long chapters: ~6 s of layout,
+   ~0.4 s with this); the others hold the height app.js guesses from their length, then keep the one they had */
+.book .bk-ch{content-visibility:auto;contain-intrinsic-size:auto 3000px}
 .book .bk-ch+.bk-ch{margin-top:2.4em;padding-top:2.4em;border-top:1px solid var(--line)}
 .book .bk-title{text-align:center;padding:2.6em 0 2em;margin-bottom:1em;border-bottom:1px solid var(--line)}
 .book .bk-title .bk-t{font-size:2.3em;margin:0 0 .3em}
@@ -1020,6 +1027,9 @@ mark.hit.cur{background:var(--accent);color:var(--on-accent);box-shadow:0 0 0 2p
 .ml-file b{font-weight:500;font-size:13.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .ml-file small{font-size:12px;color:var(--mute)}
 .ml-file .tb{width:30px;height:30px;flex:none}
+/* the attachment's own button (it opens it), the save button beside it: the whole row shows the keyboard's ring */
+.ml-open{display:flex;align-items:center;gap:10px;min-width:0;padding:0;text-align:left;cursor:inherit;outline:none}
+.ml-file:has(>.ml-open:focus-visible){outline:2px solid color-mix(in oklab,var(--accent) 70%,transparent);outline-offset:-2px}
 .ml-blocked{display:flex;align-items:center;gap:8px;margin:14px 0 0;font-size:13px;color:var(--mute)}
 .ml-blocked svg{width:16px;height:16px;color:var(--ok);flex:none}
 .ml-body img{max-width:100%;height:auto}

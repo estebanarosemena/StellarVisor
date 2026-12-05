@@ -391,7 +391,6 @@
  "Write here. Use the bar to format: bold, size, color, headings, lists and alignment.": "ここに入力します。バーを使って書式を設定できます: 太字、サイズ、色、見出し、リスト、配置。",
  "The file is damaged.": "ファイルが破損しています。",
  "It isn't an SQLite database or it's damaged.": "SQLite データベースではないか、破損しています。",
- "This table is WITHOUT ROWID and can't be shown yet.": "このテーブルは WITHOUT ROWID のため、まだ表示できません。",
  "It isn't a valid STL or OBJ model.": "有効な STL または OBJ モデルではありません。",
  "This PC can't draw in 3D (WebGL isn't available).": "この PC では 3D を描画できません (WebGL を利用できません)。",
  "The archive is damaged (its checksum doesn't match).": "アーカイブが破損しています (チェックサムが一致しません)。",
