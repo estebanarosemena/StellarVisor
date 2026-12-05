@@ -74,7 +74,7 @@ const val = (el, name, attr = 'w:val') => { const k = kid(el, name); return k ? 
 const on = (el, name) => { const k = kid(el, name); if (!k) return false; const v = k.getAttribute('w:val'); return v == null || !/^(0|false|none)$/i.test(v); };
 /* rows and cells, also the ones wrapped in content controls */
 const WRAP = new Set(['w:sdt', 'w:customXml', 'w:ins', 'w:moveTo']);
-const deep = (el, name) => { const out = []; for (const c of el ? el.children : []) { if (c.tagName === name) out.push(c); else if (WRAP.has(c.tagName)) out.push(...deep(kid(c, 'w:sdtContent') || c, name)); } return out; };
+const deep = (el, name) => { const out = []; for (const c of el ? el.children : []) { if (c.tagName === name) out.push(c); else if (WRAP.has(c.tagName)) for (const x of deep(kid(c, 'w:sdtContent') || c, name)) out.push(x); } return out; };
 const unent = t => t.replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&amp;/g, '&');
 
 /* ---------- colours: a document's own colours, but never one that disappears on the Night sheet ---------- */
@@ -127,31 +127,33 @@ async function toHtml(buf) {
   const relOf = {};
   if (rels) for (const r of rels.getElementsByTagName('Relationship')) relOf[r.getAttribute('Id')] = { target: r.getAttribute('Target') || '', external: r.getAttribute('TargetMode') === 'External' };
 
-  const picture = async (rid, w, h, descr) => {
+  /* the document is turned into HTML in one go, without waiting on anything; a picture is a mark (<img data-dxp="n">,
+     a tag like the picture's own, so a heading or a code block treats it the same) read and put in place at the end */
+  const pics = [];
+  const picture = (rid, w, h, descr) => {
     const rel = rid && relOf[rid];
     if (!rel) return '';
     if (rel.external) return `<span class="img-off" title="${esc(descr || R.t('Linked image'))}"><span>${esc(descr || R.t('Linked image'))}</span></span>`;
-    const path = resolve(rel.target), data = await z.read(path);
-    if (!data) return '';
+    const path = resolve(rel.target);
+    if (!z.files.has(norm(path))) return '';
     const e = (path.split('.').pop() || '').toLowerCase();
     if (!MIME[e]) return `<span class="img-off" title="${esc(path)}"><span>${esc(descr || R.t('Image'))}</span></span>`;
-    const url = URL.createObjectURL(new Blob([data], { type: MIME[e] })); urls.push(url);
-    return `<img src="${url}" alt="${esc(descr)}" draggable="false"${w && h ? ` width="${w}" height="${h}" style="aspect-ratio:${w}/${h}"` : ''}>`;
+    return `<img data-dxp="${pics.push({ path, type: MIME[e], w, h, descr }) - 1}">`;
   };
   /* a drawing: its picture (DrawingML or the older VML), the text of a text box, or nothing (shapes, lines, charts) */
-  const drawing = async el => {
+  const drawing = el => {
     const blip = el.getElementsByTagName('a:blip')[0], ext = el.getElementsByTagName('wp:extent')[0];
     const docPr = el.getElementsByTagName('wp:docPr')[0], descr = (docPr && docPr.getAttribute('descr')) || '';
     if (blip) return picture(blip.getAttribute('r:embed') || blip.getAttribute('r:link'), ext ? Math.round(+ext.getAttribute('cx') / EMU) : 0, ext ? Math.round(+ext.getAttribute('cy') / EMU) : 0, descr);
     const vml = el.getElementsByTagName('v:imagedata')[0];
     if (vml) return picture(vml.getAttribute('r:id'), 0, 0, vml.getAttribute('o:title') || '');
     const box = el.getElementsByTagName('w:txbxContent')[0];
-    if (box) { const ps = []; for (const p of box.getElementsByTagName('w:p')) { const t = await inline(p); if (t) ps.push(t); } return ps.length ? `<span class="dx-box">${ps.join('<br>')}</span>` : ''; }
+    if (box) { const ps = []; for (const p of box.getElementsByTagName('w:p')) { const t = inline(p); if (t) ps.push(t); } return ps.length ? `<span class="dx-box">${ps.join('<br>')}</span>` : ''; }
     return '';
   };
 
   /* a run of text with its look */
-  const run = async (r, link) => {
+  const run = (r, link) => {
     const pr = kid(r, 'w:rPr');
     let out = '';
     for (const c of r.children) {
@@ -159,8 +161,8 @@ async function toHtml(buf) {
       if (t === 'w:t') { out += esc(c.textContent); words += (c.textContent.match(/[\p{L}\p{N}]+/gu) || []).length; }
       else if (t === 'w:tab') out += '<span class="dx-tab"></span>';
       else if (t === 'w:br' || t === 'w:cr') out += c.getAttribute('w:type') === 'page' ? PB : '<br>';
-      else if (t === 'w:drawing' || t === 'w:pict' || t === 'w:object') out += await drawing(c);
-      else if (t === 'mc:AlternateContent') out += await drawing(kid(c, 'mc:Choice') || c) || await drawing(kid(c, 'mc:Fallback') || c);
+      else if (t === 'w:drawing' || t === 'w:pict' || t === 'w:object') out += drawing(c);
+      else if (t === 'mc:AlternateContent') out += drawing(kid(c, 'mc:Choice') || c) || drawing(kid(c, 'mc:Fallback') || c);
       else if (t === 'w:sym') { const ch = parseInt(c.getAttribute('w:char') || '', 16); out += ch >= 0xF000 ? '•' : ch ? esc(String.fromCharCode(ch)) : ''; }
       else if (t === 'w:noBreakHyphen') out += '‑';
       else if (t === 'w:footnoteReference' || t === 'w:endnoteReference') {
@@ -190,20 +192,20 @@ async function toHtml(buf) {
     return css.length || cls.length ? `<span${cls.length ? ` class="${cls.join(' ')}"` : ''}${css.length ? ` style="${css.join(';')}"` : ''}>${out}</span>` : out;
   };
   /* what is inside a paragraph: runs, links, tracked insertions and moves, fields, equations */
-  const inline = async (el, link) => {
+  const inline = (el, link) => {
     let out = '';
     for (const c of el.children) {
       const t = c.tagName;
-      if (t === 'w:r') out += await run(c, link);
+      if (t === 'w:r') out += run(c, link);
       else if (t === 'w:hyperlink') {
         const rel = relOf[c.getAttribute('r:id')], href = rel && rel.external ? rel.target : '';
         const ok = /^(https?:|mailto:)/i.test(href);
-        const inner = await inline(c, true);
+        const inner = inline(c, true);
         out += ok ? `<a href="${esc(href)}" target="_blank" rel="noopener">${inner}</a>` : `<span class="dx-link">${inner}</span>`;
       }
-      else if (t === 'w:ins' || t === 'w:moveTo' || t === 'w:smartTag' || t === 'w:fldSimple' || t === 'w:customXml' || t === 'w:bdo' || t === 'w:dir') out += await inline(c, link);
-      else if (t === 'w:sdt') out += await inline(kid(c, 'w:sdtContent') || c, link);
-      else if (t === 'mc:AlternateContent') out += await inline(kid(c, 'mc:Fallback') || kid(c, 'mc:Choice') || c, link);
+      else if (t === 'w:ins' || t === 'w:moveTo' || t === 'w:smartTag' || t === 'w:fldSimple' || t === 'w:customXml' || t === 'w:bdo' || t === 'w:dir') out += inline(c, link);
+      else if (t === 'w:sdt') out += inline(kid(c, 'w:sdtContent') || c, link);
+      else if (t === 'mc:AlternateContent') out += inline(kid(c, 'mc:Fallback') || kid(c, 'mc:Choice') || c, link);
       else if (t === 'm:oMath' || t === 'm:oMathPara') { const s = [...c.getElementsByTagName('m:t')].map(x => x.textContent).join(''); if (s) out += `<span class="dx-math">${esc(s)}</span>`; }
     }
     return out;
@@ -213,16 +215,16 @@ async function toHtml(buf) {
 
   /* the body: paragraphs (headings, list items) and tables, in order; a page break inside a paragraph splits it where
      it is, so a break typed before a heading moves the heading to the next page */
-  const blocks = async (parent, inCell) => {
+  const blocks = (parent, inCell) => {
     let out = '', list = [];
     const closeLists = (to = 0) => { while (list.length > to) out += list.pop() === 'ol' ? '</li></ol>' : '</li></ul>'; };
     const pageBreak = () => { if (!inCell) { closeLists(); out += '<hr class="pbreak">'; } };
     for (const c of parent.children) {
       const t = c.tagName;
-      if (WRAP.has(t)) { closeLists(); out += await blocks(kid(c, 'w:sdtContent') || c, inCell); continue; }
-      if (t === 'w:tbl') { closeLists(); out += await table(c); continue; }
+      if (WRAP.has(t)) { closeLists(); out += blocks(kid(c, 'w:sdtContent') || c, inCell); continue; }
+      if (t === 'w:tbl') { closeLists(); out += table(c); continue; }
       if (t !== 'w:p') continue;
-      const pr = kid(c, 'w:pPr'), st = styleOf(val(pr, 'w:pStyle')), segs = (await inline(c)).split(PB);
+      const pr = kid(c, 'w:pPr'), st = styleOf(val(pr, 'w:pStyle')), segs = inline(c).split(PB);
       if (on(pr, 'w:pageBreakBefore')) pageBreak();
       const jc = val(pr, 'w:jc'), align = jc === 'center' ? 'center' : jc === 'right' || jc === 'end' ? 'right' : jc === 'both' || jc === 'distribute' ? 'justify' : '';
       const at = align ? ` style="text-align:${align}"` : '';
@@ -262,7 +264,7 @@ async function toHtml(buf) {
     closeLists();
     return out;
   };
-  const table = async tbl => {
+  const table = tbl => {
     let rows = '';
     for (const tr of deep(tbl, 'w:tr')) {
       let cells = '';
@@ -273,22 +275,37 @@ async function toHtml(buf) {
         const shd = kid(pr, 'w:shd'), fill = shd && shd.getAttribute('w:fill');
         const bg = fill && /^[0-9a-f]{6}$/i.test(fill) && fill.toUpperCase() !== 'FFFFFF' ? ` style="--hl:#${fill}"` : '';
         const tag = head ? 'th' : 'td';
-        cells += `<${tag}${span > 1 ? ` colspan="${span}"` : ''}${bg ? ` class="dx-fill"${bg}` : ''}>${await blocks(tc, true)}</${tag}>`;
+        cells += `<${tag}${span > 1 ? ` colspan="${span}"` : ''}${bg ? ` class="dx-fill"${bg}` : ''}>${blocks(tc, true)}</${tag}>`;
       }
       rows += head ? `<thead><tr>${cells}</tr></thead>` : `<tr>${cells}</tr>`;
     }
     return `<div class="tbl"><table class="dx-tbl">${rows}</table></div>`;
   };
   const body = doc.getElementsByTagName('w:body')[0];
-  let html = body ? await blocks(body) : '';
+  let html = body ? blocks(body) : '';
   /* footnotes and endnotes: numbered where they are referred to, and listed at the end */
   if (notes.length) {
     /* each note by its id, found once (not by walking every note for every reference) */
     const endXml = xml(await z.text(`${dir}endnotes.xml`)), byId = (x, tag) => { const m = new Map(); if (x) for (const n of x.getElementsByTagName(tag)) { const id = n.getAttribute('w:id'); if (!m.has(id)) m.set(id, n); } return m; };
     const fns = byId(notesXml, 'w:footnote'), ens = byId(endXml, 'w:endnote');
     let list = '';
-    for (const n of notes) { const el = (n.kind === 'w:footnoteReference' ? fns : ens).get(n.id); list += `<li>${el ? (await blocks(el, true)) : ''}</li>`; }
+    for (const n of notes) { const el = (n.kind === 'w:footnoteReference' ? fns : ens).get(n.id); list += `<li>${el ? blocks(el, true) : ''}</li>`; }
     html += `<h6 class="dx-notes-h">${esc(R.t('Notes'))}</h6><ol class="dx-notes">${list}</ol>`;
+  }
+  /* the pictures the HTML still has (a code block drops its own), in order; a picture the document shows several times
+     (a logo in each section) is read once and shares one address. A damaged one fails the document, as before, and the
+     addresses already made go with it */
+  if (pics.length) {
+    const out = new Map(), byPath = new Map();
+    try {
+      for (const m of html.matchAll(/<img data-dxp="(\d+)">/g)) {
+        const i = +m[1], p = pics[i]; if (out.has(i)) continue;
+        let url = byPath.get(p.path);
+        if (!url) { const data = await z.read(p.path); url = URL.createObjectURL(new Blob([data], { type: p.type })); urls.push(url); byPath.set(p.path, url); }
+        out.set(i, `<img src="${url}" alt="${esc(p.descr)}" draggable="false"${p.w && p.h ? ` width="${p.w}" height="${p.h}" style="aspect-ratio:${p.w}/${p.h}"` : ''}>`);
+      }
+    } catch (e) { urls.forEach(u => URL.revokeObjectURL(u)); throw e; }
+    html = html.replace(/<img data-dxp="(\d+)">/g, (_, i) => out.get(+i));
   }
   return { html, toc, words, urls };
 }
