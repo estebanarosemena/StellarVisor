@@ -237,7 +237,7 @@ english.TypeDatabase=SQLite database
 english.TypeModel=3D model
 english.TypeWord=Word document
 english.TypePdf=PDF document
-english.TypeZip=ZIP archive
+english.TypeZip=Compressed archive
 english.TypeFont=Font
 english.TypeImage=Image
 english.TypeXml=XML document
@@ -266,7 +266,7 @@ english.KindDatabase=SQLite databases
 english.KindImage=Images
 english.KindFont=Fonts
 english.KindModel=3D models
-english.KindZip=ZIP archives
+english.KindZip=Archives (ZIP, 7z, RAR, TAR)
 english.KindDiagram=Diagrams (Mermaid)
 english.KindSubtitles=Subtitles
 english.KindCalendar=Calendars
@@ -320,7 +320,7 @@ spanish.TypeDatabase=Base de datos SQLite
 spanish.TypeModel=Modelo 3D
 spanish.TypeWord=Documento de Word
 spanish.TypePdf=Documento PDF
-spanish.TypeZip=Archivo ZIP
+spanish.TypeZip=Archivo comprimido
 spanish.TypeFont=Fuente
 spanish.TypeImage=Imagen
 spanish.TypeXml=Documento XML
@@ -349,7 +349,7 @@ spanish.KindDatabase=Bases de datos SQLite
 spanish.KindImage=Imágenes
 spanish.KindFont=Fuentes
 spanish.KindModel=Modelos 3D
-spanish.KindZip=Archivos ZIP
+spanish.KindZip=Archivos (ZIP, 7z, RAR, TAR)
 spanish.KindDiagram=Diagramas (Mermaid)
 spanish.KindSubtitles=Subtítulos
 spanish.KindCalendar=Calendarios
@@ -403,7 +403,7 @@ portuguese.TypeDatabase=Banco de dados SQLite
 portuguese.TypeModel=Modelo 3D
 portuguese.TypeWord=Documento do Word
 portuguese.TypePdf=Documento PDF
-portuguese.TypeZip=Arquivo ZIP
+portuguese.TypeZip=Arquivo compactado
 portuguese.TypeFont=Fonte
 portuguese.TypeImage=Imagem
 portuguese.TypeXml=Documento XML
@@ -432,7 +432,7 @@ portuguese.KindDatabase=Bancos de dados SQLite
 portuguese.KindImage=Imagens
 portuguese.KindFont=Fontes
 portuguese.KindModel=Modelos 3D
-portuguese.KindZip=Arquivos ZIP
+portuguese.KindZip=Arquivos (ZIP, 7z, RAR, TAR)
 portuguese.KindDiagram=Diagramas (Mermaid)
 portuguese.KindSubtitles=Legendas
 portuguese.KindCalendar=Calendários
@@ -486,7 +486,7 @@ italian.TypeDatabase=Database SQLite
 italian.TypeModel=Modello 3D
 italian.TypeWord=Documento di Word
 italian.TypePdf=Documento PDF
-italian.TypeZip=Archivio ZIP
+italian.TypeZip=Archivio compresso
 italian.TypeFont=Font
 italian.TypeImage=Immagine
 italian.TypeXml=Documento XML
@@ -515,7 +515,7 @@ italian.KindDatabase=Database SQLite
 italian.KindImage=Immagini
 italian.KindFont=Font
 italian.KindModel=Modelli 3D
-italian.KindZip=Archivi ZIP
+italian.KindZip=Archivi (ZIP, 7z, RAR, TAR)
 italian.KindDiagram=Diagrammi (Mermaid)
 italian.KindSubtitles=Sottotitoli
 italian.KindCalendar=Calendari
@@ -569,7 +569,7 @@ french.TypeDatabase=Base de données SQLite
 french.TypeModel=Modèle 3D
 french.TypeWord=Document Word
 french.TypePdf=Document PDF
-french.TypeZip=Archive ZIP
+french.TypeZip=Archive compressée
 french.TypeFont=Police
 french.TypeImage=Image
 french.TypeXml=Document XML
@@ -598,7 +598,7 @@ french.KindDatabase=Bases SQLite
 french.KindImage=Images
 french.KindFont=Polices
 french.KindModel=Modèles 3D
-french.KindZip=Archives ZIP
+french.KindZip=Archives (ZIP, 7z, RAR, TAR)
 french.KindDiagram=Diagrammes (Mermaid)
 french.KindSubtitles=Sous-titres
 french.KindCalendar=Calendriers
@@ -652,7 +652,7 @@ chinesesimplified.TypeDatabase=SQLite 数据库
 chinesesimplified.TypeModel=3D 模型
 chinesesimplified.TypeWord=Word 文档
 chinesesimplified.TypePdf=PDF 文档
-chinesesimplified.TypeZip=ZIP 压缩文件
+chinesesimplified.TypeZip=压缩文件
 chinesesimplified.TypeFont=字体
 chinesesimplified.TypeImage=图片
 chinesesimplified.TypeXml=XML 文档
@@ -681,7 +681,7 @@ chinesesimplified.KindDatabase=SQLite 数据库
 chinesesimplified.KindImage=图片
 chinesesimplified.KindFont=字体
 chinesesimplified.KindModel=3D 模型
-chinesesimplified.KindZip=ZIP 压缩文件
+chinesesimplified.KindZip=压缩文件（ZIP、7z、RAR、TAR）
 chinesesimplified.KindDiagram=图表 (Mermaid)
 chinesesimplified.KindSubtitles=字幕
 chinesesimplified.KindCalendar=日历
@@ -735,7 +735,7 @@ japanese.TypeDatabase=SQLite データベース
 japanese.TypeModel=3D モデル
 japanese.TypeWord=Word 文書
 japanese.TypePdf=PDF ドキュメント
-japanese.TypeZip=ZIP アーカイブ
+japanese.TypeZip=圧縮アーカイブ
 japanese.TypeFont=フォント
 japanese.TypeImage=画像
 japanese.TypeXml=XML ドキュメント
@@ -764,7 +764,7 @@ japanese.KindDatabase=SQLite データベース
 japanese.KindImage=画像
 japanese.KindFont=フォント
 japanese.KindModel=3D モデル
-japanese.KindZip=ZIP アーカイブ
+japanese.KindZip=アーカイブ（ZIP、7z、RAR、TAR）
 japanese.KindDiagram=図 (Mermaid)
 japanese.KindSubtitles=字幕
 japanese.KindCalendar=カレンダー
@@ -818,7 +818,7 @@ russian.TypeDatabase=База данных SQLite
 russian.TypeModel=3D-модель
 russian.TypeWord=Документ Word
 russian.TypePdf=Документ PDF
-russian.TypeZip=Архив ZIP
+russian.TypeZip=Сжатый архив
 russian.TypeFont=Шрифт
 russian.TypeImage=Изображение
 russian.TypeXml=Документ XML
@@ -847,7 +847,7 @@ russian.KindDatabase=Базы SQLite
 russian.KindImage=Изображения
 russian.KindFont=Шрифты
 russian.KindModel=3D-модели
-russian.KindZip=Архивы ZIP
+russian.KindZip=Архивы (ZIP, 7z, RAR, TAR)
 russian.KindDiagram=Диаграммы (Mermaid)
 russian.KindSubtitles=Субтитры
 russian.KindCalendar=Календари
@@ -984,16 +984,16 @@ Root: HKA; Subkey: "Software\Classes\StellarVisor.{#Kind}\shell\open\command"; V
 #expr Type("sqlite", "Database", "database", 1, "sqlite sqlite3 db3")
 #expr KindLines
 ; media and more
-#expr Type("images", "Image", "image", 2, "png jpg jpeg gif webp bmp svg ico avif")
+#expr Type("images", "Image", "image", 2, "png jpg jpeg gif webp bmp svg ico avif tif tiff tga pcx pbm pgm ppm pnm qoi")
 #expr KindLines
 ; music and films (streamed by the media scheme, src-tauri/src/media.rs): the extensions of the Music and Videos viewers
-#expr Type("audio", "Audio", "audio", 2, "mp3 m4a aac wav flac ogg oga opus weba")
+#expr Type("audio", "Audio", "audio", 2, "mp3 m4a aac wav flac ogg oga opus weba aiff aif aifc m3u m3u8 pls xspf wpl cue")
 #expr KindLines
 #expr Type("video", "Video", "video", 2, "mp4 m4v mov webm mkv ogv")
 #expr KindLines
 #expr Type("fonts", "Font", "font", 2, "ttf otf ttc woff woff2")
 #expr KindLines
-#expr Type("3d", "Model", "model", 2, "stl obj 3mf")
+#expr Type("3d", "Model", "model", 2, "stl obj 3mf gltf glb ply off")
 #expr KindLines
 #expr Type("subs", "Subtitles", "subtitles", 2, "srt vtt ass ssa sbv lrc")
 #expr KindLines
@@ -1014,7 +1014,7 @@ Root: HKA; Subkey: "Software\Classes\StellarVisor.{#Kind}\shell\open\command"; V
 #expr Type("gcode", "Gcode", "gcode", 2, "gcode gco g")
 #expr KindLines
 ; ZIP archives at the foot of the third column, so each column has 11 kinds
-#expr Type("zip", "Zip", "zip", 2, "zip")
+#expr Type("zip", "Zip", "zip", 2, "zip 7z rar tar tgz gz tbz2 txz")
 #expr KindLines
 ; presentations, notebooks, bank statements and e-invoices (signed Facturae; other invoices are .xml)
 #expr Type("pptx", "Slides", "slides", 0, "pptx ppsx potx pptm odp")

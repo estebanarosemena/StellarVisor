@@ -228,5 +228,5 @@ function sample() {
   return out;
 }
 
-R.model = { open, mount, sample };
+R.model = { open, mount, sample, build };
 })();

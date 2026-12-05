@@ -182,6 +182,38 @@
       },
       {
         "ext": [
+          "gltf"
+        ],
+        "name": "StellarVisor.ModelGltf",
+        "mimeType": "model/gltf+json",
+        "role": "Viewer"
+      },
+      {
+        "ext": [
+          "glb"
+        ],
+        "name": "StellarVisor.ModelGlb",
+        "mimeType": "model/gltf-binary",
+        "role": "Viewer"
+      },
+      {
+        "ext": [
+          "ply"
+        ],
+        "name": "StellarVisor.ModelPly",
+        "mimeType": "application/x-ply",
+        "role": "Viewer"
+      },
+      {
+        "ext": [
+          "off"
+        ],
+        "name": "StellarVisor.ModelOff",
+        "mimeType": "model/x-off",
+        "role": "Viewer"
+      },
+      {
+        "ext": [
           "srt",
           "vtt",
           "ass",
@@ -204,7 +236,16 @@
           "ogg",
           "oga",
           "opus",
-          "weba"
+          "weba",
+          "aiff",
+          "aif",
+          "aifc",
+          "m3u",
+          "m3u8",
+          "pls",
+          "xspf",
+          "wpl",
+          "cue"
         ],
         "name": "StellarVisor.Audio",
         "description": "Audio",
@@ -277,10 +318,74 @@
       },
       {
         "ext": [
-          "zip"
+          "zip",
+          "7z",
+          "rar",
+          "tar",
+          "tgz",
+          "gz",
+          "tbz2",
+          "txz"
         ],
         "name": "StellarVisor.Zip",
         "mimeType": "application/zip",
+        "role": "Viewer"
+      },
+      {
+        "ext": [
+          "7z"
+        ],
+        "name": "StellarVisor.Zip7z",
+        "mimeType": "application/x-7z-compressed",
+        "role": "Viewer"
+      },
+      {
+        "ext": [
+          "rar"
+        ],
+        "name": "StellarVisor.ZipRar",
+        "mimeType": "application/vnd.rar",
+        "role": "Viewer"
+      },
+      {
+        "ext": [
+          "tar"
+        ],
+        "name": "StellarVisor.ZipTar",
+        "mimeType": "application/x-tar",
+        "role": "Viewer"
+      },
+      {
+        "ext": [
+          "gz",
+          "tgz"
+        ],
+        "name": "StellarVisor.ZipGz",
+        "mimeType": "application/gzip",
+        "role": "Viewer"
+      },
+      {
+        "ext": [
+          "tgz"
+        ],
+        "name": "StellarVisor.ZipTgz",
+        "mimeType": "application/x-compressed-tar",
+        "role": "Viewer"
+      },
+      {
+        "ext": [
+          "tbz2"
+        ],
+        "name": "StellarVisor.ZipTbz2",
+        "mimeType": "application/x-bzip-compressed-tar",
+        "role": "Viewer"
+      },
+      {
+        "ext": [
+          "txz"
+        ],
+        "name": "StellarVisor.ZipTxz",
+        "mimeType": "application/x-xz-compressed-tar",
         "role": "Viewer"
       },
       {
@@ -346,6 +451,74 @@
         ],
         "name": "StellarVisor.ImageAvif",
         "mimeType": "image/avif",
+        "role": "Viewer"
+      },
+      {
+        "ext": [
+          "tif",
+          "tiff"
+        ],
+        "name": "StellarVisor.ImageTiff",
+        "mimeType": "image/tiff",
+        "role": "Viewer"
+      },
+      {
+        "ext": [
+          "tga"
+        ],
+        "name": "StellarVisor.ImageTga",
+        "mimeType": "image/x-tga",
+        "role": "Viewer"
+      },
+      {
+        "ext": [
+          "pcx"
+        ],
+        "name": "StellarVisor.ImagePcx",
+        "mimeType": "image/vnd.zbrush.pcx",
+        "role": "Viewer"
+      },
+      {
+        "ext": [
+          "pbm",
+          "pgm",
+          "ppm",
+          "pnm"
+        ],
+        "name": "StellarVisor.ImagePnm",
+        "mimeType": "image/x-portable-anymap",
+        "role": "Viewer"
+      },
+      {
+        "ext": [
+          "pbm"
+        ],
+        "name": "StellarVisor.ImagePbm",
+        "mimeType": "image/x-portable-bitmap",
+        "role": "Viewer"
+      },
+      {
+        "ext": [
+          "pgm"
+        ],
+        "name": "StellarVisor.ImagePgm",
+        "mimeType": "image/x-portable-graymap",
+        "role": "Viewer"
+      },
+      {
+        "ext": [
+          "ppm"
+        ],
+        "name": "StellarVisor.ImagePpm",
+        "mimeType": "image/x-portable-pixmap",
+        "role": "Viewer"
+      },
+      {
+        "ext": [
+          "qoi"
+        ],
+        "name": "StellarVisor.ImageQoi",
+        "mimeType": "image/qoi",
         "role": "Viewer"
       },
       {
@@ -572,6 +745,65 @@
         ],
         "name": "StellarVisor.AudioWebm",
         "mimeType": "audio/webm",
+        "role": "Viewer"
+      },
+      {
+        "ext": [
+          "aiff",
+          "aif",
+          "aifc"
+        ],
+        "name": "StellarVisor.AudioAiff",
+        "mimeType": "audio/x-aiff",
+        "role": "Viewer"
+      },
+      {
+        "ext": [
+          "m3u",
+          "m3u8"
+        ],
+        "name": "StellarVisor.AudioM3u",
+        "mimeType": "audio/x-mpegurl",
+        "role": "Viewer"
+      },
+      {
+        "ext": [
+          "m3u8"
+        ],
+        "name": "StellarVisor.AudioM3u8",
+        "mimeType": "application/vnd.apple.mpegurl",
+        "role": "Viewer"
+      },
+      {
+        "ext": [
+          "pls"
+        ],
+        "name": "StellarVisor.AudioPls",
+        "mimeType": "audio/x-scpls",
+        "role": "Viewer"
+      },
+      {
+        "ext": [
+          "xspf"
+        ],
+        "name": "StellarVisor.AudioXspf",
+        "mimeType": "application/xspf+xml",
+        "role": "Viewer"
+      },
+      {
+        "ext": [
+          "wpl"
+        ],
+        "name": "StellarVisor.AudioWpl",
+        "mimeType": "application/vnd.ms-wpl",
+        "role": "Viewer"
+      },
+      {
+        "ext": [
+          "cue"
+        ],
+        "name": "StellarVisor.AudioCue",
+        "mimeType": "application/x-cue",
         "role": "Viewer"
       },
       {

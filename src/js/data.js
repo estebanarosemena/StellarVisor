@@ -57,10 +57,10 @@ R.MODS = [
     blurb: R.t('Mermaid diagrams, drawn as you type.'),
     long: R.t('Opens Mermaid diagrams (.mmd): flowcharts, sequence, class and state diagrams, Gantt charts, pie charts, mind maps, timelines and more, drawn on the sheet in Night, Paper or Sepia. Press Edit to change the text with the diagram beside it, redrawn as you type, and save the file in place. Diagrams inside Markdown documents are drawn too, and any of them can be saved as SVG or PNG. Everything is drawn on your PC.'),
     feats: [R.t('Flowcharts, sequences, Gantt and more'), R.t('Edit with the diagram beside it'), R.t('Diagrams inside Markdown, too'), R.t('Save as SVG or PNG')] },
-  { id: 'zip', name: R.t('Archives'), short: 'ZIP', ic: 'zip', tone: 'sun', cat: 'data', size: .1, ver: '1.5.0', builtin: true, hot: R.t('New'), ext: ['zip', '7z', 'rar', 'tar', 'gz'], later: R.t('7z, RAR and TAR'), kind: R.t('Compressed archive'),
+  { id: 'zip', name: R.t('Archives'), short: 'ZIP', ic: 'zip', tone: 'sun', cat: 'data', size: .1, ver: '1.5.0', builtin: true, hot: R.t('New'), ext: ['zip', '7z', 'rar', 'tar', 'gz', 'tgz', 'bz2', 'tbz2', 'tbz', 'xz', 'txz', 'cab', 'iso', 'cpio', 'deb', 'xar', 'lzh', 'lha', 'jar', 'apk', 'xpi', 'vsix', 'nupkg', 'whl'], kind: R.t('Compressed archive'),
     blurb: R.t('Look inside without extracting.'),
-    long: R.t("Browse a ZIP as if it were a folder and open what's inside with the other viewers, without extracting anything. Save just the file you want or extract everything to a new folder. 7z, RAR and TAR are coming in a future version."),
-    feats: [R.t('Browse without extracting'), R.t("Open what's inside with the other viewers"), R.t('Save just what you choose'), R.t('Extract everything to a new folder')] },
+    long: R.t("Browse ZIP, 7z, RAR, TAR (also .tar.gz, .tar.bz2 and .tar.xz), GZ, CAB and ISO archives as if they were folders and open what's inside with the other viewers, without extracting anything. Save just the file you want or extract everything to a new folder."),
+    feats: [R.t('ZIP, 7z, RAR, TAR, GZ, CAB and ISO'), R.t('Browse without extracting'), R.t("Open what's inside with the other viewers"), R.t('Save just what you choose'), R.t('Extract everything to a new folder')] },
   { id: 'book', name: R.t('Books'), short: 'EPUB', ic: 'book', tone: 'rose', cat: 'docs', size: 1.1, ver: '1.7.0', builtin: true, hot: R.t('New'), ext: ['epub', 'mobi', 'azw3', 'azw', 'fb2', 'fbz', 'cbz', 'cbr', 'cb7', 'cbt'], kind: R.t('E-book'),
     blurb: R.t('Books and comics that remember where you left off.'),
     long: R.t("Read EPUB, Kindle (MOBI, AZW3) and FictionBook (FB2) books on a continuous sheet with book typography, in Night, Paper or Sepia, with the book's table of contents and its cover. Comics (CBZ, CBR, CB7) open page by page, one at a time or two side by side, fitted to the width or the height, in manga order if you like. When you come back, you pick up where you left off. Books with DRM can't be opened. Bookmarks and highlights are coming in a future version."),
@@ -77,10 +77,10 @@ R.MODS = [
     blurb: R.t("See what's inside a SQLite database."),
     long: R.t("Opens SQLite databases without installing anything: their tables, their rows (the first 5000, sortable by any column) and how each table is built. Read-only: nothing runs and the file isn't changed. SQL queries are coming in a future version."),
     feats: [R.t('All its tables'), R.t('Rows sortable by column'), R.t('How each table is built'), R.t('Read-only, nothing to install')] },
-  { id: '3d', name: R.t('3D models'), short: '3D', ic: 'cube', tone: 'ice', cat: 'media', size: .1, ver: '1.9.0', builtin: true, hot: R.t('New'), ext: ['stl', 'obj', 'glb', 'gltf'], later: 'glTF', kind: R.t('3D model'),
+  { id: '3d', name: R.t('3D models'), short: '3D', ic: 'cube', tone: 'ice', cat: 'media', size: .1, ver: '1.9.0', builtin: true, hot: R.t('New'), ext: ['stl', 'obj', 'glb', 'gltf', 'ply', 'off'], kind: R.t('3D model'),
     blurb: R.t('Rotate and measure models for printing.'),
-    long: R.t('View STL and OBJ models, rotate them with the mouse, zoom in, see them in wireframe, check their dimensions and how many triangles they have, and save an image. glTF is coming in a future version.'),
-    feats: [R.t('STL and OBJ'), R.t('Rotate and zoom'), R.t('Wireframe mode'), R.t('Dimensions and a PNG image')] },
+    long: R.t('View STL, OBJ, glTF (.gltf and .glb), PLY and OFF models, rotate them with the mouse, zoom in, see them in wireframe, check their dimensions and how many triangles they have, and save an image.'),
+    feats: [R.t('STL, OBJ, glTF, PLY and OFF'), R.t('Rotate and zoom'), R.t('Wireframe mode'), R.t('Dimensions and a PNG image')] },
   { id: 'font', name: R.t('Fonts'), ic: 'font', tone: 'rose', cat: 'media', size: .1, ver: '1.7.0', builtin: true, hot: R.t('New'), ext: ['ttf', 'otf', 'woff', 'woff2', 'ttc'], kind: R.t('Font'),
     blurb: R.t('See it with your text, without installing it.'),
     long: R.t("See how a font looks with your own text and at several sizes, its characters, its weights if it's variable, and what it says about itself: version, designer and license. Nothing gets installed. One-click install and comparing fonts are coming in a future version."),
@@ -194,6 +194,33 @@ const SHOTS = {
   SHOTS.gcode = [[R.t('Layer by layer'), 'gcode'], [R.t('What the slicer says'), 'gcodeInfo']];
   SHOTS.sheet.push([R.t('Charts of your columns'), 'chart']);
 }
+/* archives, pictures, sound, 3D and shortcuts: more pictures in Images (js/raster.js), AIFF and playlists in Music
+   (js/audiokit.js), MIDI (js/midi.js), shortcuts (js/shortcut.js) and torrents (js/torrent.js); 7z, RAR, TAR and the
+   others in Archives (js/archive.js), glTF, PLY and OFF in 3D models (js/mesh.js). Their strings in
+   i18n/<lang>/kinds.json */
+{
+  const by = id => R.MODS.find(m => m.id === id), img = by('img'), audio = by('audio');
+  img.ext.push('tif', 'tiff', 'psd', 'psb', 'tga', 'pcx', 'pbm', 'pgm', 'ppm', 'pnm', 'pam', 'hdr', 'qoi');
+  img.feats.push(R.t('TIFF with its pages, Photoshop with its layers, TGA, PCX, Netpbm, HDR and QOI'));
+  audio.ext.push('aiff', 'aif', 'aifc', 'm3u', 'm3u8', 'pls', 'xspf', 'wpl', 'cue');
+  audio.feats.push(R.t('AIFF, and playlists: M3U, PLS, XSPF, WPL and cue sheets'));
+  R.MODS.push(
+    { id: 'midi', name: 'MIDI', short: 'MIDI', ic: 'piano', tone: 'mint', cat: 'media', size: .1, ver: '1.0.0', builtin: true, hot: R.t('New'), ext: ['mid', 'midi', 'rmi', 'kar'], kind: R.t('MIDI file'),
+      blurb: R.t('See the notes of a MIDI file and hear them.'),
+      long: R.t('Opens MIDI files (.mid, .midi, .rmi, .kar) as a piano roll: every note by pitch and time, coloured by track, with each track’s instrument, the tempo, the key and the karaoke lyrics. A small built-in synthesizer plays it, track by track if you like, and it can be saved as a WAV copy. Nothing is downloaded.'),
+      feats: [R.t('A piano roll of every note'), R.t('Played by a built-in synthesizer'), R.t('Tracks you can mute'), R.t('Karaoke lyrics'), R.t('A WAV copy')] },
+    { id: 'shortcut', name: R.t('Shortcuts'), short: R.t('Shortcut'), ic: 'link', tone: 'ice', cat: 'data', size: .1, ver: '1.0.0', builtin: true, hot: R.t('New'), ext: ['lnk', 'url', 'website', 'webloc', 'desktop'], kind: R.t('Shortcut'),
+      blurb: R.t('Where a shortcut leads, without following it.'),
+      long: R.t('Opens Windows shortcuts (.lnk) and internet shortcuts (.url, .webloc, .desktop) to show what they open: the target, its arguments, the folder it starts in, its icon, its key and whether it asks for administrator rights, plus the drive and the PC it was made on. A shortcut that hides a command behind an innocent icon is pointed out. Nothing is followed or run.'),
+      feats: [R.t('Target, arguments and folder'), R.t('Icon, key and window'), R.t('Hidden commands pointed out'), R.t('Nothing is run')] },
+    { id: 'torrent', name: R.t('Torrents'), short: 'Torrent', ic: 'magnet', tone: 'coral', cat: 'data', size: .1, ver: '1.0.0', builtin: true, hot: R.t('New'), ext: ['torrent'], kind: R.t('Torrent'),
+      blurb: R.t('What a torrent holds, without downloading anything.'),
+      long: R.t('Opens .torrent files to show what they would download: every file with its size, the trackers and web seeds, the pieces, whether it is private, who made it and when, and its info hash and magnet link to copy. Nothing is downloaded and no tracker is contacted.'),
+      feats: [R.t('Every file and its size'), R.t('Trackers and web seeds'), R.t('Info hash and magnet link'), R.t('Nothing is downloaded')] });
+  SHOTS.midi = [[R.t('Every note, by track'), 'midiRoll']];
+  SHOTS.shortcut = [[R.t('Where it leads'), 'lnk']];
+  SHOTS.torrent = [[R.t('What it would download'), 'torrent']];
+}
 R.MODS.forEach(m => { m.shots = SHOTS[m.id] || []; });
 R.CAT = {
   docs: { t: R.t('Documents'), ic: 'doc', p: R.t('Read and edit documents, books and emails.') },
@@ -226,6 +253,9 @@ R.SHELVES[0].ids.push('gcode'); R.SHELVES[3].ids.push('gcode'); R.TOP.push('gcod
 /* office, notebooks and money: on the shelves, after the others */
 R.SHELVES[0].ids.push('slides', 'notebook', 'bank', 'invoice'); R.SHELVES[1].ids.push('slides'); R.SHELVES[2].ids.push('notebook', 'bank', 'invoice');
 R.TOP.push('slides', 'notebook', 'bank', 'invoice');
+/* MIDI, shortcuts and torrents: on the shelves, after the others */
+R.SHELVES[0].ids.push('midi', 'shortcut', 'torrent'); R.SHELVES[2].ids.push('shortcut', 'torrent'); R.SHELVES[3].ids.push('midi');
+R.TOP.push('midi', 'shortcut', 'torrent');
 R.modById = id => R.MODS.find(m => m.id === id);
 /* each extension's viewer, the first in the catalog that lists it (made at the first look-up, once the catalog is
    whole; it is asked several times for every file of a listing) */
@@ -245,7 +275,7 @@ R.kindFor = name => {
   if (m.id === 'img') return 'image';
   if (m.id === 'pdf') return 'pdf';
   if (m.id === 'doc') return e === 'docx' ? 'docx' : null;
-  if (m.id === 'zip') return e === 'zip' ? 'zip' : null;
+  if (m.id === 'zip') return 'zip';  /* ZIP by js/docx.js, the others by js/archive.js */
   if (m.id === 'book') return /^cb[zr7t]$/.test(e) ? 'comic' : 'epub';
   if (m.id === 'font') return 'font';
   if (m.id === 'mail') return e === 'eml' ? 'mail' : null;
@@ -265,6 +295,11 @@ R.kindFor = name => {
 {
   const before = R.kindFor;
   R.kindFor = name => { const e = R.ext(name), m = R.modFor(name); return e === '3mf' ? 'model' : m && m.id === 'gcode' ? 'gcode' : before(name); };
+}
+/* glTF, PLY and OFF are 3D models (js/mesh.js); MIDI, shortcuts and torrents have viewers of their own */
+{
+  const before = R.kindFor;
+  R.kindFor = name => { const e = R.ext(name), m = R.modFor(name); return m && m.id === '3d' && /^(gltf|glb|ply|off)$/.test(e) ? 'model' : m && /^(midi|shortcut|torrent)$/.test(m.id) ? m.id : before(name); };
 }
 
 /* the Code viewer's languages: [id, name, badge, size in MB, extensions] */
@@ -336,6 +371,11 @@ R.TREE.children.find(c => c.name === 'Downloads').children.push(f('Vase.gcode', 
   const at = name => R.TREE.children.find(x => x.name === name).children;
   at('Documents').push(f('Reading report Q4.pptx', '1,2 MB', A.today()), f('Invoice RE-2026-0412.xml', '9 KB', A.mon()), f('Statement Sep-Nov 2026.ofx', '14 KB', A.yesterday()));
   R.TREE.children.find(x => x.name === 'Documents').children[1].children.push(f('reading-habits.ipynb', '84 KB', A.tue()));
+}
+/* MIDI, shortcuts and torrents: their samples (R.midi.sample, R.shortcut.sample, R.torrent.sample) */
+{
+  const at = name => R.TREE.children.find(x => x.name === name).children;
+  at('Music').push(f('Little tune.mid', '2 KB', A.sun())); at('Desktop').push(f('StellarVisor.lnk', '2 KB', A.days(3))); at('Downloads').push(f('Harbor timelapse.torrent', '18 KB', A.sat()));
 }
 (function link(n, p) { n.parent = p; if (n.dir) n.children.forEach(c => link(c, n)); })(R.TREE, null);
 R.nodes = [];

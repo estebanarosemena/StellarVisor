@@ -379,7 +379,8 @@ const noPlayer = kind => { const m = R.modById(kind); toast(t('Coming soon: {nam
 /* photos the webview can't draw, as a JPEG the Images viewer shows (iPhone HEIC decoded by Windows, a camera RAW's
    own preview: js/photo.js); 3D printing's G-code (js/gcode.js); a table's Chart button (js/chart.js, in renderTable) */
 if (R.gcode) VIEWS.gcode = R.gcode;
-const imgUrl = async (data, name) => R.photo && R.photo.wants(name) ? R.photo.open(data, name) : URL.createObjectURL(data instanceof Blob ? data : new Blob([data], { type: mimeOf(name) }));
+/* TIFF, Photoshop, TGA, PCX, Netpbm, HDR and QOI: decoded into a PNG by js/raster.js */
+const imgUrl = async (data, name) => R.raster && R.raster.wants(name) ? R.raster.open(data, name) : R.photo && R.photo.wants(name) ? R.photo.open(data, name) : URL.createObjectURL(data instanceof Blob ? data : new Blob([data], { type: mimeOf(name) }));
 
 /* ================= Home: the start page (and the explorer, for a folder you pick) ================= */
 /* how far you read each file: Home's "where you left off", and the document opens there again */
@@ -1357,6 +1358,10 @@ Object.defineProperties(VIEWS, Object.fromEntries([['slides', 'slides'], ['noteb
   const add = (sel, kinds) => $$(sel, dtools).forEach(el => { el.dataset.k += ` ${kinds}`; });
   add('.zoom, .papers, .dt-sep[data-k~="vcard"]', 'slides notebook bank invoice'); add('#tbToc', 'slides notebook bank invoice');
 }
+/* MIDI, shortcuts and torrents (js/midi.js, js/shortcut.js, js/torrent.js): viewers in their own files (VIEWS), read
+   as bytes; MIDI's player stops when its document goes (free) */
+Object.defineProperties(VIEWS, Object.fromEntries([['midi', 'midi'], ['shortcut', 'shortcut'], ['torrent', 'torrent']].map(([k, m]) => [k, { get: () => R[m], enumerable: true }])));
+$$('.zoom, .papers, .dt-sep[data-k~="vcard"]', dtools).forEach(el => { el.dataset.k += ' shortcut torrent'; });
 function officeXml(d, k) {
   if (k !== 'code' || !R.invoice || !R.invoice.isInvoice(d)) return false;
   if (!d.invXml) { const r = R.invoice.render(d, viewCtx(d)) || {}; md.stats = r.stats || []; md.toc = r.toc || []; return true; }
@@ -1473,12 +1478,12 @@ async function openDoc(n, kind, o = {}) {
       if (isMedia(kind)) { await N.mediaReady; const st = await N.stat(n.path); if (tok === openTok) view = await MEDIA(kind).open(N.mediaUrl(n.path), n.name, { path: n.path, size: st.size, dir: n.parent ? n.parent.path : parentPath(n.path), url: N.mediaUrl, resume: !!o.resume }); }
       else if (kind === 'community') cvBuf = await N.bytes(n.path);
       else if (kind === 'docx') docx = await R.docx.toHtml(await N.bytes(n.path));
-      else if (kind === 'zip') zip = await openZip(await N.bytes(n.path));
+      else if (kind === 'zip') zip = await openZip(await N.bytes(n.path), n.name);
       else if (kind === 'epub') book = await R.epub.open(await N.bytes(n.path));
       else if (kind === 'comic') comic = await R.comic.open(await N.bytes(n.path), n.name);
       else if (kind === 'font') font = await R.font.open(await N.bytes(n.path), n.name);
       else if (kind === 'mail') mail = R.mail.open(await N.bytes(n.path));
-      else if (kind === 'model') model = await R.model.open(await N.bytes(n.path), n.name);
+      else if (kind === 'model') model = await R.model.open(await N.bytes(n.path), n.name, n.path);  /* (a .gltf's buffers beside it, js/mesh.js) */
       else if (kind === 'db') db = R.sqlite.open(await N.bytes(n.path));
       else if (VIEWS[kind]) view = await VIEWS[kind].open(await N.bytes(n.path), n.name);
       else if (BIN(kind)) url = await imgUrl(await N.bytes(n.path), n.name);
@@ -1533,7 +1538,7 @@ async function openBrowserFile(file, o = {}) {
   else if (kind === 'font') { try { doc.font = await R.font.open(await file.arrayBuffer(), file.name); } catch (e) { toast(t("Couldn't read the font"), { sub: `${file.name}: ${fontErr(e)}`, sound: 'error' }); return; } }
   else if (kind === 'epub') { try { doc.book = await R.epub.open(await file.arrayBuffer()); } catch (e) { toast(t("Couldn't read the book"), { sub: `${file.name}: ${docxErr(e)}`, sound: 'error' }); return; } }
   else if (kind === 'comic') { try { doc.comic = await R.comic.open(await file.arrayBuffer(), file.name); } catch (e) { toast(t("Couldn't read the comic"), { sub: `${file.name}: ${docxErr(e)}`, sound: 'error' }); return; } }
-  else if (kind === 'zip') { try { doc.zip = await openZip(await file.arrayBuffer()); } catch (e) { toast(t("Couldn't read the file"), { sub: `${file.name}: ${docxErr(e)}`, sound: 'error' }); return; } }
+  else if (kind === 'zip') { try { doc.zip = await openZip(await file.arrayBuffer(), file.name); } catch (e) { toast(t("Couldn't read the file"), { sub: `${file.name}: ${docxErr(e)}`, sound: 'error' }); return; } }
   else if (kind === 'docx') { try { doc.docx = await R.docx.toHtml(await file.arrayBuffer()); } catch (e) { toast(t("Couldn't read the document"), { sub: `${file.name}: ${docxErr(e)}`, sound: 'error' }); return; } }
   else if (BIN(kind)) doc.url = await imgUrl(file, file.name);
   /* a text past the app's own limit is said so, as the app says it, never read whole into the page */
@@ -1998,18 +2003,20 @@ function renderImage() {
   }
   else md.stats[0] = ['1920 × 1280', t('pixels')];
   if (R.photo && R.photo.decorate(d, mdBody)) { if (md.iv) { md.iv.destroy(); md.iv = null; } md.stats[0] = ['—', t('pixels')]; }
+  part('raster', 'decorate', d, mdBody);  /* a TIFF's pages, a Photoshop file's layers (js/raster.js) */
   R.privacy.attach(d, { open: p => openPath(p, { focus }) });  /* what the photo reveals (js/privacy.js) */
 }
 /* ---------- archives (.zip): a folder you walk through without extracting; what is inside opens with the other
    modules, one file can be saved, or everything extracted into a new folder ---------- */
-async function openZip(buf) {
-  const z = await R.zip.open(buf);
+async function openZip(buf, name = '') {
+  /* 7z, RAR, TAR, GZ and the others are read by js/archive.js, in the same shape */
+  const z = R.archive && R.archive.sniff(buf) !== 'zip' ? await R.archive.open(buf, name) : await R.zip.open(buf);
   /* each entry is shown by its cleaned path (no '..', no drive letters, no characters Windows refuses) and read as its
      own entry (raw), never by a name another entry may share */
   const files = (z.all || [...z.files.values()]).filter(f => !f.name.endsWith('/') && !/(^|\/)__MACOSX\//.test(f.name)).map(f => ({ ...f, raw: f, name: zipPath(null, f.name) })).filter(f => f.name);
   /* two entries that clean to the same path (or that Windows sees as one: case) are both listed, opened and extracted */
   zipNames(files.map(f => f.name)).forEach((name, i) => { files[i].name = name; });
-  return { z, files, cwd: '', total: files.reduce((s, f) => s + f.full, 0), packed: files.reduce((s, f) => s + f.size, 0) };
+  return { z, files, cwd: '', total: files.reduce((s, f) => s + f.full, 0), packed: z.packed ?? files.reduce((s, f) => s + f.size, 0) };
 }
 /* the preview's sample archive, made on the spot */
 const sampleSvg = (a, b, t) => `<svg xmlns="http://www.w3.org/2000/svg" width="960" height="640" viewBox="0 0 960 640"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="${a}"/><stop offset="1" stop-color="${b}"/></linearGradient></defs><rect width="960" height="640" fill="url(#g)"/><circle cx="720" cy="180" r="70" fill="#fff" opacity=".8"/><text x="60" y="580" font-family="sans-serif" font-size="44" fill="#fff">${t}</text></svg>`;
@@ -2085,7 +2092,7 @@ async function fillFromBytes(doc, data) {
     else if (kind === 'font') doc.font = await R.font.open(buf(), base);
     else if (kind === 'epub') doc.book = await R.epub.open(buf());
     else if (kind === 'comic') doc.comic = await R.comic.open(buf(), base);
-    else if (kind === 'zip') doc.zip = await openZip(buf());
+    else if (kind === 'zip') doc.zip = await openZip(buf(), base);
     else if (kind === 'mail') doc.mail = R.mail.open(buf());
     else if (kind === 'model') doc.model = await R.model.open(buf(), base);
     else if (kind === 'db') doc.db = R.sqlite.open(buf());
@@ -2130,7 +2137,7 @@ async function extractAll() {
   if (!NATIVE) { toast(t('In the app, it extracts into a new folder'), { sub: t("The preview doesn't write to your disk."), sound: false }); return; }
   let dest; try { dest = await N.pickFolder(t('Extract {name} to…', { name: d.name })); } catch (e) { toast(t("Couldn't open the dialog"), { sub: errText(e), sound: 'error' }); return; }
   if (!dest) return;
-  const sep = dest.includes('\\') ? '\\' : '/', stem = d.name.replace(/\.zip$/i, '');
+  const sep = dest.includes('\\') ? '\\' : '/', stem = R.archive ? R.archive.stem(d.name) : d.name.replace(/\.zip$/i, '');
   /* always a new folder named after the archive: nothing already on the disk is touched */
   let root = `${dest.replace(/[\\/]$/, '')}${sep}${stem}`, n = 2;
   while (await N.stat(root).then(() => true, () => false)) root = `${dest.replace(/[\\/]$/, '')}${sep}${stem} (${n++})`;
@@ -3446,6 +3453,8 @@ R.reader = {
   reset: () => { setPaper('paper'); if (md.paged) togglePages(); if (md.out) toggleOut(); setZoom(1); },
   /* a new file next to the open document, never the document itself (js/diagram.js's image export) */
   saveCopy: (bytes, name, filter, mime) => md.doc ? saveCopy(md.doc, bytes, name, filter, mime) : Promise.resolve(null),
+  /* the open document drawn again, if it is still this one (js/raster.js's other pages) */
+  redraw: d => { if (md.doc && md.doc === d) renderDoc(false); },
 };
 R.onSetting = k => { if (k === 'sounds' || k === 'import') paintSound(); if (k === 'recent' || k === 'reset' || k === 'import') { if (k === 'recent') forgetPos(); paintRecents(); paintSound(); } if (k === 'reset') { sideW(SIDE_MAX); if (sideHidden) setSideHidden(false, true); } if (k === 'reset') {
     /* the explorer and the store go back to their first way of listing (the explorer is Home's folder mode) */
