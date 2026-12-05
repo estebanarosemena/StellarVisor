@@ -1319,6 +1319,13 @@ await test('core: a size or a time that rounds up is written in the next unit', 
     const ms = Date.now() - days * 86400e3, want = new Date(ms).toLocaleDateString('en-US', { day: 'numeric', month: 'short', year: days > 300 ? 'numeric' : undefined });
     ok(C.ago(ms) === want, `${days} days: ${C.ago(ms)} vs ${want}`);
   }
+  /* file icons: a name that is a property of every object finds no icon of its own (it drew a broken picture) */
+  const odd = () => ['x.constructor', 'constructor', '__proto__', 'a.__proto__', 'x.hasownproperty'].map(n => C.fileIcon(n)).concat(['Constructor', '__proto__'].map(n => C.fileIcon(n, true)));
+  ok(odd().join() === 'file,file,file,file,file,folder,folder', `without the icon map: ${odd()}`);
+  vm.runInContext(readFileSync(join(root, 'src/icons/map.js'), 'utf8'), cc, { filename: 'map.js' });
+  ok(odd().join() === 'file,file,file,file,file,folder,folder', `with the icon map: ${odd()}`);
+  ok(C.fileIcon('README.md') === 'readme' && C.fileIcon('notes.MD') === 'markdown' && C.fileIcon('a.tar.gz') === 'zip' && C.fileIcon('src', true) === 'folder-src', 'theme icons');
+  ok(C.fileIcon('Team.ics') === 'sv-calendar' && C.fileIcon('song.ogg') === 'audio' && C.fileIcon('book.azw3') === 'epub' && C.fileIcon('ics') !== 'sv-calendar' && C.fileIcon('noext') === 'file', 'own icons');
 });
 
 // ---------- js/i18n.js's numbers: one formatter per number of decimals, written as toLocaleString writes them ----------

@@ -1138,6 +1138,9 @@ body.side-drag{cursor:col-resize;user-select:none}
 #trTitle{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--mute)}
 .tr-acts{display:flex;gap:1px;flex:none}
 .tree{flex:1;min-height:0;overflow:auto;outline:none;padding:2px 0 6px;margin-top:2px}
+/* a folder of thousands of files: the rows away from the screen are not laid out nor painted (drawing 2500 rows again
+   took ~1 s, ~0.5 s with this); a row is always 26 px */
+.tree .tr{content-visibility:auto;contain-intrinsic-size:auto 26px}
 .tr{position:relative;display:flex;align-items:center;gap:7px;height:26px;padding:0 8px 0 calc(6px + var(--d)*14px);border-radius:7px;font-size:var(--fs-sm);
   color:var(--mute);cursor:pointer;white-space:nowrap;transition:background-color calc(120ms*var(--f)),color calc(120ms*var(--f))}
 /* one guide per level above the row, in the middle of that level's chevron column: each 14 px tile is clear at both of

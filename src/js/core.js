@@ -99,18 +99,22 @@ R.ICONS = {
 };
 /* file icons: Material Icon Theme (icons/map.js), looked up like VS Code does: the whole file name, then the longest
    extension ("x.tar.gz": "tar.gz", then "gz"); folders by name (also Spanish names), then the plain folder */
+/* a table's own entries only: a file named "x.constructor" or a folder named "Constructor" found Object's own
+   properties in them and drew a broken picture (icons/svg/function Object() {...}.svg) */
+const own = (o, k) => (Object.hasOwn(o, k) ? o[k] : undefined);
 R.fileIcon = (name, dir) => {
   const FI = R.FILE_ICONS || { ext: {}, names: {}, folders: {} }, n = String(name).toLowerCase();
-  if (dir) return FI.folders[n] || FI.folders[n.replace(/\s+\d+$/, '')] || 'folder';
-  if (FI.names[n]) return FI.names[n];
+  if (dir) return own(FI.folders, n) || own(FI.folders, n.replace(/\s+\d+$/, '')) || 'folder';
+  const named = own(FI.names, n); if (named) return named;
   /* StellarVisor's own icons where the theme has none, or one for another kind (it draws .ics as an e-mail, .ogg as a
      video: here it is music) */
-  const own = { ics: 'sv-calendar', ical: 'sv-calendar', icalendar: 'sv-calendar', vcf: 'sv-contacts', vcard: 'sv-contacts', ogg: 'audio', oga: 'audio' }[n.slice(n.lastIndexOf('.') + 1)];
-  if (own && n.includes('.')) return own;
+  const mine = own(FILE_OWN, n.slice(n.lastIndexOf('.') + 1));
+  if (mine && n.includes('.')) return mine;
   const parts = n.split('.');
-  for (let i = 1; i < parts.length; i++) { const e = parts.slice(i).join('.'); if (FI.ext[e]) return FI.ext[e]; }
-  return (parts.length > 1 && FILE_MORE[parts[parts.length - 1]]) || 'file';
+  for (let i = 1; i < parts.length; i++) { const e = parts.slice(i).join('.'), hit = own(FI.ext, e); if (hit) return hit; }
+  return (parts.length > 1 && own(FILE_MORE, parts[parts.length - 1])) || 'file';
 };
+const FILE_OWN = { ics: 'sv-calendar', ical: 'sv-calendar', icalendar: 'sv-calendar', vcf: 'sv-contacts', vcard: 'sv-contacts', ogg: 'audio', oga: 'audio' };
 /* formats the icon theme has no icon for: Kindle and FictionBook books, comics (icons/svg/comic.svg is StellarVisor's) */
 const FILE_MORE = { mobi: 'epub', azw: 'epub', azw3: 'epub', fb2: 'epub', fbz: 'epub', cbz: 'comic', cbr: 'comic', cb7: 'comic', cbt: 'comic' };
 R.fic = (id, cls = '') => `<img class="fic ${cls}" src="icons/svg/${id}.svg" alt="" draggable="false" decoding="async">`;
