@@ -282,12 +282,20 @@ const derOfNode = n => n.b.slice(n.start, n.end);
 
 /* ---------- checks (async: Web Crypto) ---------- */
 const HASH = { 'SHA-1': 'SHA-1', 'SHA-256': 'SHA-256', 'SHA-384': 'SHA-384', 'SHA-512': 'SHA-512' };
-/* the Authenticode digest: the whole file but the checksum, the signature's directory entry and the signature itself */
+/* the Authenticode digest: the whole file but the checksum, the signature's directory entry and the signature itself.
+   Web Crypto hashes one run of bytes, and takes its own copy of them when it is called: the two small gaps (4 and 8
+   bytes) are closed in place, the bytes handed over, and the file put back as it was before anything else can run.
+   Joining the three pieces in a Blob first held two more copies of the whole program (a 200 MB one: 400 MB more) */
 async function digest(u8, P, alg) {
-  const end = P.certTable ? P.certTable.off : u8.length, cs = P.checksumOff, se = P.secEntryAt;
-  if (!(cs > 0 && se > cs && end > se + 8)) return null;
-  const blob = new Blob([u8.subarray(0, cs), u8.subarray(cs + 4, se), u8.subarray(se + 8, end)]);
-  return new Uint8Array(await crypto.subtle.digest(alg, await blob.arrayBuffer()));
+  const end = Math.min(P.certTable ? P.certTable.off : u8.length, u8.length), cs = P.checksumOff, se = P.secEntryAt;
+  if (!(cs > 0 && se > cs + 4 && end > se + 8)) return null;
+  const gap1 = u8.slice(cs, cs + 4), gap2 = u8.slice(se, se + 8);
+  let pending;
+  u8.copyWithin(cs, cs + 4, se); u8.copyWithin(se - 4, se + 8, end);
+  try { pending = crypto.subtle.digest(alg, u8.subarray(0, end - 12)); } finally {
+    u8.copyWithin(se + 8, se - 4, end - 12); u8.copyWithin(cs + 4, cs, se - 4); u8.set(gap1, cs); u8.set(gap2, se);
+  }
+  return new Uint8Array(await pending);
 }
 const same = (a, b) => !!a && !!b && a.length === b.length && a.every((x, i) => x === b[i]);
 /* ECDSA's DER signature (SEQUENCE of r and s) → the raw r‖s Web Crypto wants */
