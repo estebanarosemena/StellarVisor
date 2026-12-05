@@ -498,7 +498,7 @@ function mount(d, st, h) {
   else cv.addEventListener('webglcontextlost', e => { e.preventDefault(); if (!E || E.cv !== cv) return; const c2 = document.createElement('canvas'); c2.className = 'ie-cv'; cv.replaceWith(c2); E.cv = c2; E.gl = null; E.ctx2 = c2.getContext('2d'); paint(); });
   root.classList.toggle('no-panel', !pref.panel);
   document.body.classList.add('ie-on');
-  E.ro = new ResizeObserver(() => { layout(); paint(); paintMarks(); paintUI(); }); E.ro.observe(stage);
+  E.ro = new ResizeObserver(() => { layout(); paint(); paintUI(); }); E.ro.observe(stage);
   stage.addEventListener('pointerdown', onDown); stage.addEventListener('pointermove', onMove); stage.addEventListener('pointerup', onUp); stage.addEventListener('pointercancel', onUp);
   stage.addEventListener('pointerleave', () => { if (E && !E.drag) { E.hover = null; paintCursor(); } });
   stage.addEventListener('wheel', onWheel, { passive: false });
@@ -564,6 +564,7 @@ async function makeView(d) {
   try {
     const cv = await render(st, Math.max(1, Math.round(c.w * k)), Math.max(1, Math.round(c.h * k)), st.prev.width < st.W * k * .98 ? 'full' : 'prev');
     const blob = await new Promise(ok => cv.toBlob(ok, 'image/webp', .94));
+    cv.width = cv.height = 0;   /* its pixels (up to 64 MB) let go now, not whenever the collector comes by */
     if (st.view) URL.revokeObjectURL(st.view);
     st.view = URL.createObjectURL(blob); st.viewKey = key;
   } catch (e) { console.warn(e); }
@@ -594,12 +595,12 @@ function zoomTo(z, cx, cy) {
     E.pan = [cx - (v.W - r.w * s) / 2 + r.x * s - gx * s, cy - (v.H - r.h * s) / 2 + r.y * s - gy * s];
   }
   if (Math.abs(z - 1) < .02 && cx != null) { z = 1; E.pan = [0, 0]; }
-  E.z = z; layout(); paint(); paintMarks(); paintUI();
+  E.z = z; layout(); paint(); paintUI();   /* the marks are in G's pixels, under the frame's viewBox: nothing to rewrite */
 }
 function onWheel(e) {
   if (!E) return; e.preventDefault();
   const b = E.stage.getBoundingClientRect(), dy = e.deltaMode === 1 ? e.deltaY * 33 : e.deltaY;
-  if (e.shiftKey && !e.ctrlKey) { E.pan[0] -= dy; layout(); paint(); paintMarks(); paintUI(); return; }
+  if (e.shiftKey && !e.ctrlKey) { E.pan[0] -= dy; layout(); paint(); paintUI(); return; }
   zoomTo(E.z * Math.exp(-dy * (e.ctrlKey ? .01 : .0018)), e.clientX - b.left, e.clientY - b.top);
 }
 
@@ -623,8 +624,9 @@ async function render(st, outW, outH, srcKind, o = {}) {
   if (o.white) { ctx.fillStyle = '#FFFFFF'; ctx.fillRect(0, 0, outW, outH); }
   const p = params(st.e), gs = gSize(st), un = unit(st);
   const tcv = document.createElement('canvas'), gl = R.load('sr.ie2d', false) ? null : makeGL(tcv);
-  if (gl && Math.max(src.width, src.height) > gl.max) { const sm = await shrink(src, gl.max); sk *= sm.width / src.width; src = sm; o.shrunk = true; }
+  let own = null;   /* a smaller copy made here for this PC's graphics: closed when done */
   try {
+    if (gl && Math.max(src.width, src.height) > gl.max) { const sm = await shrink(src, gl.max); sk *= sm.width / src.width; if (sm !== src) own = sm; src = sm; o.shrunk = true; }
     const T = Math.min(TILE, gl ? gl.maxView : TILE);
     if (gl) gl.upload(src);
     const tmp = gl ? null : document.createElement('canvas'), tctx = tmp && tmp.getContext('2d');
@@ -635,7 +637,8 @@ async function render(st, outW, outH, srcKind, o = {}) {
       if (gl) { gl.draw(d); ctx.drawImage(tcv, 0, 0, tw, th, tx, ty, tw, th); }
       else { tmp.width = tw; tmp.height = th; draw2D(tctx, d, src); ctx.drawImage(tmp, tx, ty); }
     }
-  } finally { if (gl) gl.free(); }
+    if (tmp) tmp.width = tmp.height = 0;
+  } finally { if (gl) gl.free(); tcv.width = tcv.height = 0; if (own && own.close) own.close(); }
   ctx.setTransform(k, 0, 0, k, -c.x * k, -c.y * k);
   for (const m of st.e.marks) drawMark(ctx, m);
   ctx.setTransform(1, 0, 0, 1, 0, 0);
@@ -643,9 +646,26 @@ async function render(st, outW, outH, srcKind, o = {}) {
 }
 
 /* ---------- the marks on screen ---------- */
+/* each mark's SVG is written once and kept until the mark changes (a pen stroke of a few hundred points takes
+   milliseconds to write): what it is drawn from, its fields and its points (moved or resized marks get new points) */
+const svgOf = new WeakMap();
+const sigOf = m => `${m.type}|${m.color}|${m.op}|${m.lw}|${m.fill}|${m.x}|${m.y}|${m.w}|${m.h}|${m.x1}|${m.y1}|${m.x2}|${m.y2}|${m.fs}|${m.text}|${m.id}`;
+function markSVGc(m) {
+  if (m.type === 'text' && E && E.text && E.text.m.id === m.id) return '';   /* the one being typed is not drawn */
+  const k = sigOf(m), c = svgOf.get(m);
+  if (c && c.k === k && c.pts === m.pts) return c.h;
+  const h = markSVG(m); svgOf.set(m, { k, pts: m.pts, h }); return h;
+}
 function paintMarks() {
   if (!E) return;
-  E.svg.innerHTML = E.cmp ? '' : E.st.e.marks.map(markSVG).join('') + (E.live ? markSVG(E.live) : '');
+  E.svg.innerHTML = E.cmp ? '' : E.st.e.marks.map(markSVGc).join('') + (E.live ? markSVG(E.live) : '');
+}
+/* one mark drawn again in place (a drag moves one mark: the others stay as they are) */
+function paintOne(m) {
+  if (!E) return;
+  const g = !E.cmp && m && E.svg.querySelector(`[data-id="${m.id}"]`), html = g && markSVGc(m);
+  if (!html) { paintMarks(); return; }
+  const tmp = document.createElementNS('http://www.w3.org/2000/svg', 'g'); tmp.innerHTML = html; g.replaceWith(tmp.firstChild);
 }
 function paintLive() {
   if (!E || !E.live) return;
@@ -820,7 +840,7 @@ function onMove(e) {
   E.hover = [sx, sy];
   const dr = E.drag; if (!dr) { paintCursor(); return; }
   const [x, y] = toG(e.clientX, e.clientY);
-  if (dr.kind === 'pan') { if (dr.soft && Math.hypot(sx - dr.sx, sy - dr.sy) < 3 && !dr.go) return; dr.go = true; E.pan = [dr.pan[0] + sx - dr.sx, dr.pan[1] + sy - dr.sy]; layout(); paint(); paintMarks(); paintUI(); return; }
+  if (dr.kind === 'pan') { if (dr.soft && Math.hypot(sx - dr.sx, sy - dr.sy) < 3 && !dr.go) return; dr.go = true; E.pan = [dr.pan[0] + sx - dr.sx, dr.pan[1] + sy - dr.sy]; layout(); paint(); paintUI(); return; }
   if (dr.kind === 'crop') return cropMove(e, x, y);
   if (dr.kind === 'stroke') {
     const evs = e.getCoalescedEvents ? e.getCoalescedEvents() : [e], L = E.live, min = .9 / E.v.s;
@@ -855,7 +875,7 @@ function onMove(e) {
     if (e.shiftKey) { if (Math.abs(dx) > Math.abs(dy)) dy = 0; else dx = 0; }
     if (!dr.moved && Math.hypot(dx, dy) * E.v.s < 2) return; dr.moved = true;
     const m = markById(E.sel), n = mapMark(dr.m0, (px, py) => [px + dx, py + dy]); Object.assign(m, n);
-    paintMarks(); paintUI(); return;
+    paintOne(m); paintUI(); return;
   }
   if (dr.kind === 'resize') {
     const m = markById(E.sel), m0 = dr.m0;
@@ -863,7 +883,7 @@ function onMove(e) {
       const k = dr.h === 'p1' ? ['x1', 'y1'] : ['x2', 'y2'], o = dr.h === 'p1' ? [m0.x2, m0.y2] : [m0.x1, m0.y1];
       let dx = x - o[0], dy = y - o[1];
       if (e.shiftKey) { const a = Math.round(Math.atan2(dy, dx) / (Math.PI / 4)) * Math.PI / 4, l = Math.hypot(dx, dy); dx = Math.cos(a) * l; dy = Math.sin(a) * l; }
-      m[k[0]] = o[0] + dx; m[k[1]] = o[1] + dy; paintMarks(); paintUI(); return;
+      m[k[0]] = o[0] + dx; m[k[1]] = o[1] + dy; paintOne(m); paintUI(); return;
     }
     const b = dr.b0, hd = dr.h;
     let x1 = b.x, y1 = b.y, x2 = b.x + b.w, y2 = b.y + b.h;
@@ -875,7 +895,7 @@ function onMove(e) {
     const ax = hd.includes('w') ? b.x + b.w : b.x, ay = hd.includes('n') ? b.y + b.h : b.y, nx = hd.includes('w') ? x2 : x1, ny = hd.includes('n') ? y2 : y1;
     const n = mapMark(m0, (px, py) => [nx + (px - ax) * sx2 * (hd.includes('w') ? 1 : 1), ny + (py - ay) * sy2], prop ? sx2 : 1);
     Object.keys(m).forEach(k => { delete m[k]; }); Object.assign(m, n);
-    paintMarks(); paintUI();
+    paintOne(m); paintUI();
   }
 }
 function onUp(e) {
@@ -1114,15 +1134,19 @@ function onPanelClick(e) {
 
 /* ---------- the filters' thumbnails: the picture itself, live, through each filter ---------- */
 const THW = 156, THH = 112;
-let thumbR = null, thumbSrc = null, thumbT = 0;
+let thumbR = null, thumbSrc = null, thumbT = 0, thumbMaking = false;
 function thumbsSoon() { clearTimeout(thumbT); thumbT = setTimeout(paintThumbs, 90); }
 async function paintThumbs() {
   if (!E || pref.tab !== 'filters') return;
   const st = E.st, cvs = E.panel.querySelectorAll('.ie-fxt canvas'); if (!cvs.length) return;
   if (!thumbSrc || thumbSrc.st !== st) {
-    const img = await shrink(st.prev, 480);
+    if (thumbMaking) return;   /* already being made: it paints them when it is ready */
+    thumbMaking = true;
+    let img; try { img = await shrink(st.prev, 480); } finally { thumbMaking = false; }
     if (!E || E.st !== st) { if (img !== st.prev && img.close) img.close(); return; }   /* the editor closed meanwhile: nothing kept */
+    if (thumbSrc) { const im = thumbSrc.img; if (im !== thumbSrc.st.prev && im.close) im.close(); }
     thumbSrc = { st, img }; if (thumbR) { thumbR.free(); thumbR = null; }
+    if (pref.tab !== 'filters') return;
   }
   const src = thumbSrc.img, sk = src.width / st.W, c = cropOf(st), dpr = Math.min(2, window.devicePixelRatio || 1), w = Math.round(THW * dpr), h = Math.round(THH * dpr);
   const k = Math.max(w / c.w, h / c.h), view = [k, 0, 0, k, w / 2 - (c.x + c.w / 2) * k, h / 2 - (c.y + c.h / 2) * k];
@@ -1198,7 +1222,7 @@ document.addEventListener('keydown', e => {
     stop();
     if (!E.sel) return;
     const m = markById(E.sel), s = (e.shiftKey ? 10 : 1) / E.v.s, dx = k === 'arrowleft' ? -s : k === 'arrowright' ? s : 0, dy = k === 'arrowup' ? -s : k === 'arrowdown' ? s : 0;
-    const before = snap(); Object.assign(m, mapMark(m, (x, y) => [x + dx, y + dy])); paintMarks(); paintUI();
+    const before = snap(); Object.assign(m, mapMark(m, (x, y) => [x + dx, y + dy])); paintOne(m); paintUI();
     clearTimeout(E.nudgeT); if (!E.nudge) E.nudge = before; E.nudgeT = setTimeout(() => { if (E && E.nudge) { commit(E.nudge); E.nudge = null; } }, 500);
     return;
   }
