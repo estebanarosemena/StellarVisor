@@ -1716,6 +1716,22 @@ for (const f of ['oxml.js', 'invoice.js', 'bank.js', 'ipynb.js', 'slides.js']) v
     ok(m.std === 'CFDI' && m.label === 'CFDI 4.0' && m.number === 'A-15' && m.currency === 'MXN' && m.stamp && m.stamp.uuid === 'ABC' && !bad(m), `cfdi ${bad(m)}`);
     ok(bad(I.parse(CFDI('240.00')).list[0]) === 'inclusive', 'cfdi: a total that is off');
   });
+  await test('invoice: sums are checked in the currency\'s own decimals (yen 0, dinar 3)', () => {
+    const U = (cur, price, tax, incl) => `<Invoice xmlns="urn:oasis:names:specification:ubl:schema:xsd:Invoice-2"><ID>1</ID><DocumentCurrencyCode>${cur}</DocumentCurrencyCode><TaxTotal><TaxAmount>${tax}</TaxAmount><TaxSubtotal><TaxableAmount>${price}</TaxableAmount><TaxAmount>${tax}</TaxAmount><TaxCategory><ID>S</ID><Percent>10</Percent></TaxCategory></TaxSubtotal></TaxTotal><LegalMonetaryTotal><LineExtensionAmount>${price}</LineExtensionAmount><TaxExclusiveAmount>${price}</TaxExclusiveAmount><TaxInclusiveAmount>${incl}</TaxInclusiveAmount><PayableAmount>${incl}</PayableAmount></LegalMonetaryTotal><InvoiceLine><ID>1</ID><InvoicedQuantity>1</InvoicedQuantity><LineExtensionAmount>${price}</LineExtensionAmount><Item><Name>x</Name><ClassifiedTaxCategory><ID>S</ID><Percent>10</Percent></ClassifiedTaxCategory></Item><Price><PriceAmount>${price}</PriceAmount></Price></InvoiceLine></Invoice>`;
+    ok(I.digitsOf('JPY') === 0 && I.digitsOf('KWD') === 3 && I.digitsOf('EUR') === 2 && I.digitsOf('') === 2 && I.digitsOf('???') === 2, 'the decimals of a currency');
+    const jp = I.parse(U('JPY', '1234', '123', '1357')).list[0];
+    ok(jp.checks.length >= 5 && !bad(jp), `a yen invoice whose 10 % of 1234 is 123: ${bad(jp)}`);
+    const kw = I.parse(U('KWD', '1.234', '0.123', '1.357')).list[0];
+    ok(kw.checks.length >= 5 && !bad(kw), `a dinar invoice to the mill: ${bad(kw)}`);
+    ok(bad(I.parse(U('KWD', '1.234', '0.123', '1.360')).list[0]).includes('inclusive'), 'three mills off is caught in dinars');
+    ok(!bad(I.parse(U('EUR', '12.34', '1.23', '13.57')).list[0]), 'euros as before');
+  });
+  await test('bank: balances keep a three-decimal currency\'s mills', () => {
+    const o = '<OFX><BANKMSGSRSV1><STMTTRNRS><STMTRS><CURDEF>KWD</CURDEF><BANKACCTFROM><ACCTID>1</ACCTID></BANKACCTFROM><BANKTRANLIST><STMTTRN><DTPOSTED>20260101</DTPOSTED><TRNAMT>-1.234</TRNAMT><NAME>A</NAME></STMTTRN><STMTTRN><DTPOSTED>20260102</DTPOSTED><TRNAMT>0.005</TRNAMT><NAME>B</NAME></STMTTRN></BANKTRANLIST><LEDGERBAL><BALAMT>10.001</BALAMT><DTASOF>20260103</DTASOF></LEDGERBAL></STMTRS></STMTTRNRS></BANKMSGSRSV1></OFX>';
+    const a = B.parse(o, 'k.ofx').accounts[0];
+    ok(a.chrono[0].bal === 9.996 && a.chrono[1].bal === 10.001 && a.open === 11.23, `balances ${a.chrono.map(x => x.bal)} from ${a.open}`);
+    ok(B.months(a.txs, 3)[0].out === 1.234 && B.toCsv(a.chrono.map(x => ({ x, a })), { accounts: [a] }).includes('-1.234'), 'months and CSV');
+  });
   await test('invoice: other XML and junk are not invoices; a .xsig that is not XML says so', () => {
     for (const s of ['', '<root/>', '<Invoice><cbc:ID>1', '\x00\x01garbage', '<Invoice><Note>x</Note></Invoice>', '<a>'.repeat(5000)]) ok(I.parse(s) == null, `took ${JSON.stringify(s.slice(0, 20))} for an invoice`);
     ok(I.isInvoice({ name: 'a.xml', src: CII('12.00') }) && !I.isInvoice({ name: 'a.xml', src: '<config/>' }) && !I.isInvoice({ name: 'a.json', src: CII('12.00') }), 'which .xml is an invoice');

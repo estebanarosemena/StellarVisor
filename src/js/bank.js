@@ -10,7 +10,22 @@
 const R = window.R = window.R || {};
 const t = (s, v) => R.t(s, v);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
-const r2 = n => Math.round((n + Math.sign(n) * 1e-9) * 100) / 100;
+/* an amount rounded to a number of decimals (the nudge keeps 1.005 from becoming 1.00) */
+const round = (n, dp = 2) => { const k = 10 ** dp; return Math.round((n + Math.sign(n) * 1e-9) * k) / k; };
+const r2 = n => round(n, 2);
+/* the decimals a currency's amounts have (yen 0, euro 2, Kuwaiti dinar 3), from the system's own currency data and
+   kept; a missing or unknown code: 2. Sums and balances are rounded to them, so mills are not lost to cents */
+const DIGITS = new Map();
+function digitsOf(cur) {
+  const c = String(cur || '').toUpperCase();
+  let d = DIGITS.get(c);
+  if (d == null) {
+    d = 2;
+    if (/^[A-Z]{3}$/.test(c)) { try { d = new Intl.NumberFormat('en-US', { style: 'currency', currency: c }).resolvedOptions().maximumFractionDigits; } catch { /* not a currency the system knows */ } }
+    DIGITS.set(c, d);
+  }
+  return d;
+}
 
 /* an amount as banks write it: 1,234.56 or 1.234,56 or (12.50) or -12,5 (a missing or odd one: null) */
 function amount(s) {
@@ -168,11 +183,11 @@ function finish(S) {
   for (const a of S.accounts) {
     const txs = a.txs;
     /* by date, the file's own order inside a day */
-    const chrono = txs.slice().sort((x, y) => (x.date || '9999').localeCompare(y.date || '9999') || x.i - y.i);
+    const chrono = txs.slice().sort((x, y) => (x.date || '9999').localeCompare(y.date || '9999') || x.i - y.i), dp = digitsOf(a.currency);
     const anchor = a.ledger && (!a.ledger.date || !chrono.length || a.ledger.date >= chrono[chrono.length - 1].date);
     const opening = !anchor && chrono.length && /opening balance|saldo inicial|solde initial|saldo iniziale|anfangssaldo/i.test(chrono[0].payee);
-    if (anchor) { let b = a.ledger.amount; for (let i = chrono.length - 1; i >= 0; i--) { chrono[i].bal = r2(b); b -= chrono[i].amount; } a.open = r2(b); }
-    else { let b = 0; for (const x of chrono) { b += x.amount; x.bal = r2(b); } a.open = 0; }
+    if (anchor) { let b = a.ledger.amount; for (let i = chrono.length - 1; i >= 0; i--) { chrono[i].bal = round(b, dp); b -= chrono[i].amount; } a.open = round(b, dp); }
+    else { let b = 0; for (const x of chrono) { b += x.amount; x.bal = round(b, dp); } a.open = 0; }
     a.balKind = anchor || opening ? 'balance' : 'running';
     a.chrono = chrono;
     if (!a.from && chrono.length) a.from = chrono[0].date;
@@ -205,7 +220,7 @@ function open(buf, name) {
 const fold = s => String(s || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
 /* a payee as a bank writes it: "CARD 1234 COFFEE ORBIT 12/03" and "COFFEE ORBIT*88" are the same place */
 const payeeKey = s => fold(s).replace(/\b(card|tarjeta|carte|compra|purchase|pos|cb|debit|achat)\b/g, ' ').replace(/[*#].*$/, '').replace(/\b\d[\d/.:-]*\b/g, ' ').replace(/[^\p{L}\p{N}&]+/gu, ' ').trim() || fold(s).trim();
-function months(txs) {
+function months(txs, dp = 2) {
   const m = new Map();
   for (const x of txs) {
     const k = (x.date || '').slice(0, 7) || '—';
@@ -213,10 +228,10 @@ function months(txs) {
     if (x.amount >= 0) o.in += x.amount; else o.out -= x.amount;
     o.n++; m.set(k, o);
   }
-  return [...m.values()].sort((a, b) => a.key.localeCompare(b.key)).map(o => ({ ...o, in: r2(o.in), out: r2(o.out), net: r2(o.in - o.out) }));
+  return [...m.values()].sort((a, b) => a.key.localeCompare(b.key)).map(o => ({ ...o, in: round(o.in, dp), out: round(o.out, dp), net: round(o.in - o.out, dp) }));
 }
 /* where the money went and came from: by category when the file has them (QIF), by payee otherwise; splits count apart */
-function breakdown(txs, by) {
+function breakdown(txs, by, dp = 2) {
   const out = new Map(), inc = new Map();
   const add = (label, key, amt) => { const m = amt < 0 ? out : inc, o = m.get(key) || { label, sum: 0, n: 0 }; o.sum += Math.abs(amt); o.n++; m.set(key, o); };
   for (const x of txs) {
@@ -225,12 +240,12 @@ function breakdown(txs, by) {
       else add(x.cat || t('No category'), fold(x.cat) || '\u0000', x.amount);
     } else add(x.payee || t('No payee'), payeeKey(x.payee) || '\u0000', x.amount);
   }
-  const list = m => [...m.values()].map(o => ({ ...o, sum: r2(o.sum) })).sort((a, b) => b.sum - a.sum);
+  const list = m => [...m.values()].map(o => ({ ...o, sum: round(o.sum, dp) })).sort((a, b) => b.sum - a.sum);
   return { out: list(out), in: list(inc) };
 }
 function toCsv(rows, S) {
   const head = [t('Date'), t('Account'), t('Payee'), t('Memo'), t('Category'), t('Amount'), t('Currency'), t('Balance'), t('Type'), t('Number'), t('Transaction ID')];
-  return R.oxml.csv([head, ...rows.map(({ x, a }) => [x.date, acctName(a, S), x.payee, x.memo, x.cat || (x.splits || []).map(s => s.cat).join(' | '), x.amount.toFixed(2), x.cur || a.currency, x.bal != null ? x.bal.toFixed(2) : '', x.type, x.num, x.id])]);
+  return R.oxml.csv([head, ...rows.map(({ x, a }) => [x.date, acctName(a, S), x.payee, x.memo, x.cat || (x.splits || []).map(s => s.cat).join(' | '), x.amount.toFixed(digitsOf(x.cur || a.currency)), x.cur || a.currency, x.bal != null ? x.bal.toFixed(digitsOf(a.currency)) : '', x.type, x.num, x.id])]);
 }
 
 /* ---------- on the sheet ---------- */
@@ -306,7 +321,7 @@ function render(d, ctx) {
 function filtered(S, ui) {
   const accts = ui.acct < 0 ? S.accounts.map((a, i) => [a, i]) : [[S.accounts[ui.acct], ui.acct]];
   const fq = fold(ui.q.trim()), digits = fq.replace(/[^\d.,-]/g, '');
-  const hit = (x, a) => !fq || fold(`${x.payee} ${x.memo} ${x.cat} ${(x.splits || []).map(s => `${s.cat} ${s.memo}`).join(' ')} ${x.num} ${x.date}`).includes(fq) || (digits.length > 1 && /\d/.test(digits) && (String(Math.abs(x.amount).toFixed(2)).includes(digits.replace(',', '.').replace(/^-/, '')) || money(x.amount, a.currency).includes(ui.q.trim())));
+  const hit = (x, a) => !fq || fold(`${x.payee} ${x.memo} ${x.cat} ${(x.splits || []).map(s => `${s.cat} ${s.memo}`).join(' ')} ${x.num} ${x.date}`).includes(fq) || (digits.length > 1 && /\d/.test(digits) && (Math.abs(x.amount).toFixed(digitsOf(x.cur || a.currency)).includes(digits.replace(',', '.').replace(/^-/, '')) || money(x.amount, a.currency).includes(ui.q.trim())));
   const out = [];
   for (const [a] of accts) for (const x of a.chrono) if (hit(x, a)) out.push({ x, a });
   return out;
@@ -314,7 +329,9 @@ function filtered(S, ui) {
 function paint(d, ctx, root) {
   const S = d.view, ui = d.ui, rows = filtered(S, ui), accts = ui.acct < 0 ? S.accounts : [S.accounts[ui.acct]];
   const curs = [...new Set(accts.map(a => a.currency))], cur = curs.length === 1 ? curs[0] : '', M = n => esc(money(n, cur));
-  const inSum = r2(rows.reduce((s, r) => s + Math.max(0, r.x.amount), 0)), outSum = r2(rows.reduce((s, r) => s + Math.min(0, r.x.amount), 0));
+  /* sums in the currency's decimals (several currencies: the most any of them has, so nothing is cut) */
+  const dp = Math.max(...curs.map(digitsOf)), rd = n => round(n, dp);
+  const inSum = rd(rows.reduce((s, r) => s + Math.max(0, r.x.amount), 0)), outSum = rd(rows.reduce((s, r) => s + Math.min(0, r.x.amount), 0));
   const dates = rows.map(r => r.x.date).filter(Boolean).sort();
   const one = accts.length === 1 ? accts[0] : null;
   const bal = one ? (one.ledger ? one.ledger.amount : one.chrono.length && one.balKind === 'balance' ? one.chrono[one.chrono.length - 1].bal : null) : null;
@@ -323,13 +340,13 @@ function paint(d, ctx, root) {
     ${bal != null ? `<div class="bk-card"><small>${one.ledger ? (one.ledger.date ? t('Balance on {date}', { date: esc(dayText(one.ledger.date)) }) : t('Balance')) : t('Balance')}</small><b class="${bal < 0 ? 'neg' : ''}">${M(bal)}</b></div>` : ''}
     <div class="bk-card"><small>${t('Money in')}</small><b class="pos">${M(inSum)}</b></div>
     <div class="bk-card"><small>${t('Money out')}</small><b class="neg">${M(-outSum)}</b></div>
-    <div class="bk-card"><small>${t('Net')}</small><b class="${inSum + outSum < 0 ? 'neg' : 'pos'}">${M(r2(inSum + outSum))}</b></div>
+    <div class="bk-card"><small>${t('Net')}</small><b class="${inSum + outSum < 0 ? 'neg' : 'pos'}">${M(rd(inSum + outSum))}</b></div>
     <div class="bk-card"><small>${t('Period')}</small><b class="sm">${dates.length ? `${esc(dayText(dates[0]))} – ${esc(dayText(dates[dates.length - 1]))}` : '—'}</b></div>`;
   const main = root.querySelector('.bk-main');
   let toc = [];
   if (!rows.length) main.innerHTML = `<div class="es es-sm"><b>${ui.q ? t('Nothing found') : t('No transactions')}</b><p>${ui.q ? t('No transaction matches the search.') : t('This statement has no transactions.')}</p></div>`;
   else if (ui.tab === 'months') {
-    const ms = months(rows.map(r => r.x)), max = Math.max(1, ...ms.map(m => Math.max(m.in, m.out)));
+    const ms = months(rows.map(r => r.x), dp), max = Math.max(1, ...ms.map(m => Math.max(m.in, m.out)));
     main.innerHTML = `<div class="bk-chart" role="img" aria-label="${esc(t('Money in and out per month'))}">${ms.map(m => `<div class="bk-col" title="${esc(monthText(m.key))}"><span class="bk-bars"><i class="in" style="height:${(m.in / max * 100).toFixed(1)}%"></i><i class="out" style="height:${(m.out / max * 100).toFixed(1)}%"></i></span><small>${esc(monthText(m.key).replace(/\s+\d{4}$/, '').slice(0, 3))}</small></div>`).join('')}</div>
       <p class="bk-legend"><i class="in"></i>${t('Money in')}<i class="out"></i>${t('Money out')}</p>
       <table class="bk-t bk-months"><thead><tr><th scope="col">${t('Month')}</th><th scope="col" class="r">${t('Money in')}</th><th scope="col" class="r">${t('Money out')}</th><th scope="col" class="r">${t('Net')}</th><th scope="col" class="r">${t('Transactions')}</th></tr></thead>
@@ -337,8 +354,8 @@ function paint(d, ctx, root) {
     toc = ms.slice().reverse().map(m => ({ lv: 1, text: monthText(m.key), id: `bk-m-${m.key}` }));
   } else if (ui.tab === 'where') {
     const hasCat = rows.some(r => r.x.cat || (r.x.splits && r.x.splits.length));
-    const by = hasCat ? ui.by : 'payee', B = breakdown(rows.map(r => r.x), by);
-    const list = (items, total, cls) => { const top = items.slice(0, 14), rest = items.slice(14), max = Math.max(1, ...top.map(o => o.sum)); return `<ol class="bk-where">${top.map(o => `<li><span class="bk-wl"><b>${esc(o.label)}</b><small>${o.n === 1 ? t('{n} transaction', { n: 1 }) : t('{n} transactions', { n: R.num(o.n) })}</small></span><span class="bk-wb"><i class="${cls}" style="width:${(o.sum / max * 100).toFixed(1)}%"></i></span><span class="bk-wv">${M(o.sum)}<small>${total ? `${R.num(o.sum / total * 100, 0)} %` : ''}</small></span></li>`).join('')}${rest.length ? `<li class="bk-rest"><span class="bk-wl"><b>${t('{n} more', { n: R.num(rest.length) })}</b></span><span></span><span class="bk-wv">${M(r2(rest.reduce((s, o) => s + o.sum, 0)))}</span></li>` : ''}</ol>`; };
+    const by = hasCat ? ui.by : 'payee', B = breakdown(rows.map(r => r.x), by, dp);
+    const list = (items, total, cls) => { const top = items.slice(0, 14), rest = items.slice(14), max = Math.max(1, ...top.map(o => o.sum)); return `<ol class="bk-where">${top.map(o => `<li><span class="bk-wl"><b>${esc(o.label)}</b><small>${o.n === 1 ? t('{n} transaction', { n: 1 }) : t('{n} transactions', { n: R.num(o.n) })}</small></span><span class="bk-wb"><i class="${cls}" style="width:${(o.sum / max * 100).toFixed(1)}%"></i></span><span class="bk-wv">${M(o.sum)}<small>${total ? `${R.num(o.sum / total * 100, 0)} %` : ''}</small></span></li>`).join('')}${rest.length ? `<li class="bk-rest"><span class="bk-wl"><b>${t('{n} more', { n: R.num(rest.length) })}</b></span><span></span><span class="bk-wv">${M(rd(rest.reduce((s, o) => s + o.sum, 0)))}</span></li>` : ''}</ol>`; };
     main.innerHTML = `${hasCat ? `<div class="bk-by" role="group" aria-label="${esc(t('Group by'))}"><button class="btn ${by === 'cat' ? 'pri' : 'sec'} sm" data-bkby="cat" aria-pressed="${by === 'cat'}">${t('By category')}</button><button class="btn ${by === 'payee' ? 'pri' : 'sec'} sm" data-bkby="payee" aria-pressed="${by === 'payee'}">${t('By payee')}</button></div>` : ''}
       <div class="bk-two"><section id="bk-out"><h3>${t('Where the money went')}</h3>${B.out.length ? list(B.out, -outSum, 'out') : `<p class="bk-faint">${t('Nothing went out.')}</p>`}</section>
       <section id="bk-in"><h3>${t('Where it came from')}</h3>${B.in.length ? list(B.in, inSum, 'in') : `<p class="bk-faint">${t('Nothing came in.')}</p>`}</section></div>`;
@@ -393,5 +410,5 @@ function sample(name = '') {
   return new TextEncoder().encode(`OFXHEADER:100\nDATA:OFXSGML\nVERSION:102\nSECURITY:NONE\nENCODING:USASCII\nCHARSET:1252\nCOMPRESSION:NONE\nOLDFILEUID:NONE\nNEWFILEUID:NONE\n\n<OFX>\n<SIGNONMSGSRSV1>\n<SONRS>\n<STATUS>\n<CODE>0\n<SEVERITY>INFO\n</STATUS>\n<DTSERVER>20261201080000\n<LANGUAGE>ENG\n<FI>\n<ORG>Stellar Bank\n<FID>1234\n</FI>\n</SONRS>\n</SIGNONMSGSRSV1>\n<BANKMSGSRSV1>\n<STMTTRNRS>\n<TRNUID>1\n<STATUS>\n<CODE>0\n<SEVERITY>INFO\n</STATUS>\n<STMTRS>\n<CURDEF>EUR\n<BANKACCTFROM>\n<BANKID>STELLARB\n<ACCTID>ES7621000418450200051332\n<ACCTTYPE>CHECKING\n</BANKACCTFROM>\n<BANKTRANLIST>\n<DTSTART>20260901\n<DTEND>20261130\n${body}\n</BANKTRANLIST>\n<LEDGERBAL>\n<BALAMT>${total.toFixed(2)}\n<DTASOF>20261130120000\n</LEDGERBAL>\n</STMTRS>\n</STMTTRNRS>\n</BANKMSGSRSV1>\n</OFX>\n`).buffer;
 }
 
-R.bank = { amount, parse, parseOfx, parseQif, open, months, breakdown, toCsv, payeeKey, render, sample };
+R.bank = { amount, digitsOf, parse, parseOfx, parseQif, open, months, breakdown, toCsv, payeeKey, render, sample };
 })();
