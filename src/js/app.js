@@ -465,12 +465,19 @@ $('#sideHome').addEventListener('contextmenu', e => { const b = e.target.closest
 const tree = $('#tree');
 const tr = { root: null, open: new Set(), cur: -1, rows: [], tok: 0 };
 const trKey = n => String(n.id);
-const sortTree = list => [...list].sort((a, b) => (b.dir - a.dir) || byName(a, b));
+/* a folder's children in the tree's order, sorted once per listing (the tree is drawn again at every open, close and
+   first change, and sorted its folders again each time) */
+const sortTree = n => {
+  if (!n.children) return [];
+  /* the same listing, and nothing added to it since (a file saved as new joins its folder's list) */
+  if (n.trSorted && n.trOf === n.children && n.trSorted.length === n.children.length) return n.trSorted;
+  n.trOf = n.children; return (n.trSorted = [...n.children].sort((a, b) => (b.dir - a.dir) || byName(a, b)));
+};
 const isDirty = n => !!n && ((md.doc && md.doc.node === n && md.dirty) || drafts.has(n.id));
 function trRows() {
   const out = [];
   const walk = (n, depth) => {
-    for (const c of sortTree(n.children || [])) {
+    for (const c of sortTree(n)) {
       if (out.length >= 3000) return;
       out.push({ n: c, depth });
       if (c.dir && tr.open.has(trKey(c))) { if (c.children) walk(c, depth + 1); else out.push({ loading: true, depth: depth + 1 }); }
@@ -480,6 +487,9 @@ function trRows() {
   return out;
 }
 function paintTree() {
+  /* drawn only while its pane shows (a document closed from Home or the store drew up to 3000 hidden rows); the pane
+     draws it when it comes */
+  if (sidePane !== 'tree') return;
   const root = tr.root, title = $('#trTitle');
   title.textContent = root ? dispName(root) : t('Folder');
   title.title = root ? (root.real ? root.path : R.pathOf(root).map(x => x.name).join(' › ')) : '';
@@ -658,7 +668,10 @@ function paintCaps() {
 }
 const ex = { cur: null, back: [], fwd: [], view: R.load('sr.exView', 'grid'), q: '', results: null, searching: false, sort: R.load('sr.sort', 'name') };
 const SORTS = [['name', t('Name')], ['date', t('Date modified')], ['size', t('Size')], ['type', t('Type')]];
-const byName = (a, b) => a.name.localeCompare(b.name, R.i18n.locale, { numeric: true, sensitivity: 'base' });
+/* one collator, made once: localeCompare with options builds one per comparison (sorting a folder of 3000 files took
+   over two seconds; ~75 ms with this) */
+const NAME_ORDER = new Intl.Collator(R.i18n.locale, { numeric: true, sensitivity: 'base' });
+const byName = (a, b) => NAME_ORDER.compare(a.name, b.name);
 function sortNodes(list) {
   const k = ex.sort;
   return list.sort((a, b) => (b.dir - a.dir) || (k === 'date' ? (b.mtime || 0) - (a.mtime || 0) : k === 'size' ? (b.bytes || 0) - (a.bytes || 0)
@@ -842,7 +855,8 @@ function pickFile() {
 /* ================= the store ================= */
 const st = { page: 'mine', nav: 'mine', origin: 'official', mod: null, file: null, back: null, q: '', slide: 0, sort: R.load('sr.storeSort', 'pop') === 'az' ? 'az' : 'pop' };
 /* the store's lists: the most popular first (the official chart, R.TOP; a community viewer's stars), or by name */
-const byText = (a, b) => String(a).localeCompare(String(b), R.i18n.locale, { sensitivity: 'base' });
+const TEXT_ORDER = new Intl.Collator(R.i18n.locale, { sensitivity: 'base' });
+const byText = (a, b) => TEXT_ORDER.compare(String(a), String(b));
 const popOf = id => { const i = R.TOP.indexOf(id); return i < 0 ? 999 : i; };
 const sortMods = list => [...list].sort(st.sort === 'az' ? (a, b) => byText(a.name, b.name) : (a, b) => popOf(a.id) - popOf(b.id) || byText(a.name, b.name));
 const sortCtl = () => `<label class="st-sort"><span>${t('Sort')}</span><select class="wsel" data-ssort aria-label="${t('Sort')}">
