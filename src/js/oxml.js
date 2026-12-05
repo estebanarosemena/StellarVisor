@@ -83,12 +83,23 @@ const decodeXml = buf => decode(buf, xmlEncoding(buf) || undefined);
 const csvCell = v => R.csvCell(v);
 const csv = rows => '﻿' + rows.map(r => r.map(csvCell).join(',')).join('\r\n') + '\r\n';
 
-/* an amount in its currency, in the reader's language (an unknown code: the number and the code) */
+/* an amount in its currency, in the reader's language (an unknown code: the number and the code). One formatter per
+   language, currency and digits, made the first time (a statement of thousands of lines asks thousands of times);
+   a code the system doesn't know is remembered as such */
+const MONEY = new Map();
+const moneyFmt = (loc, cur, digits) => {
+  const k = `${loc}|${cur || ''}|${digits ?? ''}`;
+  if (MONEY.has(k)) return MONEY.get(k);
+  let f = null;
+  if (cur) { try { f = new Intl.NumberFormat(loc, { style: 'currency', currency: cur, ...(digits != null ? { minimumFractionDigits: digits, maximumFractionDigits: digits } : {}) }); } catch { /* not a currency the system knows */ } }
+  else f = new Intl.NumberFormat(loc, { minimumFractionDigits: digits ?? 2, maximumFractionDigits: Math.max(digits ?? 2, 2) });
+  MONEY.set(k, f); return f;
+};
 function money(n, cur, digits) {
   if (n == null || !isFinite(n)) return '—';
   const loc = R.i18n ? R.i18n.locale : 'en-US';
-  if (cur && /^[A-Z]{3}$/.test(cur)) { try { return new Intl.NumberFormat(loc, { style: 'currency', currency: cur, ...(digits != null ? { minimumFractionDigits: digits, maximumFractionDigits: digits } : {}) }).format(n); } catch { /* not a currency the system knows */ } }
-  const s = new Intl.NumberFormat(loc, { minimumFractionDigits: digits ?? 2, maximumFractionDigits: Math.max(digits ?? 2, 2) }).format(n);
+  if (cur && /^[A-Z]{3}$/.test(cur)) { const f = moneyFmt(loc, cur, digits); if (f) return f.format(n); }
+  const s = moneyFmt(loc, '', digits).format(n);
   return cur ? `${s} ${cur}` : s;
 }
 

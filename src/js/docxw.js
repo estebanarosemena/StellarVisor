@@ -28,18 +28,26 @@ async function fromHtml(root, o = {}) {
     const pr = [fam && `<w:rFonts w:ascii="${x(fam)}" w:hAnsi="${x(fam)}" w:cs="${x(fam)}"/>`, f.b && '<w:b/>', f.i && '<w:i/>', f.s && '<w:strike/>', f.color && `<w:color w:val="${f.color}"/>`, f.size && `<w:sz w:val="${f.size}"/><w:szCs w:val="${f.size}"/>`, f.u && '<w:u w:val="single"/>', f.hl && `<w:shd w:val="clear" w:color="auto" w:fill="${f.hl}"/>`, (f.sup || f.sub) && `<w:vertAlign w:val="${f.sup ? 'superscript' : 'subscript'}"/>`].filter(Boolean).join('');
     return text.split('\n').map((t, i) => `${i ? '<w:r><w:br/></w:r>' : ''}<w:r>${pr ? `<w:rPr>${pr}</w:rPr>` : ''}<w:t xml:space="preserve">${x(t)}</w:t></w:r>`).join('');
   };
+  /* a picture the sheet shows several times (a logo in each section, one address) is written into the file once */
+  const embedded = new Map();
+  let mediaN = 0;
+  const embed = async img => {
+    const blob = await (await fetch(img.src)).blob(), type = blob.type || 'image/png', ext = { 'image/png': 'png', 'image/jpeg': 'jpeg', 'image/gif': 'gif', 'image/bmp': 'bmp', 'image/svg+xml': 'svg', 'image/webp': 'png' }[type] || 'png';
+    let data = new Uint8Array(await blob.arrayBuffer());
+    if (type === 'image/webp' || type === 'image/svg+xml') {
+      /* Word does not read WebP; an SVG is embedded as a PNG of it */
+      const im = new Image(); im.src = img.src; await im.decode().catch(() => null); if (!im.naturalWidth && !im.width) return null;
+      const c = document.createElement('canvas'); c.width = im.naturalWidth || img.width || 600; c.height = im.naturalHeight || img.height || 400; c.getContext('2d').drawImage(im, 0, 0, c.width, c.height);
+      data = new Uint8Array(await (await new Promise(r => c.toBlob(r, 'image/png'))).arrayBuffer());
+    }
+    const name = `media/image${++mediaN}.${ext === 'svg' ? 'png' : ext}`; media.push([`word/${name}`, data]);
+    return rel('image', name);
+  };
   const picture = async img => {
     try {
-      const blob = await (await fetch(img.src)).blob(), type = blob.type || 'image/png', ext = { 'image/png': 'png', 'image/jpeg': 'jpeg', 'image/gif': 'gif', 'image/bmp': 'bmp', 'image/svg+xml': 'svg', 'image/webp': 'png' }[type] || 'png';
-      let data = new Uint8Array(await blob.arrayBuffer());
-      if (type === 'image/webp' || type === 'image/svg+xml') {
-        /* Word does not read WebP; an SVG is embedded as a PNG of it */
-        const im = new Image(); im.src = img.src; await im.decode().catch(() => null); if (!im.naturalWidth && !im.width) return '';
-        const c = document.createElement('canvas'); c.width = im.naturalWidth || img.width || 600; c.height = im.naturalHeight || img.height || 400; c.getContext('2d').drawImage(im, 0, 0, c.width, c.height);
-        data = new Uint8Array(await (await new Promise(r => c.toBlob(r, 'image/png'))).arrayBuffer());
-      }
-      const name = `media/image${++picN}.${ext === 'svg' ? 'png' : ext}`; media.push([`word/${name}`, data]);
-      const id = rel('image', name);
+      if (!embedded.has(img.src)) embedded.set(img.src, embed(img).catch(() => null));
+      const id = await embedded.get(img.src); if (!id) return '';
+      ++picN;
       const w = +img.getAttribute('width') || img.naturalWidth || img.width || 400, h = +img.getAttribute('height') || (img.naturalWidth ? Math.round(img.naturalHeight * w / img.naturalWidth) : 0) || img.height || 300, maxW = 6.0 * 914400;
       let cx = Math.round(w * 9525), cy = Math.round(h * 9525); if (cx > maxW) { cy = Math.round(cy * maxW / cx); cx = maxW; }
       return `<w:r><w:drawing><wp:inline><wp:extent cx="${cx}" cy="${cy}"/><wp:docPr id="${picN}" name="${x(R.t('Image {n}', { n: picN }))}" descr="${x(img.alt || '')}"/><a:graphic><a:graphicData uri="http://schemas.openxmlformats.org/drawingml/2006/picture"><pic:pic><pic:nvPicPr><pic:cNvPr id="${picN}" name="Picture ${picN}"/><pic:cNvPicPr/></pic:nvPicPr><pic:blipFill><a:blip r:embed="${id}"/><a:stretch><a:fillRect/></a:stretch></pic:blipFill><pic:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="${cx}" cy="${cy}"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></pic:spPr></pic:pic></a:graphicData></a:graphic></wp:inline></w:drawing></w:r>`;

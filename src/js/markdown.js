@@ -175,7 +175,7 @@ function render(src, off = 0, ids = {}, depth = 0) {
       while (i < lines.length && (/^ {0,3}>/.test(lines[i]) || (lines[i].trim() && buf.length && buf[buf.length - 1].trim() && !starts(lines[i], lines[i + 1])))) buf.push(lines[i++].replace(/^ {0,3}> ?/, ''));
       const a = /^\s*\[!(note|tip|important|warning|caution)\]\s*$/i.exec(buf[0] || '');
       if (a) buf[0] = '';
-      const r = render(buf.join('\n'), off + start, ids, depth + 1); toc.push(...r.toc);
+      const r = render(buf.join('\n'), off + start, ids, depth + 1); for (const x of r.toc) toc.push(x);  /* (never spread: a quote of 200 000 headings would throw) */
       if (a) { const k = a[1].toLowerCase(); out.push(`<blockquote class="alert alert-${k}"><p class="alert-t">${ALERTS[k]}</p>${r.html}</blockquote>`); }
       else out.push(`<blockquote>${r.html}</blockquote>`);
       continue;
@@ -241,7 +241,7 @@ function render(src, off = 0, ids = {}, depth = 0) {
       const task = /^\[([ xX])\] +(.*)$/.exec(it.body[0]);
       if (task) it.body[0] = task[2];
       const r = render(it.body.join('\n'), it.line, ids, depth + 1);
-      toc.push(...r.toc);
+      for (const x of r.toc) toc.push(x);
       let inner = r.html;
       if (!loose && !it.loose) inner = r.blocks.map(b => b.startsWith('<p>') && b.indexOf('</p>') === b.length - 4 ? b.slice(3, -4) : b).join('\n');
       if (task) {

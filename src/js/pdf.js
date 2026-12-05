@@ -324,10 +324,13 @@ const smooth = pts => {
   for (let i = 1; i < pts.length - 1; i++) { const [x, y] = pts[i], [nx, ny] = pts[i + 1]; d += `Q${x.toFixed(2)} ${y.toFixed(2)} ${((x + nx) / 2).toFixed(2)} ${((y + ny) / 2).toFixed(2)}`; }
   const l = pts[pts.length - 1]; return `${d}L${l[0].toFixed(2)} ${l[1].toFixed(2)}`;
 };
+/* the box around points [[x, y], ...], walked once: a long stroke's points are never spread into Math.min's arguments
+   (past about a hundred thousand of them that throws) */
+const ptsBox = pts => { let x1 = Infinity, y1 = Infinity, x2 = -Infinity, y2 = -Infinity; for (const q of pts) { if (q[0] < x1) x1 = q[0]; if (q[0] > x2) x2 = q[0]; if (q[1] < y1) y1 = q[1]; if (q[1] > y2) y2 = q[1]; } return [x1, y1, x2, y2]; };
 function bbox(m) {
-  if (m.type === 'hl') { const xs = m.rects.flatMap(r => [r[0], r[0] + r[2]]), ys = m.rects.flatMap(r => [r[1], r[1] + r[3]]); return [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)]; }
-  if (m.type === 'pen') { const xs = m.pts.map(q => q[0]), ys = m.pts.map(q => q[1]), w = m.width / 2; return [Math.min(...xs) - w, Math.min(...ys) - w, Math.max(...xs) + w, Math.max(...ys) + w]; }
-  if (m.type === 'text') { const lines = (m.text || ' ').split('\n'); return [m.x, m.y, m.x + Math.max(m.size * .6, ...lines.map(l => textW(l, m.size))), m.y + lines.length * m.size * 1.2]; }
+  if (m.type === 'hl') return ptsBox(m.rects.flatMap(r => [[r[0], r[1]], [r[0] + r[2], r[1] + r[3]]]));
+  if (m.type === 'pen') { const [x1, y1, x2, y2] = ptsBox(m.pts), w = m.width / 2; return [x1 - w, y1 - w, x2 + w, y2 + w]; }
+  if (m.type === 'text') { const lines = (m.text || ' ').split('\n'); let w = m.size * .6; for (const l of lines) w = Math.max(w, textW(l, m.size)); return [m.x, m.y, m.x + w, m.y + lines.length * m.size * 1.2]; }
   if (m.type === 'retext') { const [x, y, w, h] = m.cover, b = rtBox(m); return [Math.min(x, b[0]), Math.min(y, b[1]), Math.max(x + w, b[2]), Math.max(y + h, b[3])]; }
   return [m.x, m.y, m.x + m.w, m.y + m.h];
 }
@@ -720,7 +723,7 @@ document.addEventListener('pointermove', onMove);
 document.addEventListener('pointerup', onUp);
 document.addEventListener('pointercancel', onUp);
 document.addEventListener('keydown', e => {
-  const st = S; if (!st || !st.edit || !st.h.body.isConnected || st.h.body.hidden) return;
+  const st = S; if (!e.key || !st || !st.edit || !st.h.body.isConnected || st.h.body.hidden) return;
   /* only while the reader is the screen in view, with no dialog, menu or palette over it */
   if (!document.querySelector('#v-md.is-on') || document.querySelector('.overlay.on, #ctx:not([hidden]), .fmenu-o.on')) return;
   if (document.querySelector('.pdf-sign')) return;
@@ -775,8 +778,8 @@ function openSign() {
     if (act === 'clear') { strokes = []; redraw(); R.sound('delete'); return; }
     if (act === 'ok') {
       /* the ink, cut to its own box, as a transparent image */
-      const xs = strokes.flatMap(s => s.pts.map(q => q[0])), ys = strokes.flatMap(s => s.pts.map(q => q[1])), m = 4;
-      const x1 = Math.max(0, Math.min(...xs) - m), y1 = Math.max(0, Math.min(...ys) - m), x2 = Math.min(r0.width, Math.max(...xs) + m), y2 = Math.min(r0.height, Math.max(...ys) + m);
+      const b = ptsBox(strokes.flatMap(s => s.pts)), m = 4;
+      const x1 = Math.max(0, b[0] - m), y1 = Math.max(0, b[1] - m), x2 = Math.min(r0.width, b[2] + m), y2 = Math.min(r0.height, b[3] + m);
       const out = document.createElement('canvas'); out.width = Math.max(1, Math.round((x2 - x1) * k)); out.height = Math.max(1, Math.round((y2 - y1) * k));
       out.getContext('2d').drawImage(cv, x1 * k, y1 * k, out.width, out.height, 0, 0, out.width, out.height);
       sig = { src: out.toDataURL('image/png'), ar: (x2 - x1) / (y2 - y1) };
@@ -893,7 +896,7 @@ R.pdf.save = async d => {
       }
       if (pts.length > 1) { const l = pts[pts.length - 1]; ops.push(L.lineTo(l[0], l[1])); }
       ops.push(L.stroke(), L.popGraphicsState());
-      pg.pushOperators(...ops);
+      for (let i = 0; i < ops.length; i += 8192) pg.pushOperators(...ops.slice(i, i + 8192));  /* a long stroke in pieces: never one call with an argument per point */
     } else if (m.type === 'text') {
       m.text.split('\n').forEach((line, i) => {
         if (!line) return;
