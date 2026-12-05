@@ -296,6 +296,9 @@ async function start() {
         /* a background download ended just before the click: once more, it reuses the checked file and ends "ready" */
         if (again++) { finish(s.ver); return; }
         try { await invoke('update_download', { stage: false }); } catch (e) { failView(...why('', errText(e))); return; }
+        /* Cancel pressed while that request was on its way: the new download started with Cancel cleared, so it is
+           said again (else it ended "ready" with its staged.json, installed at the next start after "Update cancelled") */
+        if (stopping) invoke('update_cancel').catch(() => {});
       }
       else if (s.st === 'uptodate') { running = false; close(); R.toast(t('You are on the latest version.')); return; }
       else if (s.st === 'cancelled') { running = false; close(); R.toast(t('Update cancelled.')); return; }

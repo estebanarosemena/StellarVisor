@@ -5,9 +5,11 @@ patches (1.0.x), new things and medium changes are minor versions (1.x.0), and a
 
 ## [Unreleased]
 
-A fifth review round, from new angles: real-world files from other programs, flows that cross viewers, slow PCs.
+A fifth review round, from new angles: real-world files from other programs, flows that cross viewers, slow PCs; and
+a sixth and last one over it and over the new kinds of file.
 
-<!-- Round 5: each section adds its lines under the four headings below (user-facing, one line each where possible). -->
+<!-- Rounds 5 and 6: each section adds its lines under the four headings below (user-facing, one line each where
+possible). The merger adds the new kinds of file (groups A, B and C) in a section of their own. -->
 
 ### Faster
 - For contributors: `node tools/check.mjs` parses the scripts in its own process instead of starting Node 48 times
@@ -21,6 +23,12 @@ A fifth review round, from new angles: real-world files from other programs, flo
   then, as Settings > Updates promises; a big version waits to be asked again.
 - README: the Markdown row listed `.txt` (it opens in Code and text) and left out `.mdown` and `.mkd`; `.yml` is
   listed with the data files. The release notes no longer name the 1.20.0 installer.
+- Updates: a Cancel pressed in the very moment the download's check ends no longer leaves that update to install by
+  itself at the next start (the window said "Update cancelled").
+- Installer: the archives' tick reads "ZIP, 7z, RAR, TAR" and fits its column; "Archives (ZIP, 7z, RAR, TAR)" was cut
+  off in every language.
+- Translations: Photoshop's own names for the Screen (French) and Dissolve (Russian) blend modes, Windows' Chinese
+  term for an advertised shortcut, and a torrent's pieces said as pieces in Spanish, Portuguese, Italian and French.
 
 ### Safer
 - Release signing: `tools/release-sign.mjs sign` and `pubkey` find the key where `keygen` put it

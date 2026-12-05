@@ -174,7 +174,7 @@
   "Info hash": "Info hash",
   "Info hash (v2)": "Info hash (v2)",
   "Pieces": "Pezzi",
-  "{n} of {size}": "{n} da {size}",
+  "{n} of {size}": "{n} pezzi da {size}",
   "Hybrid (v1 and v2)": "Ibrido (v1 e v2)",
   "Yes: only its own trackers find peers": "Sì: solo i suoi tracker trovano i peer",
   "Made with": "Creato con",
