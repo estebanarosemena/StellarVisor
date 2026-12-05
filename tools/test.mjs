@@ -132,7 +132,8 @@ await test('markdown renders as GitHub does', () => {
   ok(/href="#fn-a">1</.test(fn) && /href="#fn-b">2</.test(fn) && fn.includes('class="footnotes"'), 'footnotes numbered by first use');
   /* a note cited only inside another note is listed too; a notebook's cells (one ids) list only their own notes */
   const inner = h('Text[^a].\n\n[^a]: See[^b].\n[^b]: Inner.');
-  ok(/<li id="fn-b">Inner\./.test(inner) && /href="#fn-b">2</.test(inner), `a note inside a note: ${inner}`);
+  ok(/<li id="fn-b">Inner\. <a class="fn-back" href="#fnref-b"/.test(inner) && /href="#fn-b">2</.test(inner), `a note inside a note: ${inner}`);
+  ok(h('See [constructor] and [toString][] here.') === '<p>See [constructor] and [toString][] here.</p>' && h('[__fn]: https://x.example\n\nT[^a] [__fn]\n\n[^a]: n').includes('href="https://x.example"'), 'a label that is a property of every object, or a note\'s own key');
   const nb = {}, c1 = R.md.render('One[^1].\n\n[^1]: First.', 0, nb).html, c2 = R.md.render('No notes here.', 0, nb).html, c3 = R.md.render('Three[^1].\n\n[^1]: Third.', 0, nb).html;
   ok(c1.includes('First.') && !c2.includes('footnotes') && !c3.includes('First.') && /href="#fn-1-2">1</.test(c3) && c3.includes('<li id="fn-1-2">Third.'), `cells: ${c2} | ${c3}`);
   ok(h('***both*** and ***x***').includes('<strong><em>both</em></strong> and <strong><em>x</em></strong>'), `bold italic nests its tags: ${h('***both***')}`);
@@ -214,6 +215,10 @@ await test('word: the main part is found from the package however its address is
     const x = await wordHtml(R.zip.make([['_rels/.rels', pkg(target)], [name, body('Found')]]));
     ok(x.html.includes('Found'), `${target}: ${x.html}`);
   }
+});
+await test('word: spaces in a row show as many as Word shows', async () => {
+  const x = await wordHtml(docxOf('<w:p><w:r><w:t xml:space="preserve">a  b   c d</w:t></w:r></w:p>'));
+  ok(x.html.includes('a  b   c d') && x.words === 4, JSON.stringify(x.html));
 });
 await test('word: a note\'s number is raised once, and a link in a footnote is found in the footnotes\' own relationships', async () => {
   const W = 'xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"';
@@ -629,6 +634,15 @@ await test('books: a plain XHTML chapter is made ready for the HTML parser (self
   const r = R.epub.result({ html, toc: [{ id: 'c0-t', lv: 1, text: 'T' }, { id: 'c0-p_1', lv: 2, text: 'P' }, { id: 'c0', lv: 1, text: 'Start' }, { id: 'c0-gone', lv: 1, text: 'G' }], sh });
   ok(r.toc.map(t => t.id).join() === 'c0-t,c0-p_1,c0', JSON.stringify(r.toc));
   ok(R.epub.result({ html, sh }).toc.map(t => t.id).join() === 'c0-t,c0-h1', 'the headings without a TOC');
+});
+await test('books: a part in ISO-8859-1 or UTF-16 reads with its accents; UTF-8 (also a damaged one) as before', () => {
+  const D = R.epub.decode, lat = s => Uint8Array.from(s, c => c.charCodeAt(0));
+  ok(D(lat('<?xml version="1.0" encoding="ISO-8859-1"?><p>Canci\xf3n \x93a\x94</p>')).endsWith('<p>Canción “a”</p>'), D(lat('<?xml version="1.0" encoding="ISO-8859-1"?><p>Canci\xf3n</p>')));
+  ok(D(lat('<html><head><meta charset="windows-1252"/></head><p>\xe9</p>')).includes('<p>é</p>'), 'meta charset');
+  ok(D(new TextEncoder().encode('<?xml version="1.0" encoding="iso-8859-1"?><p>ñandú</p>')).endsWith('<p>ñandú</p>'), 'UTF-8 that says it is Latin-1 is read as UTF-8');
+  ok(D(lat('<?xml version="1.0" encoding="utf-8"?><p>ma\xf1ana ñ</p>')).includes('ma�ana'), 'a damaged UTF-8 part keeps only its bad bytes as �');
+  const u16 = new Uint8Array([0xFF, 0xFE, ...[...'<p>Ω</p>'].flatMap(c => [c.charCodeAt(0) & 255, c.charCodeAt(0) >> 8])]);
+  ok(D(u16) === '<p>Ω</p>' && D(lat('<?xml version="1.0" encoding="x-unknown"?><p>\xe9</p>')).endsWith('<p>�</p>'), 'UTF-16 with its BOM; an unknown name');
 });
 
 // ---------- the video player's pure parts (js/video.js): times, sidecar subtitles, cues, frame rate, MP4 chapters, WebM length ----------

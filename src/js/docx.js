@@ -166,7 +166,8 @@ async function toHtml(buf) {
     let out = '';
     for (const c of r.children) {
       const t = c.tagName;
-      if (t === 'w:t') { out += esc(c.textContent); words += (c.textContent.match(/[\p{L}\p{N}]+/gu) || []).length; }
+      /* (spaces in a row stay as many as Word shows: every second one unbreakable, or the sheet would show one) */
+      if (t === 'w:t') { out += esc(c.textContent).replace(/ {2,}/g, m => '  '.repeat(m.length >> 1) + (m.length & 1 ? ' ' : '')); words += (c.textContent.match(/[\p{L}\p{N}]+/gu) || []).length; }
       else if (t === 'w:tab') out += '<span class="dx-tab"></span>';
       else if (t === 'w:br' || t === 'w:cr') out += c.getAttribute('w:type') === 'page' ? PB : '<br>';
       else if (t === 'w:drawing' || t === 'w:pict' || t === 'w:object') out += drawing(c);
