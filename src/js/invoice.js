@@ -376,7 +376,7 @@ const MEANS = () => ({ 1: t('Not specified'), 10: t('Cash'), 20: t('Cheque'), 30
 const CAT = () => ({ S: t('Standard rate'), Z: t('Zero rated'), E: t('Exempt'), AE: t('Reverse charge'), K: t('Intra-community supply'), G: t('Export outside the EU'), O: t('Outside the scope of VAT'), L: 'IGIC', M: 'IPSI',
   Tasa: '', Cuota: t('Fixed amount'), Exento: t('Exempt') });
 function checkText(c) {
-  const v = c.v, m = n => esc(X().money(n, v.cur));
+  const v = c.v, m = n => esc(money(n, v.cur));
   switch (c.key) {
     case 'line': return c.ok ? t('Line {n} adds up: {amount}', { n: esc(v.n), amount: m(v.got) }) : t('Line {n}: its quantity and price make {expected}, the file says {stated}', { n: esc(v.n), expected: m(v.exp), stated: m(v.got) });
     case 'lines': return c.ok ? t('The lines add up to {amount}', { amount: m(v.got) }) : t('The lines add up to {expected}, the file says {stated}', { expected: m(v.exp), stated: m(v.got) });
@@ -400,10 +400,21 @@ function checkText(c) {
 const loc = () => (R.i18n ? R.i18n.locale : 'en-US');
 const ICON = n => (R.ic ? R.ic(n) : '');
 const day = s => { const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(s || ''); if (!m) return esc(s || ''); return esc(new Date(Date.UTC(+m[1], +m[2] - 1, +m[3], 12)).toLocaleDateString(loc(), { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' })); };
-const qtyText = n => n == null ? '' : new Intl.NumberFormat(loc(), { maximumFractionDigits: 6 }).format(n);
-const pct = n => n == null ? '' : `${new Intl.NumberFormat(loc(), { maximumFractionDigits: 3 }).format(n)} %`;
+/* number formatters by language and options, kept: making one costs about a hundred times what using it does, and an
+   invoice with many lines writes several numbers on each */
+const fmts = new Map();
+const nf = (o, key) => { const k = `${loc()}|${key}`; let f = fmts.get(k); if (!f) { f = new Intl.NumberFormat(loc(), o); fmts.set(k, f); } return f; };
+/* an amount in its currency, as js/oxml.js writes it (an unknown code: the number and the code) */
+function money(n, cur, digits) {
+  if (n == null || !isFinite(n)) return '—';
+  if (cur && /^[A-Z]{3}$/.test(cur)) { try { return nf({ style: 'currency', currency: cur, ...(digits != null ? { minimumFractionDigits: digits, maximumFractionDigits: digits } : {}) }, `c|${cur}|${digits ?? ''}`).format(n); } catch { /* not a currency the system knows */ } }
+  const s = nf({ minimumFractionDigits: digits ?? 2, maximumFractionDigits: Math.max(digits ?? 2, 2) }, `n|${digits ?? ''}`).format(n);
+  return cur ? `${s} ${cur}` : s;
+}
+const qtyText = n => n == null ? '' : nf({ maximumFractionDigits: 6 }, 'q').format(n);
+const pct = n => n == null ? '' : `${nf({ maximumFractionDigits: 3 }, 'p').format(n)} %`;
 /* a unit price keeps the decimals the file gives it (up to six) */
-const price = (n, cur) => { if (n == null) return ''; const d = Math.min(6, Math.max(2, (String(n).split('.')[1] || '').length)); return X().money(n, cur, d); };
+const price = (n, cur) => { if (n == null) return ''; const d = Math.min(6, Math.max(2, (String(n).split('.')[1] || '').length)); return money(n, cur, d); };
 function party(p, head) {
   if (!p) return `<section class="inv-party"><h3>${head}</h3><p class="inv-faint">—</p></section>`;
   return `<section class="inv-party"><h3>${head}</h3><b>${esc(p.name || p.trade || '—')}</b>${p.trade && p.trade !== p.name ? `<span>${esc(p.trade)}</span>` : ''}
@@ -412,7 +423,7 @@ function party(p, head) {
     ${p.contact ? `<span class="inv-faint">${esc(p.contact)}</span>` : ''}${p.email ? `<span class="inv-faint">${esc(p.email)}</span>` : ''}${p.phone ? `<span class="inv-faint">${esc(p.phone)}</span>` : ''}</section>`;
 }
 function sheet(inv, P, i) {
-  const cur = inv.currency, M = n => esc(X().money(n, cur)), T = inv.totals;
+  const cur = inv.currency, M = n => esc(money(n, cur)), T = inv.totals;
   const bad = inv.checks.filter(c => !c.ok), K = KIND(), RF = REF(), CT = CAT();
   const banner = !inv.checks.length ? `<div class="inv-check none" role="note">${ICON('shield')}<div><b>${t('Nothing to check')}</b><p>${t("This invoice doesn't state the sums its parts should add up to.")}</p></div></div>`
     : bad.length ? `<div class="inv-check bad" role="alert">${ICON('x')}<div><b>${bad.length === 1 ? t("One sum doesn't add up") : t("{n} sums don't add up", { n: R.num(bad.length) })}</b><ul>${bad.map(c => `<li>${checkText(c)}</li>`).join('')}</ul></div></div>`

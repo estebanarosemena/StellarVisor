@@ -235,9 +235,25 @@ function toCsv(rows, S) {
 /* ---------- on the sheet ---------- */
 const loc = () => (R.i18n ? R.i18n.locale : 'en-US');
 const ICON = n => (R.ic ? R.ic(n) : '');
-const money = (n, cur) => R.oxml.money(n, cur);
-const dayText = iso => { const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(iso || ''); return m ? new Date(Date.UTC(+m[1], +m[2] - 1, +m[3], 12)).toLocaleDateString(loc(), { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' }) : iso || '—'; };
-const monthText = k => { const m = /^(\d{4})-(\d{2})$/.exec(k); return m ? new Date(Date.UTC(+m[1], +m[2] - 1, 15)).toLocaleDateString(loc(), { month: 'long', year: 'numeric', timeZone: 'UTC' }) : k; };
+/* an amount in its currency, as js/oxml.js writes it, with each language's and currency's formatter kept: making one
+   costs about a hundred times what using it does, and a statement shows thousands of amounts (and a search for an
+   amount writes every one of them) */
+const fmts = new Map();
+function money(n, cur) {
+  if (n == null || !isFinite(n)) return '—';
+  const key = `${loc()}|${cur || ''}`;
+  let f = fmts.get(key);
+  if (!f) {
+    if (cur && /^[A-Z]{3}$/.test(cur)) { try { const nf = new Intl.NumberFormat(loc(), { style: 'currency', currency: cur }); f = v => nf.format(v); } catch { /* not a currency the system knows */ } }
+    if (!f) { const nf = new Intl.NumberFormat(loc(), { minimumFractionDigits: 2, maximumFractionDigits: 2 }); f = cur ? v => `${nf.format(v)} ${cur}` : v => nf.format(v); }
+    fmts.set(key, f);
+  }
+  return f(n);
+}
+/* dates the same way (toLocaleDateString makes a formatter on every call too) */
+const dateFmt = (key, o) => { const k = `${loc()}|${key}`; let f = fmts.get(k); if (!f) { f = new Intl.DateTimeFormat(loc(), o); fmts.set(k, f); } return f; };
+const dayText = iso => { const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(iso || ''); return m ? dateFmt('D|day', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' }).format(new Date(Date.UTC(+m[1], +m[2] - 1, +m[3], 12))) : iso || '—'; };
+const monthText = k => { const m = /^(\d{4})-(\d{2})$/.exec(k); return m ? dateFmt('D|month', { month: 'long', year: 'numeric', timeZone: 'UTC' }).format(new Date(Date.UTC(+m[1], +m[2] - 1, 15))) : k; };
 const TYPES = () => ({ checking: t('Current account'), savings: t('Savings account'), card: t('Credit card'), credit: t('Credit line'), investment: t('Investment account'), cash: t('Cash'), account: t('Account') });
 /* an account by its kind and the end of its number ("Current account •••• 1332"), or by its own name (QIF's) */
 const acctName = (a, S) => {
