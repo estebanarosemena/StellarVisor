@@ -649,6 +649,12 @@ vm.runInContext(readFileSync(join(root, 'src/js', 'audio.js'), 'utf8'), ctx, { f
     const raw = cat(f23('TIT2', cat(Uint8Array.of(0), lat('Sync'))), apic), us = []; for (const x of raw) { us.push(x); if (x === 0xFF) us.push(0); }
     const t23 = A.id3(cat(lat('ID3'), Uint8Array.of(3, 0, 0x80), ss(us.length), Uint8Array.from(us))).tags;
     ok(t23.title === 'Sync' && t23.pic && t23.pic.data.length === pic.length && t23.pic.data[2] === 0xFF && t23.pic.data[3] === 0xE0, 'unsynchronised tag');
+    /* a 2.3 frame in a group: its group's number before the text (it was read as the encoding, and kept on a retag) */
+    const grouped = (id, d) => cat(lat(id), be(d.length + 1), Uint8Array.of(0, 0x20), Uint8Array.of(0x81), d);
+    const g23 = A.id3(cat(lat('ID3'), Uint8Array.of(3, 0, 0), ss(40), grouped('TIT2', cat(Uint8Array.of(0), lat('Grouped'))), grouped('TXXX', cat(Uint8Array.of(0), lat('MOOD'), Uint8Array.of(0), lat('calm'))), new Uint8Array(40 - 2 * 11 - 8 - 10)));
+    ok(g23.tags.title === 'Grouped', `grouped frame ${JSON.stringify(g23.tags.title)}`);
+    const kept = A.id3(A.id3build({ title: 'New' }, { keep: g23.frames })).frames.find(f => f.id === 'TXXX');
+    ok(kept && new TextDecoder('latin1').decode(kept.data) === '\0MOOD\0calm', 'a grouped frame kept on a retag, without its group');
     const plain = (id, d) => cat(lat(id), be(d.length), Uint8Array.of(0, 0), d), long = 'x'.repeat(200);
     const body24 = cat(plain('TIT2', cat(Uint8Array.of(3), te(long))), plain('TPE1', cat(Uint8Array.of(3), te('After'))));
     const t24 = A.id3(cat(lat('ID3'), Uint8Array.of(4, 0, 0), ss(body24.length), body24)).tags;
