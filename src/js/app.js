@@ -1792,6 +1792,8 @@ function renderImage() {
     if (md.iv) { md.iv.destroy(); md.iv = null; }
     md.iv = R.imgview.attach($('.imgv', mdBody), img, { change: () => { const z = $('#zv'); if (z) z.textContent = `${md.iv ? md.iv.percent : 100} %`; const f = $('#tbFit'), on = !!(md.iv && md.iv.fitted); f.classList.toggle('on', on); f.setAttribute('aria-pressed', on); } });
     img.addEventListener('load', () => {
+      /* a picture left before it was decoded (the arrows, another file) still loads: its size is not the next one's */
+      if (md.doc !== d || !img.isConnected) return;
       md.stats[0] = [`${img.naturalWidth} × ${img.naturalHeight}`, t('pixels')]; paintStats(); paintInfo();
       if (winFit && focus && md.doc === d) { winFit = false; fitWindowTo(img.naturalWidth, img.naturalHeight); }
     }, { once: true });
