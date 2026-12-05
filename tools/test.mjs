@@ -56,6 +56,15 @@ test('CSV export: formulas are neutralised, numbers and plain text are kept', ()
   eq(c('Ana; Luis'), '"Ana; Luis"'); eq(c(null), ''); eq(c(42), '42'); eq(c('a=b'), 'a=b');
 });
 const ok = (cond, msg) => { if (!cond) throw new Error(msg); };
+/* the budgets of the checks that guard against hangs (quadratic work, a parser walking on for ever) are counted in the
+   time this process spent working (its CPU time, all its threads), or the time on the clock when that is less. When
+   other programs share the cores (a busy CI runner, several builds at once) the clock runs on while this process waits
+   for its turn, and checks failed with nothing wrong; a real regression spends its own CPU time and still fails.
+   (Windows counts CPU time in steps of about 16 ms: every budget here is 300 ms or more.) took() gives the milliseconds. */
+const clock = () => {
+  const w = performance.now(), c = process.cpuUsage();
+  return () => { const d = process.cpuUsage(c); return Math.round(Math.min(performance.now() - w, (d.user + d.system) / 1000)); };
+};
 
 // ---------- Markdown: nothing a document says can run ----------
 await test('markdown escapes script and handlers', () => {
@@ -135,7 +144,7 @@ await test('a file is named by its own language', () => {
 await test('markdown never hangs', () => {
   for (const [name, s] of [['spaces in a heading', '# a' + ' '.repeat(100000) + 'x'], ['a run of [', '['.repeat(100000)], ['a tag never closed', '<div ' + '<a'.repeat(50000)],
     ['20 000 headings', '## Same\n'.repeat(20000)], ['5 000 quotes deep', '>'.repeat(5000) + ' x'], ['spaces before a line end', 'a' + ' '.repeat(100000) + '\nb']]) {
-    const t0 = Date.now(); R.md.render(s); const ms = Date.now() - t0; ok(ms < 1500, `${name}: ${ms} ms`);
+    const took = clock(); R.md.render(s); const ms = took(); ok(ms < 1500, `${name}: ${ms} ms`);
   }
 });
 
@@ -158,8 +167,8 @@ await test('zip: an archive with a long comment opens; a large file that is no a
   const buf = new Uint8Array(await R.zip.make([['a.txt', 'hola']])), note = 60000, out = new Uint8Array(buf.length + note);
   out.set(buf); out.fill(65, buf.length); new DataView(out.buffer).setUint16(buf.length - 2, note, true);
   ok(await (await R.zip.open(out.buffer)).text('a.txt') === 'hola', 'the comment hid the archive');
-  const t0 = Date.now(); let err = ''; try { await R.zip.open(new Uint8Array(40 << 20).buffer); } catch (e) { err = e.message; }
-  ok(err === 'not_zip' && Date.now() - t0 < 300, `40 MB of zeros: ${err}, ${Date.now() - t0} ms`);
+  const took = clock(); let err = ''; try { await R.zip.open(new Uint8Array(40 << 20).buffer); } catch (e) { err = e.message; }
+  const ms = took(); ok(err === 'not_zip' && ms < 300, `40 MB of zeros: ${err}, ${ms} ms`);
 });
 await test('zip checksum catches a damaged file', async () => {
   const buf = new Uint8Array(await R.zip.make([['a.txt', 'contenido original']]));
@@ -273,8 +282,8 @@ await test('word writer: a centred block centres its paragraphs, in Word\'s orde
     ok(j(zipNames(['a.txt', 'A.TXT', 'a.txt', 'a (2).txt'])) === '["a.txt","A (2).TXT","a (3).txt","a (2) (2).txt"]', `repeats: ${j(zipNames(['a.txt', 'A.TXT', 'a.txt', 'a (2).txt']))}`);
     ok(j(zipNames(['docs', 'docs/x.md', 'Docs/Y.md', '.env', '.env'])) === '["docs (2)","docs/x.md","Docs/Y.md",".env",".env (2)"]', `a file named like a folder, a name that is all extension: ${j(zipNames(['docs', 'docs/x.md', 'Docs/Y.md', '.env', '.env']))}`);
     ok(j(zipNames(['d.v1/read me', 'd.v1/read me'])) === '["d.v1/read me","d.v1/read me (2)"]', 'a dot in the folder taken for the extension');
-    const many = zipNames(Array(20000).fill('same.bin')), t0 = Date.now(), again = zipNames(Array(20000).fill('same.bin'));
-    ok(new Set(many.map(s => s.toLowerCase())).size === 20000 && again[19999] === 'same (20000).bin' && Date.now() - t0 < 500, 'twenty thousand entries with one name');
+    const many = zipNames(Array(20000).fill('same.bin')), took = clock(), again = zipNames(Array(20000).fill('same.bin')), ms = took();
+    ok(new Set(many.map(s => s.toLowerCase())).size === 20000 && again[19999] === 'same (20000).bin' && ms < 500, `twenty thousand entries with one name: ${ms} ms`);
   });
   await test('code: a text\'s size in UTF-8 is counted without a copy of it', () => {
     const utf8Len = fnOf('utf8Len'), big = 'é日🎉a'.repeat(30000);
@@ -301,13 +310,13 @@ await test('sqlite sample', () => {
 });
 await test('sqlite damaged files fail fast', () => {
   const good = new Uint8Array(R.sqlite.sample());
-  const t0 = Date.now();
+  const took = clock();
   let seed = 7; const rnd = () => (seed = (seed * 1103515245 + 12345) % 2147483648) / 2147483648;
   for (let k = 0; k < 300; k++) {
     const c = good.slice(); for (let j = 0; j < 12; j++) c[Math.floor(rnd() * c.length)] = Math.floor(rnd() * 256);
     try { const d = R.sqlite.open(c.buffer); for (const t of d.tables) { try { d.read(t, 5000); } catch {} } } catch {}
   }
-  ok(Date.now() - t0 < 5000, `300 damaged files took ${Date.now() - t0} ms`);
+  const ms = took(); ok(ms < 5000, `300 damaged files took ${ms} ms`);
 });
 
 await test('sqlite: a WITHOUT ROWID table is read in its key order; quoted names, types and the defaults of added columns', () => {
@@ -460,8 +469,8 @@ await test('contacts: folded lines and quoted-printable soft breaks; a file of b
   ok(v.note === 'one twoñ' && v.fn === 'Ana Ruiz' && v.title === 'a=', `unfolded: ${JSON.stringify([v.note, v.fn, v.title])}`);
   const b64 = 'QUJD'.repeat(19).replace(/$/, '\r\n ').repeat(4000);
   const cards = Array.from({ length: 10 }, (_, i) => `BEGIN:VCARD\r\nVERSION:3.0\r\nFN:P${i}\r\nPHOTO;ENCODING=b;TYPE=JPEG:${b64}QUJD\r\nEND:VCARD`).join('\r\n');
-  const t0 = Date.now(), all = R.vcard.parse(cards).contacts;
-  ok(all.length === 10 && all[9].photo.length === 'data:image/jpeg;base64,'.length + 76 * 4000 + 4 && Date.now() - t0 < 1500, `${all.length} contacts, ${Date.now() - t0} ms`);
+  const took = clock(), all = R.vcard.parse(cards).contacts, ms = took();
+  ok(all.length === 10 && all[9].photo.length === 'data:image/jpeg;base64,'.length + 76 * 4000 + 4 && ms < 1500, `${all.length} contacts, ${ms} ms`);
 });
 await test('qr: sizes, capacity and the fixed patterns', () => {
   ok(R.qr.matrix('a'.repeat(14), 'M').length === 21 && R.qr.matrix('a'.repeat(15), 'M').length === 25 && R.qr.matrix('a'.repeat(17), 'L').length === 21, 'version 1 holds 14 bytes at M and 17 at L');
@@ -612,7 +621,7 @@ await test('video: MP4 chapters (Nero chpl and a QuickTime chapter track)', () =
     box('stsz', new Uint8Array(4), be(9, 4), be(0xFFFFFFFF, 4)),
     box('stsc', new Uint8Array(4), be(0xFFFFFFFF, 4), be(1, 4), be(1, 4), be(1, 4)),
     box('stco', new Uint8Array(4), be(0xFFFFFFFF, 4), be(5000, 4)));
-  const t0 = performance.now(), m3 = V.parseMoov(box('moov', video, box('trak', tkhd(2), box('mdia', mdhd, box('minf', liar))))), ms = performance.now() - t0;
+  const took = clock(), m3 = V.parseMoov(box('moov', video, box('trak', tkhd(2), box('mdia', mdhd, box('minf', liar))))), ms = took();
   ok(m3 && m3.qt && m3.qt.offsets.join() === '5000' && m3.qt.times.join() === '0' && ms < 500, `lying counts ${JSON.stringify(m3)} ${ms.toFixed(0)} ms`);
   ok(V.qtText(cat(be(5, 2), enc8('Hello'), enc8('encd'))) === 'Hello' && V.qtText(cat(be(6, 2), new Uint8Array([0xFE, 0xFF, 0, 0x41, 0, 0xF1]))) === 'Añ' && V.qtText(new Uint8Array([0])) === '', 'chapter titles');
 });
@@ -1057,7 +1066,7 @@ vm.runInContext(readFileSync(join(root, 'src/js', 'exif.js'), 'utf8'), ctx, { fi
     const bomb = chunk('zTXt', cat(enc('Comment'), new Uint8Array([0, 0]), deflateSync(Buffer.alloc(8 * 1048576, 97))));
     const many = cat(new Uint8Array([137, 80, 78, 71, 13, 10, 26, 10]), chunk('IHDR', new Uint8Array([0, 0, 0, 1, 0, 0, 0, 1, 8, 2, 0, 0, 0])), ...Array(40).fill(bomb),
       chunk('tEXt', cat(enc('Author'), new Uint8Array([0]), enc('Jo'))), chunk('IEND', new Uint8Array(0)));
-    const t0 = performance.now(), M = await X.read(many), ms = performance.now() - t0;
+    const took = clock(), M = await X.read(many), ms = took();
     ok(ms < 8000 && M.words && M.words.texts.some(([k, v]) => k === 'Author' && v === 'Jo'), `forty bombs read in ${ms.toFixed(0)} ms`);
     /* an XMP of opening tags never closed, a text that ends in a long run of zeros, a raw profile with a long run of
        spaces: each took many seconds in a regular expression */
@@ -1066,7 +1075,7 @@ vm.runInContext(readFileSync(join(root, 'src/js', 'exif.js'), 'utf8'), ctx, { fi
       chunk('iTXt', cat(enc('XML:com.adobe.xmp'), new Uint8Array([0, 0, 0, 0, 0]), enc(xmp))),
       chunk('tEXt', cat(enc('Note'), new Uint8Array([0]), new Uint8Array(80000), enc('x'))),
       chunk('tEXt', cat(enc('Raw profile type exif'), new Uint8Array([0]), enc(`exif 12${' '.repeat(40000)}z`))), chunk('IEND', new Uint8Array(0)));
-    const t1 = performance.now(), O = await X.read(odd), ms1 = performance.now() - t1;
+    const took1 = clock(), O = await X.read(odd), ms1 = took1();
     ok(ms1 < 3000 && O.words && JSON.stringify(O.words.title) === '["Sea"]', `odd texts read in ${ms1.toFixed(0)} ms, title ${O.words && JSON.stringify(O.words.title)}`);
   });
 }
@@ -1632,9 +1641,9 @@ B8KZO4nFs9Czzn+c7GlL9OOS5S17pEMr
     const spki = C.fakeEc(), day = n => new Date(Date.UTC(2026, 0, 1) + n * 864e5), N = 600, certs = [];
     for (let i = 0; i < N; i++) certs.push(C.makeCert({ serial: new Uint8Array([1, i >> 8, i & 255]), issuer: [['2.5.4.3', `Cert ${Math.min(N - 1, i + 1)}`]], subject: [['2.5.4.3', `Cert ${i}`]], from: day(-1), to: day(100), spki, ca: i > 0 }));
     const p7 = W.seq(W.oid('1.2.840.113549.1.7.2'), W.ctx(0, W.seq(W.int(1), W.set(), W.seq(W.oid('1.2.840.113549.1.7.1')), W.ctx(0, ...certs), W.set())));
-    let t0 = Date.now(); const o = C.order(C.read(p7).items), ms = Date.now() - t0;
+    const took = clock(), o = C.order(C.read(p7).items), ms = took();
     ok(o.chain.length + o.rest.length === N && /Cert 0/.test(o.chain[0].title) && ms < 2000, `chain ${o.chain.length} + ${o.rest.length}, ${ms} ms`);
-    t0 = Date.now(); const v = C.read(enc('-----BEGIN X509 CRL-----\nAAAA\n'.repeat(20000) + REAL)), ms2 = Date.now() - t0;
+    const took2 = clock(), v = C.read(enc('-----BEGIN X509 CRL-----\nAAAA\n'.repeat(20000) + REAL)), ms2 = took2();
     ok(v.items.length === 1 && ms2 < 2000, `${v.items.length} items, ${ms2} ms`);
   });
   await test('pe: resource directories that point at each other many times over are walked within a budget', () => {
@@ -1648,8 +1657,8 @@ B8KZO4nFs9Czzn+c7GlL9OOS5S17pEMr
     const o = new DataView(b.buffer), h = 0x188 + 2 * 40;
     o.setUint32(h + 8, blob.length, true); o.setUint32(h + 16, blob.length, true); o.setUint32(h + 20, img.length, true);
     o.setUint32(0x98 + 128, 0x3000, true); o.setUint32(0x98 + 132, blob.length, true); o.setUint32(0x98 + 56, 0x4000 + blob.length, true);
-    const t0 = Date.now(); let p = null; try { p = P.parse(b); } catch (e) { ok(e.name === 'RangeError', `odd error ${e}`); }
-    ok(Date.now() - t0 < 4000 && (!p || p.res.length <= 300000), `${Date.now() - t0} ms, ${p && p.res.length} entries`);
+    const took = clock(); let p = null; try { p = P.parse(b); } catch (e) { ok(e.name === 'RangeError', `odd error ${e}`); }
+    const ms = took(); ok(ms < 4000 && (!p || p.res.length <= 300000), `${ms} ms, ${p && p.res.length} entries`);
   });
 }
 
@@ -1817,7 +1826,7 @@ await test('catalog: each extension opens with the first viewer that lists it', 
     const open = cat(jpeg(1600, 1200).subarray(0, -302), new Uint8Array(100).map((_, i) => (i & 1 ? 0 : 0xFF))), many = new Uint8Array(2 * 1048576), chain = new Uint8Array(2 * 1048576);
     for (let o = 0; o + open.length <= many.length; o += open.length) many.set(open, o);
     for (let o = 0; o + 6 <= chain.length; o += 6) chain.set([0xFF, 0xE0, 0, 4, 0xFF, 0xD8], o);
-    const t0 = performance.now(); P.scanJpegs(many); P.scanJpegs(chain); const ms = performance.now() - t0;
+    const took = clock(); P.scanJpegs(many); P.scanJpegs(chain); const ms = took();
     ok(ms < 1500, `the marker scan took ${ms.toFixed(0)} ms`);
     ok(P.scanJpegs(cat(new Uint8Array(3000).map((_, i) => (i * 2654435761) >>> 24), jpeg(1620, 1080), new Uint8Array(70))).length === 1, 'a preview in noise is still found');
     ok(P.wants('a.NEF') === 'raw' && P.wants('b.heic') === 'heic' && P.wants('c.hif') === 'heic' && P.wants('d.jpg') === null, 'wants');
@@ -1853,8 +1862,8 @@ await test('catalog: each extension opens with the first viewer that lists it', 
     const recs = []; for (let i = 0; i < 4000; i++) recs.push(...be16(i + 3), 0, 0, 0xFF, 0xFF);
     const bomb = cat(head, full('meta', box('iinf', new Uint8Array([0, 0, 0, 0, ...be16(1)]), box('infe', new Uint8Array([2, 0, 0, 0, ...be16(2), 0, 0, ...new TextEncoder().encode('Exif'), 0]))),
       box('iloc', new Uint8Array([0, 0, 0, 0, 0, 0, ...be16(4000), ...recs]))));
-    const t0 = performance.now(); P.heif(bomb); const ms = performance.now() - t0;
-    const t1 = performance.now(); await R.exif.read(bomb); const ms2 = performance.now() - t1;
+    const took = clock(); P.heif(bomb); const ms = took();
+    const took2 = clock(); await R.exif.read(bomb); const ms2 = took2();
     ok(ms < 1000 && ms2 < 1000, `empty extents: ${ms.toFixed(0)} ms, ${ms2.toFixed(0)} ms (privacy)`);
   });
   await test('G-code: layers, line types, arcs, relative moves, inches and what the slicer says', async () => {
@@ -2010,7 +2019,7 @@ for (const f of ['oxml.js', 'invoice.js', 'bank.js', 'ipynb.js', 'slides.js']) v
   await test('bank: junk and other files fail with a message, never a hang', () => {
     let err = ''; try { B.parse('hello', 'a.qif'); } catch (e) { err = e.message; } ok(err === 'not_qif', err);
     err = ''; try { B.open(enc('\x00\x01\x02 junk'), 'a.ofx'); } catch (e) { err = e.message; } ok(/bank statement/.test(err), `ofx junk: ${err}`);
-    const t0 = Date.now(); try { B.parse('<OFX>' + '<STMTTRN><TRNAMT>1'.repeat(20000), 'a.ofx'); } catch { /* a message is fine */ } ok(Date.now() - t0 < 3000, 'slow on a broken file');
+    const took = clock(); try { B.parse('<OFX>' + '<STMTTRN><TRNAMT>1'.repeat(20000), 'a.ofx'); } catch { /* a message is fine */ } const ms = took(); ok(ms < 3000, `slow on a broken file: ${ms} ms`);
   });
   await test('notebook: v4 sample, v3, the sanitizer and ANSI colours', () => {
     const nb = N.open(N.sample());
@@ -2069,7 +2078,7 @@ for (const f of ['oxml.js', 'invoice.js', 'bank.js', 'ipynb.js', 'slides.js']) v
 // ---------- hostile files for the developer and data viewers: a few KB that once grew to billions of steps (or bytes)
 // now stop at a budget, quickly ----------
 {
-  const quick = async (fn, ms = 3000) => { const t0 = Date.now(); const r = await fn(); const dt = Date.now() - t0; ok(dt < ms, `took ${dt} ms`); return r; };
+  const quick = async (fn, ms = 3000) => { const took = clock(); const r = await fn(); const dt = took(); ok(dt < ms, `took ${dt} ms`); return r; };
   await test('chart: the ticks of a range far from zero (where a step is lost when added) end', () => {
     const v = R.chart.ticks(1.7e18, 1.7e18 + 600).list;
     ok(Array.isArray(v) && v.length > 0 && v.length <= 1001, `${v.length} ticks`);
