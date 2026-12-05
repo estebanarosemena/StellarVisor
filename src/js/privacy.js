@@ -41,16 +41,20 @@ async function scan(d) {
 
 /* ---------- formatting ---------- */
 const nf = (n, dg = 0) => R.num(n, dg);
+/* the formatters, made once per language */
+const perLoc = mk => { let l = null, v = null; return () => { const x = R.i18n.locale; if (x !== l) { l = x; try { v = mk(x); } catch { v = null; } } return v; }; };
+const dateFmt = perLoc(l => new Intl.DateTimeFormat(l, { dateStyle: 'long', timeStyle: 'short' }));
+const regionNames = perLoc(l => new Intl.DisplayNames([l], { type: 'region' }));
 function when(dt) {
   if (!dt) return '';
   const date = new Date(dt.y, dt.mo - 1, dt.d, dt.h, dt.mi, dt.s);
   if (Number.isNaN(+date)) return dt.raw;
-  let s = date.toLocaleString(R.i18n.locale, { dateStyle: 'long', timeStyle: 'short' });
+  let s = dateFmt() ? dateFmt().format(date) : date.toLocaleString();
   if (dt.tz) s += ` (UTC${dt.tz})`;
   return s;
 }
 const coord = (v, pos, neg) => `${nf(Math.abs(v), 5)}° ${v < 0 ? neg : pos}`;
-const country = cc => { try { return new Intl.DisplayNames([R.i18n.locale], { type: 'region' }).of(cc) || cc; } catch { return cc; } };
+const country = cc => { try { return regionNames().of(cc) || cc; } catch { return cc; } };
 function whereText(g) {
   const n = R.exif.nearest(g.lat, g.lon); if (!n) return { title: t('A place on Earth'), sub: '' };
   const place = `${n.city}, ${country(n.cc)}`, dist = Math.round(n.km);

@@ -22,7 +22,10 @@ const R = window.R = window.R || {};
 const U8 = Uint8Array;
 const utf8 = new TextDecoder('utf-8', { fatal: true }), latin = new TextDecoder('latin1');
 const text = b => { try { return utf8.decode(b); } catch { return latin.decode(b); } };
-const clean = s => String(s).replace(/\u0000+$/, '').replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/g, '').trim();
+/* the zeros at the end cut off by a loop: /\u0000+$/ is tried from every zero of a long run (80 000 zeros followed by
+   one letter took 18 s) */
+const trimNul = s => { let e = s.length; while (e && s.charCodeAt(e - 1) === 0) e--; return e === s.length ? s : s.slice(0, e); };
+const clean = s => trimNul(String(s)).replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/g, '').trim();
 const ascii = (b, o, n) => String.fromCharCode(...b.subarray(o, o + n));
 const be16 = (b, o) => (b[o] << 8) | b[o + 1];
 const be32 = (b, o) => ((b[o] << 24) | (b[o + 1] << 16) | (b[o + 2] << 8) | b[o + 3]) >>> 0;
@@ -153,12 +156,23 @@ const app1 = tiff => { const n = tiff.length + 8, seg = new U8(n + 2); seg.set([
 const cp = n => (n >= 0 && n <= 0x10FFFF ? String.fromCodePoint(n) : '�');
 const unent = s => s.replace(/&(lt|gt|amp|quot|apos|#\d+|#x[0-9a-f]+);/gi, (m, e) => ({ lt: '<', gt: '>', amp: '&', quot: '"', apos: "'" })[e.toLowerCase()] ?? (e[1] === 'x' || e[1] === 'X' ? cp(parseInt(e.slice(2), 16)) : cp(+e.slice(1))));
 const reEsc = s => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+/* what each <name ...>…</name> holds (up to the first closing tag after it), in one pass over the text: a lazy regular
+   expression went on to the end of the text for every opening tag left without its closing one, so an XMP made of them
+   froze the reader (256 KB: 12 s, 1 MB: minutes), each time the picture was shown */
+function inner(s, name) {
+  const out = [], open = new RegExp(`<${reEsc(name)}(?:\\s[^<>]*)?>`, 'g'), close = `</${name}>`;
+  for (let m; (m = open.exec(s));) {
+    const a = m.index + m[0].length, b = s.indexOf(close, a); if (b < 0) break;   /* none after this one: none after a later one */
+    out.push(s.slice(a, b)); open.lastIndex = b + close.length;
+  }
+  return out;
+}
 function xmpGet(x, name) {
   const out = [], n = reEsc(name);
   for (const m of x.matchAll(new RegExp(`[\\s<]${n}\\s*=\\s*(?:"([^"]*)"|'([^']*)')`, 'g'))) out.push(m[1] ?? m[2]);
-  for (const m of x.matchAll(new RegExp(`<${n}(?:\\s[^>]*)?>([\\s\\S]*?)</${n}>`, 'g'))) {
-    const lis = [...m[1].matchAll(/<rdf:li(?:\s[^>]*)?>([\s\S]*?)<\/rdf:li>/g)].map(l => l[1]);
-    (lis.length ? lis : [m[1]]).forEach(v => out.push(v.replace(/<[^>]+>/g, ' ')));
+  for (const body of inner(x, name)) {
+    const lis = inner(body, 'rdf:li');
+    (lis.length ? lis : [body]).forEach(v => out.push(v.replace(/<[^<>]*>/g, ' ')));
   }
   return [...new Set(out.map(v => unent(v).replace(/\s+/g, ' ').trim()).filter(Boolean))];
 }
@@ -273,29 +287,35 @@ function pngChunks(b) {
   return out;
 }
 /* a compressed text chunk, unpacked up to 4 MB: a small chunk that unpacks to gigabytes (a zip bomb in a PNG) is let go
-   instead of filling the memory */
-async function inflate(bytes, max = 4 * 1048576) {
-  if (typeof DecompressionStream === 'undefined') return null;
+   instead of filling the memory. budget: { n } bytes left for the whole file, so a picture made of thousands of such
+   chunks doesn't keep the reader unpacking for seconds */
+async function inflate(bytes, max = 4 * 1048576, budget = null) {
+  if (typeof DecompressionStream === 'undefined' || (budget && budget.n <= 0)) return null;
   let rd = null;
   try {
     rd = new Blob([bytes]).stream().pipeThrough(new DecompressionStream('deflate')).getReader();
     const parts = []; let n = 0;
     for (;;) {
       const { done, value } = await rd.read(); if (done) break;
-      n += value.length; if (n > max) { rd.cancel().catch(() => {}); return null; }
+      n += value.length; if (budget) budget.n -= value.length;
+      if (n > max || (budget && budget.n < 0)) { rd.cancel().catch(() => {}); return null; }
       parts.push(value);
     }
     return cat(parts);
   } catch { if (rd) rd.cancel().catch(() => {}); return null; }
 }
 /* ImageMagick's "Raw profile type exif/APP1": a hex dump after a short header */
+/* (read in two linear steps: one regular expression with \s+ before [0-9a-f\s]+$ backtracked for every split of a long
+   run of spaces, 12 s for 40 KB of them) */
 function rawProfile(s) {
-  const m = /^\s*\S+\s+(\d+)\s+([0-9a-f\s]+)$/i.exec(s); if (!m) return null;
-  const hex = m[2].replace(/\s+/g, ''), out = new U8(Math.min(+m[1], hex.length >> 1));
+  const m = /^\s*\S+\s+(\d+)\s/.exec(s); if (!m) return null;
+  const rest = s.slice(m[0].length); if (!rest || /[^0-9a-f\s]/i.test(rest)) return null;
+  const hex = rest.replace(/\s+/g, ''), out = new U8(Math.min(+m[1], hex.length >> 1));
   for (let i = 0; i < out.length; i++) out[i] = parseInt(hex.substr(i * 2, 2), 16);
   return out;
 }
 async function readPng(b, info) {
+  const budget = { n: 16 * 1048576 };   /* what all its compressed texts may unpack to, together */
   for (const c of pngChunks(b)) {
     const d = b.subarray(c.d, c.d + c.len);
     if (c.type === 'eXIf') { info.exif = readTiff(b, c.d, c.d + c.len); info.parts.push(['exif', c.len + 12]); }
@@ -305,10 +325,10 @@ async function readPng(b, info) {
       const z = d.indexOf(0); if (z < 1) continue;
       const key = latin.decode(d.subarray(0, z)); let val = null;
       if (c.type === 'tEXt') val = latin.decode(d.subarray(z + 1));
-      else if (c.type === 'zTXt') { const raw = await inflate(d.subarray(z + 2)); val = raw ? latin.decode(raw) : null; }
+      else if (c.type === 'zTXt') { const raw = await inflate(d.subarray(z + 2), undefined, budget); val = raw ? latin.decode(raw) : null; }
       else {
         const comp = d[z + 1], l1 = d.indexOf(0, z + 3), l2 = l1 < 0 ? -1 : d.indexOf(0, l1 + 1); if (l2 < 0) continue;
-        const body = d.subarray(l2 + 1); const raw = comp ? await inflate(body) : body; val = raw ? text(raw) : null;
+        const body = d.subarray(l2 + 1); const raw = comp ? await inflate(body, undefined, budget) : body; val = raw ? text(raw) : null;
       }
       info.parts.push(['text', c.len + 12]);
       if (val == null) continue;
@@ -358,8 +378,10 @@ function readIsoBmff(b, info) {
     const v = b[e.d]; if (v < 2) continue;
     let p = e.d + 4; const id = v === 2 ? be16(b, p) : be32(b, p); p += v === 2 ? 2 : 4; p += 2;
     const type = ascii(b, p, 4); p += 4;
+    /* the item's name, then (mime) its content type, both inside its own box: a damaged one without its zero is not read
+       on into the rest of the file */
     const z = b.indexOf(0, p); p = z + 1;
-    let ct = ''; if (type === 'mime') { const z2 = b.indexOf(0, p); ct = latin.decode(b.subarray(p, z2 < 0 ? e.end : z2)); }
+    let ct = ''; if (type === 'mime' && z >= 0 && z < e.end) { const z2 = b.indexOf(0, p); ct = latin.decode(b.subarray(p, z2 < 0 || z2 > e.end ? e.end : z2)); }
     items.set(id, { type, ct });
   }
   const lv = b[iloc.d]; let p = iloc.d + 4;

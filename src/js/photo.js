@@ -253,14 +253,20 @@ function rawCandidates(b, fmt) {
   return { found, rgb, exif };
 }
 /* every JPEG the file holds, found by its markers (Olympus, Pentax, Samsung and Sigma keep theirs in maker notes or
-   sections of their own); at most `max`, each checked to be a whole, well-formed JPEG */
+   sections of their own); at most `max`, each checked to be a whole, well-formed JPEG.
+   The work is bounded: a file made of starts whose scans never end (each one walked to the end of the file) or of long
+   chains of tiny segments would otherwise take minutes or hours; a real RAW has a handful of starts. */
 function scanJpegs(b, max = 16) {
-  const out = []; let i = 0;
-  while (out.length < max) {
+  const out = []; let i = 0, starts = 0, budget = 3 * b.length + 1048576;
+  while (out.length < max && starts < 16384 && budget > 0) {
     i = b.indexOf(0xFF, i); if (i < 0 || i + 4 > b.length) break;
     if (b[i + 1] === 0xD8 && b[i + 2] === 0xFF) {
+      starts++;
       const j = jpegInfo(b, i);
-      if (drawable(j)) { const e = jpegEnd(b, j.sos); if (e) { out.push({ off: i, len: e - i }); i = e; continue; } }
+      if (drawable(j)) {
+        const e = jpegEnd(b, j.sos); budget -= (e || b.length) - j.sos;
+        if (e) { out.push({ off: i, len: e - i }); i = e; continue; }
+      }
     }
     i++;
   }

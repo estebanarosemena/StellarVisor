@@ -57,8 +57,9 @@ html[data-lite="1"] .au-amb>img,html[data-lite="1"] .au-amb>svg{filter:none;opac
 /* while the peaks are worked out: a line that shimmers where the bars will be */
 .au-ld{position:absolute;left:0;right:0;top:calc(68% - 2px);height:3px;border-radius:2px;overflow:hidden;background:var(--raise3);pointer-events:none}
 .au-ld[hidden]{display:none}
-.au-ld i{position:absolute;top:0;bottom:0;width:30%;border-radius:2px;background:linear-gradient(90deg,transparent,var(--accent2),transparent);animation:auLd 1.4s ease-in-out infinite}
-@keyframes auLd{from{left:-30%}to{left:100%}}
+/* (moved by transform, not left: no layout on every frame) */
+.au-ld i{position:absolute;top:0;bottom:0;left:0;width:30%;border-radius:2px;background:linear-gradient(90deg,transparent,var(--accent2),transparent);transform:translateX(-100%);animation:auLd 1.4s ease-in-out infinite}
+@keyframes auLd{from{transform:translateX(-100%)}to{transform:translateX(333.4%)}}
 .au-wn{position:absolute;left:0;right:0;bottom:2px;margin:0;text-align:center;font-size:12px;color:var(--faint);pointer-events:none}
 .au-wn[hidden]{display:none}
 .au-ph{position:absolute;top:2px;bottom:2px;width:2px;margin-left:-1px;border-radius:1px;background:var(--ink);pointer-events:none;
@@ -167,6 +168,9 @@ input.au-vol::-moz-range-thumb{width:13px;height:13px;border:0;border-radius:50%
 .au-lines.plain p{margin:0;font-size:15px;line-height:1.75;color:var(--ink)}
 /* the folder */
 .au-songs{list-style:none;margin:0;padding:0;max-height:340px;overflow-y:auto;scrollbar-width:thin;scrollbar-color:var(--line2) transparent}
+/* a folder of thousands of songs: only the rows in view are laid out and painted (each is 38 px, as .au-song) */
+.au-songs>li{content-visibility:auto;contain-intrinsic-size:auto 38px}
+.au-song:focus-visible{outline-offset:-2px}   /* inside the row, which clips what is drawn outside it */
 .au-song{width:100%;height:38px;display:grid;grid-template-columns:26px minmax(0,1fr) auto;align-items:center;gap:10px;padding:0 10px;border-radius:var(--r-s);text-align:left;font-size:13.5px;color:var(--ink);
   transition:background-color calc(140ms*var(--f))}
 .au-song:hover{background:var(--raise2)}
@@ -175,11 +179,12 @@ input.au-vol::-moz-range-thumb{width:13px;height:13px;border:0;border-radius:50%
 .au-song .nm{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .au-song .sz{font-size:11.5px;color:var(--faint);font-variant-numeric:tabular-nums}
 .eq{display:inline-flex;align-items:flex-end;gap:2px;height:12px}
-.eq b{width:3px;height:35%;border-radius:1px;background:var(--accent)}
+/* the bars grow by scale, not height: the song list isn't laid out again on every frame while the music plays */
+.eq b{width:3px;height:100%;border-radius:1px;background:var(--accent);transform:scaleY(.35);transform-origin:50% 100%}
 .eq.run b{animation:auEq .8s ease-in-out infinite alternate}
 .eq.run b:nth-child(2){animation-delay:-.35s}
 .eq.run b:nth-child(3){animation-delay:-.6s}
-@keyframes auEq{from{height:20%}to{height:100%}}
+@keyframes auEq{from{transform:scaleY(.2)}to{transform:scaleY(1)}}
 /* the tags (Edit) */
 .au-tags{grid-column:1/-1}
 .au-form{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px 14px;margin-top:4px}
@@ -210,4 +215,4 @@ input.au-vol::-moz-range-thumb{width:13px;height:13px;border:0;border-radius:50%
 .desk.narrow .au-trim-t{flex:1 1 calc(100% - 32px)}
 .desk.narrow .au-trim .sp{display:none}
 /* reduced motion: the loading shimmer and the playing bars stand still (the waiting ring still turns, as the video's) */
-@media (prefers-reduced-motion:reduce){.au-ld i,.eq.run b{animation:none}}
+@media (prefers-reduced-motion:reduce){.au-ld i,.eq.run b{animation:none}.au-ld i{transform:none}}

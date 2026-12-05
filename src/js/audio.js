@@ -23,8 +23,13 @@ const num = (n, d = 0) => (R.num ? R.num(n, d) : (+n || 0).toFixed(d));
 const pad2 = n => String(n).padStart(2, '0');
 /* 3:07, 1:02:03; with tenths for the trim (0:12.4) */
 const clock = s => { s = Math.max(0, Math.floor(+s || 0)); const h = Math.floor(s / 3600), m = Math.floor(s / 60) % 60, x = s % 60; return h ? `${h}:${pad2(m)}:${pad2(x)}` : `${m}:${pad2(x)}`; };
-const clockT = s => { s = Math.max(0, +s || 0); const w = Math.floor(s), d = Math.floor((s - w) * 10); return `${clock(w)}${(0.5).toLocaleString(loc())[1] || '.'}${d}`; };
-const rateTxt = r => (+r || 1).toLocaleString(loc(), { maximumFractionDigits: 2 });
+/* the locale's formatters, made once per language (not on every call: the A-B times are written on every drag) */
+const perLoc = mk => { let l = null, v = null; return () => { const x = loc(); if (x !== l) { l = x; v = mk(x); } return v; }; };
+const decimalSep = perLoc(l => (0.5).toLocaleString(l)[1] || '.');
+const rateFmt = perLoc(l => new Intl.NumberFormat(l, { maximumFractionDigits: 2 }));
+const nameOrder = perLoc(l => new Intl.Collator(l, { numeric: true, sensitivity: 'base' }));
+const clockT = s => { s = Math.max(0, +s || 0); const w = Math.floor(s), d = Math.floor((s - w) * 10); return `${clock(w)}${decimalSep()}${d}`; };
+const rateTxt = r => rateFmt().format(+r || 1);
 const LIMIT_WHOLE = 60 * 1048576, CHUNK = 1048576, NP = 2000;
 /* a lossy song decodes to some twenty times its size (50 minutes of MP3 at 128 kbps: 48 MB on disk, 1 GB of samples
    and 3.5 GB while the engine decodes it whole; in pieces it stays near 1 GB):
@@ -46,7 +51,10 @@ const utf8 = b => dec('utf-8', b);
 const latin1 = b => dec('windows-1252', b);
 /* UTF-8 when it is, Windows-1252 otherwise (RIFF INFO and ID3v1 have no stated encoding) */
 const guess = b => { try { return new TextDecoder('utf-8', { fatal: true }).decode(b); } catch { return latin1(b); } };
-const clean = s => String(s || '').replace(/\0+$/g, '').replace(/\0/g, ' / ').replace(/[\u0001-\u0008\u000B\u000C\u000E-\u001F]/g, '').trim();
+/* the zeros at the end cut off by a loop: /\0+$/ is tried from every zero of a long run (80 000 zeros followed by one
+   letter took 18 s) */
+const trimNul = s => { let e = s.length; while (e && s.charCodeAt(e - 1) === 0) e--; return e === s.length ? s : s.slice(0, e); };
+const clean = s => trimNul(String(s || '')).replace(/\0/g, ' / ').replace(/[\u0001-\u0008\u000B\u000C\u000E-\u001F]/g, '').trim();
 const concat = parts => { const n = parts.reduce((a, p) => a + p.length, 0), out = new Uint8Array(n); let o = 0; for (const p of parts) { out.set(p, o); o += p.length; } return out; };
 const enc8 = s => new TextEncoder().encode(String(s));
 const ascii = s => Uint8Array.from(String(s), c => c.charCodeAt(0) & 255);
@@ -141,7 +149,7 @@ function id3frame(id, d, T, ver = 4) {
   }
   if (id === 'COMM' || id === 'USLT') {
     const [a, n] = term(d, 4, e), desc = clean(id3text(d.subarray(4, a), e)), v = id3text(d.subarray(n), e);
-    if (id === 'USLT') put(T, 'lyrics', v.replace(/\0+$/, ''));
+    if (id === 'USLT') put(T, 'lyrics', trimNul(v));
     else if (!/^iTun|^ID3v1|^Songs-DB|^MusicMatch/i.test(desc)) put(T, 'comment', v);
     return;
   }
@@ -542,13 +550,14 @@ function reader(url, size, signal) {
     /* the whole file (saving tags): read in ranges, as the engine sends no file over 64 MB whole */
     all: async () => { if (!whole && !total) await read(0, 1); if (!whole && total) { const b = await read(0, total); if (b.length === total) { whole = b; return whole; } } if (!whole) { const r = await fetch(url, { mode: 'cors', signal }); if (!r.ok) throw new Error(`HTTP ${r.status}`); whole = new Uint8Array(await r.arrayBuffer()); total = whole.length; } return whole; },
     drop: () => { whole = null; },
+    held: () => whole,
   };
 }
 
 /* ================= the view ================= */
 const AUDIO = /^(mp3|mp2|m4a|m4b|aac|adts|flac|ogg|oga|opus|spx|wav|wave|weba|wma|aif|aiff|aifc|mka|amr|ac3|alac|caf)$/;
 const isAudio = name => { const k = R.kindFor && R.kindFor(name); return k ? k === 'audio' : AUDIO.test(extOf(name)); };
-const byName = (a, b) => a.name.localeCompare(b.name, loc(), { numeric: true, sensitivity: 'base' });
+const byName = (a, b) => nameOrder().compare(a.name, b.name);
 const ENCS = [encodeURIComponent, p => p.split(/[\\/]/).map(encodeURIComponent).join('/'), p => encodeURI(p.replace(/\\/g, '/')), p => encodeURI(p), p => p];
 /* the URL of another song in the folder: the app's own way if it lends one, else the first song's URL with its path
    swapped, else the media scheme's (with this run's token: a bare media.localhost URL is refused); '' when none */
@@ -578,7 +587,7 @@ async function siblings(V) {
   try {
     const list = await N.list(dir);
     V.dirList = Array.isArray(list) ? list : [];
-    const songs = V.dirList.filter(e => !e.dir && isAudio(e.name)).sort(byName);
+    const songs = V.dirList.filter(e => !e.dir && isAudio(e.name));
     if (V.first.path && !songs.some(s => s.path === V.first.path)) songs.push({ name: V.first.name, path: V.first.path, size: V.first.size });
     V.list = songs.sort(byName);
     V.idx = Math.max(0, V.list.findIndex(s => s.path === V.first.path));
@@ -771,10 +780,14 @@ function startWave(T) {
     if (alive() || (P && P.d.view.track === T)) { if (T.pk.every(v => v < 0)) { T.pk = null; T.waveErr = T.waveErr || 'none'; } paintWave(); }
   })();
 }
+/* the whole file, decoded. Read by a reader of its own, its bytes go to the decoder (which takes them over) without a
+   copy, and nothing else can be holding them (saving the tags reads the file through T.rd); a file T.rd already holds
+   whole (a server that ignored the ranges) is copied, as other readings may share it */
 async function decodeAll(T) {
-  const bytes = await T.rd.all();
-  const copy = bytes.slice().buffer; T.rd.drop();
-  return decode(copy, T.I && T.I.rate);
+  const held = T.rd.held(), bytes = held || await reader(T.src, T.size).all();
+  T.rd.drop();
+  const own = !held && bytes.byteOffset === 0 && bytes.byteLength === bytes.buffer.byteLength;
+  return decode(own ? bytes.buffer : bytes.slice().buffer, T.I && T.I.rate);
 }
 async function decode(ab, rate) {
   const C = window.OfflineAudioContext || window.webkitOfflineAudioContext; if (!C) throw new Error('no Web Audio');
@@ -1250,15 +1263,17 @@ function dragMove(e, f) {
   else if (D.kind === 'sel') { if (!D.moved && Math.abs(e.clientX - D.x) < 4) return; D.moved = true; T.sel = { a: Math.min(D.from, s), b: Math.max(D.from, s) }; paintSel(); }
 }
 /* the keys: only while this song is on screen and nothing else (a field, the folder tree, a menu, a dialog) has them */
-const typing = e => e.target.closest && e.target.closest('input,textarea,select,[contenteditable]');
-const elsewhere = e => !!(e.target.closest && e.target.closest('#side, .tr, [role=tree]'));
+/* (a key whose target is the document itself, not an element, counts as the page's) */
+const elOf = e => (e.target && e.target.closest ? e.target : document.body || document.documentElement);
+const typing = e => elOf(e).closest('input,textarea,select,[contenteditable]');
+const elsewhere = e => !!elOf(e).closest('#side, .tr, [role=tree]');
 if (typeof addEventListener === 'function') addEventListener('keydown', e => {
   if (!live() || e.defaultPrevented || e.ctrlKey || e.metaKey || e.altKey || typing(e) || elsewhere(e)) return;
   if (document.querySelector('.overlay.on, .ctx:not([hidden]), #ctx:not([hidden]), .fmenu-o.on, #pal.on') || (R.settingsOpen && R.settingsOpen())) return;
   const k = e.key, a = P.a;
-  if ((k === ' ' || k === 'Enter') && e.target.closest('button, a, [role=button]')) return;
+  if ((k === ' ' || k === 'Enter') && elOf(e).closest('button, a, [role=button]')) return;
   /* in the speed menu: the arrows go from speed to speed, Tab leaves it (closed, from its button) */
-  const pop = e.target.closest('.au-pop');
+  const pop = elOf(e).closest('.au-pop');
   if (pop && k === 'Tab') { closePop(true); return; }
   if (pop && /^(ArrowUp|ArrowDown|Home|End)$/.test(k)) {
     const it = [...pop.querySelectorAll('button')], i = it.indexOf(e.target), j = k === 'Home' ? 0 : k === 'End' ? it.length - 1 : (i + (k === 'ArrowDown' ? 1 : -1) + it.length) % it.length;

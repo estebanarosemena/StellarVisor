@@ -16,18 +16,16 @@ function attach(box, img, o = {}) {
     return { l: pl, t: pt, w: Math.max(1, box.clientWidth - pl - pr), h: Math.max(1, box.clientHeight - pt - pb) };
   };
   /* fitted: the whole picture, never larger than its own pixels */
-  const fitS = () => { const r = room(); return iw ? Math.min(1, r.w / iw, r.h / ih) : 1; };
-  const minS = () => Math.min(fitS(), 1);
+  const fitS = (r = room()) => (iw ? Math.min(1, r.w / iw, r.h / ih) : 1);
   /* a picture smaller than the room is centred; a larger one can't leave a gap at its edges */
   const place = (r = room()) => {
     const w = iw * s, h = ih * s;
     x = w <= r.w ? r.l + (r.w - w) / 2 : clamp(x, r.l + r.w - w, r.l);
     y = h <= r.h ? r.t + (r.h - h) / 2 : clamp(y, r.t + r.h - h, r.t);
   };
-  const draw = smooth => {
+  const draw = (smooth, r = room()) => {
     /* the room measured once, before anything is written (measured again after the transform it forced a new layout
        on every wheel step and every move of a drag) */
-    const r = room();
     place(r);
     img.style.transition = smooth && R.motion() > .1 ? `transform ${Math.round(220 * R.motion())}ms cubic-bezier(.2,.8,.2,1)` : 'none';
     img.style.transform = `translate3d(${x}px,${y}px,0) scale(${s})`;
@@ -36,15 +34,17 @@ function attach(box, img, o = {}) {
     if (o.change) o.change(view);
   };
   /* zoom to scale t, keeping the picture's point under (cx, cy) (box coordinates) where it is */
+  /* (the room is measured once for the whole step: four readings of the style and the box sizes before) */
   const zoomTo = (t, cx, cy, smooth) => {
-    t = clamp(t, minS(), Math.max(MAX, fitS()));
-    if (cx == null) { const r = room(); cx = r.l + r.w / 2; cy = r.t + r.h / 2; }
+    const r = room(), f = fitS(r);
+    t = clamp(t, Math.min(f, 1), Math.max(MAX, f));
+    if (cx == null) { cx = r.l + r.w / 2; cy = r.t + r.h / 2; }
     const px = (cx - x) / s, py = (cy - y) / s;
     s = t; x = cx - px * s; y = cy - py * s;
-    fitted = Math.abs(s - fitS()) < 1e-3;
-    draw(smooth);
+    fitted = Math.abs(s - f) < 1e-3;
+    draw(smooth, r);
   };
-  const fit = smooth => { s = fitS(); fitted = true; draw(smooth); };
+  const fit = smooth => { const r = room(); s = fitS(r); fitted = true; draw(smooth, r); };
   const at = e => { const b = box.getBoundingClientRect(); return [e.clientX - b.left, e.clientY - b.top]; };
 
   const onWheel = e => {
