@@ -2059,7 +2059,7 @@ function renderZip() {
     <div class="zp-list" role="list">
       ${zv.cwd ? `<div class="zp-row up" role="listitem" tabindex="0" data-zd="${esc(zv.cwd.split('/').slice(0, -2).join('/') + (zv.cwd.split('/').length > 2 ? '/' : ''))}">${ic('up')}<b>${t('Up one level')}</b><span></span><span></span><span></span></div>` : ''}
       ${dirs.map(x => `<div class="zp-row" role="listitem" tabindex="0" data-zd="${esc(zv.cwd + x.name + '/')}">${fic(R.fileIcon(x.name, true))}<b>${esc(x.name)}</b><span>${nFiles(x.count)}</span><span>${R.bytes(x.full)}</span><span></span></div>`).join('')}
-      ${files.map(f => { const k = R.kindFor(base(f)); return `<div class="zp-row file${k ? '' : ' none'}${f.locked ? ' locked' : ''}" role="listitem" tabindex="0" data-zp="${esc(f.name)}" title="${esc(f.name)}${k ? '' : ` · ${t("StellarVisor doesn't open this type yet; you can save it")}`}">${fic(R.fileIcon(base(f)))}<b>${esc(base(f))}</b><span>${f.locked ? t('Password protected') : date(f.when)}</span><span>${R.bytes(f.full)}</span><span class="zp-act">${NATIVE && !f.locked ? `<button class="tb" data-zsave="${esc(f.name)}" title="${t('Save this file…')}" aria-label="${t('Save this file')}">${ic('down')}</button>` : ''}</span></div>`; }).join('')}
+      ${files.map(f => { const k = R.kindFor(base(f)); return `<div class="zp-row file${k ? '' : ' none'}${f.locked ? ' locked' : NATIVE ? ' sv' : ''}" role="listitem" tabindex="0" data-zp="${esc(f.name)}" title="${esc(f.name)}${k ? '' : ` · ${t("StellarVisor doesn't open this type yet; you can save it")}`}">${fic(R.fileIcon(base(f)))}<b>${esc(base(f))}</b><span>${f.locked ? t('Password protected') : date(f.when)}</span><span>${R.bytes(f.full)}</span><span class="zp-act">${NATIVE && !f.locked ? `<button class="tb" data-zsave="${esc(f.name)}" title="${t('Save this file…')}" aria-label="${t('Save this file')}">${ic('down')}</button>` : ''}</span></div>`; }).join('')}
       ${!dirs.length && !files.length ? `<div class="empty es es-sm"><b>${t('Empty folder')}</b></div>` : ''}
     </div></div>`;
   const saved = zv.total ? Math.max(0, Math.round((1 - zv.packed / zv.total) * 100)) : 0;
@@ -2422,7 +2422,9 @@ addEventListener('pagehide', saveBookPos);
    the book and its share stay about right. What needs the whole book (find, a jump to a chapter or an anchor, the place
    you left, printing) puts the rest on the sheet first (bookAll). An EPUB's pictures are read from it as they come
    near the screen (js/epub.js gives their numbers, not their bytes) */
-const BOOK_FIRST = 150000, BOOK_PX = .4;  /* characters of HTML drawn at once; a guess of the height each one makes */
+/* characters of HTML drawn at once (at least one chapter; 150 000 took a long book from read to its first frame in
+   ~270-380 ms in the preview, 40 000 in ~180-260 ms); a guess of the height each one makes */
+const BOOK_FIRST = 40000, BOOK_PX = .4;
 let bookFill = null, bookIO = null;
 /* (short tasks one after the other, not idle moments: the app's own frames leave few of those, and waiting for them
    made the book take 8 s to be whole instead of about one) */

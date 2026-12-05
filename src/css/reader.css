@@ -959,7 +959,11 @@ mark.hit.cur{background:var(--accent);color:var(--on-accent);box-shadow:0 0 0 2p
 .zp-row{display:grid;grid-template-columns:22px minmax(0,1fr) 150px 90px 40px;align-items:center;gap:12px;padding:9px 14px;text-align:left;font:400 14px var(--text);color:var(--ink);border-top:1px solid var(--line);cursor:pointer;transition:background-color calc(140ms*var(--f))}
 /* an archive of thousands of files: the rows away from the screen are not laid out nor painted (20 000 rows took 12-14 s
    to their first frame in the preview, 4.7-5.3 s with this). A log's lines are left without it: there it was slower */
-.zp-row{content-visibility:auto;contain-intrinsic-size:auto 41px}
+.zp-row{content-visibility:auto;contain-intrinsic-size:auto 20px}
+/* (the size given is the row's content, its padding and border come on top, as measured: 20 px, 30 px with the app's
+   save button; given as 41 px, a row not drawn yet held 60 px instead of 39 or 49, and the archive's scroll bar and
+   the place of a far row were off by half) */
+.zp-row.sv{contain-intrinsic-size:auto 30px}
 .zp-row:first-child{border-top:0}
 .zp-row:hover{background:var(--raise2)}
 .zp-row .fic,.zp-row>svg{width:20px;height:20px}
