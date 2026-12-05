@@ -1580,27 +1580,34 @@ function renderDoc(animate) {
   requestAnimationFrame(spy);
 }
 /* pages: lay the blocks out in one page, then deal them into A4 pages (a heading never stays alone at a page's foot) */
-/* a list or a table that runs past the foot of the page (limit: the page's foot on screen) is cut after its last item
-   that fits; the rest goes into a copy of it right after (a numbered list keeps counting, a table repeats its header)
-   and is returned, to be laid out on the next page */
-function splitBlock(k, _, limit) {
+/* a list or a table that runs past the foot of the page is cut after its last item that fits; the rest goes into a copy
+   of it on the next page (a numbered list keeps counting, a table repeats its header), and is cut again there if it is
+   still taller than a page. Everything is measured in the one layout the blocks have before any of them moves: the cuts
+   are decided first and made at the end (cutting in place made the browser lay the whole document out again at each
+   cut: a Word document of 120 long tables took 12 s to deal). A continued piece is placed where its first item was,
+   less the header it repeats */
+function blockRows(k, box) {
   const isList = /^(UL|OL)$/.test(k.tagName), tbl = k.classList.contains('tbl') ? $('table', k) : null;
   if (!isList && !tbl) return null;
   const items = isList ? [...k.children].filter(c => c.tagName === 'LI') : [...tbl.querySelectorAll(':scope > tbody > tr, :scope > tr')];
-  let cut = 0; while (cut < items.length && items[cut].getBoundingClientRect().bottom <= limit) cut++;
-  if (cut === 0 || cut >= items.length) return null;
-  let rest;
-  if (isList) {
-    rest = k.cloneNode(false); rest.classList.add('cont');
-    if (k.tagName === 'OL') { const v = items[cut].value || (+(k.getAttribute('start') || 1) + cut); rest.setAttribute('start', v); }
-    items.slice(cut).forEach(li => rest.appendChild(li));
-  } else {
-    rest = k.cloneNode(false); rest.classList.add('cont');
-    const t2 = tbl.cloneNode(false); $$(':scope > thead', tbl).forEach(h => t2.appendChild(h.cloneNode(true)));
-    const tb = document.createElement('tbody'); items.slice(cut).forEach(tr => tb.appendChild(tr)); t2.appendChild(tb); rest.appendChild(t2);
-  }
-  k.after(rest);
-  return rest;
+  const tops = new Float64Array(items.length), bots = new Float64Array(items.length);
+  items.forEach((el, i) => { const r = el.getBoundingClientRect(); tops[i] = r.top - box.top; bots[i] = r.bottom - box.top; });
+  let hdr = 0; if (tbl) for (const h of tbl.querySelectorAll(':scope > thead')) hdr += h.getBoundingClientRect().height;
+  return { isList, tbl, items, tops, bots, hdr };
+}
+/* the copies holding a block's items from each cut on (cuts: the items' indexes, in order) */
+function cutBlock(k, rw, cuts) {
+  return cuts.map((c, j) => {
+    const end = j + 1 < cuts.length ? cuts[j + 1] : rw.items.length, rest = k.cloneNode(false); rest.classList.add('cont');
+    if (rw.isList) {
+      if (k.tagName === 'OL') rest.setAttribute('start', rw.items[c].value || (+(k.getAttribute('start') || 1) + c));
+      for (let i = c; i < end; i++) rest.appendChild(rw.items[i]);
+    } else {
+      const t2 = rw.tbl.cloneNode(false); $$(':scope > thead', rw.tbl).forEach(h => t2.appendChild(h.cloneNode(true)));
+      const tb = document.createElement('tbody'); for (let i = c; i < end; i++) tb.appendChild(rw.items[i]); t2.appendChild(tb); rest.appendChild(t2);
+    }
+    return rest;
+  });
 }
 function layoutPages(html, paged = md.paged, prep = null) {
   mdBody.className = `pages${paged ? ' paged' : ''}`;
@@ -1609,25 +1616,40 @@ function layoutPages(html, paged = md.paged, prep = null) {
   if (prep) prep(mdBody);
   const inner = $('.pg-in', mdBody), box = inner.getBoundingClientRect(), avail = box.height;
   if (!avail) return;
-  const pages = [[]]; let start = 0, brk = false;
-  for (let k = inner.firstElementChild, next; k; k = next) {
-    next = k.nextElementSibling;
+  const pages = [[]], rows = new Map(), cuts = new Map();
+  let start = 0, brk = false;
+  for (const k of [...inner.children]) {
     if (k.classList.contains('pbreak')) { brk = true; continue; }
-    const r = k.getBoundingClientRect(), top = r.top - box.top, bot = r.bottom - box.top, cur = pages[pages.length - 1];
-    /* what is split stays on this page (its first part fits by construction); the rest comes next */
-    let split = false;
-    if (!brk && bot - start > avail && avail - (top - start) > 80) { const rest = splitBlock(k, 0, box.top + start + avail - 6); if (rest) { next = rest; split = true; } }
-    if (cur.length && !split && (brk || bot - start > avail || (/^H[1-6]$/.test(k.tagName) && top - start > avail * .86))) { pages.push([]); start = top;
-      /* on its new page a long list or table may still be taller than the page: cut it again */
-      if (bot - start > avail) { const rest = splitBlock(k, 0, box.top + start + avail - 6); if (rest) next = rest; }
+    const r = k.getBoundingClientRect(), bot = r.bottom - box.top;
+    let top = r.top - box.top, from = 0, part = 0;
+    /* the item a piece (from its item `from`) is cut before, so that it ends above `limit`; -1: it isn't cut */
+    const cutAt = limit => {
+      let rw = rows.get(k); if (rw === undefined) rows.set(k, rw = blockRows(k, box));
+      if (!rw) return -1;
+      let c = from; while (c < rw.items.length && rw.bots[c] <= limit) c++;
+      return c === from || c >= rw.items.length ? -1 : c;
+    };
+    for (;;) {
+      /* what is cut stays on this page (its first part fits by construction); the rest comes next */
+      let cut = -1;
+      if (!brk && bot - start > avail && avail - (top - start) > 80) cut = cutAt(start + avail - 6);
+      if (cut < 0 && pages[pages.length - 1].length && (brk || bot - start > avail || (!part && /^H[1-6]$/.test(k.tagName) && top - start > avail * .86))) {
+        pages.push([]); start = top;
+        /* on its new page a long list or table may still be taller than the page: cut it again */
+        if (bot - start > avail) cut = cutAt(start + avail - 6);
+      }
+      brk = false;
+      pages[pages.length - 1].push([k, part]);
+      if (cut < 0) break;
+      (cuts.get(k) || cuts.set(k, []).get(k)).push(cut);
+      const rw = rows.get(k); top = rw.tops[cut] - rw.hdr; from = cut; part++;
     }
-    brk = false;
-    pages[pages.length - 1].push(k);
   }
+  const pieces = new Map(); cuts.forEach((cs, k) => pieces.set(k, [k, ...cutBlock(k, rows.get(k), cs)]));
   mdBody.innerHTML = '';
   pages.forEach((ks, i) => {
     const pg = document.createElement('div'); pg.className = 'pg md-body';
-    const pin = document.createElement('div'); pin.className = 'pg-in'; ks.forEach(k => pin.appendChild(k));
+    const pin = document.createElement('div'); pin.className = 'pg-in'; ks.forEach(([k, part]) => pin.appendChild(part ? pieces.get(k)[part] : k));
     pg.appendChild(pin); pg.insertAdjacentHTML('beforeend', `<span class="pn">${t('{n} of {total}', { n: i + 1, total: pages.length })}</span>`);
     mdBody.appendChild(pg);
   });
