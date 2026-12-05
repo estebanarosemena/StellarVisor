@@ -81,15 +81,17 @@ const where = n => !n ? '' : n.real ? (n.parent ? n.parent.path : '') : R.pathOf
 /* ---------- recent files ---------- */
 function recents() {
   if (!NATIVE) return R.RECENT.map(([name, when]) => ({ n: R.nodeByName(name), when }));
-  return R.load('sr.recent', []).map(r => ({ n: fsNode({ path: r.path, name: r.name, size: r.size, modified: r.mtime }), when: R.ago(r.at) }));
+  return recentList().map(r => ({ n: fsNode({ path: r.path, name: r.name, size: r.size, modified: r.mtime }), when: R.ago(r.at) }));
 }
+/* what is saved, as far as it can be read (a list that is not one, or an entry without its path, stopped the start) */
+const recentList = () => { const l = R.load('sr.recent', []); return Array.isArray(l) ? l.filter(r => r && typeof r.path === 'string' && r.path) : []; };
 function addRecent(n) {
   if (!NATIVE || !n || !n.real) return;
-  const list = R.load('sr.recent', []).filter(r => r.path !== n.path);
+  const list = recentList().filter(r => r.path !== n.path);
   list.unshift({ path: n.path, name: n.name, at: Date.now(), size: n.bytes || 0, mtime: n.mtime || 0 });
   R.save('sr.recent', list.slice(0, 16)); paintRecents();
 }
-function dropRecent(path) { if (!NATIVE) return; R.save('sr.recent', R.load('sr.recent', []).filter(r => r.path !== path)); paintRecents(); }
+function dropRecent(path) { if (!NATIVE) return; R.save('sr.recent', recentList().filter(r => r.path !== path)); paintRecents(); }
 
 /* ---------- places and drives ---------- */
 let PLACES = [], DRIVES = [];
@@ -115,6 +117,8 @@ const enter = {};
 function go(name, o = {}) {
   if (R.wake) R.wake();
   if (name === view) { enter[name] && enter[name](); return; }
+  /* the store's page is drawn the first time it is needed, not while the app starts (storeShow fills it itself) */
+  if (name === 'store' && !stPage.childElementCount) storeShow(st.page, { instant: true });
   if (palOpen) closePal(true); closeCtx();
   const from = $(`#v-${view}`), to = $(`#v-${name}`), fromName = view;
   /* a video nobody sees pauses (it goes on when you come back, js/video.js); music may keep playing */
@@ -199,8 +203,12 @@ $('#sideBtn').addEventListener('click', () => setSideHidden(!sideHidden));
   grip.addEventListener('pointerdown', e => {
     if (e.button !== 0) return; e.preventDefault(); grip.setPointerCapture(e.pointerId); document.body.classList.add('side-drag');
     const x0 = e.clientX, w0 = $('#side').offsetWidth;
-    const move = ev => { sideW(w0 + ev.clientX - x0); if (view === 'md') fitZoom(); };
-    const up = () => { grip.removeEventListener('pointermove', move); grip.removeEventListener('pointerup', up); grip.removeEventListener('pointercancel', up); document.body.classList.remove('side-drag'); R.save('sr.sidew', $('#side').offsetWidth); afterSide(); };
+    /* once a frame: a mouse reports moves faster than the screen draws, and each one laid out the page and fitted the
+       document again */
+    let x = x0, raf = 0;
+    const apply = () => { raf = 0; sideW(w0 + x - x0); if (view === 'md') fitZoom(); };
+    const move = ev => { x = ev.clientX; if (!raf) raf = requestAnimationFrame(apply); };
+    const up = () => { grip.removeEventListener('pointermove', move); grip.removeEventListener('pointerup', up); grip.removeEventListener('pointercancel', up); if (raf) { cancelAnimationFrame(raf); apply(); } document.body.classList.remove('side-drag'); R.save('sr.sidew', $('#side').offsetWidth); afterSide(); };
     grip.addEventListener('pointermove', move); grip.addEventListener('pointerup', up); grip.addEventListener('pointercancel', up);
   });
   grip.addEventListener('dblclick', () => { sideW(SIDE_MAX); R.save('sr.sidew', SIDE_MAX); afterSide(); sound('tab_switch'); });
@@ -245,7 +253,7 @@ function iconOf(n, cls = '') {
   if (n.dir) return n.ic === 'drive' || isRoot(n) ? `<span class="drv">${ic('drive')}</span>` : fic(R.fileIcon(n.name, true), cls);
   if (cls === 'xl' && THUMB_EXT.has(R.ext(n.name))) {
     if (!n.real) return R.ext(n.name) === 'svg' ? fic(R.fileIcon(n.name), cls) : `<span class="thumb" style="--g:${sampleArt(n)}"></span>`;
-    if ((n.bytes || 0) < 12e6) return `<span class="thumb lazy" data-thumb="${esc(n.path)}">${fic(R.fileIcon(n.name), '')}</span>`;
+    if ((n.bytes || 0) < 12e6) return `<span class="thumb lazy" data-thumb="${esc(n.path)}" data-tk="${n.mtime || 0}">${fic(R.fileIcon(n.name), '')}</span>`;
   }
   return fic(R.fileIcon(n.name), cls);
 }
@@ -276,11 +284,12 @@ const thumbIO = 'IntersectionObserver' in window ? new IntersectionObserver(es =
 function pumpThumbs() {
   while (thumbBusy < 4 && thumbQ.length) {
     const el = thumbQ.shift(), path = el.dataset.thumb; if (!el.isConnected) continue;
-    const had = thumbCache.get(path);
-    if (had) { thumbCache.delete(path); thumbCache.set(path, had); el.style.setProperty('--g', `center / cover no-repeat url("${had}")`); el.classList.add('ok'); continue; }
+    /* kept by path and time of change: a photo saved again (the image editor's Save) showed its old picture */
+    const key = `${path}|${el.dataset.tk || 0}`, had = thumbCache.get(key);
+    if (had) { thumbCache.delete(key); thumbCache.set(key, had); el.style.setProperty('--g', `center / cover no-repeat url("${had}")`); el.classList.add('ok'); continue; }
     thumbBusy++;
     thumbOf(path).then(url => {
-      thumbKeep(path, url);
+      thumbKeep(key, url);
       el.style.setProperty('--g', `center / cover no-repeat url("${url}")`); el.classList.add('ok');
     }, () => {}).finally(() => { thumbBusy--; pumpThumbs(); });
   }
@@ -370,7 +379,7 @@ function paintCont(r) {
     box.innerHTML = `<span class="mini page k-md"><span class="mp"><b></b><i></i><i></i><i></i><u></u><i></i><i></i></span></span><div class="hc-t"><small>${t('To get started')}</small><h2><span>${t('The welcome guide')}</span></h2><p>${t('What StellarVisor opens, its shortcuts and how to edit.')}</p><span class="hc-sp"></span><div class="hc-acts"><button class="btn pri sm" data-act="guide">${t('Open the guide')}</button></div></div>`;
     return;
   }
-  const { n, when } = r, pos = posOf(n), p = pos ? pos.p : 0, kind = R.kindFor(n.name) || '';
+  const { n, when } = r, pos = posOf(n), p = Math.min(1, Math.max(0, (pos && +pos.p) || 0)), kind = R.kindFor(n.name) || '';
   box.innerHTML = `${miniOf(n)}<div class="hc-t"><small>${t('Pick up where you left off')}</small><h2>${fic(R.fileIcon(n.name))}<span>${esc(n.name)}</span></h2><p>${esc(where(n) || '')}${when ? ` · ${esc(when)}` : ''}</p><span class="hc-sp"></span>
     <div class="hc-p"><span>${p > .01 ? (SEEN(kind) ? t('Viewed') : R.tc('progress', 'Read')) : t('Not started')}</span><span>${p > .01 ? `${Math.round(p * 100)} %` : ''}</span></div><i class="bar"><span style="--v:${p.toFixed(3)}"></span></i>
     <div class="hc-acts"><button class="btn pri sm" data-cont="${esc(n.id)}">${p > .01 ? (isMedia(kind) ? t('Continue playing') : t('Continue reading')) : R.tc('action', 'Open')}</button>${CAN_EDIT(kind) ? `<button class="btn ghost sm" data-cont="${esc(n.id)}" data-edit="1">${t('Edit')}</button>` : ''}</div></div>`;
@@ -407,9 +416,9 @@ function pickFolder(then) {
 
 /* ================= the panel on Home: pinned, places, drives ================= */
 function pinsList() {
-  const saved = R.load('sr.pins', null);
+  const s0 = R.load('sr.pins', null), saved = Array.isArray(s0) ? s0 : null;
   if (!NATIVE) return (saved || ['Projects', 'University', 'Meeting notes.md'].map(x => (R.nodeByName(x) || {}).id)).map(id => R.nodeById(id)).filter(Boolean);
-  return (saved || []).filter(p => p && p.path).map(p => fsNode({ path: p.path, name: p.name, dir: !!p.dir }));
+  return (saved || []).filter(p => p && typeof p.path === 'string' && p.path).map(p => fsNode({ path: p.path, name: p.name, dir: !!p.dir }));
 }
 const isPinned = n => pinsList().some(x => x === n);
 function setPin(n, on) {
@@ -426,6 +435,8 @@ function paintPins() {
 }
 function paintPlaces() {
   $('#places').innerHTML = PLACES.map(p => `<button class="si" data-id="${esc(p.n.id)}">${placeIcon(p.key)}<span class="si-t"><b>${esc(p.label)}</b></span>${p.n.children ? `<span class="cnt">${p.n.children.length}</span>` : ''}</button>`).join('');
+}
+function paintDrives() {
   $('#drives').innerHTML = DRIVES.map((d, i) => `<button class="si drv-i" data-id="${esc(d.n.id)}">${ic('drive')}<span class="si-t"><b>${esc(d.label)}</b><small>${esc(d.sub)}</small><i class="bar ${i ? 'acc' : ''}"><span data-v="${d.used.toFixed(3)}"></span></i></span></button>`).join('');
 }
 function sideOn() {
@@ -454,12 +465,19 @@ $('#sideHome').addEventListener('contextmenu', e => { const b = e.target.closest
 const tree = $('#tree');
 const tr = { root: null, open: new Set(), cur: -1, rows: [], tok: 0 };
 const trKey = n => String(n.id);
-const sortTree = list => [...list].sort((a, b) => (b.dir - a.dir) || byName(a, b));
+/* a folder's children in the tree's order, sorted once per listing (the tree is drawn again at every open, close and
+   first change, and sorted its folders again each time) */
+const sortTree = n => {
+  if (!n.children) return [];
+  /* the same listing, and nothing added to it since (a file saved as new joins its folder's list) */
+  if (n.trSorted && n.trOf === n.children && n.trSorted.length === n.children.length) return n.trSorted;
+  n.trOf = n.children; return (n.trSorted = [...n.children].sort((a, b) => (b.dir - a.dir) || byName(a, b)));
+};
 const isDirty = n => !!n && ((md.doc && md.doc.node === n && md.dirty) || drafts.has(n.id));
 function trRows() {
   const out = [];
   const walk = (n, depth) => {
-    for (const c of sortTree(n.children || [])) {
+    for (const c of sortTree(n)) {
       if (out.length >= 3000) return;
       out.push({ n: c, depth });
       if (c.dir && tr.open.has(trKey(c))) { if (c.children) walk(c, depth + 1); else out.push({ loading: true, depth: depth + 1 }); }
@@ -469,6 +487,9 @@ function trRows() {
   return out;
 }
 function paintTree() {
+  /* drawn only while its pane shows (a document closed from Home or the store drew up to 3000 hidden rows); the pane
+     draws it when it comes */
+  if (sidePane !== 'tree') return;
   const root = tr.root, title = $('#trTitle');
   title.textContent = root ? dispName(root) : t('Folder');
   title.title = root ? (root.real ? root.path : R.pathOf(root).map(x => x.name).join(' › ')) : '';
@@ -647,7 +668,10 @@ function paintCaps() {
 }
 const ex = { cur: null, back: [], fwd: [], view: R.load('sr.exView', 'grid'), q: '', results: null, searching: false, sort: R.load('sr.sort', 'name') };
 const SORTS = [['name', t('Name')], ['date', t('Date modified')], ['size', t('Size')], ['type', t('Type')]];
-const byName = (a, b) => a.name.localeCompare(b.name, R.i18n.locale, { numeric: true, sensitivity: 'base' });
+/* one collator, made once: localeCompare with options builds one per comparison (sorting a folder of 3000 files took
+   over two seconds; ~75 ms with this) */
+const NAME_ORDER = new Intl.Collator(R.i18n.locale, { numeric: true, sensitivity: 'base' });
+const byName = (a, b) => NAME_ORDER.compare(a.name, b.name);
 function sortNodes(list) {
   const k = ex.sort;
   return list.sort((a, b) => (b.dir - a.dir) || (k === 'date' ? (b.mtime || 0) - (a.mtime || 0) : k === 'size' ? (b.bytes || 0) - (a.bytes || 0)
@@ -664,7 +688,7 @@ function exItems() {
 function card(n) {
   const m = n.dir ? null : R.modFor(n.name), need = needs(n), none = !n.dir && !m;
   const cnt = n.children ? n.children.length : 0;
-  const meta = ex.q ? baseName(where(n) || '') : n.dir ? (n.children ? (cnt === 1 ? t('{n} item', { n: cnt }) : t('{n} items', { n: cnt })) : t('Folder')) : `${n.size || ''}${n.ago ? ` · ${n.ago}` : ''}`;
+  const meta = ex.q ? baseName(where(n) || '') : n.dir ? (n.children ? (cnt === 1 ? t('{n} item', { n: cnt }) : t('{n} items', { n: R.num(cnt) })) : t('Folder')) : `${n.size || ''}${n.ago ? ` · ${n.ago}` : ''}`;
   const kind = n.dir ? (isRoot(n) || n.ic === 'drive' ? t('Drive') : t('Folder')) : m ? m.kind : t('File');
   return `<button class="fi${need ? ' need' : ''}${none ? ' none' : ''}" data-id="${esc(n.id)}" title="${esc(n.real ? n.path : n.name)}${need ? ` · ${t('Coming soon: {name}', { name: esc(need.later || need.name) })}` : ''}">
     <span class="tw">${iconOf(n, 'xl')}${need ? `<em class="nb-dl">${ic('clock')}</em>` : ''}</span><b>${esc(dispName(n))}</b><em class="ty">${esc(kind)}</em><span class="mt">${esc(meta)}</span></button>`;
@@ -672,6 +696,7 @@ function card(n) {
 const GRID_MAX = 600;
 function renderEx(animate, keepScroll) {
   if (!ex.cur) return;
+  ex.seen = true;
   const y = grid.scrollTop;
   /* the file the keyboard is on stays focused when the list is drawn again (a folder read again on coming back to the
      window, a change of sort or view) */
@@ -713,7 +738,9 @@ async function exGo(n, push = true, done) {
   }
   if (tok !== exTok) return;
   if (done) done();
-  else if (push && ex.cur && n !== ex.cur) { ex.back.push(ex.cur); ex.fwd.length = 0; }
+  /* the start folder, read while the app started but never shown, is not a place to go back to (Back from the first
+     folder you opened went to Documents) */
+  else if (push && ex.cur && ex.seen && n !== ex.cur) { ex.back.push(ex.cur); ex.fwd.length = 0; }
   ex.cur = n; ex.q = ''; ex.results = null; ex.searching = false; exQ.value = ''; renderEx(true);
 }
 grid.addEventListener('click', e => {
@@ -828,7 +855,8 @@ function pickFile() {
 /* ================= the store ================= */
 const st = { page: 'mine', nav: 'mine', origin: 'official', mod: null, file: null, back: null, q: '', slide: 0, sort: R.load('sr.storeSort', 'pop') === 'az' ? 'az' : 'pop' };
 /* the store's lists: the most popular first (the official chart, R.TOP; a community viewer's stars), or by name */
-const byText = (a, b) => String(a).localeCompare(String(b), R.i18n.locale, { sensitivity: 'base' });
+const TEXT_ORDER = new Intl.Collator(R.i18n.locale, { sensitivity: 'base' });
+const byText = (a, b) => TEXT_ORDER.compare(String(a), String(b));
 const popOf = id => { const i = R.TOP.indexOf(id); return i < 0 ? 999 : i; };
 const sortMods = list => [...list].sort(st.sort === 'az' ? (a, b) => byText(a.name, b.name) : (a, b) => popOf(a.id) - popOf(b.id) || byText(a.name, b.name));
 const sortCtl = () => `<label class="st-sort"><span>${t('Sort')}</span><select class="wsel" data-ssort aria-label="${t('Sort')}">
@@ -850,7 +878,9 @@ function markSnav(instant) {
   const key = st.q || st.origin === 'community' ? null : st.nav;
   $$('button', snav).forEach(b => { b.classList.toggle('on', b.dataset.sp === key); if (b.dataset.sp === key) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current'); });
   const on = $('button.on', snav), ind = $('.ind', snav); if (!ind) return;
-  if (!on || !on.offsetHeight) { ind.style.opacity = 0; return; }
+  /* measured only while the store's panel shows (hidden it measures nothing, and asking laid the page out: at the start
+     and at every resize); it is placed again when the panel comes */
+  if (!on || sidePane !== 'store' || !on.offsetHeight) { ind.style.opacity = 0; return; }
   if (instant) ind.style.transition = 'none';
   ind.style.opacity = 1; ind.style.height = `${on.offsetHeight}px`; ind.style.transform = `translateY(${on.offsetTop}px)`;
   if (instant) { void ind.offsetWidth; ind.style.transition = ''; }
@@ -953,7 +983,7 @@ async function commLoad(force) {
   let late = false;
   const stars = !comm.catalog || comm.error ? null : fetchSoon(`https://api.github.com/repos/${COMMUNITY_REPO}/issues?labels=viewer&state=all&per_page=100`, { headers: { Accept: 'application/vnd.github+json' } })
     .then(({ body }) => {
-      if (Array.isArray(body)) for (const i of body) if (i && i.number) comm.issues[i.number] = { stars: (i.reactions && +i.reactions['+1']) || 0, comments: +i.comments || 0, url: String(i.html_url || '') };
+      if (Array.isArray(body)) for (const i of body) if (i && i.number) comm.issues[i.number] = { stars: (i.reactions && +i.reactions['+1']) || 0, comments: +i.comments || 0, url: /^https:\/\/github\.com\//.test(i.html_url) ? i.html_url : '' };  /* handed to the system to open: a web page on GitHub, nothing else */
       if (late) repaintComm(true);
     }, () => { /* stars and comments come next time */ });
   if (stars) await Promise.race([stars, new Promise(r => setTimeout(r, 2500))]);
@@ -1043,6 +1073,8 @@ function renderCommunity() {
     if (sent || !fr.contentWindow) return; sent = true;
     const bytes = new Uint8Array(d.cvBuf || new ArrayBuffer(0)).slice().buffer;
     fr.contentWindow.postMessage({ type: 'open', name: d.name, bytes, lang: R.i18n.lang, paper: md.paper, mode: R.ROOT.dataset.mode }, '*', [bytes]);
+    /* handed over once: the frame and the file's bytes are not held here after the document goes */
+    if (cvFrame && cvFrame.send === send) cvFrame = null;
   };
   cvFrame = { win: fr.contentWindow, send };
   fr.addEventListener('load', () => setTimeout(send, 400));
@@ -3006,9 +3038,10 @@ R.reader = {
 };
 R.onSetting = k => { if (k === 'sounds' || k === 'import') paintSound(); if (k === 'recent' || k === 'reset' || k === 'import') { if (k === 'recent') forgetPos(); paintRecents(); paintSound(); } if (k === 'reset') { sideW(SIDE_MAX); if (sideHidden) setSideHidden(false, true); } if (k === 'reset') {
     /* the explorer and the store go back to their first way of listing (the explorer is Home's folder mode) */
-    ex.view = 'grid'; ex.sort = 'name'; if (ex.cur) renderEx(false, true);
+    ex.view = 'grid'; ex.sort = 'name'; if (ex.seen) renderEx(false, true);
     st.sort = 'pop'; try { localStorage.removeItem('sr.storeSort'); } catch { /* kept */ }
     if (view === 'store' && st.page !== 'detail') storeShow(st.page, { instant: true, keepScroll: true });
+    else if (view !== 'store') stPage.innerHTML = '';  /* drawn again, sorted the first way, when the store next shows */
   }
   if (k === 'corners' || k === 'density' || k === 'reset' || k === 'import' || k === 'zoom' || k === 'theme' || k === 'mode') requestAnimationFrame(() => { layoutInds(true); markSnav(true); }); };
 const unsaved = () => md.dirty || drafts.size > 0;
@@ -3099,17 +3132,25 @@ addEventListener('mouseup', e => { if (view !== 'home' || palOpen || settingsOn(
 async function boot() {
   if (NATIVE) { await N.win.restore(); N.win.show(); N.win.keep(); }  /* the window appears where you left it, with the start screen already painted */
   const t0 = performance.now();  /* the start screen shows at least half a second, counted from here (not on top of the loading) */
+  /* started with a file (a double click, Open with, or ?abrir=name in the preview): it opens in focus mode, only the
+     document, and without the start sound (you came for the file, not for the app); the full app is one click away.
+     Asked for at once, with the rest */
+  const started = NATIVE ? Promise.resolve().then(() => window.__SR_OPEN || N.startup()).catch(() => null) : Promise.resolve(null);
   /* the installed viewers and your folders are read together, then every folder needed at the start at once */
   await Promise.all([commInstalled(), initPlaces().catch(e => toast(t("Couldn't read your folders"), { sub: errText(e), sound: 'error' }))]);
   const startDir = NATIVE ? (PLACES.find(p => p.key === 'documents') || PLACES.find(p => p.key === 'home') || { n: DRIVES[0] && DRIVES[0].n }).n : R.nodeByName('Documents');
-  await Promise.all([...new Set([startDir, ...(NATIVE ? PLACES.map(p => p.n) : [])].filter(Boolean))].map(n => loadDir(n).catch(() => { /* listed when visited */ })));
+  /* the folders only give Home's panel its counts: the start screen waits for them a moment at most (a big Downloads,
+     or Documents kept in OneDrive, held it for seconds), and not at all for a file you opened; counts that come later
+     are painted when they come */
+  let painted = false;
+  const lists = Promise.all([...new Set([startDir, ...(NATIVE ? PLACES.map(p => p.n) : [])].filter(Boolean))].map(n => loadDir(n).catch(() => { /* listed when visited */ })))
+    .then(() => { if (painted) { paintPlaces(); paintPins(); } });
   ex.cur = startDir || fsNode({ path: '/', dir: true });
-  paintRecents(); paintPlaces(); paintPins(); paintOpen(); paintTree(); paintCaps(); renderEx(false); paintSnav(); paintStFoot(); buildDock(); paintRail(); syncTools();
-  storeShow('mine', { instant: true });
-  /* started with a file (a double click, Open with, or ?abrir=name in the preview): it opens in focus mode, only the
-     document, and without the start sound (you came for the file, not for the app); the full app is one click away */
-  let file = null;
-  if (NATIVE) { try { file = window.__SR_OPEN || await N.startup(); } catch { file = null; } }
+  let file = await started;
+  await Promise.race([lists, new Promise(r => setTimeout(r, file ? 0 : 300))]);
+  painted = true;
+  /* the explorer is drawn when a folder is opened, the store's page when it is first shown (both hidden now) */
+  paintRecents(); paintPlaces(); paintDrives(); paintPins(); paintOpen(); paintTree(); paintCaps(); paintSnav(); paintStFoot(); buildDock(); paintRail(); syncTools();
   /* a version downloaded in the background installs now, on the start screen (js/update.js); the app comes back updated */
   if (!file && R.update && await R.update.atStart()) return;
   if (file) { winFit = R.kindFor(file) === 'image' || R.kindFor(file) === 'video'; await openPath(file, { focus: true, instant: true }); }

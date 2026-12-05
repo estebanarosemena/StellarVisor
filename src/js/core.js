@@ -99,18 +99,22 @@ R.ICONS = {
 };
 /* file icons: Material Icon Theme (icons/map.js), looked up like VS Code does: the whole file name, then the longest
    extension ("x.tar.gz": "tar.gz", then "gz"); folders by name (also Spanish names), then the plain folder */
+/* a table's own entries only: a file named "x.constructor" or a folder named "Constructor" found Object's own
+   properties in them and drew a broken picture (icons/svg/function Object() {...}.svg) */
+const own = (o, k) => (Object.hasOwn(o, k) ? o[k] : undefined);
 R.fileIcon = (name, dir) => {
   const FI = R.FILE_ICONS || { ext: {}, names: {}, folders: {} }, n = String(name).toLowerCase();
-  if (dir) return FI.folders[n] || FI.folders[n.replace(/\s+\d+$/, '')] || 'folder';
-  if (FI.names[n]) return FI.names[n];
+  if (dir) return own(FI.folders, n) || own(FI.folders, n.replace(/\s+\d+$/, '')) || 'folder';
+  const named = own(FI.names, n); if (named) return named;
   /* StellarVisor's own icons where the theme has none, or one for another kind (it draws .ics as an e-mail, .ogg as a
      video: here it is music) */
-  const own = { ics: 'sv-calendar', ical: 'sv-calendar', icalendar: 'sv-calendar', vcf: 'sv-contacts', vcard: 'sv-contacts', ogg: 'audio', oga: 'audio' }[n.slice(n.lastIndexOf('.') + 1)];
-  if (own && n.includes('.')) return own;
+  const mine = own(FILE_OWN, n.slice(n.lastIndexOf('.') + 1));
+  if (mine && n.includes('.')) return mine;
   const parts = n.split('.');
-  for (let i = 1; i < parts.length; i++) { const e = parts.slice(i).join('.'); if (FI.ext[e]) return FI.ext[e]; }
-  return (parts.length > 1 && FILE_MORE[parts[parts.length - 1]]) || 'file';
+  for (let i = 1; i < parts.length; i++) { const e = parts.slice(i).join('.'), hit = own(FI.ext, e); if (hit) return hit; }
+  return (parts.length > 1 && own(FILE_MORE, parts[parts.length - 1])) || 'file';
 };
+const FILE_OWN = { ics: 'sv-calendar', ical: 'sv-calendar', icalendar: 'sv-calendar', vcf: 'sv-contacts', vcard: 'sv-contacts', ogg: 'audio', oga: 'audio' };
 /* formats the icon theme has no icon for: Kindle and FictionBook books, comics (icons/svg/comic.svg is StellarVisor's) */
 const FILE_MORE = { mobi: 'epub', azw: 'epub', azw3: 'epub', fb2: 'epub', fbz: 'epub', cbz: 'comic', cbr: 'comic', cb7: 'comic', cbt: 'comic' };
 R.fic = (id, cls = '') => `<img class="fic ${cls}" src="icons/svg/${id}.svg" alt="" draggable="false" decoding="async">`;
@@ -311,10 +315,10 @@ addEventListener('click', e => {
 addEventListener('pointerdown', e => {
   if (e.button !== 0 || !e.isTrusted) return;
   /* under the pointer and on top: a menu, a dialog's backdrop or a toast over it takes the press, not the button */
+  /* the element under the pointer and its ancestors only (every disabled button of the page was measured at each press) */
   const top = document.elementFromPoint(e.clientX, e.clientY);
-  const hit = el => { const r = el.getBoundingClientRect(); return r.width && e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom && top && (top === el || el.contains(top)); };
-  const b = R.$$('button[disabled], button[aria-disabled="true"], [role=button][aria-disabled="true"]').find(el => !el.closest('.view:not(.is-on), [hidden]') && hit(el));
-  if (b) { deadAt = performance.now(); R.sound('unavailable'); }
+  const b = top && top.closest('button[disabled], button[aria-disabled="true"], [role=button][aria-disabled="true"]');
+  if (b && !b.closest('.view:not(.is-on), [hidden]') && b.getBoundingClientRect().width) { deadAt = performance.now(); R.sound('unavailable'); }
 }, { capture: true, passive: true });
 const SOFT_GAP = 90;
 let movedAt = -1e9, scrolledAt = -1e9, hoverAt = -1e9;
@@ -337,7 +341,8 @@ document.addEventListener('pointerover', e => {
 /* ---------- toasts: dark glass, a small planet as the signifier; they sit beside the dock or above it ---------- */
 R.toast = (msg, o = {}) => {
   const box = R.$('#toasts'); const el = document.createElement('div'); el.className = 'toast'; if (o.sticky) el.dataset.sticky = '1';
-  /* read out by a screen reader: the corner is a polite live region, an error or a warning interrupts */
+  /* read out by a screen reader: the corner is a polite live region (in index.html from the start: made live at the
+     first toast, that toast itself went unheard), an error or a warning interrupts */
   if (!box.hasAttribute('aria-live')) { box.setAttribute('aria-live', 'polite'); box.setAttribute('aria-relevant', 'additions'); }
   if (o.sound === 'error' || o.sound === 'warning') el.setAttribute('role', 'alert');
   el.innerHTML = `<span><span class="tm">${R.esc(msg)}</span>${o.sub ? `<span class="tt">${R.esc(o.sub)}</span>` : ''}</span>`;
@@ -379,7 +384,9 @@ addEventListener('resize', R.placeToasts);
 R.bytes = b => {
   b = +b || 0; if (b < 1024) return `${b} B`;
   const kb = Math.round(b / 1024); if (kb < 1024) return `${kb} KB`;
-  return b / 1048576 < 1023.95 ? `${R.num(b / 1048576, 1)} MB` : `${R.num(b / 1073741824, 1)} GB`;
+  if (b / 1048576 < 1023.95) return `${R.num(b / 1048576, 1)} MB`;
+  /* a disk of 2 TB was "1862.6 GB" free of... in Home's drives (the preview's sample said TB) */
+  return b / 1073741824 < 1023.95 ? `${R.num(b / 1073741824, 1)} GB` : `${R.num(b / 1099511627776, 1)} TB`;
 };
 R.ago = ms => {
   if (!ms) return '';
@@ -391,7 +398,15 @@ R.ago = ms => {
   const d = Math.round(s / 86400);
   if (d === 1) return R.t('yesterday');
   if (d < 7) return R.t('{n} days ago', { n: d });
-  return new Date(ms).toLocaleDateString(R.i18n.locale, { day: 'numeric', month: 'short', year: d > 300 ? 'numeric' : undefined });
+  return dateFmt(d > 300).format(new Date(ms));
+};
+/* the date of an older file: two formatters made once (toLocaleDateString built one per file, ~0.4 ms each: a
+   Downloads folder of 2000 old files took most of a second to list) */
+const DATEF = new Map();
+const dateFmt = year => {
+  let f = DATEF.get(year);
+  if (!f) DATEF.set(year, f = new Intl.DateTimeFormat(R.i18n.locale, { day: 'numeric', month: 'short', year: year ? 'numeric' : undefined }));
+  return f;
 };
 R.mb = v => v < .9995 ? `${Math.round(v * 1000)} KB` : `${R.num(v, 1)} MB`;  /* (.9996 is "1.0 MB", not "1000 KB") */
 R.ext = name => { const m = /\.([^.]+)$/.exec(name || ''); return m ? m[1].toLowerCase() : ''; };

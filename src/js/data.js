@@ -227,7 +227,14 @@ R.SHELVES[0].ids.push('gcode'); R.SHELVES[3].ids.push('gcode'); R.TOP.push('gcod
 R.SHELVES[0].ids.push('slides', 'notebook', 'bank', 'invoice'); R.SHELVES[1].ids.push('slides'); R.SHELVES[2].ids.push('notebook', 'bank', 'invoice');
 R.TOP.push('slides', 'notebook', 'bank', 'invoice');
 R.modById = id => R.MODS.find(m => m.id === id);
-R.modFor = name => { const e = R.ext(name), n = String(name).toLowerCase(); return R.MODS.find(m => m.ext.includes(e)) || (n.startsWith('.') ? R.MODS.find(m => m.ext.includes(n.slice(1))) : null) || null; };
+/* each extension's viewer, the first in the catalog that lists it (made at the first look-up, once the catalog is
+   whole; it is asked several times for every file of a listing) */
+let EXT_MOD = null;
+const modOfExt = e => {
+  if (!EXT_MOD) { EXT_MOD = new Map(); for (const m of R.MODS) for (const x of m.ext) if (!EXT_MOD.has(x)) EXT_MOD.set(x, m); }
+  return EXT_MOD.get(e);
+};
+R.modFor = name => { const e = R.ext(name), n = String(name).toLowerCase(); return modOfExt(e) || (n.startsWith('.') ? modOfExt(n.slice(1)) : null) || null; };
 R.BUILTIN = new Set(R.MODS.filter(m => m.builtin).map(m => m.id));
 /* how the reader shows a file (md: the sheet, code: lines and colours, json: a tree, table, image, pdf, docx, zip,
    epub, comic, font, mail, model, db, log, diagram, subs, ical, vcard, audio, video); null: its viewer doesn't open it yet */

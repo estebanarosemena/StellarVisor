@@ -1348,6 +1348,54 @@ await test('core: a size or a time that rounds up is written in the next unit', 
   const ago = s => C.ago(Date.now() - s * 1000);
   ok(ago(30) === 'just now' && ago(59 * 60 + 40) === '59 min ago' && ago(23 * 3600 + 50 * 60) === '23 h ago' && ago(26 * 3600) === 'yesterday' && ago(3 * 86400) === '3 days ago', `times: ${ago(59 * 60 + 40)} ${ago(23 * 3600 + 50 * 60)}`);
   ok(C.ago(0) === '' && C.ext('a.TAR.GZ') === 'gz' && C.ext('noext') === '', 'no time, extensions');
+  /* a disk of terabytes in TB (it was "1862.6 GB"); an older file's date as the language writes it, the year after 300 days */
+  ok(C.bytes(1023.99 * 1024 * MB) === '1.0 TB' && C.bytes(2e12) === '1.8 TB' && C.bytes(900 * 1024 * MB) === '900.0 GB', `terabytes: ${C.bytes(2e12)} ${C.bytes(900 * 1024 * MB)}`);
+  for (const days of [8, 40, 299, 301, 900]) {
+    const ms = Date.now() - days * 86400e3, want = new Date(ms).toLocaleDateString('en-US', { day: 'numeric', month: 'short', year: days > 300 ? 'numeric' : undefined });
+    ok(C.ago(ms) === want, `${days} days: ${C.ago(ms)} vs ${want}`);
+  }
+  /* file icons: a name that is a property of every object finds no icon of its own (it drew a broken picture) */
+  const odd = () => ['x.constructor', 'constructor', '__proto__', 'a.__proto__', 'x.hasownproperty'].map(n => C.fileIcon(n)).concat(['Constructor', '__proto__'].map(n => C.fileIcon(n, true)));
+  ok(odd().join() === 'file,file,file,file,file,folder,folder', `without the icon map: ${odd()}`);
+  vm.runInContext(readFileSync(join(root, 'src/icons/map.js'), 'utf8'), cc, { filename: 'map.js' });
+  ok(odd().join() === 'file,file,file,file,file,folder,folder', `with the icon map: ${odd()}`);
+  ok(C.fileIcon('README.md') === 'readme' && C.fileIcon('notes.MD') === 'markdown' && C.fileIcon('a.tar.gz') === 'zip' && C.fileIcon('src', true) === 'folder-src', 'theme icons');
+  ok(C.fileIcon('Team.ics') === 'sv-calendar' && C.fileIcon('song.ogg') === 'audio' && C.fileIcon('book.azw3') === 'epub' && C.fileIcon('ics') !== 'sv-calendar' && C.fileIcon('noext') === 'file', 'own icons');
+});
+
+// ---------- js/i18n.js's numbers: one formatter per number of decimals, written as toLocaleString writes them ----------
+await test('i18n: numbers in the language\'s own way, the same as before they were cached', () => {
+  const noop = () => {};
+  for (const [lang, locale] of [['es', 'es-ES'], ['en', 'en-US'], ['ru', 'ru-RU']]) {
+    const ic = { console, Math, Date, JSON, Map, Set, Intl, Object, String, Number };
+    ic.window = ic; ic.navigator = { languages: [locale], language: locale };
+    ic.localStorage = { getItem: () => null, setItem: noop };
+    ic.XMLHttpRequest = class { open() {} overrideMimeType() {} send() { this.status = 404; this.responseText = ''; } };
+    ic.document = { readyState: 'complete', documentElement: {}, querySelectorAll: () => [], addEventListener: noop };
+    vm.createContext(ic); vm.runInContext(readFileSync(join(root, 'src/js/i18n.js'), 'utf8'), ic, { filename: 'i18n.js' });
+    ok(ic.R.i18n.lang === lang, `language ${ic.R.i18n.lang}`);
+    for (const v of [0, 1.5, 1234567.891, -3.25, NaN, '7', null, undefined, 1e21]) for (const d of [0, 1, 2]) {
+      const want = (+v || 0).toLocaleString(locale, { minimumFractionDigits: d, maximumFractionDigits: d });
+      ok(ic.R.num(v, d) === want, `${lang} ${v} ${d}: ${ic.R.num(v, d)} vs ${want}`);
+    }
+    ok(ic.R.num(3) === (3).toLocaleString(locale, { minimumFractionDigits: 0, maximumFractionDigits: 0 }), 'no decimals by default');
+  }
+});
+
+// ---------- js/data.js: a file's viewer, looked up once per extension ----------
+await test('catalog: each extension opens with the first viewer that lists it', () => {
+  const dctx = { console, Math, Date, Map, Set };
+  dctx.window = dctx;
+  dctx.R = { t: ctx.R.t, num: ctx.R.num, esc: ctx.R.esc, i18n: ctx.R.i18n, ext: n => { const m = /\.([^.]+)$/.exec(n || ''); return m ? m[1].toLowerCase() : ''; } };
+  vm.createContext(dctx); vm.runInContext(readFileSync(join(root, 'src/js', 'data.js'), 'utf8'), dctx, { filename: 'data.js' });
+  const D = dctx.R;
+  for (const m of D.MODS) for (const e of m.ext) {
+    const first = D.MODS.find(x => x.ext.includes(e));
+    ok(D.modFor(`file.${e}`) === first && D.modFor(`FILE.${e.toUpperCase()}`) === first, `.${e}: ${(D.modFor(`file.${e}`) || {}).id} vs ${first.id}`);
+  }
+  ok(D.modFor('Makefile') === null && D.modFor('') === null && D.modFor('a.nothing-here') === null, 'a name with no known extension');
+  ok(D.modFor('.gitignore') === D.MODS.find(x => x.ext.includes('gitignore')) || D.modFor('.gitignore') === null, 'a dot file');
+  ok(D.kindFor('notes.MD') === 'md' && D.kindFor('x.3mf') === 'model' && D.kindFor('part.gcode') === 'gcode' && D.kindFor('a.speedscope.json') === 'prof', 'kinds');
 });
 
 // ---------- photos (js/photo.js): a camera RAW's largest preview and its EXIF, HEIF's boxes, orientation; G-code
