@@ -338,6 +338,8 @@ const b64bytes = s => { const c = String(s).replace(/[^A-Za-z0-9+/=_-]/g, '').re
 const b64of = u => { let s = ''; for (let i = 0; i < u.length; i += 8192) s += String.fromCharCode(...u.subarray(i, i + 8192)); return btoa(s); };
 
 /* ---------- a file: its blocks, each read for what it is ---------- */
+/* a note that also says why nothing could be shown, when that is so (not "it also holds revocation lists") */
+const why = (out, text) => { out.notes.push(text); if (!out.why) out.why = text; };
 /* one DER element of a known (PEM label) or unknown kind → items */
 function fromDer(der, label, out) {
   const L = label || '';
@@ -347,8 +349,8 @@ function fromDer(der, label, out) {
   if (!label && looksPrivate(n)) { out.items.push(privateInfo(der)); return; }
   const k = n.kids || [];
   /* PKCS #12 (version 3, then its content, then a MAC): its certificates are locked with its password */
-  if ((!L || /PKCS12|PFX/.test(L)) && isSeq(n) && k.length >= 2 && k[0].cls === 0 && k[0].tag === 2 && intNum(k[0]) === 3 && isSeq(k[1]) && /^1\.2\.840\.113549\.1\.7\.[16]$/.test(oid(kid(k[1], 0)))) {
-    out.notes.push(t('A PKCS #12 file (.p12, .pfx): a certificate with its private key, locked with a password. StellarVisor doesn’t open these.')); return;
+  if ((!L || /PKCS12|PFX/.test(L)) && isSeq(n) && k.length >= 2 && k[0].cls === 0 && k[0].tag === 2 && intNum(k[0]) === 3 && isSeq(k[1]) && /^1\.2\.840\.113549\.1\.7\.[126]$/.test(oid(kid(k[1], 0)))) {
+    why(out, t('A PKCS #12 file (.p12, .pfx): a certificate with its private key, locked with a password. StellarVisor doesn’t open these.')); return;
   }
   try {
     if (/PKCS7|CMS/.test(L) || (!L && k.length === 2 && k[0].tag === 6 && isCtx(k[1], 0))) {
@@ -364,9 +366,9 @@ function fromDer(der, label, out) {
       const isCrl = !L && tk.some(x => x.cls === 0 && (x.tag === 23 || x.tag === 24));
       out.items.push(isCsr ? csr(der) : isCrl ? crl(der) : x509(der)); return;
     }
-    if (L) out.notes.push(t('A block StellarVisor doesn’t read: {label}', { label: L }));
+    if (L) why(out, t('A block StellarVisor doesn’t read: {label}', { label: L }));
     else out.bad++;
-  } catch (e) { if (e instanceof RangeError) out.bad++; else out.notes.push(e.message); }
+  } catch (e) { if (e instanceof RangeError) out.bad++; else why(out, e.message); }
 }
 function read(buf) {
   const u8 = buf instanceof Uint8Array ? buf : new Uint8Array(buf);
@@ -558,7 +560,7 @@ function fill(root, i, fp) {
 async function open(buf, name) {
   const v = read(buf instanceof ArrayBuffer || buf instanceof Uint8Array ? buf : await buf);
   /* nothing to show: what was found says why (a PKCS #12 file, a PEM block of a kind not read here), else the file is damaged or of another kind */
-  if (!v.items.length) throw new Error(v.notes.length ? v.notes[0] : v.bad ? t('The file is damaged.') : R.ext(name || '') === 'pub' ? t('This .pub file isn’t a public key (it may be a Publisher document).') : t('This file isn’t a certificate or a key StellarVisor can read.'));
+  if (!v.items.length) throw new Error(v.why ? v.why : v.bad ? t('The file is damaged.') : R.ext(name || '') === 'pub' ? t('This .pub file isn’t a public key (it may be a Publisher document).') : t('This file isn’t a certificate or a key StellarVisor can read.'));
   return v;
 }
 

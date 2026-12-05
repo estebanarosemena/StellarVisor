@@ -334,6 +334,17 @@ await test('sqlite: a WITHOUT ROWID table is read in its key order; quoted names
   ok(JSON.stringify(db.read(tt).rows) === JSON.stringify([[5, 'old', "it's", -2.5]]), JSON.stringify(db.read(tt).rows));
 });
 
+await test('sqlite: VIRTUAL generated columns take no place in a row; DEFAULT(…) and DEFAULT\'…\' written without a space', () => {
+  /* written by SQLite 3.50 (page size 512): g (a INT, b INT AS (a*2), c TEXT DEFAULT(7), d INT GENERATED ALWAYS AS (a+1) STORED)
+     with one row; then ALTER TABLE added e DEFAULT'q', f AS (a+1) and k INT DEFAULT(-7), and a second row was written */
+  const b = new Uint8Array(1024); b.set(Buffer.from('U1FMaXRlIGZvcm1hdCAzAAIAAQEAQCAgAAAAAgAAAAIAAAAAAAAAAAAAAAQAAAAEAAAAAAAAAAAAAAABAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAACAC6KFA0AAAABAWAAAWAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAIEdAQcXDw8Bgil0YWJsZWdnAkNSRUFURSBUQUJMRSBnIChhIElOVCwgYiBJTlQgQVMgKGEqMiksIGMgVEVYVCBERUZBVUxUKDcpLCBkIElOVCBHRU5FUkFURUQgQUxXQVlTIEFTIChhKzEpIFNUT1JFRCwgZSBERUZBVUxUJ3EnLCBmIEFTIChhKzEpLCBrIElOVCBERUZBVUxUKC03KSkNAAAAAgHrAAH4AesAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAsCBgEPAQ8BAnkDevkGAQQJDwF4Ag==', 'base64'));
+  const db = R.sqlite.open(b.buffer), g = db.tables[0];
+  ok(g.cols.map(c => `${c.name}:${c.type}${c.virt ? '*' : ''}`).join('|') === 'a:INT|b:INT*|c:TEXT|d:INT|e:|f:*|k:INT', g.cols.map(c => `${c.name}:${c.type}${c.virt ? '*' : ''}`).join('|'));
+  /* SQLite reads [1,2,'x',2,'q',2,-7] and [2,4,'y',3,'z',3,-7]: the VIRTUAL columns (computed, never stored) show empty */
+  const rows = JSON.stringify(db.read(g).rows);
+  ok(rows === JSON.stringify([[1, null, 'x', 2, 'q', null, -7], [2, null, 'y', 3, 'z', null, -7]]), rows);
+});
+
 // ---------- 3D models ----------
 await test('stl binary sample and extra bytes', () => {
   const g = new Uint8Array(R.model.sample());
@@ -1613,6 +1624,10 @@ B8KZO4nFs9Czzn+c7GlL9OOS5S17pEMr
     ok(/PKCS #12/.test(await why(p12.slice().buffer, 'id.der')), 'a .der');
     ok(/PKCS #12/.test(await why(enc(C.pemOf('PKCS12', p12)).buffer, 'id.pem')), 'a PEM of it');
     ok(/DH PARAMETERS/.test(await why(enc('-----BEGIN DH PARAMETERS-----\nMAYCAQUCAQI=\n-----END DH PARAMETERS-----\n').buffer, 'dh.pem')), 'an unread block');
+    /* a PKCS #7 holding revocation lists and no certificate: not "It also holds 2 revocation lists." as the reason */
+    const crlOnly = W.seq(W.oid('1.2.840.113549.1.7.2'), W.ctx(0, W.seq(W.int(1), W.set(), W.seq(W.oid('1.2.840.113549.1.7.1')), W.ctx(1, W.seq(), W.seq()), W.set())));
+    const r7 = await why(crlOnly.slice().buffer, 'lists.p7b');
+    ok(r7 && !/also holds/.test(r7), `a PKCS #7 of only revocation lists: ${r7}`);
   });
   await test('pe: the signed sample reads whole, and its digest and signature check out', async () => {
     const buf = await P.sample(), u8 = new Uint8Array(buf), p = P.parse(u8);
@@ -1884,6 +1899,12 @@ await test('catalog: each extension opens with the first viewer that lists it', 
     /* a comment in parentheses inside a line (CNC style) holds no words of the move: its "e-1" isn't an extrusion */
     const par = await G.parse(enc('M83\nG1 Z0.2\nG1 X10 Y0 E0.5 (outer e-1 x99)\nG1 X10 Y10 E0.5 (unclosed e-2\n'));
     ok(par.n === 2 && par.ty[0] !== 0 && par.ty[1] !== 0 && par.xy[2] === 10 && par.layers.length === 1, `parentheses: ${par.n} moves, kinds ${[...par.ty]}, x ${par.xy[2]}`);
+    /* a "(" never closed, line after line, is looked for within its line only (it was searched to the end of the
+       file each time: minutes for a few MB). Measured against the same lines without it, so a busy machine can't fail it */
+    const lines = k => enc(Array.from({ length: 20000 }, (_, i) => `G1 X${i % 90} Y${(i * 7) % 90} E${i}${k ? ' (never closed' : ''}`).join('\n'));
+    const plainT = performance.now(); await G.parse(lines(false)); const plainMs = performance.now() - plainT;
+    const openT = performance.now(); const opn = await G.parse(lines(true)); const openMs = performance.now() - openT;
+    ok(opn.n === 19999 && openMs < plainMs * 4 + 300, `unclosed parentheses: ${Math.round(openMs)} ms (without them ${Math.round(plainMs)} ms), ${opn.n} moves`);
     ok(G.seconds('1d 2h 3m 4s') === 93784 && G.seconds('37m 2s') === 2222 && G.seconds('x') === null, 'durations');
     ok(G.typeOf('External perimeter') === 1 && G.typeOf('WALL-INNER') === 2 && G.typeOf('Sparse infill') === 3 && G.typeOf('Top surface') === 4 && G.typeOf('SKIRT') === 7 && G.typeOf('Support interface') === 6, 'line types');
     let threw = false; try { await G.open(new Uint8Array(5000).map((_, i) => (i * 31) & 255)); } catch { threw = true; }

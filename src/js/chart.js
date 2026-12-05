@@ -367,7 +367,7 @@ function attach(page, tb, opts = {}) {
   });
   /* the kinds of chart are one radio group: Tab reaches the chosen one, the arrows choose another */
   panel.addEventListener('keydown', e => {
-    const k = e.target.closest && e.target.closest('[data-chk]'); if (!k) return;
+    const k = e.target.closest && e.target.closest('[data-chk]'); if (!k || e.ctrlKey || e.altKey || e.metaKey) return;   /* Ctrl+Home and the like are the app's */
     const order = ['line', 'bar', 'scatter', 'hist'], i = order.indexOf(ui.kind);
     const to = e.key === 'ArrowRight' || e.key === 'ArrowDown' ? order[(i + 1) % 4] : e.key === 'ArrowLeft' || e.key === 'ArrowUp' ? order[(i + 3) % 4] : e.key === 'Home' ? order[0] : e.key === 'End' ? order[3] : null;
     if (!to) return;

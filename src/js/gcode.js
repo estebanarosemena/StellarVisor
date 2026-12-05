@@ -149,7 +149,12 @@ async function parse(input, pause) {
         if (ch >= 97 && ch <= 122) {
           const v = num(p + 1); p = numEnd;
           if (ch === 120) X = v; else if (ch === 121) Y = v; else if (ch === 122) Z = v; else if (ch === 101) E = v; else if (ch === 105) Ip = v; else if (ch === 106) Jp = v; else if (ch === 115) S = v;
-        } else if (b[p] === 40) { const q = b.indexOf(41, p); p = q < 0 || q >= codeEnd ? codeEnd : q + 1; }   /* "(a comment)" inside the line: its words aren't the move's */
+        } else if (b[p] === 40) {
+          /* "(a comment)" inside the line: its words aren't the move's. Looked for within the line only: a "(" never
+             closed, line after line, would otherwise send each search to the end of the file */
+          let q = p + 1; while (q < codeEnd && b[q] !== 41) q++;
+          p = q < codeEnd ? q + 1 : codeEnd;
+        }
         else p++;
       }
       if (letter === 103) {
@@ -304,6 +309,7 @@ function view(d, ctx) {
   stage.addEventListener('pointerup', up); stage.addEventListener('pointercancel', up);
   stage.addEventListener('dblclick', () => { ui.zoom = 1; ui.pan = [0, 0]; me.ask(); });
   stage.addEventListener('keydown', e => {
+    if (e.ctrlKey || e.altKey || e.metaKey) return;   /* Ctrl+0, Ctrl+Home and the like are the app's */
     const k = e.key, big = e.shiftKey ? 10 : 1;
     if (k === 'ArrowUp' || k === 'PageUp') setLayer(ui.layer + (k === 'PageUp' ? 10 : big));
     else if (k === 'ArrowDown' || k === 'PageDown') setLayer(ui.layer - (k === 'PageDown' ? 10 : big));

@@ -610,7 +610,7 @@ function render(d, ctx) {
   root.addEventListener('keydown', e => {
     if (e.key === 'Escape' && ui.sel != null) { e.preventDefault(); e.stopPropagation(); close(); return; }
     if (e.target.matches && e.target.matches('[data-evsort]') && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); sortBy(); return; }
-    const r = e.target.closest && e.target.closest('[data-ev]'); if (!r) return;
+    const r = e.target.closest && e.target.closest('[data-ev]'); if (!r || e.ctrlKey || e.altKey || e.metaKey) return;   /* Ctrl+Home and the like are the app's */
     const all = [...tbody.querySelectorAll('[data-ev]')], i = all.indexOf(r);
     let to = null;
     if (e.key === 'ArrowDown') to = all[i + 1]; else if (e.key === 'ArrowUp') to = all[i - 1];

@@ -712,8 +712,10 @@ function render(d, ctx, plain) {
   /* past OP_MAX endpoints only some are drawn: a search then draws the ones it finds (not only those already drawn) */
   const q0 = many ? fold(ui.q.trim()) : '', hit = o => !q0 || o.hay.includes(q0), pool = q0 ? m.ops.filter(hit).length : m.ops.length;
   let n = 0;
-  /* each schema's one-line summary (its title or type) from a few merges of its own, out of a shared allowance */
-  const sums = { n: 0, max: 60000 }, sumOf = sc => { const f = flatIn(m.doc, sc, undefined, sums, 40); return f.title || typeText(f); };
+  /* each schema's one-line summary (its title or type) from a few merges of its own, out of a shared allowance; the
+     merged schemas are kept, so a search (which draws the page again) doesn't merge them all again at every key */
+  const sums = { n: 0, max: 60000 }, flats = m.sumFlat || (m.sumFlat = []);
+  const sumOf = (sc, si) => { const f = flats[si] || (flats[si] = flatIn(m.doc, sc, undefined, sums, 40)); return f.title || typeText(f); };
   const tagsHtml = m.tags.map((tg, ti) => {
     const ops = tg.ops.map(o => { if (n >= ui.shown || !hit(o)) return ''; n++; return opRow(o, m.ops.length <= 300 ? `api-o-${o.i}-${ti}` : ''); }).join('');
     if (!ops) return '';
@@ -733,7 +735,7 @@ function render(d, ctx, plain) {
     <div class="api-bar"><label class="lg-q api-q">${ICON('search')}<input type="search" placeholder="${t('Find an endpoint')}" value="${esc(ui.q)}" spellcheck="false" aria-label="${t('Find an endpoint')}"></label><span class="api-found" aria-live="polite"></span></div>
     <div class="api-list">${tagsHtml || (q0 ? '' : `<div class="es es-sm"><b>${t('No endpoints')}</b><p>${t('This document describes no endpoints.')}</p></div>`)}
     ${many && ui.shown < pool ? `<p class="api-moreops"><button class="btn sec sm" data-apimore>${t('Show {n} more endpoints', { n: R.num ? R.num(Math.min(OP_MAX, pool - ui.shown)) : Math.min(OP_MAX, pool - ui.shown) })}</button></p>` : ''}</div>
-    ${m.schemas.length ? `<section class="api-tag api-schemas" id="api-schemas"><h2>${t('Schemas')}<span class="api-cnt">${R.num ? R.num(m.schemas.length) : m.schemas.length}</span></h2>${m.schemas.slice(0, 2000).map(([k, sc], si) => `<details class="api-sch" data-sch="${si}" id="api-s-${si}"><summary><span class="api-ty ref">${esc(k)}</span><span class="api-sum">${esc(sumOf(sc))}</span></summary><div class="api-ob"></div></details>`).join('')}${m.schemas.length > 2000 ? `<p class="api-p api-none">${esc(t('and {n} more', { n: R.num ? R.num(m.schemas.length - 2000) : m.schemas.length - 2000 }))}</p>` : ''}</section>` : ''}
+    ${m.schemas.length ? `<section class="api-tag api-schemas" id="api-schemas"><h2>${t('Schemas')}<span class="api-cnt">${R.num ? R.num(m.schemas.length) : m.schemas.length}</span></h2>${m.schemas.slice(0, 2000).map(([k, sc], si) => `<details class="api-sch" data-sch="${si}" id="api-s-${si}"><summary><span class="api-ty ref">${esc(k)}</span><span class="api-sum">${esc(sumOf(sc, si))}</span></summary><div class="api-ob"></div></details>`).join('')}${m.schemas.length > 2000 ? `<p class="api-p api-none">${esc(t('and {n} more', { n: R.num ? R.num(m.schemas.length - 2000) : m.schemas.length - 2000 }))}</p>` : ''}</section>` : ''}
   </div>`;
   const root = ctx.body.querySelector('.api-pg');
   /* an operation or a schema is drawn the first time it opens */
@@ -765,7 +767,10 @@ function render(d, ctx, plain) {
     const nh = root.querySelector('.api-nohit'); if (nh && (hits || !f)) nh.remove();
     ctx.refind();
   };
-  q.addEventListener('input', () => {
+  /* while a word is being composed (Chinese, Japanese, Korean input) nothing is searched: drawing the page again would
+     throw the composition away; its end searches */
+  const search = e => {
+    if (e.isComposing) return;
     clearTimeout(qt);
     qt = setTimeout(() => {
       if (!root.isConnected) return;
@@ -775,7 +780,9 @@ function render(d, ctx, plain) {
       const at = q.selectionStart; ui.shown = OP_MAX; ctx.redraw();
       const nq = ctx.body.querySelector('.api-q input'); if (nq) { nq.focus({ preventScroll: true }); try { nq.setSelectionRange(at, at); } catch { /* a search box without a caret */ } }
     }, many ? 150 : 90);
-  });
+  };
+  q.addEventListener('input', search);
+  q.addEventListener('compositionend', search);
   if (ui.q) filter();
   /* the tags drawn (a long document draws its first endpoints, or those a search finds) */
   const toc = m.tags.map((tg, ti) => !root.querySelector(`#api-t-${ti}`) ? [] : [{ lv: 1, text: tg.name || t('Other endpoints'), id: `api-t-${ti}` }, ...(m.ops.length <= 300 ? tg.ops.map(o => ({ lv: 2, text: `${o.method.toUpperCase()} ${o.path}`, id: `api-o-${o.i}-${ti}` })) : [])]).flat();
