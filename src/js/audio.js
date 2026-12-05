@@ -51,7 +51,10 @@ const utf8 = b => dec('utf-8', b);
 const latin1 = b => dec('windows-1252', b);
 /* UTF-8 when it is, Windows-1252 otherwise (RIFF INFO and ID3v1 have no stated encoding) */
 const guess = b => { try { return new TextDecoder('utf-8', { fatal: true }).decode(b); } catch { return latin1(b); } };
-const clean = s => String(s || '').replace(/\0+$/g, '').replace(/\0/g, ' / ').replace(/[\u0001-\u0008\u000B\u000C\u000E-\u001F]/g, '').trim();
+/* the zeros at the end cut off by a loop: /\0+$/ is tried from every zero of a long run (80 000 zeros followed by one
+   letter took 18 s) */
+const trimNul = s => { let e = s.length; while (e && s.charCodeAt(e - 1) === 0) e--; return e === s.length ? s : s.slice(0, e); };
+const clean = s => trimNul(String(s || '')).replace(/\0/g, ' / ').replace(/[\u0001-\u0008\u000B\u000C\u000E-\u001F]/g, '').trim();
 const concat = parts => { const n = parts.reduce((a, p) => a + p.length, 0), out = new Uint8Array(n); let o = 0; for (const p of parts) { out.set(p, o); o += p.length; } return out; };
 const enc8 = s => new TextEncoder().encode(String(s));
 const ascii = s => Uint8Array.from(String(s), c => c.charCodeAt(0) & 255);
@@ -146,7 +149,7 @@ function id3frame(id, d, T, ver = 4) {
   }
   if (id === 'COMM' || id === 'USLT') {
     const [a, n] = term(d, 4, e), desc = clean(id3text(d.subarray(4, a), e)), v = id3text(d.subarray(n), e);
-    if (id === 'USLT') put(T, 'lyrics', v.replace(/\0+$/, ''));
+    if (id === 'USLT') put(T, 'lyrics', trimNul(v));
     else if (!/^iTun|^ID3v1|^Songs-DB|^MusicMatch/i.test(desc)) put(T, 'comment', v);
     return;
   }

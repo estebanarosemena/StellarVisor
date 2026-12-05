@@ -921,6 +921,15 @@ vm.runInContext(readFileSync(join(root, 'src/js', 'exif.js'), 'utf8'), ctx, { fi
       chunk('tEXt', cat(enc('Author'), new Uint8Array([0]), enc('Jo'))), chunk('IEND', new Uint8Array(0)));
     const t0 = performance.now(), M = await X.read(many), ms = performance.now() - t0;
     ok(ms < 8000 && M.words && M.words.texts.some(([k, v]) => k === 'Author' && v === 'Jo'), `forty bombs read in ${ms.toFixed(0)} ms`);
+    /* an XMP of opening tags never closed, a text that ends in a long run of zeros, a raw profile with a long run of
+       spaces: each took many seconds in a regular expression */
+    const xmp = `<dc:title><rdf:Alt><rdf:li>Sea</rdf:li></rdf:Alt></dc:title>${'<dc:creator>x'.repeat(24000)}`;
+    const odd = cat(new Uint8Array([137, 80, 78, 71, 13, 10, 26, 10]), chunk('IHDR', new Uint8Array([0, 0, 0, 1, 0, 0, 0, 1, 8, 2, 0, 0, 0])),
+      chunk('iTXt', cat(enc('XML:com.adobe.xmp'), new Uint8Array([0, 0, 0, 0, 0]), enc(xmp))),
+      chunk('tEXt', cat(enc('Note'), new Uint8Array([0]), new Uint8Array(80000), enc('x'))),
+      chunk('tEXt', cat(enc('Raw profile type exif'), new Uint8Array([0]), enc(`exif 12${' '.repeat(40000)}z`))), chunk('IEND', new Uint8Array(0)));
+    const t1 = performance.now(), O = await X.read(odd), ms1 = performance.now() - t1;
+    ok(ms1 < 3000 && O.words && JSON.stringify(O.words.title) === '["Sea"]', `odd texts read in ${ms1.toFixed(0)} ms, title ${O.words && JSON.stringify(O.words.title)}`);
   });
 }
 
