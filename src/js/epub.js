@@ -87,7 +87,7 @@ function sheet(hooks) {
         out += `${anchor}<${tag}${span}>${inner}</${tag}>`;
         continue;
       }
-      if (UNWRAP.has(tag) || !KEEP.has(tag)) { const inner = walk(n, from, cid, pic); out +=anchor + (tag === 'div' || tag === 'section' || tag === 'article' ? (/<(p|h\d|ul|ol|blockquote|table|figure|pre|dl|hr|div)\b/.test(inner) ? inner : inner.trim() ? `<p>${inner}</p>` : '') : inner); }
+      if (UNWRAP.has(tag) || !KEEP.has(tag)) { const inner = walk(n, from, cid, pic); out += anchor + (tag === 'div' || tag === 'section' || tag === 'article' ? (/<(p|h\d|ul|ol|blockquote|table|figure|pre|dl|hr|div)\b/.test(inner) ? inner : inner.trim() ? `<p>${inner}</p>` : '') : inner); }
     }
     return out;
   };

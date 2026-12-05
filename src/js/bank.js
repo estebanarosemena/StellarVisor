@@ -133,8 +133,10 @@ function qifDateParts(s) {
 const pad = n => String(n).padStart(2, '0');
 const validDay = (y, mo, d) => mo >= 1 && mo <= 12 && d >= 1 && d <= new Date(Date.UTC(y, mo, 0)).getUTCDate();
 function qifOrder(parts) {
-  let dmy = 0, mdy = 0, dots = 0;
-  for (const p of parts) { if (!p || p.iso) continue; if (p.a > 12) dmy++; if (p.b > 12) mdy++; if (p.dot) dots++; }
+  let dmy = 0, mdy = 0, dots = 0, other = 0;
+  for (const p of parts) { if (!p || p.iso) continue; other++; if (p.a > 12) dmy++; if (p.b > 12) mdy++; if (p.dot) dots++; }
+  /* every date written year first (2024-03-01): there is nothing to choose, and no choice is offered */
+  if (!other && parts.some(p => p && p.iso)) return { order: 'mdy', sure: true };
   if (dmy && !mdy) return { order: 'dmy', sure: true };
   if (mdy && !dmy) return { order: 'mdy', sure: true };
   return { order: dots ? 'dmy' : 'mdy', sure: false };

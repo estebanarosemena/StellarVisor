@@ -69,7 +69,18 @@ function parts(raw, out = [], depth = 0) {
       let from = -1;
       for (const m of body.matchAll(re)) { if (from >= 0) pieces.push(body.slice(from, m.index)); if (m[1]) { from = -1; break; } from = m.index + m[0].length; }
       if (from >= 0) pieces.push(body.slice(from));  /* no closing boundary: the rest is the last part */
-      for (const p of pieces) { const q = p.replace(/^\r?\n/, ''); if (q.trim()) parts(q, out, depth + 1); }
+      const each = pieces.map(p => p.replace(/^\r?\n/, '')).filter(q => q.trim());
+      if (type === 'multipart/alternative') {
+        /* versions of the same text (plain, HTML, an Outlook invitation's calendar): the last one with HTML is the one
+           shown, or else the last plain one; the others are marked as versions not shown (alt). Only those: a part
+           of its own beside the body (a mailing list's footer in text after an HTML message) is shown too */
+        const vers = each.map(q => parts(q, [], depth + 1));
+        const rank = v => (v.some(x => x.type === 'text/html' && !x.attach) ? 2 : v.some(x => x.type === 'text/plain' && !x.attach) ? 1 : 0);
+        let best = 0, top = -1; vers.forEach((v, i) => { const r = rank(v); if (r >= top) { top = r; best = i; } });
+        vers.forEach((v, i) => { for (const x of v) { if (i !== best) x.alt = true; out.push(x); } });
+        return out;
+      }
+      for (const q of each) parts(q, out, depth + 1);
       return out;
     }
   }
@@ -77,7 +88,8 @@ function parts(raw, out = [], depth = 0) {
   const enc = (h['content-transfer-encoding'] || '').toLowerCase();
   const data = enc === 'base64' ? b64(body) : enc === 'quoted-printable' ? qp(body) : bytesOf(body);
   const disp = h['content-disposition'] || '';
-  out.push({ type, h, data, charset: param(ct, 'charset'), name: param(disp, 'filename') || param(ct, 'name'), cid: (h['content-id'] || '').replace(/[<>]/g, ''), attach: /^attachment/i.test(disp) });
+  out.push({ type, h, data, charset: param(ct, 'charset'), name: param(disp, 'filename') || param(ct, 'name'), cid: (h['content-id'] || '').replace(/[<>]/g, ''), attach: /^attachment/i.test(disp), inline: /^inline/i.test(disp),
+    flowed: /^flowed$/i.test(param(ct, 'format')), delsp: /^yes$/i.test(param(ct, 'delsp')) });
   return out;
 }
 
@@ -124,11 +136,30 @@ function clean(html, cidUrl, loc) {
   };
   return { html: walk(doc.body || doc), blocked };
 }
+/* format=flowed (RFC 3676, what Thunderbird and others send): a line that ends in a space goes on in the next one with
+   the same quote depth (delsp=yes: without that space); a space at a line's start was put there for the mailer and
+   goes; "-- " (the signature's line) is not cut. Each paragraph comes out on one line, quoted ones after their ">" */
+function unflow(text, delsp) {
+  const out = []; let cur = null, depth = 0;
+  const end = () => { if (cur !== null) out.push(depth ? `${'>'.repeat(depth)} ${cur}` : cur); cur = null; };
+  for (const raw of text.replace(/\r\n?/g, '\n').split('\n')) {
+    const q = /^>+/.exec(raw), d = q ? q[0].length : 0;
+    let l = raw.slice(d); if (l[0] === ' ') l = l.slice(1);
+    if (cur !== null && d !== depth) end();
+    const soft = l.endsWith(' ') && l !== '-- ';
+    if (soft && delsp) l = l.slice(0, -1);
+    cur = cur === null ? l : cur + l; depth = d;
+    if (!soft) end();
+  }
+  end();
+  return out.join('\n');
+}
 /* plain text: paragraphs, links that can be clicked, quoted lines as a quote */
-function plain(text) {
+function plain(text, flowed, delsp) {
   /* the addresses found in the text as it is, then each piece escaped: "<https://…>" keeps its link whole */
   const link = s => { let out = '', at = 0; for (const m of s.matchAll(/\bhttps?:\/\/[^\s<>"']+[^\s<>"'.,;:)]/g)) { out += `${esc(s.slice(at, m.index))}<a href="${esc(m[0])}" target="_blank" rel="noopener">${esc(m[0])}</a>`; at = m.index + m[0].length; } return out + esc(s.slice(at)); };
-  return text.replace(/\r\n?/g, '\n').split(/\n{2,}/).map(p => /^>/.test(p) ? `<blockquote><p>${p.split('\n').map(l => link(l.replace(/^>\s?/, ''))).join('<br>')}</p></blockquote>` : `<p>${p.split('\n').map(link).join('<br>')}</p>`).join('');
+  if (flowed) text = unflow(text, delsp);
+  return text.replace(/\r\n?/g, '\n').split(/\n{2,}/).filter(p => p.trim()).map(p => /^>/.test(p) ? `<blockquote><p>${p.split('\n').map(l => link(l.replace(/^>\s?/, ''))).join('<br>')}</p></blockquote>` : `<p>${p.split('\n').map(link).join('<br>')}</p>`).join('');
 }
 
 const safeName = n => String(n || '').split(/[\\/]/).pop().replace(/[\u0000-\u001f\u202a-\u202e\u2066-\u2069\u200e\u200f<>:"|?*]/g, '').replace(/[. ]+$/, '').replace(/^(con|prn|aux|nul|com\d|lpt\d)(\.|$)/i, '_$1$2').slice(0, 180);
@@ -141,12 +172,23 @@ function open(buf) {
   /* a picture shown several times (a logo in the header and the footer) is one object URL */
   const cidBlob = new Map();
   const cidUrl = id => { let p = byCid.get(id); if (!p) { try { p = byCid.get(decodeURIComponent(id)); } catch { /* not encoded */ } } if (!p || !/^image\//.test(p.type)) return null; usedCid.add(p); if (!cidBlob.has(p)) cidBlob.set(p, blob(p)); return cidBlob.get(p); };
-  const htmls = all.filter(p => p.type === 'text/html' && !p.attach && !p.name), texts = all.filter(p => p.type === 'text/plain' && !p.attach && !p.name);
-  let body = '', blocked = 0;
-  if (htmls.length) for (const p of htmls) { const c = clean(decodeText(p.data, p.charset), cidUrl); body += c.html; blocked += c.blocked; }
-  else body = texts.map(p => plain(decodeText(p.data, p.charset))).join('');
-  const used = new Set(htmls.length ? htmls : texts);
-  const files = all.filter(p => !used.has(p) && !(htmls.length && texts.includes(p)) && !usedCid.has(p) && (p.attach || p.name || !/^text\/(plain|html)$/.test(p.type)))
+  /* the body: each text part in its order, of the versions of it the one shown (see parts) */
+  const text = p => /^text\/(plain|html)$/.test(p.type) && !p.attach && !p.name;
+  const bodies = all.filter(p => text(p) && !p.alt);
+  let blocked = 0;
+  const html = new Map(bodies.map(p => {
+    if (p.type === 'text/plain') return [p, plain(decodeText(p.data, p.charset), p.flowed, p.delsp)];
+    const c = clean(decodeText(p.data, p.charset), cidUrl); blocked += c.blocked; return [p, c.html];
+  }));
+  /* a picture sent "inline" between two pieces of the text (Apple Mail puts one where it was dropped in the message)
+     is shown there; one the HTML shows by its cid already isn't shown twice */
+  const first = all.indexOf(bodies[0]), last = all.indexOf(bodies[bodies.length - 1]), placed = new Set();
+  let body = '';
+  all.forEach((p, i) => {
+    if (html.has(p)) body += html.get(p);
+    else if (i > first && i < last && p.inline && !p.alt && /^image\//.test(p.type) && !usedCid.has(p) && p.data.length) { placed.add(p); body += `<p><img src="${esc(blob(p))}" alt="${esc(p.name || '')}" draggable="false"></p>`; }
+  });
+  const files = all.filter(p => !html.has(p) && !(p.alt && text(p)) && !usedCid.has(p) && !placed.has(p) && (p.attach || p.name || !/^text\/(plain|html)$/.test(p.type)))
     .map((p, i) => ({ name: safeName(p.name) || `${R.t('attachment-{n}', { n: i + 1 })}.${(p.type.split('/')[1] || 'bin').replace(/[^\w]/g, '')}`, type: p.type, data: p.data }));
   const date = h.date ? new Date(h.date) : null;
   return {

@@ -535,6 +535,32 @@ await test('calendar: "last" and "2nd" are asked for with the weekday, so they c
   ok(en.includes('1st Monday, 2nd Tuesday, 3rd Wednesday, 4th Thursday, 11th Friday, 12th Saturday, 13th Sunday, 21st Monday, 22nd Tuesday, 23rd Wednesday, 21st Thursday from the end') && !/\d\./.test(en), `English places: ${en}`);
 });
 
+await test('calendars and contacts as other programs export them: a character cut by a fold, Google\'s HTML, Outlook\'s all-day, an iPhone\'s dates', () => {
+  /* a long line folded by bytes inside "ó": the file is still read as UTF-8 (it turned into Windows-1252 nonsense) */
+  const cut = (head, ch, tail) => { const c = new TextEncoder().encode(ch); return new Uint8Array([...new TextEncoder().encode(head), c[0], 13, 10, 32, ...c.slice(1), ...new TextEncoder().encode(tail)]); };
+  const ics = R.decodeText(cut('BEGIN:VCALENDAR\r\nBEGIN:VEVENT\r\nUID:z\r\nDTSTART:20240101T100000Z\r\nSUMMARY:Reuni', 'ó', 'n en Málaga\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n'), true);
+  ok(ics.enc === 'UTF-8' && R.ical.parse(ics.text).events[0].title === 'Reunión en Málaga', `a fold inside a character: ${ics.enc} ${R.ical.parse(ics.text).events[0].title}`);
+  ok(R.decodeText(cut('a', 'ó', 'b'), false).enc === 'Windows-1252' && R.decodeText(new Uint8Array([0x43, 0x61, 0x66, 0xE9, 13, 10, 32, 0x41])).enc === 'Windows-1252', 'only folded files are mended, and only a character cut in two');
+  const vcf = R.vcard.open(cut('BEGIN:VCARD\r\nVERSION:3.0\r\nFN:Jos', 'é', ' Muñoz\r\nEND:VCARD\r\n').buffer);
+  ok(vcf.enc === 'UTF-8' && vcf.contacts[0].name === 'José Muñoz', `a contact folded inside a character: ${vcf.contacts[0].name}`);
+  /* Google Calendar writes a description given bold, lists or links in HTML */
+  const g = R.ical.parse('BEGIN:VCALENDAR\r\nBEGIN:VEVENT\r\nUID:g\r\nDTSTART:20240108T093000Z\r\nDESCRIPTION:<b>Orden</b><br>Ver <a href="https://example.com/x">https://example.com/x</a> y <a href="https://e.org/doc?a=1&amp;b=2">el documento</a><br><ul><li>uno</li><li>dos &amp; tres</li></ul>\r\nEND:VEVENT\r\nBEGIN:VEVENT\r\nUID:t\r\nDTSTART:20240108T093000Z\r\nDESCRIPTION:Únete: <https://teams.example.com/l/1> (a < b)\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n');
+  ok(g.events[0].desc === 'Orden\nVer https://example.com/x y el documento (https://e.org/doc?a=1&b=2)\n\n• uno\n• dos & tres', `Google's HTML: ${JSON.stringify(g.events[0].desc)}`);
+  ok(g.events[1].desc === 'Únete: <https://teams.example.com/l/1> (a < b)', `a text that is not HTML is kept: ${g.events[1].desc}`);
+  /* Outlook's all-day event written from midnight to midnight in a time zone, with an exception */
+  const tz = 'BEGIN:VTIMEZONE\r\nTZID:Romance Standard Time\r\nBEGIN:STANDARD\r\nDTSTART:16011028T030000\r\nRRULE:FREQ=YEARLY;BYDAY=-1SU;BYMONTH=10\r\nTZOFFSETFROM:+0200\r\nTZOFFSETTO:+0100\r\nEND:STANDARD\r\nBEGIN:DAYLIGHT\r\nDTSTART:16010325T020000\r\nRRULE:FREQ=YEARLY;BYDAY=-1SU;BYMONTH=3\r\nTZOFFSETFROM:+0100\r\nTZOFFSETTO:+0200\r\nEND:DAYLIGHT\r\nEND:VTIMEZONE\r\n';
+  const o = R.ical.parse(`BEGIN:VCALENDAR\r\n${tz}BEGIN:VEVENT\r\nUID:o\r\nDTSTART;TZID="Romance Standard Time":20240722T000000\r\nDTEND;TZID="Romance Standard Time":20240723T000000\r\nRRULE:FREQ=DAILY;COUNT=3\r\nEXDATE;TZID="Romance Standard Time":20240723T000000\r\nSUMMARY:Vacaciones\r\nX-MICROSOFT-CDO-ALLDAYEVENT:TRUE\r\nEND:VEVENT\r\nBEGIN:VEVENT\r\nUID:p\r\nDTSTART;TZID="Romance Standard Time":20240722T000000\r\nDTEND;TZID="Romance Standard Time":20240722T010000\r\nSUMMARY:Medianoche\r\nX-MICROSOFT-CDO-ALLDAYEVENT:FALSE\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n`);
+  const [v, m] = o.events, occ = R.ical.occurrences(o, new Date(2024, 6, 1).getTime(), new Date(2024, 7, 1).getTime()).filter(x => x.ev === v);
+  ok(v.allDay && v.len === 86400000 && occ.length === 2 && occ.every(x => x.allDay && new Date(x.start).getHours() === 0), `Outlook's all-day: ${v.allDay} ${v.len} ${occ.length}`);
+  ok(!m.allDay && m.start.utc === Date.UTC(2024, 6, 21, 22) && R.ical.eventIcs(o, v).includes('TZID:Romance Standard Time'), 'a midnight event that is not all day stays one; a saved all-day event keeps its zone');
+  /* an iPhone: a birthday without a year (X-APPLE-OMIT-YEAR), an anniversary by its label, a fax by Apple's label */
+  const c = R.vcard.parse('BEGIN:VCARD\r\nVERSION:3.0\r\nFN:Ana\r\nBDAY;X-APPLE-OMIT-YEAR=1604:1604-04-12\r\nitem1.X-ABDATE;type=pref:2010-06-01\r\nitem1.X-ABLabel:_$!<Anniversary>!$_\r\nitem2.TEL:+34 910 000 000\r\nitem2.X-ABLabel:_$!<WorkFAX>!$_\r\nEND:VCARD\r\nBEGIN:VCARD\r\nVERSION:3.0\r\nFN:Luis\r\nBDAY;X-APPLE-OMIT-YEAR=1604:1990-04-12\r\nEND:VCARD\r\n').contacts;
+  ok(c[0].bday === '--04-12' && c[0].anniversary === '2010-06-01' && c[0].tels[0].label === 'Work fax' && c[1].bday === '1990-04-12', `iPhone: ${c[0].bday} ${c[0].anniversary} ${c[0].tels[0].label} ${c[1].bday}`);
+  /* a subtitle in which someone says "Dialogue:" is still an .srt */
+  const srt = R.subs.parse('1\n00:00:01,000 --> 00:00:02,000\nDialogue: she said it\n', 'film.srt');
+  ok(srt.fmt === 'srt' && srt.cues.length === 1, `an .srt taken for ASS: ${srt.fmt}`);
+});
+
 // ---------- e-mails (js/mail.js): MIME parts and plain text ----------
 vm.runInContext(readFileSync(join(root, 'src/js/mail.js'), 'utf8'), ctx, { filename: 'mail.js' });
 await test('mail: plain text links, preamble and epilogue', () => {
@@ -570,6 +596,30 @@ class HtmlParser {
     return { body: root, documentElement: root };
   }
 }
+await test('mail as programs send it: format=flowed, a footer beside the HTML, a picture between two texts, an invitation', () => {
+  ctx.DOMParser = HtmlParser; ctx.URL = URL;
+  try {
+    const crlf = a => enc(a.join('\r\n'));
+    /* Thunderbird's format=flowed: a line that ends in a space goes on; quotes keep their depth; the signature's "-- " */
+    const tb = R.mail.open(crlf(['Content-Type: text/plain; charset=utf-8; format=flowed', '', 'Una línea larga que se ', 'parte en dos.', '', '> cita que ', '> sigue', '>> más ', '>> hondo', '', ' From the start', '-- ', 'Firma', '']));
+    ok(tb.html.startsWith('<p>Una línea larga que se parte en dos.</p><blockquote><p>cita que sigue<br>&gt; más hondo</p></blockquote><p>From the start<br>-- <br>Firma'), `flowed: ${tb.html}`);
+    const ds = R.mail.open(crlf(['Content-Type: text/plain; format=flowed; delsp=yes', '', 'pala ', 'bra', '']));
+    ok(ds.html.startsWith('<p>palabra'), `delsp: ${ds.html}`);
+    const fixed = R.mail.open(crlf(['Content-Type: text/plain', '', 'not ', 'flowed', '']));
+    ok(fixed.html.startsWith('<p>not <br>flowed'), `a fixed text keeps its lines: ${fixed.html}`);
+    /* a mailing list's footer in text after an HTML message with its plain version */
+    const list = R.mail.open(crlf(['Content-Type: multipart/mixed; boundary="m"', '', '--m', 'Content-Type: multipart/alternative; boundary="a"', '', '--a', 'Content-Type: text/plain', '', 'Hola a todos', '--a', 'Content-Type: text/html', '', '<p>Hola a <b>todos</b></p>', '--a--', '--m', 'Content-Type: text/plain', 'Content-Disposition: inline', '', 'lista mailing list', '--m--', '']));
+    ok(list.html.includes('<b>todos</b>') && !list.html.includes('Hola a todos') && list.html.includes('lista mailing list') && !list.files.length, `footer: ${list.html}`);
+    /* Apple Mail: a picture dropped between two pieces of the text is shown there, not as an attachment */
+    const png = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==';
+    const apple = R.mail.open(crlf(['Content-Type: multipart/alternative; boundary="A1"', '', '--A1', 'Content-Type: text/plain', '', 'Mira', '--A1', 'Content-Type: multipart/mixed; boundary="A2"', '', '--A2', 'Content-Type: text/html', '', '<div>Mira esta foto:</div>', '--A2', 'Content-Disposition: inline; filename=foto.png', 'Content-Type: image/png; name="foto.png"', 'Content-Transfer-Encoding: base64', '', png, '--A2', 'Content-Type: text/html', '', '<div>Bonita</div>', '--A2--', '--A1--', '']));
+    ok(/Mira esta foto:.*<img src="blob:[^"]+" alt="foto.png"[^>]*>.*Bonita/s.test(apple.html) && !apple.files.length && apple.urls.length === 1, `Apple's inline picture: ${apple.html} ${apple.files.length}`);
+    /* an attached picture after the text stays an attachment; an Outlook invitation's calendar version too */
+    const inv = R.mail.open(crlf(['Content-Type: multipart/mixed; boundary="m"', '', '--m', 'Content-Type: multipart/alternative; boundary="a"', '', '--a', 'Content-Type: text/plain', '', 'Reunión', '--a', 'Content-Type: text/html', '', '<p>Reunión</p>', '--a', 'Content-Type: text/calendar; method=REQUEST; name="invite.ics"', '', 'BEGIN:VCALENDAR', 'END:VCALENDAR', '--a--', '--m', 'Content-Type: image/png', 'Content-Disposition: inline; filename="pie.png"', 'Content-Transfer-Encoding: base64', '', png, '--m--', '']));
+    ok(inv.html.trim() === '<p>Reunión</p>' && inv.files.map(x => x.name).join() === 'invite.ics,pie.png', `invitation: ${inv.html} ${inv.files.map(x => x.name)}`);
+    for (const u of [...apple.urls, ...inv.urls]) URL.revokeObjectURL(u);
+  } finally { delete ctx.DOMParser; delete ctx.URL; }
+});
 vm.runInContext(readFileSync(join(root, 'src/js/mht.js'), 'utf8'), ctx, { filename: 'mht.js' });
 await test('web archives: a picture the page holds itself never opens an attribute', () => {
   ctx.DOMParser = HtmlParser; ctx.URL = URL;
@@ -2095,6 +2145,8 @@ for (const f of ['oxml.js', 'invoice.js', 'bank.js', 'ipynb.js', 'slides.js']) v
     const q = '!Account\nNSavings\nTBank\n^\n!Type:Bank\nD31/01/2024\nT-5.00\nPA\nSFood\nEone\n$-3.00\nSFun\n$-2.00\n^\nD02/02/2024\nU1.000,50\nPB\nL[Checking]\n^\n';
     const Q = B.parse(q, 'a.qif'), t0 = Q.accounts[0].txs[0];
     ok(Q.order === 'dmy' && Q.accounts[0].id === 'Savings' && t0.date === '2024-01-31' && t0.splits.length === 2 && Q.accounts[0].txs[1].amount === 1000.5, 'qif');
+    const iso = B.parse('!Type:Bank\nD2024-03-01\nT-1,234.56\nPRent\n^\nD2024-03-02\nT5\nPX\n^\n', 'b.qif');
+    ok(iso.orderSure && iso.accounts[0].txs[0].date === '2024-03-01', 'dates written year first need no choice of order');
     const csv = B.toCsv(Q.accounts[0].chrono.map(x => ({ x, a: Q.accounts[0] })), Q);
     ok(/^﻿?Date,Account,Payee/.test(csv) && csv.includes('2024-01-31,Savings,A,,Food | Fun,-5.00'), 'csv');
     const amt = { '1,234.56': 1234.56, '1.234,56': 1234.56, '(12.50)': -12.5, '-12,5': -12.5, '12-': -12, '€ 3.50': 3.5, '1.234.567': 1234567, '-1.234.567,5': -1234567.5, '1.234': 1.234, abc: null, '': null };
