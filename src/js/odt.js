@@ -22,6 +22,10 @@ const markSpan = (hex, inner) => /^[0-9a-f]{6}$/i.test(hex || '') && hex.toUpper
 /* headings' ids, as the Word reader makes them */
 const idMaker = () => { const ids = {}; return t => { const b = `h-${R.md && R.md.slug ? R.md.slug(t) : 'section'}`; let id = b, n = 2; while (ids[id]) id = `${b}-${n++}`; ids[id] = 1; return id; }; };
 const unent = t => t.replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&amp;/g, '&');
+/* the empty paragraphs at the end of a document, let go (a loop: a regular expression ending in $ would try again
+   from every one of them) */
+const EMPTY_P = '<p class="dx-empty"><br></p>';
+const trimEmpty = s => { let e = s.length; while (e >= EMPTY_P.length && s.startsWith(EMPTY_P, e - EMPTY_P.length)) e -= EMPTY_P.length; return e < s.length ? s.slice(0, e) : s; };
 
 /* ================= OpenDocument text ================= */
 function odtStyles(docs) {
@@ -91,7 +95,7 @@ async function odtToHtml(doc, readPart, stylesDoc) {
         const href = X_.attr(k, 'href') || '', bin = X_.kid(k, 'binary-data'), title = X_.kid(f, 'title') || X_.kid(f, 'desc');
         const w = Math.round(lenPx(X_.attr(f, 'width'))), h = Math.round(lenPx(X_.attr(f, 'height')));
         if (bin) { pics.push({ data: X_.text(bin), type: 'image/png', w, h, alt: title ? X_.text(title) : '' }); out = `<img data-odp="${pics.length - 1}">`; }
-        else if (href && !/^[a-z][\w+.-]*:/i.test(href)) { const e = (href.split('.').pop() || '').toLowerCase(); if (MIME[e]) { pics.push({ path: href.replace(/^\.\//, ''), type: MIME[e], w, h, alt: title ? X_.text(title) : '' }); out = `<img data-odp="${pics.length - 1}">`; } }
+        else if (href && !/^[a-z][\w+.-]*:/i.test(href)) { const e = (href.split('.').pop() || '').toLowerCase(); if (Object.hasOwn(MIME, e)) { pics.push({ path: href.replace(/^\.\//, ''), type: MIME[e], w, h, alt: title ? X_.text(title) : '' }); out = `<img data-odp="${pics.length - 1}">`; } }
       } else if (n === 'text-box') { const inner = blocks(k, true); if (inner) out += `<span class="dx-box">${inner.replace(/<\/?(p|h\d)[^>]*>/g, m => (m[1] === '/' ? '<br>' : ''))}</span>`; }
     }
     return out;
@@ -133,7 +137,7 @@ async function odtToHtml(doc, readPart, stylesDoc) {
   };
   const list = (l, depth, styleName) => {
     const sn = X.attr(l, 'style-name') || styleName, def = (S.lists.get(sn) || {})[Math.min(10, depth + 1)] || { tag: 'ul' };
-    const tag = def.tag, type = { a: 'a', A: 'A', i: 'i', I: 'I' }[def.fmt] || '';
+    const tag = def.tag, type = /^[aAiI]$/.test(def.fmt || '') ? def.fmt : '';   /* (the file's own word: never looked up in an object) */
     let out = `<${tag}${type ? ` type="${type}"` : ''}${tag === 'ol' && def.start > 1 ? ` start="${def.start}"` : ''}>`;
     for (const it of X.kids(l)) {
       const n = X.ln(it); if (n !== 'list-item' && n !== 'list-header') continue;
@@ -141,7 +145,9 @@ async function odtToHtml(doc, readPart, stylesDoc) {
       for (const k of X.kids(it)) {
         const kn = X.ln(k);
         if (kn === 'list') inner += depth < 12 ? list(k, depth + 1, sn) : '';
-        else if (kn === 'p' || kn === 'h') inner += inline(k) && styled(X.attr(k, 'style-name'), inline(k));
+        /* (read once: a second reading counted its words again and gave its notes and pictures twice); the item's
+           paragraphs one under the other */
+        else if (kn === 'p' || kn === 'h') { const h = inline(k); if (h) inner += (inner && !/<\/(ul|ol)>$/.test(inner) ? '<br>' : '') + styled(X.attr(k, 'style-name'), h); }
         else inner += blocks({ c: [k] });
       }
       out += `<li>${inner || '<br>'}</li>`;
@@ -233,7 +239,9 @@ const RTF_CP = { 437: 'ibm437', 850: 'ibm850', 852: 'ibm852', 866: 'ibm866', 874
 const CHARSET_CP = { 0: 1252, 128: 932, 129: 949, 134: 936, 136: 950, 161: 1253, 162: 1254, 163: 1258, 177: 1255, 178: 1256, 186: 1257, 204: 1251, 222: 874, 238: 1250 };
 const decoders = new Map();
 const decoderFor = cp => { if (!decoders.has(cp)) { let d; try { d = new TextDecoder(RTF_CP[cp] || 'windows-1252'); } catch { d = new TextDecoder('windows-1252'); } decoders.set(cp, d); } return decoders.get(cp); };
-function rtfToHtml(buf) {
+/* picSrc (optional): (bytes, type) -> the address a picture is shown from; a blob URL of its own otherwise (js/msg.js
+   gives content ids for a message attached to a message) */
+function rtfToHtml(buf, picSrc) {
   const b = buf instanceof Uint8Array ? buf : new Uint8Array(buf);
   if (!isRtf(b)) throw new Error('bad_rtf');
   const n = b.length, uid = idMaker(), toc = [], urls = [], notes = [];
@@ -309,10 +317,10 @@ function rtfToHtml(buf) {
   /* destinations whose text is kept, apart: a link's instruction, a list item's number, a table's entries */
   const KEEP_STAR = new Set(['shppict', 'fldinst']);
   const closeGroup = was => {
-    if (was.own === 'pict' && was.box && was.box.type && was.box.hex.length > 8) {
-      const pic = was.box, bytes = new Uint8Array(pic.hex.length >> 1);
-      for (let k = 0; k < bytes.length; k++) bytes[k] = parseInt(pic.hex.substr(k * 2, 2), 16);
-      const url = URL.createObjectURL(new Blob([bytes], { type: pic.type })); urls.push(url);
+    if (was.own === 'pict' && was.box && was.box.type && was.box.n > 4) {
+      const pic = was.box, bytes = pic.buf.slice(0, pic.n);
+      let url;
+      if (picSrc) url = picSrc(bytes, pic.type); else { url = URL.createObjectURL(new Blob([bytes], { type: pic.type })); urls.push(url); }
       const w = pic.w ? Math.round(pic.w / 15) : 0, h = pic.h ? Math.round(pic.h / 15) : 0;
       raw(`<img src="${url}" alt="" draggable="false"${w && h ? ` width="${w}" height="${h}" style="aspect-ratio:${w}/${h}"` : ''}>`);
     }
@@ -406,7 +414,7 @@ function rtfToHtml(buf) {
         case 'ansicpg': defCp = num || 1252; break;
         case 'pc': defCp = 437; break; case 'pca': defCp = 850; break; case 'mac': defCp = 10000; break;
         case 'uc': st.uc = Math.max(0, Math.min(8, num || 0)); break;
-        case 'pict': flushBytes(); begin('pict', { hex: '', type: null, w: 0, h: 0 }, false); break;
+        case 'pict': flushBytes(); begin('pict', { buf: new Uint8Array(0), n: 0, hi: -1, type: null, w: 0, h: 0 }, false); break;
         case 'pngblip': if (st.dest === 'pict') st.box.type = 'image/png'; break;
         case 'jpegblip': if (st.dest === 'pict') st.box.type = 'image/jpeg'; break;
         case 'picwgoal': if (st.dest === 'pict') st.box.w = num; break;
@@ -435,13 +443,28 @@ function rtfToHtml(buf) {
         case 'cf': st.cf = num || 0; break;
         case 'highlight': case 'cb': case 'chcbpat': st.hl = num || 0; break;
         case 'f': flushBytes(); st.f = num ?? -1; break;
-        default: if (RTF_SYM[word] !== undefined) { flushBytes(); addText(RTF_SYM[word]); }
+        default: if (Object.hasOwn(RTF_SYM, word)) { flushBytes(); addText(RTF_SYM[word]); }   /* (\constructor is no symbol) */
       }
       continue;
     }
     if (ch === 0x0D || ch === 0x0A) { p++; continue; }
     /* text: a picture's hex digits, a table's entries, a kept destination's text, or the document's */
-    if (st.dest === 'pict' && st.box) { let q = p; while (q < n && b[q] !== 0x5C && b[q] !== 0x7B && b[q] !== 0x7D) q++; const stop = Math.min(q, p + 65536); if (st.box.type && st.box.hex.length < 64e6) st.box.hex += String.fromCharCode(...b.subarray(p, stop)).replace(/[^0-9a-fA-F]/g, ''); p = stop; continue; }
+    /* (the hex digits turned into bytes as they are read, up to the next backslash or brace: Word writes a picture of
+       megabytes with no backslash or brace in it; a search to its end at every 64 KB, and the digits gathered as text
+       and read two by two, took seconds) */
+    if (st.dest === 'pict' && st.box) {
+      const pic = st.box; let q = p;
+      if (pic.type && pic.n < 32e6) {
+        for (; q < n && pic.n < 32e6; q++) {
+          const c = b[q]; if (c === 0x5C || c === 0x7B || c === 0x7D) break;
+          const v = c >= 0x30 && c <= 0x39 ? c - 0x30 : (c | 0x20) >= 0x61 && (c | 0x20) <= 0x66 ? (c | 0x20) - 0x57 : -1; if (v < 0) continue;
+          if (pic.hi < 0) { pic.hi = v; continue; }
+          if (pic.n === pic.buf.length) { const g = new Uint8Array(Math.max(4096, pic.n * 2)); g.set(pic.buf); pic.buf = g; }
+          pic.buf[pic.n++] = (pic.hi << 4) | v; pic.hi = -1;
+        }
+      } else while (q < n && b[q] !== 0x5C && b[q] !== 0x7B && b[q] !== 0x7D) q++;
+      p = q; continue;
+    }
     if (st.dest === 'colortbl') { if (ch === 0x3B) { colorTable.push(st.box[3] ? st.box.slice(0, 3) : null); st.box = [0, 0, 0, false]; } p++; continue; }
     if (st.dest === 'fontentry' || st.dest === 'styleentry') { if (st.box && ch !== 0x3B) st.box.name += String.fromCharCode(ch); p++; continue; }
     if (st.dest === 'fonttbl' && st.own === 'fonttbl') { p++; continue; }
@@ -453,14 +476,18 @@ function rtfToHtml(buf) {
   }
   endPara(); if (rowCells.length || cellHtml) endRow();
   flushTable(); closeList();
-  out = out.replace(/(<p class="dx-empty"><br><\/p>)+$/, '');
+  out = trimEmpty(out);
   if (notes.length) out += `<h6 class="dx-notes-h">${esc(R.t('Notes'))}</h6><ol class="dx-notes">${notes.map(x => `<li>${x}</li>`).join('')}</ol>`;
   return { html: out, toc, words: nWords, urls };
 }
 
 /* ================= Word 97-2003 (.doc): the text, paragraphs, headings and tables ================= */
-function docToHtml(buf) {
-  const C = R.cfb.open(buf), W = C.read('WordDocument');
+/* (a table or an offset that points outside its stream is a damaged file, said as such, not as a DataView's message) */
+function docToHtml(buf, C) {
+  try { return docRead(buf, C); } catch (e) { if (e && e.name === 'RangeError') throw new Error('bad_doc'); throw e; }
+}
+function docRead(buf, C0) {
+  const C = C0 || R.cfb.open(buf), W = C.read('WordDocument');
   if (!W || W.length < 0x200) throw new Error('bad_doc');
   const dv = new DataView(W.buffer, W.byteOffset, W.byteLength);
   if (dv.getUint16(0, true) !== 0xA5EC) throw new Error('bad_doc');
@@ -481,14 +508,14 @@ function docToHtml(buf) {
   let q = fcClx; const end = fcClx + lcbClx; let pcd = null;
   for (let guard = 0; q < end && guard < 100000; guard++) {
     if (T[q] === 1) { q += 3 + tv.getUint16(q + 1, true); continue; }
-    if (T[q] === 2) { const lcb = tv.getUint32(q + 1, true); pcd = [q + 5, lcb]; break; }
+    if (T[q] === 2) { const lcb = tv.getUint32(q + 1, true); pcd = [q + 5, Math.min(lcb, end - q - 5)]; break; }
     break;
   }
   if (!pcd) throw new Error('bad_doc');
   const nP = Math.floor((pcd[1] - 4) / 12), cps = [], pieces = [];
   for (let k = 0; k <= nP; k++) cps.push(tv.getUint32(pcd[0] + k * 4, true));
   for (let k = 0; k < nP; k++) { const at = pcd[0] + (nP + 1) * 4 + k * 8, raw = tv.getUint32(at + 2, true), comp = !!(raw & 0x40000000); pieces.push({ cp: cps[k], cpEnd: cps[k + 1], fc: comp ? (raw & 0x3FFFFFFF) / 2 : raw & 0x3FFFFFFF, comp }); }
-  const dec = new TextDecoder('windows-1252');
+  const dec = new TextDecoder('windows-1252'), dec16 = new TextDecoder('utf-16le', { ignoreBOM: true });   /* (a character for each 16 bits: the text's positions stay the pieces') */
   const limit = Math.min(ccpText || Infinity, cps[nP] || 0, 32e6);
   let text = '';
   const fcOf = [];  /* for each piece, a function cp -> fc */
@@ -496,7 +523,7 @@ function docToHtml(buf) {
     if (pc.cp >= limit) break;
     const len = Math.min(pc.cpEnd, limit) - pc.cp; if (len <= 0) continue;
     if (pc.comp) text += dec.decode(W.subarray(pc.fc, Math.min(W.length, pc.fc + len)));
-    else { const a = W.subarray(pc.fc, Math.min(W.length, pc.fc + len * 2)); let s = ''; for (let k = 0; k + 1 < a.length; k += 2) s += String.fromCharCode(a[k] | (a[k + 1] << 8)); text += s; }
+    else { const a = W.subarray(pc.fc, Math.min(W.length, pc.fc + len * 2)); text += dec16.decode(a.subarray(0, a.length & ~1)); }
     fcOf.push(pc);
   }
   /* the paragraphs' properties (style, in a table, end of a row), from the formatting pages (FKPs), by file offset */
@@ -527,7 +554,8 @@ function docToHtml(buf) {
     }
     runs.sort((a, b) => a[0] - b[0]);
   }
-  const fcAt = cp => { for (const pc of fcOf) if (cp >= pc.cp && cp < pc.cpEnd) return pc.fc + (cp - pc.cp) * (pc.comp ? 1 : 2); return -1; };
+  /* (the pieces are in the text's order: found by halves, as a quickly saved document has thousands of them) */
+  const fcAt = cp => { let lo = 0, hi = fcOf.length - 1; while (lo <= hi) { const m = (lo + hi) >> 1, pc = fcOf[m]; if (cp < pc.cp) hi = m - 1; else if (cp >= pc.cpEnd) lo = m + 1; else return pc.fc + (cp - pc.cp) * (pc.comp ? 1 : 2); } return -1; };
   const propsAt = cp => { const f = fcAt(cp); if (f < 0 || !runs.length) return null; let lo = 0, hi = runs.length - 1; while (lo <= hi) { const m = (lo + hi) >> 1; if (runs[m][1] <= f) lo = m + 1; else if (runs[m][0] > f) hi = m - 1; else return runs[m]; } return null; };
   /* the text: fields show their result, not their instruction; special characters as what they mean */
   const uid = idMaker(), toc = [];
@@ -536,12 +564,17 @@ function docToHtml(buf) {
   const flushTable = () => { if (rows.length) { out += `<div class="tbl"><table class="dx-tbl">${rows.map(r => `<tr>${r.map(c => `<td>${c}</td>`).join('')}</tr>`).join('')}</table></div>`; rows = []; } };
   let cellParas = [];
   const lastHref = [];
+  /* a link still open when its paragraph ends is closed there (a field's result may run over paragraphs, and an <a>
+     left open would carry on over the rest of the document) */
+  let openA = 0;
+  const closeLinks = () => { if (openA) { cur += '</a>'.repeat(openA); openA = 0; } };
   for (let cp = 0; cp < text.length; cp++) {
     const ch = text[cp], code = ch.charCodeAt(0);
     if (code === 0x13) { fieldDepth++; inst.push(''); continue; }
-    if (code === 0x14) { const ins = inst[inst.length - 1] || ''; const m = /HYPERLINK\s+"([^"]+)"/i.exec(ins); lastHref.push(m ? okHref(m[1]) : null); inst[inst.length - 1] = null; if (m && okHref(m[1])) cur += `<a href="${esc(okHref(m[1]))}" target="_blank" rel="noopener">`; continue; }
-    if (code === 0x15) { const was = inst.pop(); if (was === null) { const h = lastHref.pop(); if (h) cur += '</a>'; } fieldDepth = Math.max(0, fieldDepth - 1); continue; }
+    if (code === 0x14) { if (!inst.length) continue; const ins = inst[inst.length - 1] || ''; const m = /HYPERLINK\s+"([^"]+)"/i.exec(ins); lastHref.push(m ? okHref(m[1]) : null); inst[inst.length - 1] = null; if (m && okHref(m[1])) { cur += `<a href="${esc(okHref(m[1]))}" target="_blank" rel="noopener">`; openA++; } continue; }
+    if (code === 0x15) { const was = inst.pop(); if (was === null) { const h = lastHref.pop(); if (h && openA) { cur += '</a>'; openA--; } } fieldDepth = Math.max(0, fieldDepth - 1); continue; }
     if (inst.length && inst[inst.length - 1] !== null) { inst[inst.length - 1] += ch; continue; }
+    if (code === 0x0D || code === 0x07 || code === 0x0C) closeLinks();
     if (code === 0x0D || code === 0x07) {
       const pr = propsAt(cp), istd = pr ? pr[2] : 0, inTbl = pr ? pr[3] : false, ttp = pr ? pr[4] : false;
       const html = cur.trim() ? cur : ''; cur = '';
@@ -565,10 +598,11 @@ function docToHtml(buf) {
     if (code === 0x1F || code < 0x09 || (code > 0x0D && code < 0x20)) continue;   /* pictures, objects, notes' marks: no text of their own */
     cur += esc(ch);
   }
+  closeLinks();
   if (cur.trim()) out += `<p>${cur}</p>`;
   if (row.length) rows.push(row);
   flushTable();
-  out = out.replace(/(<p class="dx-empty"><br><\/p>)+$/, '');
+  out = trimEmpty(out);
   return { html: out, toc, words: nWords, urls: [] };
 }
 
@@ -577,7 +611,7 @@ const isRtf = b => b[0] === 0x7B && b[1] === 0x5C && b[2] === 0x72 && b[3] === 0
 async function toHtml(buf) {
   const b = buf instanceof Uint8Array ? buf : new Uint8Array(buf);
   if (isRtf(b)) return rtfToHtml(b);
-  if (R.cfb && R.cfb.isCfb(b)) { const C = R.cfb.open(b); if (C.find('WordDocument')) return docToHtml(b); if (C.find('EncryptedPackage')) throw new Error('locked'); throw new Error('bad_doc'); }
+  if (R.cfb && R.cfb.isCfb(b)) { const C = R.cfb.open(b); if (C.find('WordDocument')) return docToHtml(b, C); if (C.find('EncryptedPackage')) throw new Error('locked'); throw new Error('bad_doc'); }
   if (b[0] === 0x50 && b[1] === 0x4B) {
     const z = await R.zip.open(buf instanceof ArrayBuffer ? buf : b);
     if (z.files.has('content.xml') && !z.files.has('word/document.xml') && !z.files.has('[content_types].xml')) return openOdt(z);
@@ -590,7 +624,9 @@ async function toHtml(buf) {
 const word = R.docx && R.docx.toHtml;
 /* the codes the app doesn't say itself, as sentences */
 const SAY = { bad_odt: () => R.t("It isn't a valid OpenDocument text (it may be damaged)."), bad_rtf: () => R.t('The document is damaged.'), bad_doc: () => R.t("This old Word document can't be read (it may be damaged, or from a version before Word 97).") };
-async function read(buf) { buf = await buf; try { return await toHtml(buf); } catch (e) { const f = e && SAY[e.message]; if (f) throw new Error(f()); throw e; } }
+/* (a password-protected document and a damaged compound file said too: they showed "locked" and "bad_cfb") */
+SAY.locked = () => R.t("It's password protected."); SAY.bad_cfb = SAY.bad_doc;
+async function read(buf) { buf = await buf; try { return await toHtml(buf); } catch (e) { const f = e && Object.hasOwn(SAY, e.message) && SAY[e.message]; if (f) throw new Error(f()); throw e; } }
 
 /* the preview's samples of the formats read here: a small .odt and .rtf written on the spot (anything else: Word's) */
 function sample(name = '') {

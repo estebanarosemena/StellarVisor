@@ -104,5 +104,7 @@
   "formulas": "数式",
   "No row holds “{q}”.": "「{q}」を含む行はありません。",
   "Calculated by a formula": "数式で計算",
-  "1 row": "1 行"
+  "1 row": "1 行",
+  "Message": "メッセージ",
+  "This Outlook message can't be read (it may be damaged).": "この Outlook メッセージは読み取れません（破損している可能性があります）。"
 }

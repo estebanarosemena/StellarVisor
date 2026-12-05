@@ -100,7 +100,7 @@ function section(s) {
       if (c) { sec.cond = [c[1], +c[2]]; continue; }
       if (/^(h+|m+|s+)$/i.test(inner)) { toks.push({ t: 'el', k: inner[0].toLowerCase(), n: inner.length }); sec.date = sec.elapsed = true; continue; }
       if (inner[0] === '$') { const sym = inner.slice(1).split('-')[0]; if (sym) toks.push({ t: 'lit', s: sym }); continue; }
-      const col = COLORS[inner.toLowerCase()]; if (col) sec.color = col;
+      const cn = inner.toLowerCase(); if (Object.hasOwn(COLORS, cn)) sec.color = COLORS[cn];   /* ([constructor] is no colour) */
       continue;
     }
     if (/^general/i.test(s.slice(i, i + 7))) { toks.push({ t: 'gen' }); sec.general = true; i += 6; continue; }
@@ -148,6 +148,18 @@ const group = (digits, sep) => digits.replace(/\B(?=(\d{3})+(?!\d))/g, sep);
 /* the best fraction under a denominator of `max` (or exactly `den`) */
 function frac(x, max, den) {
   if (den) return [Math.round(x * den), den];
+  /* past four digits ("# ???????/???????"), by continued fractions: trying every denominator took seconds a cell */
+  if (max > 9999) {
+    let h0 = 0, k0 = 1, h1 = 1, k1 = 0, v = x;
+    for (let i = 0; i < 64; i++) {
+      const a = Math.floor(v), k2 = a * k1 + k0;
+      if (k2 > max) { const s = Math.floor((max - k0) / k1), hs = s * h1 + h0, ks = s * k1 + k0; return ks && Math.abs(x - hs / ks) < Math.abs(x - h1 / k1) ? [hs, ks] : [h1, k1]; }
+      const h2 = a * h1 + h0; h0 = h1; k0 = k1; h1 = h2; k1 = k2;
+      if (Math.abs(x - h1 / k1) < 1e-12 || v === a) break;
+      v = 1 / (v - a);
+    }
+    return [h1, k1];
+  }
   let best = [0, 1], err = Infinity;
   for (let d = 1; d <= max; d++) { const n = Math.round(x * d), e = Math.abs(x - n / d); if (e < err - 1e-12) { err = e; best = [n, d]; if (!e) break; } }
   return best;
@@ -331,12 +343,35 @@ const fastAttrs = s => {
 };
 const relsMap = xml => { const m = new Map(); if (!xml) return m; for (const x of xml.matchAll(/<(?:\w+:)?Relationship\b([^>]*)>/g)) { const a = attrsOf(x[1]); if (a.Id) m.set(a.Id, { target: a.Target || '', type: a.Type || '', ext: a.TargetMode === 'External' }); } return m; };
 const joinPath = (dir, target) => (target.startsWith('/') ? target.slice(1) : dir + target).split('/').reduce((a, s) => (s === '..' ? a.pop() : s && s !== '.' && a.push(s), a), []).join('/');
+/* each <name>…</name> of a text (any prefix), found in a straight line: [where the tag starts, where its inside starts,
+   where it ends (-1 for <name/>), where the end tag ends]. An expression that looks for the end tag itself tries again to
+   the end of the text from every tag that has none (20 000 unclosed <si>: 8 s); a tag with no end is passed over */
+const SPAN_RE = new Map();
+function spans(xml, name) {
+  let re = SPAN_RE.get(name); if (!re) SPAN_RE.set(name, re = new RegExp(`<(?:(\\w+):)?${name}\\b[^>]*?(\\/?)>`, 'g'));
+  const out = [], s = xml.slice(0, xml.lastIndexOf('>') + 1), closeAt = new Map();
+  let m; re.lastIndex = 0;
+  while ((m = re.exec(s))) {
+    if (m[2]) { out.push([m.index, re.lastIndex, -1, re.lastIndex]); continue; }
+    const tag = m[1] ? `</${m[1]}:${name}>` : `</${name}>`; let at = closeAt.get(tag);
+    if (at === undefined || (at >= 0 && at < re.lastIndex)) { at = s.indexOf(tag, re.lastIndex); closeAt.set(tag, at); }
+    if (at < 0) continue;
+    out.push([m.index, re.lastIndex, at, at + tag.length]); re.lastIndex = at + tag.length;
+  }
+  return out;
+}
 /* rich text (<r><t>..</t></r>) and phonetic hints (<rPh>, not shown) */
-const siText = s => unxo(unx(s.replace(/<(?:\w+:)?rPh\b[\s\S]*?<\/(?:\w+:)?rPh>/g, '').replace(/<(?:\w+:)?t(?:\s[^>]*)?\/>/g, '').match(/<(?:\w+:)?t(?:\s[^>]*)?>[\s\S]*?<\/(?:\w+:)?t>/g)?.map(x => x.replace(/^<[^>]*>|<\/[^>]*>$/g, '')).join('') ?? ''));
+const siText = s => {
+  /* the usual shape, <t>text</t>, read directly */
+  if (s.startsWith('<t>') && s.indexOf('<', 3) === s.length - 4 && s.endsWith('</t>')) return unxo(unx(s.slice(3, -4)));
+  if (s.indexOf('rPh') >= 0) { let o = '', from = 0; for (const [os, , , ce] of spans(s, 'rPh')) { o += s.slice(from, os); from = ce; } s = o + s.slice(from); }
+  let txt = ''; for (const [, a, b] of spans(s, 't')) if (b > a) txt += s.slice(a, b);
+  return unxo(unx(txt));
+};
 function sharedStrings(xml) {
   const out = [];
   if (!xml) return out;
-  for (const m of xml.matchAll(/<(?:\w+:)?si\b[^>]*?(?:\/>|>([\s\S]*?)<\/(?:\w+:)?si>)/g)) out.push(m[1] ? siText(m[1]) : '');
+  for (const [, a, b] of spans(xml, 'si')) out.push(b > a ? siText(xml.slice(a, b)) : '');
   return out;
 }
 /* the theme's twelve colours, in the order Excel numbers them (light 1, dark 1, light 2, dark 2, accents, links) */
@@ -417,19 +452,30 @@ function readSheetXml(xml, sst, S, budget) {
   for (const m of tail.matchAll(/<(?:\w+:)?mergeCell\b([^>]*)\/?>/g)) { const g = parseRange(attrsOf(m[1]).ref || ''); if (g && sh.merges.length < 100000) sh.merges.push(g); }
   for (const m of tail.matchAll(/<(?:\w+:)?hyperlink\b([^>]*)\/?>/g)) { const a = attrsOf(m[1]); if (sh.links.length < 20000) sh.links.push(a); }
   if (sd < 0) return sh;
-  const body = xml.slice(sd, sdEnd >= 0 ? sdEnd : xml.length);
-  const shared = new Map();
-  const re = /<(?:\w+:)?row\b([^>]*?)(\/?)>|<(?:\w+:)?c\b([^>]*?)(?:\/>|>([\s\S]*?)<\/(?:\w+:)?c>)/g;
+  /* the opening tags found by the expression, a cell's end by a search: an expression that looks for the end itself
+     tries again to the end of the text from every cell that has none, which took minutes on a damaged sheet. The text
+     stops at its last ">", so every tag the expression starts on is found */
+  let body = xml.slice(sd, sdEnd >= 0 ? sdEnd : xml.length);
+  body = body.slice(0, body.lastIndexOf('>') + 1);
+  const shared = new Map(), closeAt = new Map();
+  const re = /<(?:(\w+):)?(row|c)\b([^>]*?)(\/?)>/g;
   let m, r = -1, c = -1, row = null;
   while ((m = re.exec(body))) {
-    if (m[1] !== undefined) {
-      const a = fastAttrs(m[1] || ''); r = a.r ? +a.r - 1 : r + 1; c = -1;
+    if (m[2] === 'row') {
+      const a = fastAttrs(m[3] || ''); r = a.r ? +a.r - 1 : r + 1; c = -1;
       if (!(r >= 0 && r < MAX_ROW)) { r = Math.max(0, Math.min(MAX_ROW - 1, r || 0)); }
       row = null;
       if (a.hidden === '1' || a.hidden === 'true') sh.hidden.r.add(r);
       continue;
     }
-    const a = fastAttrs(m[3] || ''), inner = m[4] || '';
+    let inner = '';
+    if (!m[4]) {
+      /* where the next "</c>" is, kept: a cell with none (or a text without any) is not searched again */
+      const tag = m[1] ? `</${m[1]}:c>` : '</c>'; let at = closeAt.get(tag);
+      if (at === undefined || (at >= 0 && at < re.lastIndex)) { at = body.indexOf(tag, re.lastIndex); closeAt.set(tag, at); }
+      if (at >= 0) { inner = body.slice(re.lastIndex, at); re.lastIndex = at + tag.length; }
+    }
+    const a = fastAttrs(m[3] || '');
     const p = a.r ? parseRef(a.r) : null;
     if (p) { if (p[0] !== r) { r = p[0]; row = null; } c = p[1]; } else { c++; if (r < 0) r = 0; }
     if (c >= MAX_COL) continue;
@@ -597,7 +643,7 @@ function openOdsXml(xml) {
         if (X.attr(x, 'visibility') === 'collapse') sh.hidden.r.add(r);
         if (cells.length) {
           /* a row repeated with content (rare): written out, at most 1000 times */
-          for (let k = 0; k < Math.min(rep, 1000); k++) {
+          for (let k = 0; k < Math.min(rep, 1000, MAX_ROW - r); k++) {
             if (sh.cells + cells.length > budget) { sh.cut = true; break; }
             const row = sh.rows[r + k] = [];
             for (const [cc, one] of cells) { row[cc] = k ? { ...one } : one; if (one.f && !k) sh.formulas++; sh.nc = Math.max(sh.nc, cc + 1); }
@@ -637,7 +683,8 @@ function openXls(buf) {
   if (!ent) { if (C.find('EncryptedPackage')) throw new Error('locked'); throw new Error('bad_xls'); }
   const W = C.read(ent), dv = new DataView(W.buffer, W.byteOffset, W.byteLength);
   let dec = new TextDecoder('windows-1252');
-  const recAt = p => (p + 4 <= W.length ? { type: dv.getUint16(p, true), len: dv.getUint16(p + 2, true), at: p + 4 } : null);
+  /* (a record that says it runs past the stream's end is cut there: the cells before it are still read) */
+  const recAt = p => (p + 4 <= W.length ? { type: dv.getUint16(p, true), len: Math.min(dv.getUint16(p + 2, true), W.length - p - 4), at: p + 4 } : null);
   /* the BOF record says which BIFF: 0x0600 is BIFF8 */
   const bof = recAt(0);
   if (!bof || (bof.type & 0xFF) !== 0x09) throw new Error('bad_xls');
@@ -772,7 +819,7 @@ function openXls(buf) {
           put(r, c, cell); break;
         }
         case 0x0207: if (pendingStr) { pendingStr.v = biff8 ? ustr(at, 2).s : b8s(at + 2, dv.getUint16(at, true)); pendingStr = null; } break;
-        case 0x00E5: { const n = dv.getUint16(at, true); for (let j = 0; j < n && at + 2 + j * 8 + 8 <= at + len; j++) { const p = at + 2 + j * 8; sh.merges.push([dv.getUint16(p, true), dv.getUint16(p + 4, true), dv.getUint16(p + 2, true), dv.getUint16(p + 6, true)]); } break; }
+        case 0x00E5: { const n = dv.getUint16(at, true); for (let j = 0; j < n && at + 2 + j * 8 + 8 <= at + len && sh.merges.length < 100000; j++) { const p = at + 2 + j * 8; sh.merges.push([dv.getUint16(p, true), dv.getUint16(p + 4, true), dv.getUint16(p + 2, true), dv.getUint16(p + 6, true)]); } break; }
         case 0x007D: if (len >= 10) { const lo = r, hi = Math.min(MAX_COL - 1, c), w = x, hid = dv.getUint16(at + 8, true) & 1; if (hi - lo < 4096) for (let cc = lo; cc <= hi; cc++) { sh.colW[cc] = Math.round(w / 256 * 8 + 5); if (hid) sh.hidden.c.add(cc); } } break;
         case 0x0208: if (len >= 16 && (dv.getUint16(at + 12, true) & 0x20)) sh.hidden.r.add(r); break;
         case 0x0055: if (len >= 2) sh.defW = Math.round(dv.getUint16(at, true) * 8 + 5); break;
@@ -794,8 +841,8 @@ async function open(buf, name = '') {
   try { return await openAny(await buf, name); }
   catch (e) {
     const code = e && e.message;
-    if (SAY[code]) throw new Error(SAY[code]());
-    if (/^(bad_\w+|not_zip|not_cfb|zip64|bad_crc|zip_method)$/.test(code) || e instanceof RangeError) throw new Error(R.t("It isn't a valid spreadsheet (it may be damaged)."));
+    if (Object.hasOwn(SAY, code)) throw new Error(SAY[code]());
+    if (/^(bad_\w+|not_zip|not_cfb|zip64|bad_crc|zip_method)$/.test(code) || (e && e.name === 'RangeError')) throw new Error(R.t("It isn't a valid spreadsheet (it may be damaged)."));
     throw e;
   }
 }
@@ -836,13 +883,13 @@ function openSpreadsheetMl(xml) {
         else if (type === 'DateTime') { const ms = Date.parse(txt.endsWith('Z') ? txt : `${txt}Z`); if (!isNaN(ms)) { v = (ms - Date.UTC(1899, 11, 30)) / DAY; tp = 'd'; } }
         else if (type === 'Error') tp = 'e';
         const across = +X.attr(ce, 'MergeAcross') || 0, down = +X.attr(ce, 'MergeDown') || 0;
-        if (across || down) sh.merges.push([r, c, r + down, c + across]);
+        if ((across > 0 || down > 0) && sh.merges.length < 100000) sh.merges.push([r, c, Math.min(MAX_ROW - 1, r + Math.max(0, down)), Math.min(MAX_COL - 1, c + Math.max(0, across))]);
         if (data || f) {
           if (sh.cells >= budget) { sh.cut = true; break; }
           const cell = { v, t: tp, s: 0 }; if (f) { cell.f = f.replace(/^=/, '='); sh.formulas++; }
           (sh.rows[r] || (sh.rows[r] = []))[c] = cell; sh.cells++; sh.nr = Math.max(sh.nr, r + 1); sh.nc = Math.max(sh.nc, c + 1);
         }
-        c += across;
+        c += Math.max(0, across);
       }
       if (sh.cut) break;
     }
@@ -923,13 +970,13 @@ function render(d, ctx) {
         <span class="wb-ro">${esc(t('Read only: the values as last saved'))}</span>
         <button class="btn sec sm" data-wbcsv${sh.chart || !sh.cells ? ' disabled' : ''}>${ICON('down')}${esc(t('Save as CSV'))}</button>
       </div>
-      <div class="wb-bar"><b class="wb-ref">—</b><i class="wb-fx" aria-hidden="true">fx</i><span class="wb-val"></span></div>
+      <div class="wb-bar" aria-live="polite"><b class="wb-ref">—</b><i class="wb-fx" aria-hidden="true">fx</i><span class="wb-val"></span></div>
     </header>
     ${notes.map(n => `<p class="wb-note">${ICON('shield')}<span>${esc(n)}</span></p>`).join('')}
-    <div class="wb-grid" tabindex="0" role="grid" aria-label="${esc(sh.name)}" aria-rowcount="${sh.nr}" aria-colcount="${sh.nc}">
+    <div class="wb-grid" tabindex="0" role="region" aria-label="${esc(sh.name)}">
       ${sh.chart ? `<div class="es es-sm"><b>${esc(t('A chart sheet'))}</b><p>${esc(t('This sheet holds a chart, which StellarVisor doesn’t draw yet. Its data is on the other sheets.'))}</p></div>`
         : !sh.cells ? `<div class="es es-sm"><b>${esc(t('An empty sheet'))}</b><p>${esc(t('This sheet has no cells with values.'))}</p></div>`
-        : '<table class="wb-t"><colgroup></colgroup><thead></thead><tbody></tbody></table>'}
+        : `<table class="wb-t" aria-rowcount="${sh.nr + 1}" aria-colcount="${Math.min(sh.nc, 4096) + 1}"><colgroup></colgroup><thead></thead><tbody></tbody></table>`}
     </div>
     ${WB.sheets.length > 1 ? `<nav class="wb-tabs" role="tablist" aria-label="${esc(t('Sheets'))}">${tabs}</nav>` : ''}
   </div>`;
@@ -983,14 +1030,14 @@ function render(d, ctx) {
     table.style.width = `${RN_W + colX[colsL.length]}px`;
     table.querySelector('colgroup').innerHTML = `<col style="width:${RN_W}px">${left ? `<col style="width:${left}px">` : ''}${Array.from(colsL.subarray(c0, c1), (c, k) => `<col style="width:${colX[c0 + k + 1] - colX[c0 + k]}px">`).join('')}${right ? `<col style="width:${right}px">` : ''}`;
     const selR = ui.sel ? ui.sel[0] : -1, selC = ui.sel ? ui.sel[1] : -1;
-    table.querySelector('thead').innerHTML = `<tr><th class="wb-rn wb-corner"></th>${left ? '<th class="wb-gap"></th>' : ''}${Array.from(colsL.subarray(c0, c1), c => `<th class="${c === selC ? 'on' : ''}" scope="col">${colName(c)}</th>`).join('')}${right ? '<th class="wb-gap"></th>' : ''}</tr>`;
+    table.querySelector('thead').innerHTML = `<tr aria-rowindex="1"><th class="wb-rn wb-corner"></th>${left ? '<th class="wb-gap"></th>' : ''}${Array.from(colsL.subarray(c0, c1), c => `<th class="${c === selC ? 'on' : ''}" scope="col">${colName(c)}</th>`).join('')}${right ? '<th class="wb-gap"></th>' : ''}</tr>`;
     const span = (c1 - c0) + 1 + (left ? 1 : 0) + (right ? 1 : 0);
     const merging = !ui.q && sh.merges.length;
     const q = ui.q ? ui.q.toLocaleLowerCase() : '';
-    let html = r0 ? `<tr class="wb-sp" style="height:${r0 * RH}px"><td colspan="${span}"></td></tr>` : '';
+    let html = r0 ? `<tr class="wb-sp" aria-hidden="true" style="height:${r0 * RH}px"><td colspan="${span}"></td></tr>` : '';
     for (let k = r0; k < r1; k++) {
       const r = rowsL[k];
-      html += `<tr data-r="${r}"><th class="wb-rn${r === selR ? ' on' : ''}" scope="row">${r + 1}</th>${left ? '<td class="wb-gap"></td>' : ''}`;
+      html += `<tr data-r="${r}" aria-rowindex="${r + 2}"><th class="wb-rn${r === selR ? ' on' : ''}" scope="row">${r + 1}</th>${left ? '<td class="wb-gap"></td>' : ''}`;
       for (let j = c0; j < c1; j++) {
         const c = colsL[j];
         let cell = cellAt(r, c), attrs = '', ar = r, ac = c;
@@ -1020,7 +1067,7 @@ function render(d, ctx) {
       }
       html += `${right ? '<td class="wb-gap"></td>' : ''}</tr>`;
     }
-    if (n - r1 > 0) html += `<tr class="wb-sp" style="height:${(n - r1) * RH}px"><td colspan="${span}"></td></tr>`;
+    if (n - r1 > 0) html += `<tr class="wb-sp" aria-hidden="true" style="height:${(n - r1) * RH}px"><td colspan="${span}"></td></tr>`;
     if (!n) html = `<tr><td colspan="${span}" class="wb-none">${esc(t('No row holds “{q}”.', { q: ui.q }))}</td></tr>`;
     table.querySelector('tbody').innerHTML = html;
   };

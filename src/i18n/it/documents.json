@@ -104,5 +104,7 @@
   "formulas": "formule",
   "No row holds “{q}”.": "Nessuna riga contiene «{q}».",
   "Calculated by a formula": "Calcolato da una formula",
-  "1 row": "1 riga"
+  "1 row": "1 riga",
+  "Message": "Messaggio",
+  "This Outlook message can't be read (it may be damaged).": "Questo messaggio di Outlook non può essere letto (potrebbe essere danneggiato)."
 }

@@ -3088,6 +3088,85 @@ for (const f of ['oxml.js', 'cfb.js', 'workbook.js', 'odt.js', 'msg.js', 'mbox.j
     ok(po.head.language === 'es' && po.entries.length === 5 && po.entries.filter(e => e.fuzzy).length === 1 && po.entries.filter(e => e.empty).length === 1 && po.entries.filter(e => e.obsolete).length === 1, JSON.stringify(po.entries.map(e => [e.id, e.fuzzy, e.empty, e.obsolete])));
     ok(po.entries[2].plural === '{n} files' && po.entries[2].strs[1] === '{n} archivos' && po.entries[3].notes[0] === 'The button under the reader', 'plurals and notes');
   });
+  await test('office files: a word from the file is never found on an object’s prototype', async () => {
+    const f = R.workbook.format(5, '[constructor]0'); ok(f.s === '5' && f.color == null, JSON.stringify(f));
+    const rtf = await R.odt.rtfToHtml(u8('{\\rtf1 a\\constructor b\\toString c\\par}')); ok(rtf.html === '<p>abc</p>', rtf.html);
+    ok(R.markup.parseBib('@article{k, title = constructor # " x", toString = {y}}')[0].fields.title === 'constructor x' && R.markup.bibClean('a \\constructor b') === 'a b', 'BibTeX');
+    ok(R.markup.open(u8('x'), 'notes.constructor').kind === 'rst' && R.markup.parsePo('msgid ""\nmsgstr "Constructor: x\\n"\n').head.constructor === 'x', 'markup kinds and the .po header');
+    const NS = 'xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0" xmlns:text="urn:oasis:names:tc:opendocument:xmlns:text:1.0" xmlns:style="urn:oasis:names:tc:opendocument:xmlns:style:1.0"';
+    const odt = await R.odt.openFodt(`<?xml version="1.0"?><office:document ${NS}><office:automatic-styles><text:list-style style:name="L1"><text:list-level-style-number text:level="1" style:num-format="constructor"/></text:list-style></office:automatic-styles><office:body><office:text><text:list text:style-name="L1"><text:list-item><text:p>Item<text:note text:note-class="footnote"><text:note-citation>1</text:note-citation><text:note-body><text:p>N</text:p></text:note-body></text:note></text:p><text:p>Second</text:p></text:list-item></text:list></office:text></office:body></office:document>`);
+    ok(/^<ol><li>Item<sup class="dx-fn">1<\/sup><br>Second<\/li><\/ol>/.test(odt.html) && (odt.html.match(/<li><p>N<\/p><\/li>/g) || []).length === 1 && odt.words === 3, `a list item read once: ${odt.html} (${odt.words} words)`);
+  });
+  await test('office files: crafted sizes and pictures stay quick', async () => {
+    let t0 = Date.now(); const [n, d] = (R.workbook.format(0.123456789, '????????/????????').s.split('/')).map(Number);
+    ok(Date.now() - t0 < 500 && Math.abs(n / d - 0.123456789) < 1e-9, `a fraction of 8 digits: ${n}/${d} in ${Date.now() - t0} ms`);
+    t0 = Date.now(); const po = R.markup.parsePo('msgid "a"\nmsgstr[99999999] "x"\nmsgstr[1] "y"\n'); ok(po.entries[0].strs.length === 2 && Date.now() - t0 < 500, 'a plural number of a hundred million');
+    /* a picture of 1 MB in an RTF, as Word writes it (hex digits in lines of 128, no backslash) */
+    const pic = new Uint8Array(1 << 20).map((_, i) => (i * 31 + 7) & 255); pic.set([0x89, 0x50, 0x4E, 0x47]);
+    const hex = Array.from(pic, x => x.toString(16).padStart(2, '0')).join('').replace(/(.{128})/g, '$1\r\n');
+    let got = null; t0 = Date.now();
+    const r = await R.odt.rtfToHtml(u8(`{\\rtf1 {\\pict\\pngblip\\picw600\\pich300 ${hex}}\\par}`), (bytes, type) => { got = [bytes, type]; return 'cid:x'; });
+    ok(Date.now() - t0 < 3000 && got && got[1] === 'image/png' && got[0].length === pic.length && got[0].every((x, i) => x === pic[i]) && /<img src="cid:x"/.test(r.html) && !r.urls.length, `the picture's bytes (${Date.now() - t0} ms)`);
+    /* a sheet whose cells never end: read in a straight line */
+    const NSX = 'xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"', REL = 'http://schemas.openxmlformats.org/officeDocument/2006/relationships';
+    const wbx = sheet => R.zip.make([['[Content_Types].xml', '<Types/>'], ['_rels/.rels', `<Relationships><Relationship Id="rId1" Type="${REL}/officeDocument" Target="xl/workbook.xml"/></Relationships>`], ['xl/workbook.xml', `<workbook ${NSX} xmlns:r="${REL}"><sheets><sheet name="S" sheetId="1" r:id="rId1"/></sheets></workbook>`], ['xl/_rels/workbook.xml.rels', `<Relationships><Relationship Id="rId1" Type="${REL}/worksheet" Target="worksheets/sheet1.xml"/></Relationships>`], ['xl/worksheets/sheet1.xml', sheet]]);
+    t0 = Date.now(); await R.workbook.open(await wbx(`<worksheet ${NSX}><sheetData><row r="1">${'<c r="A1" t="s">'.repeat(40000)}${'<c'.repeat(40000)}</row></sheetData></worksheet>`), 'x.xlsx');
+    ok(Date.now() - t0 < 3000, `40 000 cells with no end: ${Date.now() - t0} ms`);
+    const pre = await R.workbook.open(await wbx(`<x:worksheet xmlns:x="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><x:sheetData><x:row r="2"><x:c r="B2"><x:f>A1*2</x:f><x:v>4</x:v></x:c><x:c r="C2" t="inlineStr"><x:is><x:t>hi</x:t></x:is></x:c></x:row></x:sheetData></x:worksheet>`), 'p.xlsx');
+    ok(pre.sheets[0].rows[1][1].v === 4 && pre.sheets[0].rows[1][1].f === 'A1*2' && pre.sheets[0].rows[1][2].v === 'hi', `prefixed tags: ${JSON.stringify(pre.sheets[0].rows[1])}`);
+    t0 = Date.now(); R.workbook.sharedStrings(`<sst>${'<si><t>x</t>'.repeat(40000)}</sst>`); R.workbook.sharedStrings(`<sst><si>${'<t>x'.repeat(40000)}</si></sst>`);
+    const sst = R.workbook.sharedStrings('<sst><si><t>a</t></si><si/><si><r><rPr><b/></rPr><t xml:space="preserve">Bold </t></r><r><t>&amp; x</t></r><rPh sb="0" eb="1"><t>ふり</t></rPh></si><x:si><x:t>p</x:t></x:si><si><t/><t>_x000D_y</t></si></sst>');
+    ok(Date.now() - t0 < 3000 && JSON.stringify(sst) === '["a","","Bold & x","p","\\ry"]', `shared strings: ${JSON.stringify(sst)} (${Date.now() - t0} ms)`);
+    /* long lists in markup (a spread of 200 000 values ran out of stack) */
+    t0 = Date.now(); ok(R.markup.rstToMd(`::\n\n${Array.from({ length: 150000 }, (_, i) => `    line ${i}`).join('\n')}`).includes('line 149999') && /printf\("%d\\n"\)/.test(R.markup.texToMd('\\begin{lstlisting}\nprintf("%d\\n") % kept\n\\end{lstlisting}\n% gone')) && !/gone/.test(R.markup.texToMd('a % gone')), 'a long block; a % in a listing is code');
+    /* nesting: 3 000 lines each indented one more (four gigabytes of quotes before), 3 000 lists in lists */
+    t0 = Date.now(); const nest = R.markup.rstToMd(Array.from({ length: 3000 }, (_, i) => `${' '.repeat(i)}term${i}`).join('\n')), lists = R.markup.texToMd('\\begin{itemize}\\item a '.repeat(3000) + '\\end{itemize}'.repeat(3000));
+    ok(nest.length < 1e6 && nest.includes('term2999') && lists.length < 2e5 && Date.now() - t0 < 6000, `deep nesting: ${nest.length} and ${lists.length} characters, ${Date.now() - t0} ms`);
+    /* a compressed RTF that lies about its size takes no more than its data could make */
+    const lie = new Uint8Array(40); new DataView(lie.buffer).setUint32(4, 0x0fffffff, true); lie.set([0x4c, 0x5a, 0x46, 0x75], 8); ok(R.msg.lzfu(lie).buffer.byteLength <= 24 * 8, 'a lying size');
+  });
+  await test('Word 97-2003: links end with their paragraph, 16-bit text, a damaged table says so', async () => {
+    /* a small .doc: an 8-bit piece with a link whose result runs over a paragraph mark, then a 16-bit piece */
+    const t1 = 'See \u0013 HYPERLINK "https://example.com/a" \u0014the link\rnext\u0015 end\r', t2 = 'Größe 10 €\r';
+    const W = new Uint8Array(0x800), dv = new DataView(W.buffer);
+    dv.setUint16(0, 0xA5EC, true); dv.setUint16(32, 14, true); dv.setUint16(62, 22, true); dv.setUint32(64 + 12, t1.length + t2.length, true); dv.setUint16(152, 93, true);
+    for (let i = 0; i < t1.length; i++) W[0x400 + i] = t1.charCodeAt(i);
+    for (let i = 0; i < t2.length; i++) dv.setUint16(0x600 + i * 2, t2.charCodeAt(i), true);
+    const T = new Uint8Array(64), tv = new DataView(T.buffer);
+    T[0] = 2; tv.setUint32(1, 28, true); tv.setUint32(5, 0, true); tv.setUint32(9, t1.length, true); tv.setUint32(13, t1.length + t2.length, true);
+    tv.setUint32(17 + 2, 0x40000000 | (0x400 * 2), true); tv.setUint32(25 + 2, 0x600, true);
+    dv.setUint32(154 + 33 * 8, 0, true); dv.setUint32(154 + 33 * 8 + 4, 33, true);
+    const r = await R.docx.toHtml(R.cfb.make([['WordDocument', W], ['0Table', T]]));
+    ok(/<p>See <a href="https:\/\/example\.com\/a"[^>]*>the link<\/a><\/p><p>next end<\/p><p>Größe 10 €<\/p>/.test(r.html), r.html);
+    dv.setUint16(32, 0xFFFF, true);
+    ok(/old Word document/.test(await fails0(() => R.docx.toHtml(R.cfb.make([['WordDocument', W], ['0Table', T]])))), 'a FIB that points outside');
+    /* the codes said as sentences: a password, a damaged compound file, a compound file that is no Outlook message */
+    dv.setUint16(32, 14, true); dv.setUint16(0x0A, 0x0100, true);
+    ok(/password/.test(await fails0(() => R.docx.toHtml(R.cfb.make([['WordDocument', W], ['0Table', T]])))), 'an encrypted .doc');
+    const broken = R.cfb.make([['WordDocument', W]]); broken[30] = 7;
+    ok(/old Word document/.test(await fails0(() => R.docx.toHtml(broken))), 'a damaged compound file');
+    ok(/Outlook message can't be read/.test(await fails0(() => R.mail.open(R.cfb.make([['Other', 'x']]).buffer))), 'a compound file that is no message');
+  });
+  await test('Outlook: an attached message keeps its RTF pictures, and a part’s type cannot end its line', () => {
+    const u16 = s => { const b = new Uint8Array(s.length * 2 + 2); for (let i = 0; i < s.length; i++) { b[i * 2] = s.charCodeAt(i) & 255; b[i * 2 + 1] = s.charCodeAt(i) >> 8; } return b; };
+    const props = (head, list) => { const b = new Uint8Array(head + list.length * 16), v = new DataView(b.buffer); list.forEach(([type, id, lo], k) => { v.setUint16(head + k * 16, type, true); v.setUint16(head + k * 16 + 2, id, true); v.setUint32(head + k * 16 + 8, lo, true); }); return b; };
+    const png = Uint8Array.from(atob('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg=='), c => c.charCodeAt(0));
+    const rtf = u8(`{\\rtf1\\ansi Inner {\\pict\\pngblip\\picw15\\pich15 ${Array.from(png, x => x.toString(16).padStart(2, '0')).join('')}}\\par}`);
+    const mela = new Uint8Array(16 + rtf.length), mv = new DataView(mela.buffer); mv.setUint32(0, rtf.length + 12, true); mv.setUint32(4, rtf.length, true); mv.setUint32(8, 0x414C454D, true); mela.set(rtf, 16);
+    const A = '__attach_version1.0_#00000000', B = '__attach_version1.0_#00000001', IN = `${A}/__substg1.0_3701000D`;
+    const msg = R.cfb.make([['__substg1.0_0037001F', u16('Outer')], ['__substg1.0_1000001F', u16('See the attached message.')], ['__properties_version1.0', new Uint8Array(32)],
+      [`${A}/__properties_version1.0`, props(8, [[0x0003, 0x3705, 5]])], [`${A}/__substg1.0_3001001F`, u16('Inner')],
+      [`${IN}/__substg1.0_0037001F`, u16('Inner')], [`${IN}/__substg1.0_10090102`, mela], [`${IN}/__properties_version1.0`, new Uint8Array(24)],
+      [`${IN}/${B}/__substg1.0_3707001F`, u16('a.txt')], [`${IN}/${B}/__substg1.0_370E001F`, u16('text/plain\r\nX-Evil: 1')], [`${IN}/${B}/__substg1.0_37010102`, u8('x')]]);
+    ctx.DOMParser = HtmlParser;
+    try {
+      const m = R.mail.open(msg.buffer), eml = m.files.find(f => /\.eml$/.test(f.name)), text = eml && new TextDecoder().decode(eml.data);
+      ok(eml && /Content-ID: <rtf-\d+@sv>/.test(text) && /src="cid:rtf-\d+@sv"/.test(atob((/text\/html; charset=utf-8\r\nContent-Transfer-Encoding: base64\r\n\r\n([\s\S]*?)\r\n--/.exec(text) || [, ''])[1].replace(/\s/g, ''))) && !/X-Evil/.test(text) && /Content-Type: application\/octet-stream; name="a\.txt"/.test(text), text);
+      const inner = R.mail.open(eml.data.buffer);
+      ok(/<img src="blob:/.test(inner.html) && !inner.blocked && inner.files.length === 1, `the inner message: ${inner.html} (${inner.blocked} blocked, ${inner.files.length} files)`);
+      (inner.urls || []).forEach(u => URL.revokeObjectURL(u)); (m.urls || []).forEach(u => URL.revokeObjectURL(u));
+    } finally { delete ctx.DOMParser; }
+  });
 }
 if (fails.length) { console.error(`✗ ${fails.length} failed, ${passed} passed\n  ${fails.join('\n  ')}`); process.exit(1); }
 console.log(`✓ ${passed} unit tests passed`);
