@@ -1,0 +1,54 @@
+/* StellarVisor · spreadsheets (js/workbook.js): the sheet as a grid with its own scroll (only the rows in view are
+   drawn), column letters and row numbers that stay put, the chosen cell's formula in a bar above it and the sheet tabs
+   under it. Cell colours are the workbook's own (written inline by the viewer); everything else is tokens. */
+.pg.wb-pg{width:var(--avail,1100px);max-width:none;min-width:0;padding:0 18px 14px}
+.wb-head{display:flex;flex-direction:column;gap:8px;margin:0 -18px 10px;padding:12px 18px 10px;border-bottom:1px solid var(--line)}
+.wb-row{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+.wb-q{margin-left:0}
+.wb-q input{width:220px}
+.wb-count,.wb-ro{font-size:12.5px;color:var(--faint)}
+.wb-head .btn svg{width:15px;height:15px}
+.wb-bar{display:flex;align-items:center;gap:10px;min-height:30px;padding:3px 10px;border:1px solid var(--line);border-radius:var(--r-s);background:var(--raise);font-size:13.5px;min-width:0}
+.wb-ref{flex:none;min-width:64px;font:600 13px 'Cascadia Mono',Consolas,monospace;color:var(--ink);padding-right:10px;border-right:1px solid var(--line)}
+.wb-fx{flex:none;font:italic 600 13px Georgia,'Times New Roman',serif;color:var(--faint)}
+.wb-fx.lit{color:var(--accent2)}
+.wb-val{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--ink);user-select:text}
+.md-body .wb-val code{padding:0;background:none;font:500 13px 'Cascadia Mono',Consolas,monospace;color:var(--accent2)}
+.wb-res{margin-left:10px;color:var(--mute)}
+.wb-note{display:flex;align-items:center;gap:8px;margin:0 0 8px;font-size:13px;color:var(--mute)}
+.wb-note svg{width:15px;height:15px;flex:none;color:var(--warn)}
+
+/* the grid */
+.wb-grid{position:relative;overflow:auto;height:520px;border:1px solid var(--line2);border-radius:var(--r-s);outline:none;overscroll-behavior:contain;scrollbar-gutter:stable}
+.wb-grid:focus-visible{border-color:color-mix(in oklab,var(--accent2) 70%,transparent)}
+.wb-grid>.es{margin:40px auto}
+.md-body table.wb-t{table-layout:fixed;border-collapse:separate;border-spacing:0;margin:0;font:400 13px/1 var(--text);font-variant-numeric:tabular-nums;width:max-content;min-width:0}
+.md-body .wb-t th,.md-body .wb-t td{height:26px;padding:0 6px;border:0;border-right:1px solid var(--line);border-bottom:1px solid var(--line);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;vertical-align:middle;text-align:left;box-sizing:border-box;background-clip:padding-box}
+.md-body .wb-t td{color:var(--ink);cursor:cell;user-select:text}
+.md-body .wb-t thead th{position:sticky;top:0;z-index:2;background:color-mix(in oklab,var(--sheet-bg) 90%,var(--ink) 10%);color:var(--mute);font:500 12px var(--text);text-align:center;border-bottom:1px solid var(--line2)}
+.md-body .wb-t th.wb-rn{position:sticky;left:0;z-index:1;background:color-mix(in oklab,var(--sheet-bg) 90%,var(--ink) 10%);color:var(--faint);font:500 11.5px var(--text);text-align:right;padding-right:8px;border-right:1px solid var(--line2)}
+.md-body .wb-t thead th.wb-corner{z-index:3;left:0}
+.md-body .wb-t th.on{color:var(--accent);background:color-mix(in oklab,var(--accent) 14%,var(--sheet-bg))}
+.md-body .wb-t .wb-gap{padding:0;border-right:0}
+.md-body .wb-t tr.wb-sp td{padding:0;border:0;height:auto}
+.md-body .wb-t td.n{text-align:right}
+.md-body .wb-t td.b{text-align:center}
+.md-body .wb-t td.err{color:var(--bad)}
+.md-body .wb-t td.sp{overflow:visible;text-overflow:clip;position:relative;z-index:0}
+.md-body .wb-t td.on{outline:2px solid var(--accent);outline-offset:-2px;position:relative;z-index:1}
+.md-body .wb-t td.hit{box-shadow:inset 0 0 0 999px color-mix(in oklab,var(--warn) 22%,transparent)}
+.md-body .wb-t td a{color:var(--accent2);text-decoration:underline;text-underline-offset:2px}
+.md-body .wb-t td.fc-red{color:var(--bad)}
+.md-body .wb-t td.fc-blue{color:var(--accent2)}
+.md-body .wb-t td.fc-green{color:var(--ok)}
+.md-body .wb-t td.fc-magenta,.md-body .wb-t td.fc-cyan,.md-body .wb-t td.fc-yellow{color:var(--warn)}
+.md-body .wb-t td.wb-none{height:auto;padding:30px 16px;text-align:center;color:var(--faint);white-space:normal}
+
+/* the sheet tabs */
+.wb-tabs{display:flex;gap:4px;margin-top:8px;overflow-x:auto;scrollbar-width:thin;padding-bottom:2px}
+.wb-tab{all:unset;flex:none;display:inline-flex;align-items:center;gap:6px;max-width:220px;height:30px;padding:0 14px;border-radius:0 0 var(--r-s) var(--r-s);border:1px solid var(--line);border-top:0;background:var(--raise);color:var(--mute);font:500 13px var(--text);cursor:pointer;transition:color calc(150ms*var(--f)),background calc(150ms*var(--f))}
+.wb-tab span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.wb-tab:hover{color:var(--ink)}
+.wb-tab.on{color:var(--ink);background:var(--sheet-bg);box-shadow:inset 0 -2px 0 var(--accent)}
+.wb-tab.hid{font-style:italic;opacity:.7}
+.wb-tab:focus-visible{outline:2px solid color-mix(in oklab,var(--accent) 70%,transparent);outline-offset:-2px}
