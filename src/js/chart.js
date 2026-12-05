@@ -97,11 +97,15 @@ function timeTicks(lo, hi, n = 6) {
   for (let v = Date.UTC(y, m, 1); v <= hi && out.length < 400; ) { if (v >= lo) out.push(v); m += months; y += Math.floor(m / 12); m %= 12; v = Date.UTC(y, m, 1); }
   return { list: out, unit: months >= 12 ? 'y' : 'mo', lo, hi };
 }
+/* the formatters, one per language and kind (made once, not for each label and each move of the pointer) */
+const FMTS = new Map();
+const fmtr = (key, make) => { const k = `${loc()}|${key}`; let f = FMTS.get(k); if (!f) FMTS.set(k, f = make(loc())); return f; };
+const DATE_OPTS = { s: { hour: '2-digit', minute: '2-digit', second: '2-digit' }, m: { hour: '2-digit', minute: '2-digit' }, d: { day: 'numeric', month: 'short' }, mo: { month: 'short', year: 'numeric' }, y: { year: 'numeric' } };
 /* as many decimals as the step has (2.5: one; 0.25: two) */
-const nf = (step, compact) => { let dg = 0; while (dg < 6 && step && Math.abs(Math.round(step * 10 ** dg) - step * 10 ** dg) > 1e-9 * 10 ** dg) dg++; return new Intl.NumberFormat(loc(), compact ? { notation: 'compact', maximumFractionDigits: 1 } : { maximumFractionDigits: dg, minimumFractionDigits: 0 }); };
+const nf = (step, compact) => { if (compact) return fmtr('nc', l => new Intl.NumberFormat(l, { notation: 'compact', maximumFractionDigits: 1 })); let dg = 0; while (dg < 6 && step && Math.abs(Math.round(step * 10 ** dg) - step * 10 ** dg) > 1e-9 * 10 ** dg) dg++; return fmtr(`n${dg}`, l => new Intl.NumberFormat(l, { maximumFractionDigits: dg, minimumFractionDigits: 0 })); };
 const fmtNum = (v, step) => (Math.abs(v) >= 1e6 ? nf(step, true) : nf(step)).format(v);
-const fmtDate = (v, unit) => new Intl.DateTimeFormat(loc(), Object.assign({ timeZone: 'UTC' }, { s: { hour: '2-digit', minute: '2-digit', second: '2-digit' }, m: { hour: '2-digit', minute: '2-digit' }, d: { day: 'numeric', month: 'short' }, mo: { month: 'short', year: 'numeric' }, y: { year: 'numeric' } }[unit])).format(v);
-const fmtFull = (v, kind) => kind === 'date' ? new Intl.DateTimeFormat(loc(), { timeZone: 'UTC', dateStyle: 'medium', ...(v % DAY ? { timeStyle: 'short' } : {}) }).format(v) : new Intl.NumberFormat(loc(), { maximumFractionDigits: 4 }).format(v);
+const fmtDate = (v, unit) => fmtr(`d${unit}`, l => new Intl.DateTimeFormat(l, Object.assign({ timeZone: 'UTC' }, DATE_OPTS[unit]))).format(v);
+const fmtFull = (v, kind) => kind === 'date' ? (v % DAY ? fmtr('ft', l => new Intl.DateTimeFormat(l, { timeZone: 'UTC', dateStyle: 'medium', timeStyle: 'short' })) : fmtr('fd', l => new Intl.DateTimeFormat(l, { timeZone: 'UTC', dateStyle: 'medium' }))).format(v) : fmtr('f4', l => new Intl.NumberFormat(l, { maximumFractionDigits: 4 })).format(v);
 
 /* ---------- the series, from the table and the choices ---------- */
 const PAL = {
@@ -267,7 +271,7 @@ function attach(page, tb, opts = {}) {
   page.prepend(bar);
   const panel = document.createElement('section'); panel.className = 'ch'; panel.hidden = !ui.open; panel.setAttribute('aria-label', t('Chart'));
   bar.after(panel);
-  let hit = null, cv = null, tip = null, ro = null, built = null, builtKey = '';
+  let hit = null, cv = null, tip = null, ro = null, raf = 0, built = null, builtKey = '';
   /* the series are made again only when the choices change, not at every resize (a million rows sort in a while) */
   const series = () => { const key = `${ui.kind}|${ui.x}|${(ui.ys || []).join(',')}`; if (key !== builtKey) { built = build(tb, ui); builtKey = key; } return built; };
   const draw = () => {
@@ -300,7 +304,7 @@ function attach(page, tb, opts = {}) {
     const types = [['line', t('Line')], ['bar', t('Bars')], ['scatter', t('Dots')], ['hist', t('Histogram')]];
     const max = MAX[ui.kind], picked = ui.ys.filter(j => j !== ui.x || ui.kind === 'hist');
     panel.innerHTML = `<div class="ch-tools">
-      <div class="ch-types" role="radiogroup" aria-label="${esc(t('Kind of chart'))}">${types.map(([k, l]) => `<button role="radio" aria-checked="${ui.kind === k}" class="${ui.kind === k ? 'on' : ''}" data-chk="${k}">${esc(l)}</button>`).join('')}</div>
+      <div class="ch-types" role="radiogroup" aria-label="${esc(t('Kind of chart'))}">${types.map(([k, l]) => `<button role="radio" aria-checked="${ui.kind === k}" tabindex="${ui.kind === k ? 0 : -1}" class="${ui.kind === k ? 'on' : ''}" data-chk="${k}">${esc(l)}</button>`).join('')}</div>
       ${ui.kind !== 'hist' ? `<label class="ch-x"><span>${esc(t('Across'))}</span><select data-ch="x">${tb.head.map((_, j) => `<option value="${j}"${j === ui.x ? ' selected' : ''}>${esc(name(j))}</option>`).join('')}</select></label>` : ''}
       <span class="sb-sp"></span>
       <button class="btn sec sm" data-ch="png">${ICON('img')}${esc(t('Save as PNG'))}</button>
@@ -310,7 +314,8 @@ function attach(page, tb, opts = {}) {
     <p class="ch-note" aria-live="polite"></p><span class="ch-ink" hidden></span><span class="ch-mute" hidden></span>`;
     const P = darkOf(page) ? PAL.dark : PAL.light; P.forEach((c, i) => panel.style.setProperty(`--ch-${i}`, c));
     cv = panel.querySelector('canvas'); tip = panel.querySelector('.ch-tip');
-    if (ro) ro.disconnect(); ro = new ResizeObserver(() => requestAnimationFrame(draw)); ro.observe(cv);
+    /* one drawing per frame however many sizes the observer reports in it */
+    if (ro) ro.disconnect(); ro = new ResizeObserver(() => { if (!raf) raf = requestAnimationFrame(() => { raf = 0; draw(); }); }); ro.observe(cv);
     cv.addEventListener('pointermove', hover); cv.addEventListener('pointerleave', () => { tip.hidden = true; });
     draw();
   };
@@ -356,6 +361,16 @@ function attach(page, tb, opts = {}) {
       const blob = await new Promise(ok => c.toBlob(ok, 'image/png'));
       if (blob) opts.save(new Uint8Array(await blob.arrayBuffer()), t('{name} (chart).png', { name: String(opts.name || 'table').replace(/\.[^.]+$/, '') }));
     }
+  });
+  /* the kinds of chart are one radio group: Tab reaches the chosen one, the arrows choose another */
+  panel.addEventListener('keydown', e => {
+    const k = e.target.closest && e.target.closest('[data-chk]'); if (!k) return;
+    const order = ['line', 'bar', 'scatter', 'hist'], i = order.indexOf(ui.kind);
+    const to = e.key === 'ArrowRight' || e.key === 'ArrowDown' ? order[(i + 1) % 4] : e.key === 'ArrowLeft' || e.key === 'ArrowUp' ? order[(i + 3) % 4] : e.key === 'Home' ? order[0] : e.key === 'End' ? order[3] : null;
+    if (!to) return;
+    e.preventDefault(); e.stopPropagation();
+    if (to === ui.kind) return;
+    ui.kind = to; if (R.sound) R.sound('tab_switch'); fill(); panel.querySelector(`[data-chk=${to}]`).focus();
   });
   panel.addEventListener('change', e => { if (e.target.matches('[data-ch=x]')) { ui.x = +e.target.value; if (R.sound) R.sound('tab_switch'); fill(); } });
   fill();
