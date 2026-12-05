@@ -68,11 +68,11 @@ moment.
 | **Code** | 16 languages and plain text | Colours for each language, line numbers, edit and save |
 | **Diagrams** | `.mmd` `.mermaid` | Mermaid diagrams (flowcharts, sequence, class, state, ER, Gantt, pie, mind maps, timelines and more) drawn on the sheet in its colours; Edit puts the text beside the diagram, redrawn as you type, with a mistake shown where it is; save in place; save any diagram as SVG or PNG. ` ```mermaid ` blocks in Markdown are drawn too, each with its source a click away |
 | **JSON and data** | `.json` `.jsonc` `.yaml` `.toml` `.xml` | JSON as a tree you can fold, the rest with colours; an OpenAPI or Swagger document as an API reference (endpoints by tag, parameters, schemas, examples) with a switch back |
-| **Tables** | `.csv` `.tsv` | A table with a fixed header, sorted by any column; a chart of its columns (line, bars, dots or histogram) with your language's numbers and dates, saved as PNG |
+| **Tables** | `.csv` `.tsv`, Excel `.xlsx` `.xlsm` `.xltx` `.xltm` `.xls` `.xlt`, LibreOffice `.ods` `.fods` | A table with a fixed header, sorted by any column; a chart of its columns (line, bars, dots or histogram) with your language's numbers and dates, saved as PNG. Workbooks read only, every sheet in its tab: the values as last saved with their number and date formats, merged cells, colours, the formula behind the selected cell, search, keyboard moves, a million rows drawn a screen at a time; any sheet saved as CSV |
 | **PDF** | `.pdf` | Every page drawn on the sheet, sharp at any zoom: select and find the text (`Ctrl F`), its bookmarks in the outline, its links, print. Edit: highlight, text boxes, pen, your signature, undo; saved as a new copy ("name (edited).pdf"), never over the original |
-| **Word** | `.docx` | A4 pages with headings, lists, tables, images and the outline; edit the basics and save a copy |
+| **Word** | `.docx` `.docm` `.dotx` `.dotm`, `.doc` `.dot`, `.odt` `.fodt`, `.rtf` | A4 pages with headings, lists, tables, images and the outline; edit the basics and save a copy. OpenDocument text, Rich Text and Word 97-2003 are read into the same pages (their notes, links and pictures too) |
 | **Books** | `.epub` `.mobi` `.azw3` `.azw` `.fb2` `.fbz`, comics `.cbz` `.cbr` `.cb7` `.cbt` | A book's type on one sheet, its table of contents, and it opens where you left it (Kindle books without DRM). Comics page by page: one page or two side by side (the cover alone), fit to the width or the height, manga order, thumbnails and a page slider, ComicInfo.xml's title, series and bookmarks |
-| **E-mails** | `.eml` | The message without trackers, and its attachments opened or saved |
+| **E-mails** | `.eml` `.msg` `.oft` `.emlx`, mailboxes `.mbox` `.mbx` | The message without trackers, and its attachments opened or saved; Outlook messages with their recipients, compressed RTF bodies and attached messages; a mailbox (Thunderbird, a Gmail export) as a list of its messages, newest first, with a search and the chosen one read beside it |
 | **3D models** | `.stl` `.obj` `.3mf` | Turn it, come closer, see its wire, its size, and save a picture; a 3MF from a slicer with its parts where the build plate puts them |
 | **Fonts** | `.ttf` `.otf` `.ttc` `.woff` `.woff2` | Your text at several sizes, the characters, the weights and what the font says about itself |
 | **Logs** | `.log` | Each line in its level's colour, filters by level and text |
@@ -94,10 +94,12 @@ moment.
 | **Presentations** | `.pptx` `.ppsx` `.potx` `.pptm` `.odp` | Every slide at its own shape with its text, shapes, pictures, tables, charts and SmartArt in the theme's colours and fonts, the speaker notes under it, slide titles as the outline and a grid of thumbnails; `F5` presents over the whole window (arrows, `Space`, a click, `Esc`), hidden slides skipped. Read only; macros never run |
 | **Jupyter notebooks** | `.ipynb` | Text cells through the Markdown reader, code in its language's colours with its run number, and what it printed: text, tables, PNG, JPEG and SVG charts, errors in their ANSI colours; the headings as the outline, *Outputs only* to hide the code. Nothing runs, nothing loads from the internet |
 | **Bank statements** | `.ofx` `.qfx` `.qif` | Every transaction with its running balance, per account; money in and out each month, where it went by category or payee, search, and the list saved as CSV. OFX 1 (SGML) and 2 (XML), Quicken QIF with its splits and either date order. The statement itself is never changed |
+| **Markup documents** | `.rst` `.org` `.adoc` `.asciidoc` `.tex` `.ltx` `.bib` | reStructuredText, Org, AsciiDoc and LaTeX read as documents (headings as the outline, lists, tables, notes, code in colour) with a switch to the source; LaTeX as readable text and structure, not typeset; BibTeX as a searchable list of references with links to their DOI |
+| **Translations** | `.po` `.pot` | gettext files as a table: each text beside its translation, its context, plurals and notes; how much is translated, and filters for what is missing, fuzzy or obsolete |
 | **Electronic invoices** | `.xml` `.xsig` | An e-invoice shown as the invoice: parties, lines, allowances, taxes, totals and payment, with every sum checked and a clear warning when one doesn't add up; the lines as CSV and a switch back to the XML. UBL 2.1 (XRechnung, Peppol; invoices and credit notes), CII (ZUGFeRD, Factur-X), Facturae 3.x (signed `.xsig` too) and CFDI 3.3 / 4.0 |
 
-The **Viewer store** shows all thirty-one, each with what it does today and what comes next for it (7z and RAR, Outlook
-`.msg`, SQL queries, glTF, logs of several GB). Official viewers come with the app; *Viewers > Community* lists viewers
+The **Viewer store** shows all thirty-three, each with what it does today and what comes next for it (7z and RAR,
+SQL queries, glTF, logs of several GB). Official viewers come with the app; *Viewers > Community* lists viewers
 other people make, from a public catalog on GitHub: each download is checked against the catalog and runs in a
 sandbox of its own.
 
@@ -272,18 +274,21 @@ The design rules are in [DESIGN.md](DESIGN.md) and the product's in [PRODUCT.md]
 - [ ] PDF: merge, fill forms
 - [x] Word documents: read `.docx`
 - [x] Word documents: edit the basics (saved as a copy), new documents
-- [ ] Word documents: `.doc`, `.odt`, `.rtf`; saving in place
+- [x] Word documents: read `.doc`, `.odt`, `.rtf`
+- [ ] Word documents: saving in place
 - [x] Archives: `.zip`
 - [x] Books: `.epub`, Kindle `.mobi` `.azw3` (without DRM), FictionBook `.fb2` `.fbz`
 - [x] Comics: `.cbz`, `.cbr`, `.cb7`, `.cbt`
 - [x] Fonts: preview
-- [x] E-mails: `.eml`
+- [x] E-mails: `.eml`, Outlook `.msg`, mailboxes (`.mbox`)
+- [x] Spreadsheets: Excel `.xlsx` `.xls` and LibreOffice `.ods`, read only
+- [x] Markup documents (reStructuredText, Org, AsciiDoc, LaTeX, BibTeX) and gettext translations
 - [x] 3D models: `.stl`, `.obj`, `.3mf`
 - [x] SQLite: read
 - [x] Photos: iPhone `.heic`, camera RAW previews
 - [x] 3D printing: G-code layer by layer
 - [x] Tables: charts
-- [ ] Archives: 7z, RAR, TAR; Outlook `.msg`, SQL queries, glTF; installing fonts
+- [ ] Archives: 7z, RAR, TAR; SQL queries, glTF; installing fonts
 - [ ] Conversion between formats (Markdown to PDF and HTML)
 - [ ] macOS build
 
