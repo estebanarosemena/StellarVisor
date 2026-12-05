@@ -369,6 +369,32 @@ await test('mail: plain text links, preamble and epilogue', () => {
   const open = R.mail.open(enc('Content-Type: multipart/alternative; boundary=x\r\n\r\n--x\r\nContent-Type: text/plain\r\n\r\nNo closing boundary\r\n'));
   ok(open.html.includes('No closing boundary'), 'a message cut before its closing boundary keeps its last part');
 });
+/* the browser's HTML parser, as much of it as the e-mail cleaner walks (nodes, their attributes and text), on the XML
+   stub above; lent only while these tests run */
+class HNode {
+  constructor(tag, attrs) { this.localName = tag; this.nodeType = 1; this.attrs = attrs; this.childNodes = []; }
+  getAttribute(k) { return Object.hasOwn(this.attrs, k) ? this.attrs[k] : null; }
+  get textContent() { return this.childNodes.map(n => n.nodeType === 3 ? n.nodeValue : n.textContent).join(''); }
+}
+class HtmlParser {
+  parseFromString(s) {
+    const conv = e => { const n = new HNode(String(e.tagName).toLowerCase(), e.attrs); n.childNodes = e.nodes.map(c => typeof c === 'string' ? { nodeType: 3, nodeValue: c } : conv(c)); return n; };
+    const root = conv(new XmlParser().parseFromString(s));
+    return { body: root, documentElement: root };
+  }
+}
+vm.runInContext(readFileSync(join(root, 'src/js/mht.js'), 'utf8'), ctx, { filename: 'mht.js' });
+await test('web archives: a picture the page holds itself never opens an attribute', () => {
+  ctx.DOMParser = HtmlParser; ctx.URL = URL;
+  try {
+    const page = `<html><body><p>Hi</p><img src='data:image/png;base64,iVBOR" onerror="alert(1)' alt="bad"/><img src="data:image/png;base64,iVBO Rw0K" alt="own"/><img src="pic.png" alt="kept"/></body></html>`;
+    const raw = ['MIME-Version: 1.0', 'Content-Type: multipart/related; boundary="B"', '', '--B', 'Content-Type: text/html', 'Content-Location: https://x.example/a/page.html', '', page,
+      '--B', 'Content-Type: image/png', 'Content-Transfer-Encoding: base64', 'Content-Location: https://x.example/a/pic.png', '', 'iVBORw0KGgo=', '--B--', ''].join('\r\n');
+    const v = R.mht.open(enc(raw));
+    ok(!/["'\s]on\w+=/i.test(v.html) && !v.html.includes('alert'), `an attribute escaped: ${v.html}`);
+    ok(v.html.includes('src="data:image/png;base64,iVBORw0K"') && v.html.includes('src="data:image/png;base64,iVBORw0KGgo="') && v.shown === 1, `the page's own picture and the archive's: ${v.html}`);
+  } finally { delete ctx.DOMParser; delete ctx.URL; }
+});
 
 // ---------- the video player's pure parts (js/video.js): times, sidecar subtitles, cues, frame rate, MP4 chapters, WebM length ----------
 vm.runInContext(readFileSync(join(root, 'src/js/video.js'), 'utf8'), ctx, { filename: 'video.js' });

@@ -46,7 +46,8 @@ function open(buf) {
     return urls.get(p);
   };
   const find = src => {
-    if (/^data:image\/(png|jpe?g|gif|webp|bmp|avif);base64,/i.test(src)) return src.replace(/\s+/g, '');  /* already inside the page */
+    /* already inside the page: kept only when it is a picture in base64 and nothing else */
+    if (/^data:image\/(png|jpe?g|gif|webp|bmp|avif);base64,/i.test(src)) { const s = src.replace(/\s+/g, ''); return /^data:image\/[a-z]+;base64,[A-Za-z0-9+/]+=*$/i.test(s) ? s : null; }
     let p = byLoc.get(norm(src));
     if (!p && base) { try { p = byLoc.get(norm(new URL(src, base).href)); } catch { /* not an address */ } }
     return dataUrl(p);

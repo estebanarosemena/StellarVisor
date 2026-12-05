@@ -68,8 +68,9 @@ function clean(html, cidUrl, loc) {
       if (tag === 'img') {
         const src = n.getAttribute('src') || (loc && n.getAttribute('data-src')) || '', alt = n.getAttribute('alt') || '';
         const w = +n.getAttribute('width') || 0, h = +n.getAttribute('height') || 0;
-        if (/^cid:/i.test(src)) { const u = cidUrl(src.slice(4)); if (u) { out += `<img src="${u}" alt="${esc(alt)}" draggable="false">`; continue; } }
-        if (loc && src) { const u = loc(src); if (u) { out += `<img src="${u}" alt="${esc(alt)}" draggable="false">`; continue; } }
+        /* the address is escaped too: a data: URL a page wrote itself may hold a quote */
+        if (/^cid:/i.test(src)) { const u = cidUrl(src.slice(4)); if (u) { out += `<img src="${esc(u)}" alt="${esc(alt)}" draggable="false">`; continue; } }
+        if (loc && src) { const u = loc(src); if (u) { out += `<img src="${esc(u)}" alt="${esc(alt)}" draggable="false">`; continue; } }
         /* a tracking pixel (one side of 1 or 2) goes without a word; any other picture leaves its place */
         if (/^https?:/i.test(src)) { if (!(w && w <= 2) && !(h && h <= 2)) { blocked++; out += `<span class="img-off" title="${esc(src)}"><span>${esc(alt || R.t('Image from the internet'))}</span></span>`; } continue; }
         continue;
