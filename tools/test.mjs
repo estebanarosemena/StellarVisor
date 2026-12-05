@@ -1963,6 +1963,12 @@ for (const f of ['oxml.js', 'invoice.js', 'bank.js', 'ipynb.js', 'slides.js']) v
     ok(Array.isArray(v) && v.length > 0 && v.length <= 1001, `${v.length} ticks`);
     const w = R.chart.ticks(0, 10).list; ok(w.length >= 3 && w[0] === 0 && w[w.length - 1] === 10, `0..10: ${w}`);
   });
+  await test('chart: bars say "the first 60 categories" only when a 61st was left out', () => {
+    const tb = n => ({ head: ['k', 'v'], rows: Array.from({ length: 200 }, (_, i) => [`c${i % n}`, String(i)]) });
+    const g60 = R.chart.groups(tb(60), 0, [1]), g61 = R.chart.groups(tb(61), 0, [1]);
+    ok(g60.labels.length === 60 && !g60.more, `60 categories: more ${g60.more}`);
+    ok(g61.labels.length === 60 && g61.more, `61 categories: more ${g61.more}`);
+  });
   await test('evtx: a template holding another template many times over, six deep, stops at a budget', () => quick(() => {
     const b = new Uint8Array(65536), dv = new DataView(b.buffer), K = 6, defAt = k => 0x2000 + k * 0x400;
     b.set([...'ElfChnk\0'].map(c => c.charCodeAt(0)), 0);

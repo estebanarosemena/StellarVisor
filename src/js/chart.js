@@ -119,13 +119,15 @@ const colOf = (tb, j) => { const c = cols(tb); return c[j] || (c[j] = column(tb.
 function groups(tb, x, ys) {
   const idx = new Map(), labels = [], sums = ys.map(() => []);
   const xc = colOf(tb, x);
+  let more = false;
   for (let i = 0; i < tb.rows.length; i++) {
     const raw = String(tb.rows[i][x] ?? '').trim(), key = xc.kind === 'date' && Number.isFinite(xc.v[i]) ? xc.v[i] : raw;
     let g = idx.get(key);
-    if (g == null) { if (labels.length >= 60) continue; g = labels.length; idx.set(key, g); labels.push(xc.kind === 'date' && Number.isFinite(xc.v[i]) ? fmtFull(xc.v[i], 'date') : raw || '—'); ys.forEach((_, k) => { sums[k][g] = 0; }); }
+    /* a 61st category is left out, and the note says so (exactly 60 are all shown) */
+    if (g == null) { if (labels.length >= 60) { more = true; continue; } g = labels.length; idx.set(key, g); labels.push(xc.kind === 'date' && Number.isFinite(xc.v[i]) ? fmtFull(xc.v[i], 'date') : raw || '—'); ys.forEach((_, k) => { sums[k][g] = 0; }); }
     ys.forEach((y, k) => { const v = colOf(tb, y).v[i]; if (Number.isFinite(v)) sums[k][g] += v; });
   }
-  return { labels, sums, more: idx.size >= 60 && tb.rows.length > 60 };
+  return { labels, sums, more };
 }
 function bins(v) {
   const a = []; for (const x of v) if (Number.isFinite(x)) a.push(x);
@@ -287,7 +289,8 @@ function attach(page, tb, opts = {}) {
     const note = panel.querySelector('.ch-note'); if (note) note.textContent = S.more ? t('Showing the first 60 categories.') : '';
   };
   const fill = () => {
-    if (!ui.open) { panel.innerHTML = ''; return; }
+    /* closed: its canvas and the observer of its size go */
+    if (!ui.open) { if (ro) { ro.disconnect(); ro = null; } if (raf) { cancelAnimationFrame(raf); raf = 0; } cv = null; hit = null; panel.innerHTML = ''; return; }
     const kinds = tb.head.map((_, j) => colOf(tb, j).kind), nums = kinds.map((k, j) => k === 'num' ? j : -1).filter(j => j >= 0);
     if (ui.ys == null) {
       /* a first guess: a date or text column across, the first numbers up */
