@@ -178,7 +178,7 @@ function fixOverlaps(cues) {
 /* ---------- on the sheet ---------- */
 /* what a cue shows: its tags out, italics, bold and underline kept (escaped first, then only those three come back) */
 const showText = s => esc(String(s).replace(/\{\\[^}]*\}/g, '').replace(/<v(?:\.[^\s>]*)?\s+([^>]*)>/gi, '$1: ').replace(/<\/?(?!(?:i|b|u)>)[a-z][^>]*>|<\d[\d:.]*>|<\/[a-z]+>/gi, m => (/^<\/?(i|b|u)>$/i.test(m) ? m : ''))).replace(/&lt;(\/?)(i|b|u)&gt;/gi, '<$1$2>').replace(/\n/g, '<br>');
-const fold = s => String(s).toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
+const fold = s => String(s).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
 const FMT = { srt: 'SRT', vtt: 'WebVTT', ass: 'ASS', ssa: 'SSA', sbv: 'SBV', lrc: 'LRC' };
 function stats(S) {
   const len = S.cues.reduce((m, c) => Math.max(m, c.end), 0), f = FMT[S.fmt] || S.fmt.toUpperCase();

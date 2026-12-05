@@ -1898,6 +1898,12 @@ for (const f of ['oxml.js', 'invoice.js', 'bank.js', 'ipynb.js', 'slides.js']) v
     const M = B.months(a.txs); ok(M.length === 3 && M[0].key === '2026-09' && M[0].n === 15 && M[0].in === 2898.48, 'the months');
     ok(B.breakdown(a.txs, 'payee').out[0].label === 'Rent · Calle Mayor 12', 'where it went');
   });
+  await test('bank: OFX 1 that closes a value now and then and leaves an empty one open keeps every transaction', () => {
+    const tx = (amt, memo) => `<STMTTRN>\n<TRNTYPE>DEBIT\n<DTPOSTED>20240105\n${memo}\n<TRNAMT>${amt}\n<FITID>${amt}\n<NAME>Caf&#xE9; &amp; Co&#233;\n</STMTTRN>`;
+    const s = `OFXHEADER:100\nDATA:OFXSGML\n\n<OFX><BANKMSGSRSV1><STMTTRNRS><STMTRS><CURDEF>USD<BANKACCTFROM><BANKID>1<ACCTID>2<ACCTTYPE>CHECKING</BANKACCTFROM><BANKTRANLIST>\n${[tx('-1.00', '<MEMO>a</MEMO>'), tx('-2.00', '<MEMO>'), tx('-3.00', '<MEMO>c'), tx('-4.00', '<NAME></NAME>')].join('\n')}\n</BANKTRANLIST></STMTRS></STMTTRNRS></BANKMSGSRSV1></OFX>`;
+    const a = B.parse(s, 'a.ofx').accounts[0];
+    ok(a.txs.map(x => x.amount).join() === '-1,-2,-3,-4' && a.txs[1].id === '-2.00' && a.txs[1].payee === 'Café & Coé', `transactions: ${a.txs.map(x => `${x.amount} ${x.payee}|${x.memo}|${x.id}`).join(' ; ')}`);
+  });
   await test('bank: OFX 2 (XML), QIF with splits and day/month dates, amounts, CSV', () => {
     const x = `<?xml version="1.0"?><?OFX OFXHEADER="200" VERSION="211"?><OFX><CREDITCARDMSGSRSV1><CCSTMTTRNRS><CCSTMTRS><CURDEF>USD</CURDEF><CCACCTFROM><ACCTID>4111</ACCTID></CCACCTFROM><BANKTRANLIST><STMTTRN><TRNTYPE>DEBIT</TRNTYPE><DTPOSTED>20240105</DTPOSTED><TRNAMT>-12.50</TRNAMT><FITID>1</FITID><NAME>Shop &amp; Co</NAME></STMTTRN><STMTTRN><TRNTYPE>CREDIT</TRNTYPE><DTPOSTED>20240107</DTPOSTED><TRNAMT>100</TRNAMT><FITID>2</FITID><PAYEE><NAME>Refund</NAME></PAYEE></STMTTRN></BANKTRANLIST><LEDGERBAL><BALAMT>-300.00</BALAMT><DTASOF>20240131</DTASOF></LEDGERBAL></CCSTMTRS></CCSTMTTRNRS></CREDITCARDMSGSRSV1></OFX>`;
     const X2 = B.parse(x, 'a.qfx'), c = X2.accounts[0].chrono;
