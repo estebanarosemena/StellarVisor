@@ -326,6 +326,8 @@
  "No tables": "Нет таблиц",
  "Showing the first {n} rows of {total}.": "Показаны первые {n} строк из {total}.",
  "How “{name}” is made": "Как устроена «{name}»",
+ "computed": "вычисляемый",
+ "Computed by the database each time it is read: it isn't stored in the file, so it shows empty here.": "База данных вычисляет этот столбец при каждом чтении: он не хранится в файле, поэтому здесь он пуст.",
  "table": "таблица",
  "tables": "таблиц",
  "{n} rows in “{name}”": "Строк в «{name}»: {n}",

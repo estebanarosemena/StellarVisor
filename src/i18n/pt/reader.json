@@ -326,6 +326,8 @@
  "No tables": "Nenhuma tabela",
  "Showing the first {n} rows of {total}.": "Mostrando as primeiras {n} linhas de {total}.",
  "How “{name}” is made": "Como “{name}” é feita",
+ "computed": "calculada",
+ "Computed by the database each time it is read: it isn't stored in the file, so it shows empty here.": "O banco de dados a calcula sempre que é lida: não está guardada no arquivo, por isso aparece vazia aqui.",
  "table": "tabela",
  "tables": "tabelas",
  "{n} rows in “{name}”": "{n} linhas em “{name}”",
