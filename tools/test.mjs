@@ -914,6 +914,13 @@ vm.runInContext(readFileSync(join(root, 'src/js', 'exif.js'), 'utf8'), ctx, { fi
       chunk('IDAT', new Uint8Array([120, 156, 99, 0, 1, 0, 0, 5, 0, 1])), chunk('IEND', new Uint8Array(0)));
     const P = await X.read(png), texts = P.words ? P.words.texts : [];
     ok(texts.some(([k, v]) => k === 'Note' && v === 'hello') && !texts.some(([k]) => k === 'Comment') && P.metaBytes > 0, `texts ${texts.map(x => x[0])}`);
+    /* forty such chunks in a 320 KB picture: unpacked one after the other they kept the reader busy for many seconds;
+       together they may unpack to 16 MB, then the rest are let go */
+    const bomb = chunk('zTXt', cat(enc('Comment'), new Uint8Array([0, 0]), deflateSync(Buffer.alloc(8 * 1048576, 97))));
+    const many = cat(new Uint8Array([137, 80, 78, 71, 13, 10, 26, 10]), chunk('IHDR', new Uint8Array([0, 0, 0, 1, 0, 0, 0, 1, 8, 2, 0, 0, 0])), ...Array(40).fill(bomb),
+      chunk('tEXt', cat(enc('Author'), new Uint8Array([0]), enc('Jo'))), chunk('IEND', new Uint8Array(0)));
+    const t0 = performance.now(), M = await X.read(many), ms = performance.now() - t0;
+    ok(ms < 8000 && M.words && M.words.texts.some(([k, v]) => k === 'Author' && v === 'Jo'), `forty bombs read in ${ms.toFixed(0)} ms`);
   });
 }
 

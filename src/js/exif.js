@@ -273,16 +273,18 @@ function pngChunks(b) {
   return out;
 }
 /* a compressed text chunk, unpacked up to 4 MB: a small chunk that unpacks to gigabytes (a zip bomb in a PNG) is let go
-   instead of filling the memory */
-async function inflate(bytes, max = 4 * 1048576) {
-  if (typeof DecompressionStream === 'undefined') return null;
+   instead of filling the memory. budget: { n } bytes left for the whole file, so a picture made of thousands of such
+   chunks doesn't keep the reader unpacking for seconds */
+async function inflate(bytes, max = 4 * 1048576, budget = null) {
+  if (typeof DecompressionStream === 'undefined' || (budget && budget.n <= 0)) return null;
   let rd = null;
   try {
     rd = new Blob([bytes]).stream().pipeThrough(new DecompressionStream('deflate')).getReader();
     const parts = []; let n = 0;
     for (;;) {
       const { done, value } = await rd.read(); if (done) break;
-      n += value.length; if (n > max) { rd.cancel().catch(() => {}); return null; }
+      n += value.length; if (budget) budget.n -= value.length;
+      if (n > max || (budget && budget.n < 0)) { rd.cancel().catch(() => {}); return null; }
       parts.push(value);
     }
     return cat(parts);
@@ -296,6 +298,7 @@ function rawProfile(s) {
   return out;
 }
 async function readPng(b, info) {
+  const budget = { n: 16 * 1048576 };   /* what all its compressed texts may unpack to, together */
   for (const c of pngChunks(b)) {
     const d = b.subarray(c.d, c.d + c.len);
     if (c.type === 'eXIf') { info.exif = readTiff(b, c.d, c.d + c.len); info.parts.push(['exif', c.len + 12]); }
@@ -305,10 +308,10 @@ async function readPng(b, info) {
       const z = d.indexOf(0); if (z < 1) continue;
       const key = latin.decode(d.subarray(0, z)); let val = null;
       if (c.type === 'tEXt') val = latin.decode(d.subarray(z + 1));
-      else if (c.type === 'zTXt') { const raw = await inflate(d.subarray(z + 2)); val = raw ? latin.decode(raw) : null; }
+      else if (c.type === 'zTXt') { const raw = await inflate(d.subarray(z + 2), undefined, budget); val = raw ? latin.decode(raw) : null; }
       else {
         const comp = d[z + 1], l1 = d.indexOf(0, z + 3), l2 = l1 < 0 ? -1 : d.indexOf(0, l1 + 1); if (l2 < 0) continue;
-        const body = d.subarray(l2 + 1); const raw = comp ? await inflate(body) : body; val = raw ? text(raw) : null;
+        const body = d.subarray(l2 + 1); const raw = comp ? await inflate(body, undefined, budget) : body; val = raw ? text(raw) : null;
       }
       info.parts.push(['text', c.len + 12]);
       if (val == null) continue;
@@ -358,8 +361,10 @@ function readIsoBmff(b, info) {
     const v = b[e.d]; if (v < 2) continue;
     let p = e.d + 4; const id = v === 2 ? be16(b, p) : be32(b, p); p += v === 2 ? 2 : 4; p += 2;
     const type = ascii(b, p, 4); p += 4;
+    /* the item's name, then (mime) its content type, both inside its own box: a damaged one without its zero is not read
+       on into the rest of the file */
     const z = b.indexOf(0, p); p = z + 1;
-    let ct = ''; if (type === 'mime') { const z2 = b.indexOf(0, p); ct = latin.decode(b.subarray(p, z2 < 0 ? e.end : z2)); }
+    let ct = ''; if (type === 'mime' && z >= 0 && z < e.end) { const z2 = b.indexOf(0, p); ct = latin.decode(b.subarray(p, z2 < 0 || z2 > e.end ? e.end : z2)); }
     items.set(id, { type, ct });
   }
   const lv = b[iloc.d]; let p = iloc.d + 4;
