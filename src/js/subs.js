@@ -220,13 +220,13 @@ function render(d, ctx) {
   paint(d, ctx, root);
   /* search: as you type (a pause first on big files) */
   const q = root.querySelector('.sb-q input'); let qt = 0;
-  q.addEventListener('input', () => { clearTimeout(qt); qt = setTimeout(() => { if (!root.isConnected) return; ui.q = q.value; paint(d, ctx, root); ctx.top(); }, S.cues.length > 3000 ? 160 : 60); });
+  q.addEventListener('input', () => { clearTimeout(qt); qt = setTimeout(() => { if (!root.isConnected) return; ui.q = q.value; filter(d, ctx, root); ctx.top(); }, S.cues.length > 3000 ? 160 : 60); });
   root.querySelector('.sb-tl').addEventListener('click', e => {
     const box = e.currentTarget.querySelector('.sb-tl-in').getBoundingClientRect(), len = S.cues.reduce((m, c) => Math.max(m, c.end), 0) || 1;
     const at = Math.max(0, Math.min(1, (e.clientX - box.left) / box.width)) * len;
     let i = S.cues.findIndex(c => c.end >= at); if (i < 0) i = S.cues.length - 1;
     const el = root.querySelector(`#sb-${i}`); if (!el) return;
-    if (el.hidden) { ui.q = ''; q.value = ''; paint(d, ctx, root); }
+    if (el.hidden) { ui.q = ''; q.value = ''; filter(d, ctx, root); }
     ctx.jump(`sb-${i}`); R.sound && R.sound('tab_switch');
   });
   root.addEventListener('click', e => {
@@ -275,6 +275,19 @@ function paint(d, ctx, root) {
   if (S.cues.length && !n) list.insertAdjacentHTML('beforeend', `<div class="es es-sm"><b>${t('No cues')}</b><p>${t('No cue matches the search.')}</p></div>`);
   root.querySelector('.sb-count').textContent = fq ? (n === 1 ? t('{n} cue', { n: 1 }) : t('{n} cues', { n: R.num(n) })) : '';
   paintTimeline(d, root);
+  ctx.refind();
+}
+/* a search: the rows already drawn are shown or hidden and the timeline's marks lit, so a film's thousands of cues are
+   not drawn again on every key (when what is drawn doesn't match the cues, everything is drawn) */
+function filter(d, ctx, root) {
+  const S = d.view, list = root.querySelector('.sb-list'), rows = list.querySelectorAll(':scope > .sb-c'), marks = root.querySelector('.sb-tl-in').children;
+  if (!S.cues.length || rows.length !== S.cues.length || marks.length !== S.cues.length) { paint(d, ctx, root); return; }
+  const fq = fold(d.ui.q.trim());
+  let n = 0;
+  S.cues.forEach((c, i) => { const hit = !fq || fold(c.text).includes(fq); if (hit) n++; if (rows[i].hidden === hit) rows[i].hidden = !hit; marks[i].classList.toggle('hit', !!fq && hit); });
+  list.querySelector(':scope > .es')?.remove();
+  if (!n) list.insertAdjacentHTML('beforeend', `<div class="es es-sm"><b>${t('No cues')}</b><p>${t('No cue matches the search.')}</p></div>`);
+  root.querySelector('.sb-count').textContent = fq ? (n === 1 ? t('{n} cue', { n: 1 }) : t('{n} cues', { n: R.num(n) })) : '';
   ctx.refind();
 }
 const ovBadge = () => `<span class="sb-ovb" title="${t('Runs over the next cue')}">${t('Overlaps')}</span>`;
