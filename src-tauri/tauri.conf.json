@@ -35,7 +35,7 @@
     "copyright": "Copyright (C) 2026 Esteban Arosemena. GPL-3.0-or-later.",
     "category": "Productivity",
     "shortDescription": "A very light reader and editor for your files",
-    "longDescription": "StellarVisor opens your files in a calm, fast window: Markdown read and edited on a real sheet, code with colours, JSON as a tree, CSV as a table and images. Part of the Stellar family, with StellarHub's look.",
+    "longDescription": "StellarVisor opens your files in a calm, fast window, offline: Markdown read and edited on a real sheet, code with colours, JSON as a tree, CSV as a table with charts, PDF, Word, presentations, books and comics, e-mails, archives, databases, calendars, contacts, fonts, 3D models, images, music and videos. Thirty-one viewers for more than 160 kinds of file. Part of the Stellar family, with StellarHub's look.",
     "icon": [
       "icons/32x32.png",
       "icons/128x128.png",
