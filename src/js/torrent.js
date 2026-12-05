@@ -28,7 +28,7 @@ function bdecode(buf) {
       if (b[p] !== 0x65) throw bad(); p++;
       o.raw = [start, p]; return o;
     }
-    if (c >= 0x30 && c <= 0x39) { const n = +num(0x3A); if (p + n > b.length) throw bad(); const s = b.subarray(p, p + n); p += n; return s; }
+    if (c >= 0x30 && c <= 0x39) { const n = +num(0x3A); if (n < 0 || p + n > b.length) throw bad(); const s = b.subarray(p, p + n); p += n; return s; }
     throw bad();
   };
   const root = val(0);
@@ -37,19 +37,21 @@ function bdecode(buf) {
 const S = v => (v instanceof Uint8Array ? utf8.decode(v) : typeof v === 'number' || typeof v === 'bigint' ? String(v) : '');
 const N = v => (typeof v === 'number' ? v : typeof v === 'bigint' ? Number(v) : 0);
 const hex = b => [...b].map(x => x.toString(16).padStart(2, '0')).join('');
+/* a creation date (seconds) as ms, or 0 when it isn't one a date can hold */
+const date = s => (s > 0 && s * 1000 <= 8.64e15 ? s * 1000 : 0);
 /* the files: v1 ("files" with "path" lists, or one "length"), else v2's "file tree" */
 function parse(buf) {
   const b = u8(buf), { root } = bdecode(b);
   if (!(root instanceof Map)) throw bad();
   const info = root.get('info'); if (!(info instanceof Map)) throw bad();
   const T = { name: S(info.get('name.utf-8') || info.get('name')), pieceLen: N(info.get('piece length')), pieces: info.get('pieces') instanceof Uint8Array ? info.get('pieces').length / 20 : 0,
-    private: N(info.get('private')) === 1, version: N(info.get('meta version')) || 1, files: [], trackers: [], seeds: [], comment: S(root.get('comment.utf-8') || root.get('comment')), by: S(root.get('created by')), date: N(root.get('creation date')) * 1000 || 0, raw: info.raw, truncated: false };
+    private: N(info.get('private')) === 1, version: N(info.get('meta version')) || 1, files: [], trackers: [], seeds: [], comment: S(root.get('comment.utf-8') || root.get('comment')), by: S(root.get('created by')), date: date(N(root.get('creation date'))), raw: info.raw, truncated: false };
   const files = info.get('files');
   if (Array.isArray(files)) {
     for (const f of files) {
       if (T.files.length >= MAX_FILES) { T.truncated = true; break; }
       if (!(f instanceof Map)) continue;
-      const path = (f.get('path.utf-8') || f.get('path') || []).map(S).filter(Boolean);
+      const pl = f.get('path.utf-8') || f.get('path'), path = (Array.isArray(pl) ? pl : []).map(S).filter(Boolean);
       if (/p/.test(S(f.get('attr')))) continue;   /* padding files (BEP 47) */
       T.files.push({ path: path.join('/'), size: N(f.get('length')) });
     }
@@ -78,7 +80,7 @@ function parse(buf) {
   return T;
 }
 async function hashes(buf, T) {
-  const b = u8(buf), info = b.slice(T.raw[0], T.raw[1]), out = {};
+  const b = u8(buf), info = b.subarray(T.raw[0], T.raw[1]), out = {};
   if (!(globalThis.crypto && crypto.subtle)) return out;
   if (T.version === 1 || T.hybrid) out.v1 = hex(new Uint8Array(await crypto.subtle.digest('SHA-1', info)));
   if (T.version === 2) out.v2 = hex(new Uint8Array(await crypto.subtle.digest('SHA-256', info)));
@@ -101,7 +103,8 @@ const SHOW = 2000;
 function render(d, ctx) {
   const T = d.view, n = T.files.length, loc = R.i18n ? R.i18n.locale : 'en-US';
   const fact = (k, v, mono) => v ? `<div><dt>${esc(k)}</dt><dd${mono ? ' class="kx-mono"' : ''}>${v}</dd></div>` : '';
-  const files = T.files.slice().sort((a, b) => a.path.localeCompare(b.path, loc, { numeric: true }));
+  /* one collator for every comparison: localeCompare with options builds one each time (20,000 files: 13 s, not 0.4 s) */
+  const col = new Intl.Collator(loc, { numeric: true }), files = T.files.slice().sort((a, b) => col.compare(a.path, b.path));
   ctx.body.className = 'pages';
   ctx.body.innerHTML = `<div class="pg md-body wide kx-pg">
     <header class="kx-head"><span class="kx-ic">${R.ic ? R.ic('down') : ''}</span><div><h1>${esc(T.name || d.name)}</h1><p class="kx-sub">${esc([n === 1 ? t('{n} file', { n: 1 }) : t('{n} files', { n: R.num(n) }), R.bytes(T.size), T.private ? t('Private') : ''].filter(Boolean).join(' · '))}</p></div></header>
