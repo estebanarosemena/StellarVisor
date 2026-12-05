@@ -4,7 +4,8 @@
 // the picture's bytes), the subtitle, calendar and contact readers and writers, the QR encoder, the music
 // player's tag readers and writers, the update rules and the interface's sizes and times. The modules are
 // loaded as the page loads them, into a context with a `window`.
-import { readFileSync, readdirSync } from 'node:fs';
+import { mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { join, dirname } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import vm from 'node:vm';
@@ -902,6 +903,24 @@ await test('update: release notes are text, not markup', () => {
     ok(!rs.verifyFile(name, '1.17.0', new TextEncoder().encode('installer!'), sig, [pub]), 'other bytes');
     ok(!rs.verifyFile(name, '1.17.0', bytes, sig, [rs.keygen().pub]), 'another key');
     ok(rs.manifest(name, '1.17.0', 'AB').toString() === `StellarVisor release\nfile: ${name}\nversion: 1.17.0\nsha256: ab\n`, 'the manifest (update.rs manifest())');
+  });
+  await test('update: sign and pubkey find the key where keygen put it, and never print it', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'sv-key-')), file = join(dir, 'release-key.pem'), { pem, pub } = rs.keygen();
+    try {
+      ok(rs.defaultKeyPath('H').replace(/\\/g, '/') === 'H/.stellarvisor-release/release-key.pem', "keygen's place");
+      let msg = ''; try { rs.loadKey(null, {}, file); } catch (e) { msg = e.message; }
+      ok(msg.includes(file) && !msg.includes('PRIVATE'), 'no key there: the error names the place');
+      writeFileSync(file, pem);
+      ok(rs.loadKey(null, {}, file) === pem, "no --key: keygen's place");
+      ok(rs.loadKey(null, { STELLARVISOR_RELEASE_KEY: pem.replace(/\n/g, '\r\n') }, join(dir, 'none.pem')).includes('\r\n'), "the workflow's secret before the place");
+      ok(rs.loadKey(file, { STELLARVISOR_RELEASE_KEY: 'x' }, join(dir, 'none.pem')) === pem, '--key first');
+      msg = ''; try { rs.loadKey(null, { STELLARVISOR_RELEASE_KEY: 'oops' }, file); } catch (e) { msg = e.message; }
+      ok(msg.startsWith('STELLARVISOR_RELEASE_KEY'), 'a wrong secret is told, not skipped');
+      const out = []; const log = console.log; console.log = (...a) => out.push(a.join(' '));
+      const prev = process.env.STELLARVISOR_RELEASE_KEY; process.env.STELLARVISOR_RELEASE_KEY = pem;
+      try { ok(rs.main(['pubkey']) === 0, 'pubkey'); } finally { console.log = log; if (prev === undefined) delete process.env.STELLARVISOR_RELEASE_KEY; else process.env.STELLARVISOR_RELEASE_KEY = prev; }
+      ok(out.join('\n') === pub &&!out.join('').includes('PRIVATE'), 'pubkey prints only the public key');
+    } finally { rmSync(dir, { recursive: true, force: true }); }
   });
   await test('update: the tool reads the keys the app trusts', () => {
     const src = readFileSync(join(root, 'src-tauri/src/update.rs'), 'utf8');

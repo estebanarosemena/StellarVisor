@@ -109,9 +109,10 @@ jobs:
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           Copy-Item src-tauri/target/release/stellarvisor.exe "dist/StellarVisor_${v}_x64-portable.exe"
 
-      # the app installs an update only if its installer is signed by the release key (src-tauri/src/update.rs): each
-      # file gets a .sig made with the STELLARVISOR_RELEASE_KEY secret (tools/release-sign.mjs; how to make the key is in
-      # README.md). Without the secret the release is still published, unsigned: the app then only offers its page
+      # the app installs an update only if its installer is signed by the release key (src-tauri/src/update.rs). The
+      # maintainer signs on his PC (tools/release-sign.mjs; README.md, "Release key"). This step signs only if a
+      # STELLARVISOR_RELEASE_KEY secret exists, and none is set: the release is published unsigned and the .sig files
+      # are uploaded from the PC afterwards (until then the app only offers the release's page)
       - name: Sign the release files (Ed25519, for the app's updater)
         if: runner.os == 'Windows' && startsWith(github.ref, 'refs/tags/v')
         shell: bash
@@ -120,7 +121,7 @@ jobs:
         run: |
           v=$(node -p "require('./src-tauri/tauri.conf.json').version")
           if [ -z "$STELLARVISOR_RELEASE_KEY" ]; then
-            echo "::notice::Not signed here: the maintainer signs the release on his PC (node tools/release-sign.mjs sign ... --key ~/.stellarvisor-release/release-key.pem) and uploads the .sig files, as StellarHub does"
+            echo "::notice::Not signed here: the maintainer signs the release on his PC (node tools/release-sign.mjs sign ... --version X, key in ~/.stellarvisor-release/release-key.pem) and uploads the .sig files, as StellarHub does"
           else
             node tools/release-sign.mjs sign "dist/StellarVisor_${v}_x64-setup.exe" "dist/StellarVisor_${v}_x64-portable.exe" --version "$v"
           fi

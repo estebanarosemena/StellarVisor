@@ -184,12 +184,14 @@ depends on what changed:
 - **The portable program and Linux** are told about the new version and offered its download page (StellarHub replaces
   its portable copy in place; StellarVisor's portable is one `.exe` you may keep anywhere, so it is left to you).
 
-**Release key (for the maintainer).** As StellarHub does, releases are signed on the maintainer's PC, never in CI.
+**Release key (for the maintainer).** As StellarHub does, releases are signed on the maintainer's PC. The workflow
+([`build.yml`](.github/workflows/build.yml)) could sign in CI only if a `STELLARVISOR_RELEASE_KEY` repository secret
+existed, and it does not: CI publishes the release unsigned and the `.sig` files are added from the PC.
 Once: `node tools/release-sign.mjs keygen` writes the private key to `~/.stellarvisor-release/release-key.pem` (never
 inside the repository; keep an offline copy) and prints the public key, which goes in `TRUSTED_KEYS` in
 [`src-tauri/src/update.rs`](src-tauri/src/update.rs). For each release, once the workflow has published it: download
-its `.exe` files, `node tools/release-sign.mjs sign FILE... --version X --key ~/.stellarvisor-release/release-key.pem`,
-and upload the `.sig` files to the release (`gh release upload vX FILE.sig ...`). Anyone can check a download with
+its `.exe` files, `node tools/release-sign.mjs sign FILE... --version X` (it finds the key in that same place; `--key
+FILE` picks another), and upload the `.sig` files to the release (`gh release upload vX FILE.sig ...`). Anyone can check a download with
 `node tools/release-sign.mjs verify FILE FILE.sig --version X`.
 
 ## ⌨️ Keyboard shortcuts
