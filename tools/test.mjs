@@ -2972,6 +2972,9 @@ for (const f of ['oxml.js', 'cfb.js', 'workbook.js', 'odt.js', 'msg.js', 'mbox.j
     ok(Date.now() - t0 < 3000, `40 000 cells with no end: ${Date.now() - t0} ms`);
     const pre = await R.workbook.open(await wbx(`<x:worksheet xmlns:x="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><x:sheetData><x:row r="2"><x:c r="B2"><x:f>A1*2</x:f><x:v>4</x:v></x:c><x:c r="C2" t="inlineStr"><x:is><x:t>hi</x:t></x:is></x:c></x:row></x:sheetData></x:worksheet>`), 'p.xlsx');
     ok(pre.sheets[0].rows[1][1].v === 4 && pre.sheets[0].rows[1][1].f === 'A1*2' && pre.sheets[0].rows[1][2].v === 'hi', `prefixed tags: ${JSON.stringify(pre.sheets[0].rows[1])}`);
+    t0 = Date.now(); R.workbook.sharedStrings(`<sst>${'<si><t>x</t>'.repeat(40000)}</sst>`); R.workbook.sharedStrings(`<sst><si>${'<t>x'.repeat(40000)}</si></sst>`);
+    const sst = R.workbook.sharedStrings('<sst><si><t>a</t></si><si/><si><r><rPr><b/></rPr><t xml:space="preserve">Bold </t></r><r><t>&amp; x</t></r><rPh sb="0" eb="1"><t>ふり</t></rPh></si><x:si><x:t>p</x:t></x:si><si><t/><t>_x000D_y</t></si></sst>');
+    ok(Date.now() - t0 < 3000 && JSON.stringify(sst) === '["a","","Bold & x","p","\\ry"]', `shared strings: ${JSON.stringify(sst)} (${Date.now() - t0} ms)`);
     /* long lists in markup (a spread of 200 000 values ran out of stack) */
     t0 = Date.now(); ok(R.markup.rstToMd(`::\n\n${Array.from({ length: 150000 }, (_, i) => `    line ${i}`).join('\n')}`).includes('line 149999') && /printf\("%d\\n"\)/.test(R.markup.texToMd('\\begin{lstlisting}\nprintf("%d\\n") % kept\n\\end{lstlisting}\n% gone')) && !/gone/.test(R.markup.texToMd('a % gone')), 'a long block; a % in a listing is code');
     /* nesting: 3 000 lines each indented one more (four gigabytes of quotes before), 3 000 lists in lists */

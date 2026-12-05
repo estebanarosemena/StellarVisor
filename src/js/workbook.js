@@ -343,12 +343,35 @@ const fastAttrs = s => {
 };
 const relsMap = xml => { const m = new Map(); if (!xml) return m; for (const x of xml.matchAll(/<(?:\w+:)?Relationship\b([^>]*)>/g)) { const a = attrsOf(x[1]); if (a.Id) m.set(a.Id, { target: a.Target || '', type: a.Type || '', ext: a.TargetMode === 'External' }); } return m; };
 const joinPath = (dir, target) => (target.startsWith('/') ? target.slice(1) : dir + target).split('/').reduce((a, s) => (s === '..' ? a.pop() : s && s !== '.' && a.push(s), a), []).join('/');
+/* each <name>…</name> of a text (any prefix), found in a straight line: [where the tag starts, where its inside starts,
+   where it ends (-1 for <name/>), where the end tag ends]. An expression that looks for the end tag itself tries again to
+   the end of the text from every tag that has none (20 000 unclosed <si>: 8 s); a tag with no end is passed over */
+const SPAN_RE = new Map();
+function spans(xml, name) {
+  let re = SPAN_RE.get(name); if (!re) SPAN_RE.set(name, re = new RegExp(`<(?:(\\w+):)?${name}\\b[^>]*?(\\/?)>`, 'g'));
+  const out = [], s = xml.slice(0, xml.lastIndexOf('>') + 1), closeAt = new Map();
+  let m; re.lastIndex = 0;
+  while ((m = re.exec(s))) {
+    if (m[2]) { out.push([m.index, re.lastIndex, -1, re.lastIndex]); continue; }
+    const tag = m[1] ? `</${m[1]}:${name}>` : `</${name}>`; let at = closeAt.get(tag);
+    if (at === undefined || (at >= 0 && at < re.lastIndex)) { at = s.indexOf(tag, re.lastIndex); closeAt.set(tag, at); }
+    if (at < 0) continue;
+    out.push([m.index, re.lastIndex, at, at + tag.length]); re.lastIndex = at + tag.length;
+  }
+  return out;
+}
 /* rich text (<r><t>..</t></r>) and phonetic hints (<rPh>, not shown) */
-const siText = s => unxo(unx(s.replace(/<(?:\w+:)?rPh\b[\s\S]*?<\/(?:\w+:)?rPh>/g, '').replace(/<(?:\w+:)?t(?:\s[^>]*)?\/>/g, '').match(/<(?:\w+:)?t(?:\s[^>]*)?>[\s\S]*?<\/(?:\w+:)?t>/g)?.map(x => x.replace(/^<[^>]*>|<\/[^>]*>$/g, '')).join('') ?? ''));
+const siText = s => {
+  /* the usual shape, <t>text</t>, read directly */
+  if (s.startsWith('<t>') && s.indexOf('<', 3) === s.length - 4 && s.endsWith('</t>')) return unxo(unx(s.slice(3, -4)));
+  if (s.indexOf('rPh') >= 0) { let o = '', from = 0; for (const [os, , , ce] of spans(s, 'rPh')) { o += s.slice(from, os); from = ce; } s = o + s.slice(from); }
+  let txt = ''; for (const [, a, b] of spans(s, 't')) if (b > a) txt += s.slice(a, b);
+  return unxo(unx(txt));
+};
 function sharedStrings(xml) {
   const out = [];
   if (!xml) return out;
-  for (const m of xml.matchAll(/<(?:\w+:)?si\b[^>]*?(?:\/>|>([\s\S]*?)<\/(?:\w+:)?si>)/g)) out.push(m[1] ? siText(m[1]) : '');
+  for (const [, a, b] of spans(xml, 'si')) out.push(b > a ? siText(xml.slice(a, b)) : '');
   return out;
 }
 /* the theme's twelve colours, in the order Excel numbers them (light 1, dark 1, light 2, dark 2, accents, links) */
