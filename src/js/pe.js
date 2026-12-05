@@ -347,11 +347,14 @@ const kindOf = P => {
   if (e === 'ocx') return t('ActiveX control');
   return P.dll ? t('Library (DLL)') : t('Program');
 };
+/* one formatter for the page's dates (when it was built, when it was signed), made again only when the language changes */
+let WHEN = null;
+const whenText = d => { if (!WHEN || WHEN.l !== loc()) WHEN = { l: loc(), f: new Intl.DateTimeFormat(loc(), { day: 'numeric', month: 'long', year: 'numeric', hour: '2-digit', minute: '2-digit' }) }; return WHEN.f.format(d); };
 const whenBuilt = P => {
   if (P.repro) return { text: t('Not a date (reproducible build)'), real: false };
   const d = new Date(P.timestamp * 1000);
   if (!P.timestamp || P.timestamp < 631152000 || d > Date.now() + 86400000) return { text: t('Not a real date ({n})', { n: hx(P.timestamp) }), real: false };
-  return { text: d.toLocaleString(loc(), { day: 'numeric', month: 'long', year: 'numeric', hour: '2-digit', minute: '2-digit' }), real: true };
+  return { text: whenText(d), real: true };
 };
 const PROT = () => [
   [0x40, t('ASLR'), t('Loaded at a different address each time, which makes attacks harder.')],
@@ -371,7 +374,7 @@ function sigHtml(P) {
   const sigLine = !ck ? null : ck.signature === 'ok' ? [t('The signature matches the certificate shown.'), 'ok'] : ck.signature === 'bad' ? [t('The signature doesn’t match the certificate shown.'), 'bad'] : [t('The signature itself wasn’t checked (its kind of key isn’t supported here).'), 'warn'];
   const line = ([txt, k]) => `<p class="pe-ck ${k}">${ICON(k === 'ok' ? 'check' : k === 'bad' ? 'x' : 'clock')}<span>${esc(txt)}</span></p>`;
   return `<div class="pe-sig${ck && (ck.file === 'changed' || ck.signature === 'bad') ? ' bad' : ''}">
-    <div class="pe-sig-h">${ICON('shield')}<div><b>${t('Signed by {name}', { name: esc(by) })}</b><p>${esc([S.program, S.time ? t('signed on {date}', { date: S.time.toLocaleString(loc(), { day: 'numeric', month: 'long', year: 'numeric', hour: '2-digit', minute: '2-digit' }) }) : '', S.tsa ? t('time stamp by {name}', { name: S.tsa }) : ''].filter(Boolean).join(' · '))}</p></div></div>
+    <div class="pe-sig-h">${ICON('shield')}<div><b>${t('Signed by {name}', { name: esc(by) })}</b><p>${esc([S.program, S.time ? t('signed on {date}', { date: whenText(S.time) }) : '', S.tsa ? t('time stamp by {name}', { name: S.tsa }) : ''].filter(Boolean).join(' · '))}</p></div></div>
     <div class="pe-cks" aria-live="polite">${line(fileLine)}${sigLine ? line(sigLine) : ''}</div>
     ${S.cert ? C.card(S.cert, { compact: true, role: false, h: 'h4' }) : ''}
     ${S.nested.length ? `<p class="pe-mute">${S.nested.map(n => esc(t('Also signed with {alg} by {name}', { alg: n.digest || '?', name: n.by || '?' }))).join('<br>')}</p>` : ''}
