@@ -104,6 +104,8 @@ function build(pos) {
   if (!tris) throw new Error('bad_model');
   const lo = [Infinity, Infinity, Infinity], hi = [-Infinity, -Infinity, -Infinity];
   for (let i = 0; i < pos.length; i += 3) for (let k = 0; k < 3; k++) { const x = pos[i + k]; if (!isFinite(x)) continue; if (x < lo[k]) lo[k] = x; if (x > hi[k]) hi[k] = x; }
+  /* no coordinate is a number (a damaged file): nothing to centre, measure or draw */
+  if (!(hi[0] >= lo[0] && hi[1] >= lo[1] && hi[2] >= lo[2])) throw new Error('bad_model');
   const size = hi.map((h, k) => h - lo[k]), center = hi.map((h, k) => (h + lo[k]) / 2), radius = Math.hypot(...size) / 2 || 1;
   /* flat normals, one per triangle; centred and scaled to fit a unit sphere */
   const p = new Float32Array(pos.length), nrm = new Float32Array(pos.length);
@@ -134,7 +136,9 @@ const rgb = css => { const m = /#([0-9a-f]{6})/i.exec(css || ''); const n = m ? 
 
 /* mounts the viewer on a canvas; returns { wire(on), reset(), destroy() } */
 function mount(canvas, model, color, onLost) {
-  const gl = canvas.getContext('webgl', { antialias: true, preserveDrawingBuffer: true });
+  /* the drawing isn't kept after it is shown (keeping it costs a copy each frame): png() draws it again and reads it
+     in the same moment */
+  const gl = canvas.getContext('webgl', { antialias: true });
   if (!gl) throw new Error('no_webgl');
   const sh = (t, s) => { const o = gl.createShader(t); gl.shaderSource(o, s); gl.compileShader(o); return o; };
   const prog = gl.createProgram(); gl.attachShader(prog, sh(gl.VERTEX_SHADER, VS)); gl.attachShader(prog, sh(gl.FRAGMENT_SHADER, FS)); gl.linkProgram(prog); gl.useProgram(prog);
@@ -179,6 +183,19 @@ function mount(canvas, model, color, onLost) {
   const dbl = () => { st = { ...start }; ask(); };
   canvas.addEventListener('pointerdown', down); canvas.addEventListener('pointermove', move); canvas.addEventListener('pointerup', up); canvas.addEventListener('pointercancel', up);
   canvas.addEventListener('wheel', wheel, { passive: false }); canvas.addEventListener('dblclick', dbl);
+  /* the keyboard too: the arrows turn it (Shift: faster), + and - come closer or go back, 0 or Home start again */
+  const key = e => {
+    const k = e.key, s = e.shiftKey ? .35 : .12;
+    if (k === 'ArrowLeft' || k === 'ArrowRight') st.ry += (k === 'ArrowLeft' ? -1 : 1) * s;
+    else if (k === 'ArrowUp' || k === 'ArrowDown') st.rx = Math.max(-1.55, Math.min(1.55, st.rx + (k === 'ArrowUp' ? -1 : 1) * s));
+    else if (k === '+' || k === '=') st.dist = Math.max(1.2, st.dist / 1.15);
+    else if (k === '-') st.dist = Math.min(12, st.dist * 1.15);
+    else if (k === '0' || k === 'Home') st = { ...start };
+    else return;
+    e.preventDefault(); e.stopPropagation(); ask();
+  };
+  if (!canvas.hasAttribute('tabindex')) canvas.tabIndex = 0;
+  canvas.addEventListener('keydown', key);
   const ro = new ResizeObserver(ask); ro.observe(canvas);
   /* a context the system took away is made again (onLost); the one destroy() lets go below is not */
   canvas.addEventListener('webglcontextlost', e => { e.preventDefault(); cancelAnimationFrame(raf); raf = 0; if (onLost && !gone) onLost(); });
@@ -186,7 +203,7 @@ function mount(canvas, model, color, onLost) {
   return {
     wire: on => { wire = on; if (on) makeWire(); ask(); },
     reset: dbl,
-    png: () => canvas.toDataURL('image/png'),
+    png: () => { if (raf) cancelAnimationFrame(raf); draw(); return canvas.toDataURL('image/png'); },
     destroy: () => { gone = true; ro.disconnect(); cancelAnimationFrame(raf); const ext = gl.getExtension('WEBGL_lose_context'); [pb, nb, wireBuf].forEach(b => b && gl.deleteBuffer(b)); if (ext) ext.loseContext(); },
   };
 }
