@@ -73,10 +73,11 @@ jobs:
 
       - name: Build the app (and, on Linux, its packages)
         # the CLI's exact version (as Cargo.lock does for the crates): a release never changes by itself. On Windows the
-        # program only: its installer is made below with Inno Setup
+        # program only: its installer is made below with Inno Setup. On Linux only the packages that are published (.deb
+        # and .AppImage; "targets": "all" would also make an .rpm nobody gets)
         shell: bash
         run: |
-          if [ "$RUNNER_OS" = "Windows" ]; then npx --yes @tauri-apps/cli@2.13.0 build --no-bundle; else npx --yes @tauri-apps/cli@2.13.0 build; fi
+          if [ "$RUNNER_OS" = "Windows" ]; then npx --yes @tauri-apps/cli@2.13.0 build --no-bundle; else npx --yes @tauri-apps/cli@2.13.0 build --bundles deb,appimage; fi
 
       # the PDF thumbnail handler for File Explorer (packaging/thumbs, a COM DLL the installer ships next to the program
       # and registers with the PDF kind); a compile error fails the build here
