@@ -303,15 +303,27 @@ function paintStrip() {
   box.innerHTML = c.pages.map((p, i) => `<button class="cmx-th" data-cmxp="${i}" role="listitem" title="${esc(t('Page {n}', { n: i + 1 }))} · ${esc(p.name)}"><canvas width="1" height="1"></canvas><small>${i + 1}</small></button>`).join('');
   box.dir = c.rtl ? 'rtl' : 'ltr';
   if (S.io) S.io.disconnect();
-  const queue = [], mine = S; let busy = 0;
+  /* a thumbnail is drawn when it comes near and let go when it is far (a long comic would otherwise keep every one it
+     was scrolled past); one asked for and passed by before its turn is not drawn */
+  const queue = [], near = new Set(), mine = S; let busy = 0;
   const pump = () => {
     while (busy < 2 && queue.length) {
-      const el = queue.shift(); busy++;
-      thumb(+el.dataset.cmxp, el.firstElementChild).finally(() => { busy--; if (S === mine) pump(); });
+      const el = queue.shift();
+      if (!near.has(el)) { delete el.dataset.st; continue; }
+      busy++;
+      thumb(+el.dataset.cmxp, el.firstElementChild).finally(() => { if (el.dataset.st === 'q') el.dataset.st = 'ok'; busy--; if (S === mine) pump(); });
     }
   };
-  S.io = new IntersectionObserver(es => { for (const e of es) if (e.isIntersecting) { S.io.unobserve(e.target); queue.push(e.target); } pump(); }, { root: S.strip, rootMargin: '0px 300px' });
-  box.querySelectorAll('.cmx-th').forEach(el => S.io.observe(el));
+  const io = new IntersectionObserver(es => {
+    for (const e of es) { if (e.isIntersecting) { near.add(e.target); if (!e.target.dataset.st) { e.target.dataset.st = 'q'; queue.push(e.target); } } else near.delete(e.target); }
+    pump();
+  }, { root: S.strip, rootMargin: '0px 300px' });
+  const far = new IntersectionObserver(es => {
+    /* it keeps the width it had, so the strip doesn't move under you */
+    for (const e of es) if (!e.isIntersecting && e.target.dataset.st === 'ok') { const cv = e.target.firstElementChild; cv.style.width = `${cv.offsetWidth}px`; cv.width = cv.height = 1; delete e.target.dataset.st; }
+  }, { root: S.strip, rootMargin: '0px 3000px' });
+  box.querySelectorAll('.cmx-th').forEach(el => { io.observe(el); far.observe(el); });
+  S.io = { disconnect: () => { io.disconnect(); far.disconnect(); near.clear(); queue.length = 0; } };
   markStrip(true);
 }
 async function thumb(i, cv) {
@@ -327,7 +339,7 @@ async function thumb(i, cv) {
   }
   if (!img) return;
   if (!cv.parentElement) { img.close(); return; }  /* the strip was drawn again (or closed) while it was decoded */
-  cv.width = img.width; cv.height = img.height; cv.getContext('2d').drawImage(img, 0, 0); img.close();
+  cv.width = img.width; cv.height = img.height; cv.style.width = ''; cv.getContext('2d').drawImage(img, 0, 0); img.close();
   cv.parentElement.classList.add('ok');
 }
 function markStrip(jump) {
