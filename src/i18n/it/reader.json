@@ -55,6 +55,7 @@
  "The file is too large": "Il file è troppo grande",
  "Couldn't open the file": "Impossibile aprire il file",
  "StellarVisor opens texts up to 64 MB and images up to 256 MB.": "StellarVisor apre testi fino a 64 MB e immagini fino a 256 MB.",
+ "StellarVisor opens files of this kind up to 256 MB.": "StellarVisor apre file di questo tipo fino a 256 MB.",
  "Couldn't read the font": "Impossibile leggere il font",
  "Couldn't read the book": "Impossibile leggere il libro",
  "Couldn't read the file": "Impossibile leggere il file",

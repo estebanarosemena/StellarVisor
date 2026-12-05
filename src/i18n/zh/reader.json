@@ -55,6 +55,7 @@
  "The file is too large": "文件太大",
  "Couldn't open the file": "无法打开文件",
  "StellarVisor opens texts up to 64 MB and images up to 256 MB.": "StellarVisor 可打开最大 64 MB 的文本和最大 256 MB 的图片。",
+ "StellarVisor opens files of this kind up to 256 MB.": "StellarVisor 可打开最大 256 MB 的此类文件。",
  "Couldn't read the font": "无法读取字体",
  "Couldn't read the book": "无法读取图书",
  "Couldn't read the file": "无法读取文件",

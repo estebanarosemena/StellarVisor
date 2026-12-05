@@ -1491,10 +1491,11 @@ async function openDoc(n, kind, o = {}) {
       else if (draft) { src = draft.src; enc = draft.doc.enc; }
       else { const r = await N.read(n.path); src = r.text; enc = { lossy: r.lossy, bom: r.bom, crlf: r.crlf }; }
     } catch (e) {
-      /* the engine's own word (errText makes a sentence of it): too_big, or bad_path for what isn't a regular file */
+      /* the engine's own word (errText makes a sentence of it): too_big, or bad_path for what isn't a regular file. Too
+         big says the limit of what was opened (an ISO, a big 7z or a database was told about texts and images) */
       const raw = (typeof e === 'string' ? e : e && e.message) || '', big = raw === 'too_big';
       if (/os error [23]\b/.test(raw)) dropRecent(n.path);
-      if (tok === openTok) toast(big ? t('The file is too large') : t("Couldn't open the file"), { sub: big ? t('StellarVisor opens texts up to 64 MB and images up to 256 MB.') : `${n.name}: ${raw === 'bad_path' ? t("It isn't a file: it may be a folder, a device or a pipe.") : kind === 'font' ? fontErr(e) : docxErr(e)}`, sound: 'error' });
+      if (tok === openTok) toast(big ? t('The file is too large') : t("Couldn't open the file"), { sub: big ? (BIN(kind) && kind !== 'image' ? t('StellarVisor opens files of this kind up to 256 MB.') : t('StellarVisor opens texts up to 64 MB and images up to 256 MB.')) : `${n.name}: ${raw === 'bad_path' ? t("It isn't a file: it may be a folder, a device or a pipe.") : kind === 'font' ? fontErr(e) : docxErr(e)}`, sound: 'error' });
       return;
     }
     if (tok !== openTok) { freeDoc({ kind, url, docx, book, comic, mail, font, view }); return; }
