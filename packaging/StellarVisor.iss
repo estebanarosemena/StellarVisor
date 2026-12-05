@@ -57,6 +57,7 @@
 ;   Developer and system files: mht (documents), diff evtx (data), cert (media and more).
 ;   Phone and camera photos, 3D printing: photos gcode (media and more).
 ;   Office, notebooks and money: pptx ipynb (documents), bank xsig (data); an .xml invoice opens with the xml kind.
+;   Office files, mail and markup: odt msg markup (documents), xlsx po (data).
 
 #ifndef AppVersion
   #error Pass the version: ISCC /DAppVersion=x.y.z /DAppExeSrc=<path of stellarvisor.exe> StellarVisor.iss
@@ -293,6 +294,16 @@ english.KindSlides=Presentations
 english.KindNotebook=Jupyter notebooks
 english.KindBank=Bank statements
 english.KindInvoice=Electronic invoices
+english.TypeDocument=Document
+english.TypeOutlook=Outlook message
+english.TypeMarkup=Markup document
+english.TypeWorkbook=Spreadsheet
+english.TypeTranslation=Translation
+english.KindDocument=OpenDocument, RTF and old Word
+english.KindOutlook=Outlook messages and mailboxes
+english.KindMarkup=reStructuredText, Org, AsciiDoc, LaTeX
+english.KindWorkbook=Excel and LibreOffice sheets
+english.KindTranslation=Translations (.po)
 
 spanish.AppTagline=Un lector y editor muy ligero para tus archivos
 spanish.InfoInstalls=Instala StellarVisor. Si Windows aún no tiene Microsoft Edge WebView2 Runtime, también lo descarga de Microsoft y lo instala.
@@ -376,6 +387,16 @@ spanish.KindSlides=Presentaciones
 spanish.KindNotebook=Cuadernos de Jupyter
 spanish.KindBank=Extractos bancarios
 spanish.KindInvoice=Facturas electrónicas
+spanish.TypeDocument=Documento
+spanish.TypeOutlook=Mensaje de Outlook
+spanish.TypeMarkup=Documento de marcado
+spanish.TypeWorkbook=Hoja de cálculo
+spanish.TypeTranslation=Traducción
+spanish.KindDocument=OpenDocument, RTF y Word antiguo
+spanish.KindOutlook=Mensajes de Outlook y buzones
+spanish.KindMarkup=reStructuredText, Org, AsciiDoc, LaTeX
+spanish.KindWorkbook=Hojas de Excel y LibreOffice
+spanish.KindTranslation=Traducciones (.po)
 
 portuguese.AppTagline=Um leitor e editor muito leve para os seus arquivos
 portuguese.InfoInstalls=Instala o StellarVisor. Se o Windows ainda não tiver o Microsoft Edge WebView2 Runtime, ele também é baixado da Microsoft e instalado.
@@ -459,6 +480,16 @@ portuguese.KindSlides=Apresentações
 portuguese.KindNotebook=Notebooks do Jupyter
 portuguese.KindBank=Extratos bancários
 portuguese.KindInvoice=Faturas eletrônicas
+portuguese.TypeDocument=Documento
+portuguese.TypeOutlook=Mensagem do Outlook
+portuguese.TypeMarkup=Documento de marcação
+portuguese.TypeWorkbook=Planilha
+portuguese.TypeTranslation=Tradução
+portuguese.KindDocument=OpenDocument, RTF e Word antigo
+portuguese.KindOutlook=Mensagens do Outlook e caixas de correio
+portuguese.KindMarkup=reStructuredText, Org, AsciiDoc, LaTeX
+portuguese.KindWorkbook=Planilhas do Excel e do LibreOffice
+portuguese.KindTranslation=Traduções (.po)
 
 italian.AppTagline=Un lettore ed editor leggerissimo per i tuoi file
 italian.InfoInstalls=Installa StellarVisor. Se Windows non ha ancora Microsoft Edge WebView2 Runtime, viene scaricato da Microsoft e installato.
@@ -542,6 +573,16 @@ italian.KindSlides=Presentazioni
 italian.KindNotebook=Notebook Jupyter
 italian.KindBank=Estratti conto
 italian.KindInvoice=Fatture elettroniche
+italian.TypeDocument=Documento
+italian.TypeOutlook=Messaggio di Outlook
+italian.TypeMarkup=Documento di markup
+italian.TypeWorkbook=Foglio di calcolo
+italian.TypeTranslation=Traduzione
+italian.KindDocument=OpenDocument, RTF e vecchio Word
+italian.KindOutlook=Messaggi di Outlook e caselle di posta
+italian.KindMarkup=reStructuredText, Org, AsciiDoc, LaTeX
+italian.KindWorkbook=Fogli di Excel e LibreOffice
+italian.KindTranslation=Traduzioni (.po)
 
 french.AppTagline=Un lecteur et éditeur très léger pour vos fichiers
 french.InfoInstalls=Installe StellarVisor. Si Windows n'a pas encore Microsoft Edge WebView2 Runtime, il est aussi téléchargé depuis Microsoft et installé.
@@ -625,6 +666,16 @@ french.KindSlides=Présentations
 french.KindNotebook=Notebooks Jupyter
 french.KindBank=Relevés bancaires
 french.KindInvoice=Factures électroniques
+french.TypeDocument=Document
+french.TypeOutlook=Message Outlook
+french.TypeMarkup=Document balisé
+french.TypeWorkbook=Classeur
+french.TypeTranslation=Traduction
+french.KindDocument=OpenDocument, RTF et ancien Word
+french.KindOutlook=Messages Outlook et boîtes aux lettres
+french.KindMarkup=reStructuredText, Org, AsciiDoc, LaTeX
+french.KindWorkbook=Feuilles Excel et LibreOffice
+french.KindTranslation=Traductions (.po)
 
 chinesesimplified.AppTagline=一款非常轻巧的文件阅读器和编辑器
 chinesesimplified.InfoInstalls=安装 StellarVisor。如果 Windows 尚未安装 Microsoft Edge WebView2 Runtime，也会从 Microsoft 下载并安装。
@@ -708,6 +759,16 @@ chinesesimplified.KindSlides=演示文稿
 chinesesimplified.KindNotebook=Jupyter 笔记本
 chinesesimplified.KindBank=银行对账单
 chinesesimplified.KindInvoice=电子发票
+chinesesimplified.TypeDocument=文档
+chinesesimplified.TypeOutlook=Outlook 邮件
+chinesesimplified.TypeMarkup=标记文档
+chinesesimplified.TypeWorkbook=电子表格
+chinesesimplified.TypeTranslation=翻译
+chinesesimplified.KindDocument=OpenDocument、RTF 和旧版 Word
+chinesesimplified.KindOutlook=Outlook 邮件和邮箱
+chinesesimplified.KindMarkup=reStructuredText、Org、AsciiDoc、LaTeX
+chinesesimplified.KindWorkbook=Excel 和 LibreOffice 表格
+chinesesimplified.KindTranslation=翻译 (.po)
 
 japanese.AppTagline=ファイルのためのとても軽いリーダー兼エディター
 japanese.InfoInstalls=StellarVisor をインストールします。Windows に Microsoft Edge WebView2 Runtime がまだない場合は、Microsoft からダウンロードしてインストールします。
@@ -791,6 +852,16 @@ japanese.KindSlides=プレゼンテーション
 japanese.KindNotebook=Jupyter ノートブック
 japanese.KindBank=銀行明細
 japanese.KindInvoice=電子請求書
+japanese.TypeDocument=文書
+japanese.TypeOutlook=Outlook メッセージ
+japanese.TypeMarkup=マークアップ文書
+japanese.TypeWorkbook=スプレッドシート
+japanese.TypeTranslation=翻訳
+japanese.KindDocument=OpenDocument、RTF、旧 Word
+japanese.KindOutlook=Outlook メッセージとメールボックス
+japanese.KindMarkup=reStructuredText、Org、AsciiDoc、LaTeX
+japanese.KindWorkbook=Excel と LibreOffice のシート
+japanese.KindTranslation=翻訳 (.po)
 
 russian.AppTagline=Очень лёгкая программа для чтения и правки ваших файлов
 russian.InfoInstalls=Устанавливает StellarVisor. Если в Windows ещё нет Microsoft Edge WebView2 Runtime, он тоже будет скачан с сайта Microsoft и установлен.
@@ -874,6 +945,16 @@ russian.KindSlides=Презентации
 russian.KindNotebook=Блокноты Jupyter
 russian.KindBank=Банковские выписки
 russian.KindInvoice=Электронные счета
+russian.TypeDocument=Документ
+russian.TypeOutlook=Письмо Outlook
+russian.TypeMarkup=Документ с разметкой
+russian.TypeWorkbook=Электронная таблица
+russian.TypeTranslation=Перевод
+russian.KindDocument=OpenDocument, RTF и старый Word
+russian.KindOutlook=Письма Outlook и почтовые ящики
+russian.KindMarkup=reStructuredText, Org, AsciiDoc, LaTeX
+russian.KindWorkbook=Листы Excel и LibreOffice
+russian.KindTranslation=Переводы (.po)
 
 [Files]
 ; the file-type icons (tools/make_installer_assets.py): the ProgIDs of the ticked kinds point at them, and the options
@@ -1024,6 +1105,18 @@ Root: HKA; Subkey: "Software\Classes\StellarVisor.{#Kind}\shell\open\command"; V
 #expr Type("bank", "Bank", "bank", 1, "ofx qfx qif")
 #expr KindLines
 #expr Type("xsig", "Invoice", "invoice", 1, "xsig")
+#expr KindLines
+; OpenDocument text, RTF and Word 97-2003 (the Word reader), Outlook messages and mailboxes, markup documents,
+; Excel and LibreOffice workbooks and gettext translations (their icons are the Word, mail, text and table ones)
+#expr Type("odt", "Document", "word", 0, "odt fodt rtf doc")
+#expr KindLines
+#expr Type("msg", "Outlook", "mail", 0, "msg oft emlx mbox")
+#expr KindLines
+#expr Type("markup", "Markup", "text", 0, "rst org adoc asciidoc tex bib")
+#expr KindLines
+#expr Type("xlsx", "Workbook", "table", 1, "xlsx xlsm xltx xls ods fods")
+#expr KindLines
+#expr Type("po", "Translation", "text", 1, "po pot")
 #expr KindLines
 ; PDF thumbnails in File Explorer, with the PDF kind only (see the header); removed with it in [Code] (RemovePdfThumbs)
 Root: HKA; Subkey: "Software\Classes\CLSID\{#ThumbClsid}"; ValueType: string; ValueName: ""; ValueData: "StellarVisor PDF thumbnails"; Flags: uninsdeletekey; Check: WantPdfThumbs

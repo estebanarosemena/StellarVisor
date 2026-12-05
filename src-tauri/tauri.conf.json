@@ -1221,6 +1221,166 @@
         "name": "StellarVisor.BankQif",
         "mimeType": "application/qif",
         "role": "Viewer"
+      },
+      {
+        "ext": [
+          "xlsx",
+          "xlsm",
+          "xltx",
+          "xltm"
+        ],
+        "name": "StellarVisor.Workbook",
+        "description": "Hoja de cálculo",
+        "mimeType": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        "role": "Viewer"
+      },
+      {
+        "ext": [
+          "xls",
+          "xlt"
+        ],
+        "name": "StellarVisor.WorkbookXls",
+        "mimeType": "application/vnd.ms-excel",
+        "role": "Viewer"
+      },
+      {
+        "ext": [
+          "ods"
+        ],
+        "name": "StellarVisor.WorkbookOds",
+        "mimeType": "application/vnd.oasis.opendocument.spreadsheet",
+        "role": "Viewer"
+      },
+      {
+        "ext": [
+          "fods"
+        ],
+        "name": "StellarVisor.WorkbookFods",
+        "mimeType": "application/vnd.oasis.opendocument.spreadsheet-flat-xml",
+        "role": "Viewer"
+      },
+      {
+        "ext": [
+          "odt"
+        ],
+        "name": "StellarVisor.Document",
+        "description": "Documento",
+        "mimeType": "application/vnd.oasis.opendocument.text",
+        "role": "Viewer"
+      },
+      {
+        "ext": [
+          "fodt"
+        ],
+        "name": "StellarVisor.DocumentFodt",
+        "mimeType": "application/vnd.oasis.opendocument.text-flat-xml",
+        "role": "Viewer"
+      },
+      {
+        "ext": [
+          "rtf"
+        ],
+        "name": "StellarVisor.DocumentRtf",
+        "mimeType": "application/rtf",
+        "role": "Viewer"
+      },
+      {
+        "ext": [
+          "doc",
+          "dot"
+        ],
+        "name": "StellarVisor.DocumentDoc",
+        "mimeType": "application/msword",
+        "role": "Viewer"
+      },
+      {
+        "ext": [
+          "msg",
+          "oft"
+        ],
+        "name": "StellarVisor.Outlook",
+        "description": "Mensaje de Outlook",
+        "mimeType": "application/vnd.ms-outlook",
+        "role": "Viewer"
+      },
+      {
+        "ext": [
+          "mbox",
+          "mbx"
+        ],
+        "name": "StellarVisor.Mailbox",
+        "mimeType": "application/mbox",
+        "role": "Viewer"
+      },
+      {
+        "ext": [
+          "emlx"
+        ],
+        "name": "StellarVisor.MailEmlx",
+        "mimeType": "message/x-emlx",
+        "role": "Viewer"
+      },
+      {
+        "ext": [
+          "rst",
+          "rest"
+        ],
+        "name": "StellarVisor.Markup",
+        "description": "Documento de marcado",
+        "mimeType": "text/x-rst",
+        "role": "Viewer"
+      },
+      {
+        "ext": [
+          "org"
+        ],
+        "name": "StellarVisor.MarkupOrg",
+        "mimeType": "text/org",
+        "role": "Viewer"
+      },
+      {
+        "ext": [
+          "adoc",
+          "asciidoc"
+        ],
+        "name": "StellarVisor.MarkupAsciiDoc",
+        "mimeType": "text/asciidoc",
+        "role": "Viewer"
+      },
+      {
+        "ext": [
+          "tex",
+          "ltx",
+          "latex"
+        ],
+        "name": "StellarVisor.MarkupTex",
+        "mimeType": "text/x-tex",
+        "role": "Viewer"
+      },
+      {
+        "ext": [
+          "bib"
+        ],
+        "name": "StellarVisor.MarkupBib",
+        "mimeType": "text/x-bibtex",
+        "role": "Viewer"
+      },
+      {
+        "ext": [
+          "po"
+        ],
+        "name": "StellarVisor.Translation",
+        "description": "Traducción",
+        "mimeType": "text/x-gettext-translation",
+        "role": "Viewer"
+      },
+      {
+        "ext": [
+          "pot"
+        ],
+        "name": "StellarVisor.TranslationTemplate",
+        "mimeType": "text/x-gettext-translation-template",
+        "role": "Viewer"
       }
     ],
     "windows": {
