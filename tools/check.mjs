@@ -22,6 +22,15 @@ for (const f of readdirSync(join(src, 'js')).filter(f => f.endsWith('.js'))) {
   catch (e) { fail(`js/${f} does not parse:\n${e.stderr}`); }
 }
 
+// no invisible control characters in the scripts and stylesheets (tab, line feed and carriage return are fine): a literal
+// backspace typed inside a regular expression once hid a bug, since it shows as nothing in an editor; write \b, \x08...
+for (const dir of ['js', 'css']) {
+  for (const f of readdirSync(join(src, dir)).filter(f => f.endsWith(`.${dir}`))) {
+    const text = readFileSync(join(src, dir, f), 'utf8'), m = /[\x00-\x08\x0B\x0C\x0E-\x1F]/.exec(text);
+    if (m) fail(`${dir}/${f} has an invisible control character U+${m[0].charCodeAt(0).toString(16).padStart(4, '0').toUpperCase()} on line ${text.slice(0, m.index).split('\n').length}: write it as an escape`);
+  }
+}
+
 // files referenced by the page and the stylesheets
 const html = read('src/index.html');
 for (const [, ref] of html.matchAll(/(?:src|href)="([^"#:]+)"/g)) if (!existsSync(join(src, ref))) fail(`index.html points to a missing file: ${ref}`);
