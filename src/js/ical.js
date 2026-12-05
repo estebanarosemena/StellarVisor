@@ -14,7 +14,20 @@ const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': 
 const DAY = 86400000;
 
 /* ---------- lines and components ---------- */
-function unfold(text) { return String(text).replace(/^\uFEFF/, '').replace(/\r\n?/g, '\n').replace(/\n[ \t]/g, '').split('\n').filter(l => l.trim()); }
+/* the logical lines, one at a time (a line that starts with a space or a tab goes on the one before it; blank ones go):
+   read as they are asked for, not three copies of the whole file first */
+function* unfold(text) {
+  const s = String(text).replace(/^\uFEFF/, ''), re = /\r\n?|\n/g;
+  let at = 0, cur = null;
+  for (;;) {
+    const m = re.exec(s), l = s.slice(at, m ? m.index : s.length);
+    if (cur !== null && (l[0] === ' ' || l[0] === '\t')) cur += l.slice(1);
+    else { if (cur !== null && cur.trim()) yield cur; cur = l; }
+    if (!m) break;
+    at = m.index + m[0].length;
+  }
+  if (cur !== null && cur.trim()) yield cur;
+}
 /* NAME;PARAM=a,"b;c":value -> { name, params: { PARAM: 'a,b;c' }, value } (quoted values may hold ; : and ,) */
 function line(l) {
   const m = /^([A-Za-z0-9-]+)/.exec(l); if (!m) return null;
@@ -32,9 +45,13 @@ function line(l) {
   }
   return { name, params, value: l[i] === ':' ? l.slice(i + 1) : '' };
 }
-function components(text) {
+/* (the readers below are generators: they pause now and then, so a big calendar opens in slices — see open — while
+   parse runs them straight through) */
+function* components(text) {
   const root = { type: 'ROOT', props: [], kids: [], raw: [] }, stack = [root];
+  let n = 0;
   for (const l of unfold(text)) {
+    if (++n % 500 === 0) yield;
     const p = line(l); if (!p) continue;
     const top = stack[stack.length - 1];
     if (p.name === 'BEGIN') { const c = { type: p.value.trim().toUpperCase(), props: [], kids: [], raw: [l] }; top.kids.push(c); stack.push(c); continue; }
@@ -213,8 +230,17 @@ function each(st, r, fn) {
 }
 
 /* ---------- the calendar ---------- */
-function parse(src) {
-  const root = components(src), vcal = root.kids.find(k => k.type === 'VCALENDAR') || root;
+function parse(src) { const g = reader(src); let r; while (!(r = g.next()).done); return r.value; }
+/* the same in slices of about 40 ms, the page drawn and answering in between (a calendar of years, megabytes of it,
+   was a second and a half of one long task) */
+async function parseSliced(src) {
+  const g = reader(src), pause = () => (globalThis.scheduler && scheduler.yield ? scheduler.yield() : new Promise(res => setTimeout(res, 0)));
+  let t0 = performance.now(), r;
+  while (!(r = g.next()).done) if (performance.now() - t0 > 40) { await pause(); t0 = performance.now(); }
+  return r.value;
+}
+function* reader(src) {
+  const root = yield* components(src), vcal = root.kids.find(k => k.type === 'VCALENDAR') || root;
   const cal = { name: text(vcal, 'X-WR-CALNAME'), tz: text(vcal, 'X-WR-TIMEZONE'), zones: new Map(), vtz: vcal.kids.filter(k => k.type === 'VTIMEZONE'), events: [], todos: 0 };
   cal.todos = vcal.kids.filter(k => k.type === 'VTODO').length;
   const when = (p, fallbackTz) => {
@@ -223,7 +249,9 @@ function parse(src) {
     const zone = w.z ? UTC : p.params.TZID ? zoneFor(p.params.TZID, cal) || 'local' : fallbackTz ? zoneFor(fallbackTz, cal) || 'local' : 'local';
     return { w, allDay: false, utc: toUtc(w, zone), zone, tzid: w.z ? 'UTC' : p.params.TZID || '' };
   };
+  let n = 0;
   for (const c of vcal.kids.filter(k => k.type === 'VEVENT')) {
+    if (++n % 100 === 0) yield;
     const s = when(prop(c, 'DTSTART'), cal.tz); if (!s) continue;
     let e = when(prop(c, 'DTEND'), cal.tz);
     if (!e) { const dur = duration(text(c, 'DURATION')); e = { ...s, utc: s.utc + (dur != null ? dur : s.allDay ? DAY : 0) }; }
@@ -455,7 +483,7 @@ async function saveEvent(d, ctx, ev) {
 async function saveCsv(d, ctx) {
   await ctx.save(new TextEncoder().encode(toCsv(d.view)), `${stem(d)}.csv`, { name: 'CSV', extensions: ['csv'] }, 'text/csv');
 }
-function open(buf) { const dec = R.decodeText ? R.decodeText(buf) : { text: new TextDecoder().decode(buf) }; return parse(dec.text); }
+function open(buf) { const dec = R.decodeText ? R.decodeText(buf) : { text: new TextDecoder().decode(buf) }; return parseSliced(dec.text); }
 
 /* ---------- the preview's sample: a team calendar around today ---------- */
 function sample() {

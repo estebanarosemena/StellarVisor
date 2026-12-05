@@ -427,11 +427,24 @@ await test('calendar: one event as .ics and the list as CSV', () => {
   const alarm = R.ical.parse('BEGIN:VCALENDAR\r\nBEGIN:VEVENT\r\nUID:a\r\nDTSTART:20260101T100000Z\r\nBEGIN:VALARM\r\nTRIGGER:-PT5M\r\nEND:VALARM\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n');
   ok(alarm.events[0].raw.join('|') === 'BEGIN:VEVENT|UID:a|DTSTART:20260101T100000Z|BEGIN:VALARM|TRIGGER:-PT5M|END:VALARM|END:VEVENT', `an event keeps its alarm: ${alarm.events[0].raw.join('|')}`);
 });
-await test('calendar: a calendar of more than 150 000 lines opens', () => {
+await test('calendar: a calendar of more than 150 000 lines opens', async () => {
   const ev = i => `BEGIN:VEVENT\r\nUID:${i}\r\nDTSTART:2026${String(1 + (i % 12)).padStart(2, '0')}10T100000Z\r\nSUMMARY:E${i}\r\nX-A:1\r\nX-B:2\r\nX-C:3\r\nX-D:4\r\nX-E:5\r\nEND:VEVENT`;
   const big = `BEGIN:VCALENDAR\r\n${Array.from({ length: 16000 }, (_, i) => ev(i)).join('\r\n')}\r\nEND:VCALENDAR\r\n`;
   let cal = null, err = ''; try { cal = R.ical.parse(big); } catch (e) { err = e.message; }
   ok(cal && cal.events.length === 16000, `it threw: ${err}`);
+  /* opened in slices (the page answers in between): the same calendar as read in one go */
+  ctx.performance = performance; ctx.setTimeout = setTimeout;
+  try {
+    const sliced = await R.ical.open(new TextEncoder().encode(big).buffer), sig = c => c.events.map(e => `${e.uid}|${e.start.utc}|${e.title}|${e.raw.length}`).join();
+    ok(sliced.events.length === 16000 && sig(sliced) === sig(cal), 'opened in slices, it differs from parse');
+  } finally { delete ctx.performance; delete ctx.setTimeout; }
+});
+await test('calendar: lines unfolded as they are read', () => {
+  /* CR, LF and CRLF ends; a fold after a blank line; a byte-order mark; a fold with a tab; blank lines between */
+  const cal = R.ical.parse('\uFEFFBEGIN:VCALENDAR\rBEGIN:VEVENT\nUID:u\r\nSUMMARY:One \r\n\ttwo\r\n  three\r\n\r\n\r\nDTSTART:20260101T100000Z\nDESCRIPTION:a\n\n b\nEND:VEVENT\r\nEND:VCALENDAR');
+  const e = cal.events[0];
+  ok(cal.events.length === 1 && e.title === 'One two three' && e.uid === 'u' && e.start.utc === Date.UTC(2026, 0, 1, 10), `unfolded: ${e && e.title}`);
+  ok(e.raw.join('|') === 'BEGIN:VEVENT|UID:u|SUMMARY:One two three|DTSTART:20260101T100000Z|DESCRIPTION:a|b|END:VEVENT', `its lines: ${e.raw.join('|')}`);
 });
 await test('calendar: links in a description keep their whole address', () => {
   const h = R.ical.link('Join: <https://teams.example.com/l/meet?a=1&b=2>\n"https://q.example.com" and ana@example.com.');
