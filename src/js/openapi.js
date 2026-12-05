@@ -709,11 +709,13 @@ function render(d, ctx, plain) {
   }
   const m = A.m, ui = d.apiUi || (d.apiUi = { q: '', shown: OP_MAX });
   const many = m.ops.length > OP_MAX;
+  /* past OP_MAX endpoints only some are drawn: a search then draws the ones it finds (not only those already drawn) */
+  const q0 = many ? fold(ui.q.trim()) : '', hit = o => !q0 || o.hay.includes(q0), pool = q0 ? m.ops.filter(hit).length : m.ops.length;
   let n = 0;
   /* each schema's one-line summary (its title or type) from a few merges of its own, out of a shared allowance */
   const sums = { n: 0, max: 60000 }, sumOf = sc => { const f = flatIn(m.doc, sc, undefined, sums, 40); return f.title || typeText(f); };
   const tagsHtml = m.tags.map((tg, ti) => {
-    const ops = tg.ops.map(o => { if (n >= ui.shown) return ''; n++; return opRow(o, m.ops.length <= 300 ? `api-o-${o.i}-${ti}` : ''); }).join('');
+    const ops = tg.ops.map(o => { if (n >= ui.shown || !hit(o)) return ''; n++; return opRow(o, m.ops.length <= 300 ? `api-o-${o.i}-${ti}` : ''); }).join('');
     if (!ops) return '';
     return `<section class="api-tag" id="api-t-${ti}" data-tag="${ti}"><h2>${esc(tg.name || t('Other endpoints'))}<span class="api-cnt">${R.num ? R.num(tg.ops.length) : tg.ops.length}</span></h2>${tg.description ? `<div class="api-td">${mdHtml(tg.description)}</div>` : ''}<div class="api-ops">${ops}</div></section>`;
   }).join('');
@@ -729,8 +731,8 @@ function render(d, ctx, plain) {
     ${m.servers.length ? `<div class="api-srv"><small>${m.servers.length === 1 ? t('Server') : t('Servers')}</small>${m.servers.slice(0, 20).map(x => `<p><code>${esc(x.url)}</code>${x.description ? ` <span>${esc(x.description)}</span>` : ''}</p>`).join('')}</div>` : ''}
     ${m.schemes.length ? `<div class="api-srv"><small>${t('Authentication')}</small>${m.schemes.slice(0, 20).map(([k]) => `<p>${ICON('shield')}<span>${esc(schemeText(m, k))}</span></p>`).join('')}</div>` : ''}
     <div class="api-bar"><label class="lg-q api-q">${ICON('search')}<input type="search" placeholder="${t('Find an endpoint')}" value="${esc(ui.q)}" spellcheck="false" aria-label="${t('Find an endpoint')}"></label><span class="api-found" aria-live="polite"></span></div>
-    <div class="api-list">${tagsHtml || `<div class="es es-sm"><b>${t('No endpoints')}</b><p>${t('This document describes no endpoints.')}</p></div>`}
-    ${many && ui.shown < m.ops.length ? `<p class="api-moreops"><button class="btn sec sm" data-apimore>${t('Show {n} more endpoints', { n: R.num ? R.num(Math.min(OP_MAX, m.ops.length - ui.shown)) : Math.min(OP_MAX, m.ops.length - ui.shown) })}</button></p>` : ''}</div>
+    <div class="api-list">${tagsHtml || (q0 ? '' : `<div class="es es-sm"><b>${t('No endpoints')}</b><p>${t('This document describes no endpoints.')}</p></div>`)}
+    ${many && ui.shown < pool ? `<p class="api-moreops"><button class="btn sec sm" data-apimore>${t('Show {n} more endpoints', { n: R.num ? R.num(Math.min(OP_MAX, pool - ui.shown)) : Math.min(OP_MAX, pool - ui.shown) })}</button></p>` : ''}</div>
     ${m.schemas.length ? `<section class="api-tag api-schemas" id="api-schemas"><h2>${t('Schemas')}<span class="api-cnt">${R.num ? R.num(m.schemas.length) : m.schemas.length}</span></h2>${m.schemas.slice(0, 2000).map(([k, sc], si) => `<details class="api-sch" data-sch="${si}" id="api-s-${si}"><summary><span class="api-ty ref">${esc(k)}</span><span class="api-sum">${esc(sumOf(sc))}</span></summary><div class="api-ob"></div></details>`).join('')}${m.schemas.length > 2000 ? `<p class="api-p api-none">${esc(t('and {n} more', { n: R.num ? R.num(m.schemas.length - 2000) : m.schemas.length - 2000 }))}</p>` : ''}</section>` : ''}
   </div>`;
   const root = ctx.body.querySelector('.api-pg');
@@ -756,15 +758,27 @@ function render(d, ctx, plain) {
   const filter = () => {
     const f = fold(ui.q.trim()); let hits = 0;
     root.querySelectorAll('.api-op').forEach(el => { const o = m.ops[+el.dataset.op], on = !f || o.hay.includes(f); el.hidden = !on; if (on) hits++; });
+    if (many) hits = pool;   /* those drawn are the first of them */
     root.querySelectorAll('.api-list .api-tag').forEach(sec => { sec.hidden = !sec.querySelector('.api-op:not([hidden])'); });
     root.querySelector('.api-found').textContent = f ? (hits === 1 ? t('{n} endpoint', { n: 1 }) : t('{n} endpoints', { n: R.num ? R.num(hits) : hits })) : '';
     if (f && !hits && !root.querySelector('.api-list .api-nohit')) root.querySelector('.api-list').insertAdjacentHTML('afterbegin', `<div class="es es-sm api-nohit"><b>${t('No endpoints')}</b><p>${t('No endpoint matches the search.')}</p></div>`);
     const nh = root.querySelector('.api-nohit'); if (nh && (hits || !f)) nh.remove();
     ctx.refind();
   };
-  q.addEventListener('input', () => { clearTimeout(qt); qt = setTimeout(() => { ui.q = q.value; filter(); }, 90); });
+  q.addEventListener('input', () => {
+    clearTimeout(qt);
+    qt = setTimeout(() => {
+      if (!root.isConnected) return;
+      ui.q = q.value;
+      if (!many) { filter(); return; }
+      /* the page drawn again with what the search finds; the box keeps the focus and the caret */
+      const at = q.selectionStart; ui.shown = OP_MAX; ctx.redraw();
+      const nq = ctx.body.querySelector('.api-q input'); if (nq) { nq.focus({ preventScroll: true }); try { nq.setSelectionRange(at, at); } catch { /* a search box without a caret */ } }
+    }, many ? 150 : 90);
+  });
   if (ui.q) filter();
-  const toc = m.tags.map((tg, ti) => [{ lv: 1, text: tg.name || t('Other endpoints'), id: `api-t-${ti}` }, ...(m.ops.length <= 300 ? tg.ops.map(o => ({ lv: 2, text: `${o.method.toUpperCase()} ${o.path}`, id: `api-o-${o.i}-${ti}` })) : [])]).flat();
+  /* the tags drawn (a long document draws its first endpoints, or those a search finds) */
+  const toc = m.tags.map((tg, ti) => !root.querySelector(`#api-t-${ti}`) ? [] : [{ lv: 1, text: tg.name || t('Other endpoints'), id: `api-t-${ti}` }, ...(m.ops.length <= 300 ? tg.ops.map(o => ({ lv: 2, text: `${o.method.toUpperCase()} ${o.path}`, id: `api-o-${o.i}-${ti}` })) : [])]).flat();
   if (m.schemas.length) toc.push({ lv: 1, text: t('Schemas'), id: 'api-schemas' });
   const N = x => (R.num ? R.num(x) : String(x));
   return {
