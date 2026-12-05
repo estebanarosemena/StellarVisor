@@ -436,6 +436,15 @@ await test('mail: plain text links, preamble and epilogue', () => {
   const open = R.mail.open(enc('Content-Type: multipart/alternative; boundary=x\r\n\r\n--x\r\nContent-Type: text/plain\r\n\r\nNo closing boundary\r\n'));
   ok(open.html.includes('No closing boundary'), 'a message cut before its closing boundary keeps its last part');
 });
+await test('mail: a subject cut inside a character, and an attachment name in RFC 2231 pieces', () => {
+  const M = R.mail.mime, b = s => Buffer.from(s, 'latin1').toString('base64');
+  /* "Señor ñandú" as UTF-8, cut after the first byte of the first ñ */
+  const bytes = Buffer.from('Señor ñandú', 'utf8').toString('latin1'), cut = bytes.indexOf('\xc3') + 1;
+  ok(M.words(`=?UTF-8?B?${b(bytes.slice(0, cut))}?= =?utf-8?B?${b(bytes.slice(cut))}?=`) === 'Señor ñandú', M.words(`=?UTF-8?B?${b(bytes.slice(0, cut))}?= =?utf-8?B?${b(bytes.slice(cut))}?=`));
+  ok(M.words('=?iso-8859-1?Q?Caf=E9?= y =?utf-8?Q?t=C3=A9?=') === 'Café y té' && M.words('Plain') === 'Plain', M.words('=?iso-8859-1?Q?Caf=E9?= y =?utf-8?Q?t=C3=A9?='));
+  ok(M.param("attachment; filename*0*=UTF-8''Informe%20a%C3%B1o; filename*1*=%202026.pdf", 'filename') === 'Informe año 2026.pdf', M.param("attachment; filename*0*=UTF-8''Informe%20a%C3%B1o; filename*1*=%202026.pdf", 'filename'));
+  ok(M.param('attachment; filename*1="b.txt"; filename*0="a-"', 'filename') === 'a-b.txt' && M.param('inline; filename="x.png"', 'filename') === 'x.png' && M.param("a; filename*=utf-8''%C3%B1.pdf", 'filename') === 'ñ.pdf', 'pieces in order, the plain forms');
+});
 /* the browser's HTML parser, as much of it as the e-mail cleaner walks (nodes, their attributes and text), on the XML
    stub above; lent only while these tests run */
 class HNode {
