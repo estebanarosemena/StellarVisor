@@ -131,6 +131,12 @@ await test('markdown renders as GitHub does', () => {
   ok((h('[ver https://a.com/x](https://b.com)').match(/<a /g) || []).length === 1, 'a link inside a link');
   const fn = h('Uno[^a] dos[^b].\n\n[^b]: Segunda.\n[^a]: Primera.');
   ok(/href="#fn-a">1</.test(fn) && /href="#fn-b">2</.test(fn) && fn.includes('class="footnotes"'), 'footnotes numbered by first use');
+  /* a note cited only inside another note is listed too; a notebook's cells (one ids) list only their own notes */
+  const inner = h('Text[^a].\n\n[^a]: See[^b].\n[^b]: Inner.');
+  ok(/<li id="fn-b">Inner\. <a class="fn-back" href="#fnref-b"/.test(inner) && /href="#fn-b">2</.test(inner), `a note inside a note: ${inner}`);
+  ok(h('See [constructor] and [toString][] here.') === '<p>See [constructor] and [toString][] here.</p>' && h('[__fn]: https://x.example\n\nT[^a] [__fn]\n\n[^a]: n').includes('href="https://x.example"'), 'a label that is a property of every object, or a note\'s own key');
+  const nb = {}, c1 = R.md.render('One[^1].\n\n[^1]: First.', 0, nb).html, c2 = R.md.render('No notes here.', 0, nb).html, c3 = R.md.render('Three[^1].\n\n[^1]: Third.', 0, nb).html;
+  ok(c1.includes('First.') && !c2.includes('footnotes') && !c3.includes('First.') && /href="#fn-1-2">1</.test(c3) && c3.includes('<li id="fn-1-2">Third.'), `cells: ${c2} | ${c3}`);
   ok(h('***both*** and ***x***').includes('<strong><em>both</em></strong> and <strong><em>x</em></strong>'), `bold italic nests its tags: ${h('***both***')}`);
   /* headings in any script have anchors of their own, as on GitHub (not one "section" anchor for all of them) */
   const ids = R.md.render('# Установка\n## 使い方\n## Cómo funciona').toc.map(x => x.id);
@@ -201,6 +207,19 @@ await test('word: the sample reads with its headings, list and table', async () 
   ok(x.toc.length === 5 && x.toc[0].text === 'Contract' && x.toc[1].text === 'First. The parties', `outline: ${x.toc.map(t => t.text).join(' | ')}`);
   ok(x.html.includes('class="dx-title"') && x.html.includes('<ul>') && x.html.includes('<thead>'), 'title, list or table header missing');
   ok(x.words > 60, `words: ${x.words}`);
+});
+await test('word: the main part is found from the package however its address is written, or where it usually is', async () => {
+  const W = 'xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"';
+  const pkg = target => `<?xml version="1.0"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="${target}"/></Relationships>`;
+  const body = t => `<?xml version="1.0"?><w:document ${W}><w:body><w:p><w:r><w:t>${t}</w:t></w:r></w:p></w:body></w:document>`;
+  for (const [target, name] of [['./word/main.xml', 'word/main.xml'], ['/Word/Main.xml', 'word/main.xml'], ['word/gone.xml', 'word/document.xml'], ['', 'word/document.xml']]) {
+    const x = await wordHtml(R.zip.make([['_rels/.rels', pkg(target)], [name, body('Found')]]));
+    ok(x.html.includes('Found'), `${target}: ${x.html}`);
+  }
+});
+await test('word: spaces in a row show as many as Word shows', async () => {
+  const x = await wordHtml(docxOf('<w:p><w:r><w:t xml:space="preserve">a  b   c d</w:t></w:r></w:p>'));
+  ok(x.html.includes('a  b   c d') && x.words === 4, JSON.stringify(x.html));
 });
 await test('word: a note\'s number is raised once, and a link in a footnote is found in the footnotes\' own relationships', async () => {
   const W = 'xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"';
@@ -589,10 +608,11 @@ class HNode {
   constructor(tag, attrs) { this.localName = tag; this.nodeType = 1; this.attrs = attrs; this.childNodes = []; }
   getAttribute(k) { return Object.hasOwn(this.attrs, k) ? this.attrs[k] : null; }
   get textContent() { return this.childNodes.map(n => n.nodeType === 3 ? n.nodeValue : n.textContent).join(''); }
+  get firstChild() { return this.childNodes[0] || null; }
 }
 class HtmlParser {
   parseFromString(s) {
-    const conv = e => { const n = new HNode(String(e.tagName).toLowerCase(), e.attrs); n.childNodes = e.nodes.map(c => typeof c === 'string' ? { nodeType: 3, nodeValue: c } : conv(c)); return n; };
+    const conv = e => { const n = new HNode(String(e.tagName).toLowerCase(), e.attrs); n.childNodes = e.nodes.map(c => typeof c === 'string' ? { nodeType: 3, nodeValue: c } : conv(c)); n.childNodes.forEach((c, i) => { c.nextSibling = n.childNodes[i + 1] || null; }); return n; };
     const root = conv(new XmlParser().parseFromString(s));
     return { body: root, documentElement: root };
   }
@@ -659,6 +679,31 @@ await test('books: an EPUB\'s pictures are marked by their number (the first one
   const sh = R.epub.sheet({ image: el => n[el.getAttribute('src') || el.getAttribute('href')] ?? null, link: () => null });
   const html = await sh.walk(d.body, '', 'c0');
   ok(html === '<p><img data-bk="0" alt="A &quot;x&quot;" draggable="false"><img data-bk="1" alt="" draggable="false"><span class="img-off"><span>Gone</span></span></p>', html);
+  /* answered at once (hooks.now): asked during the one walk, in the same order, with the same sheet */
+  const seen = [], sh2 = R.epub.sheet({ now: true, image: el => { seen.push(el.getAttribute('src')); return n[el.getAttribute('src')] ?? null; }, link: () => null });
+  ok(await sh2.walk(d.body, '', 'c0') === html && seen.join() === 'a.png,b.png,gone.png', `walked once: ${seen}`);
+});
+await test('books: a plain XHTML chapter is made ready for the HTML parser (self-closed tags opened and closed), the TOC keeps the anchors the walk wrote', async () => {
+  const o = R.epub.openTags;
+  ok(o('<p><a id="x"/>t<br/><br class="c" /><img src="a.png" alt="a/>b"/><div/><span class=\'q/>\'/></p>') === '<p><a id="x"></a>t<br/><br class="c" /><img src="a.png" alt="a/>b"/><div></div><span class=\'q/>\'></span></p>', o('<p><a id="x"/><div/></p>'));
+  ok(o('<p title="a > b"/>x<br></br>y<hr></hr></p>') === '<p title="a > b"></p>x<br>y<hr></hr></p>', 'a > in a value; </br> is not a second break');
+  ok(o('<html><head><title/></head><body><p>x</p></body>\r\n</html>\r\n') === '<html><head><title></title></head><body><p>x</p>', 'nothing after </body>');
+  ok(o('<p>a</p></body><p>late</p></html>') === '<p>a</p></body><p>late</p></html>', 'text after </body> stays');
+  const d = new HtmlParser().parseFromString('<body><h2 id="t">T</h2><p id="p 1">a</p><h3>U</h3></body>');
+  const sh = R.epub.sheet({ now: true, image: () => null, link: () => null });
+  const html = `<section class="bk-ch" id="c0">${await sh.walk(d.body, '', 'c0')}</section>`;
+  const r = R.epub.result({ html, toc: [{ id: 'c0-t', lv: 1, text: 'T' }, { id: 'c0-p_1', lv: 2, text: 'P' }, { id: 'c0', lv: 1, text: 'Start' }, { id: 'c0-gone', lv: 1, text: 'G' }], sh });
+  ok(r.toc.map(t => t.id).join() === 'c0-t,c0-p_1,c0', JSON.stringify(r.toc));
+  ok(R.epub.result({ html, sh }).toc.map(t => t.id).join() === 'c0-t,c0-h1', 'the headings without a TOC');
+});
+await test('books: a part in ISO-8859-1 or UTF-16 reads with its accents; UTF-8 (also a damaged one) as before', () => {
+  const D = R.epub.decode, lat = s => Uint8Array.from(s, c => c.charCodeAt(0));
+  ok(D(lat('<?xml version="1.0" encoding="ISO-8859-1"?><p>Canci\xf3n \x93a\x94</p>')).endsWith('<p>Canción “a”</p>'), D(lat('<?xml version="1.0" encoding="ISO-8859-1"?><p>Canci\xf3n</p>')));
+  ok(D(lat('<html><head><meta charset="windows-1252"/></head><p>\xe9</p>')).includes('<p>é</p>'), 'meta charset');
+  ok(D(new TextEncoder().encode('<?xml version="1.0" encoding="iso-8859-1"?><p>ñandú</p>')).endsWith('<p>ñandú</p>'), 'UTF-8 that says it is Latin-1 is read as UTF-8');
+  ok(D(lat('<?xml version="1.0" encoding="utf-8"?><p>ma\xf1ana ñ</p>')).includes('ma�ana'), 'a damaged UTF-8 part keeps only its bad bytes as �');
+  const u16 = new Uint8Array([0xFF, 0xFE, ...[...'<p>Ω</p>'].flatMap(c => [c.charCodeAt(0) & 255, c.charCodeAt(0) >> 8])]);
+  ok(D(u16) === '<p>Ω</p>' && D(lat('<?xml version="1.0" encoding="x-unknown"?><p>\xe9</p>')).endsWith('<p>�</p>'), 'UTF-16 with its BOM; an unknown name');
 });
 
 // ---------- the video player's pure parts (js/video.js): times, sidecar subtitles, cues, frame rate, MP4 chapters, WebM length ----------

@@ -5,7 +5,8 @@
    events); images are read from the book itself, links inside the book become jumps on the sheet. */
 (() => {
 const R = window.R = window.R || {};
-const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+const ESC = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
+const esc = s => String(s).replace(/[&<>"']/g, c => ESC[c]);
 const xml = (s, type = 'application/xml') => { if (!s) return null; const d = new DOMParser().parseFromString(s, type); return d.getElementsByTagName('parsererror').length ? null : d; };
 const byLocal = (root, name) => root ? [...root.getElementsByTagName('*')].filter(e => e.localName === name) : [];
 const MIME = { png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', gif: 'image/gif', webp: 'image/webp', svg: 'image/svg+xml', bmp: 'image/bmp' };
@@ -30,11 +31,13 @@ const VOID = new Set(['br', 'hr']);
    only when it nears the screen (<img data-bk="n">: an EPUB's, js/app.js), hooks.link(el, from) where a
    link goes ({ ext } or { id }; at once, never a promise), both read from the book itself. sheet.words and sheet.heads
    grow as the parts are walked. A part's pictures are read first, one after the other; the walk then runs straight
-   through (an await at every element cost a promise each: a long book has hundreds of thousands) */
+   through (an await at every element cost a promise each: a long book has hundreds of thousands). hooks.now: image()
+   answers at once (an EPUB's numbers), so it is asked during the walk itself, in the same order, and the part is walked
+   once instead of twice */
 const SKIP = new Set(['script', 'style', 'head', 'title', 'link', 'meta', 'iframe', 'object', 'embed', 'form', 'input', 'button', 'template']);
 const img = (url, alt) => typeof url === 'number' ? `<img data-bk="${url}" alt="${esc(alt)}" draggable="false">` : `<img src="${url}" alt="${esc(alt)}" draggable="false" loading="lazy">`;
 function sheet(hooks) {
-  const sh = { words: 0, heads: [] };
+  const sh = { words: 0, heads: [], ids: new Set() };
   /* the pictures the walk will show, in the order it meets them: img and image, and the images inside an svg */
   const pictures = async (root, from) => {
     const found = [];
@@ -55,20 +58,21 @@ function sheet(hooks) {
   };
   const walk = (node, from, cid, pic) => {
     let out = '';
-    for (const n of node.childNodes) {
+    for (let n = node.firstChild; n; n = n.nextSibling) {
       if (n.nodeType === 3) { const t = n.nodeValue; out += esc(t); sh.words += (t.match(/[\p{L}\p{N}]+/gu) || []).length; continue; }
       if (n.nodeType !== 1) continue;
       const tag = n.localName.toLowerCase();
       if (SKIP.has(tag)) continue;
       const own = n.getAttribute('id');
-      const anchor = own ? `<span id="${cid}-${safeId(own)}"></span>` : '';
+      const aid = own ? `${cid}-${safeId(own)}` : '', anchor = own ? `<span id="${aid}"></span>` : '';
+      if (own && tag !== 'svg') sh.ids.add(aid);  /* (the anchors the sheet will have: an svg shows only its pictures) */
       if (tag === 'img' || tag === 'image') {
-        const url = pic.get(n);
+        const url = pic ? pic.get(n) : hooks.image(n, from);
         const alt = n.getAttribute('alt') || '';
         out += anchor + (url != null && url !== '' ? img(url, alt) : alt ? `<span class="img-off"><span>${esc(alt)}</span></span>` : '');
         continue;
       }
-      if (tag === 'svg') { for (const im of byLocal(n, 'image')) { const url = pic.get(im); if (url != null && url !== '') out += img(url, ''); } continue; }
+      if (tag === 'svg') { for (const im of byLocal(n, 'image')) { const url = pic ? pic.get(im) : hooks.image(im, from); if (url != null && url !== '') out += img(url, ''); } continue; }
       if (tag === 'a') {
         const t = hooks.link(n, from), inner = walk(n, from, cid, pic);
         if (t && t.ext) out += `${anchor}<a href="${esc(t.ext)}" target="_blank" rel="noopener">${inner}</a>`;
@@ -81,7 +85,7 @@ function sheet(hooks) {
         const inner = walk(n, from, cid, pic);
         if (/^h[1-6]$/.test(tag)) {
           const text = n.textContent.replace(/\s+/g, ' ').trim();
-          if (text) { const id = own ? `${cid}-${safeId(own)}` : `${cid}-h${sh.heads.length}`; sh.heads.push({ id, lv: +tag[1], text }); out += `<${tag} id="${esc(id)}">${inner}</${tag}>`; continue; }
+          if (text) { const id = own ? aid : `${cid}-h${sh.heads.length}`; sh.ids.add(id); sh.heads.push({ id, lv: +tag[1], text }); out += `<${tag} id="${esc(id)}">${inner}</${tag}>`; continue; }
         }
         const span = (tag === 'td' || tag === 'th') && +n.getAttribute('colspan') > 1 ? ` colspan="${Math.min(63, +n.getAttribute('colspan') | 0)}"` : '';
         out += `${anchor}<${tag}${span}>${inner}</${tag}>`;
@@ -91,12 +95,37 @@ function sheet(hooks) {
     }
     return out;
   };
-  sh.walk = async (node, from, cid) => walk(node, from, cid, await pictures(node, from));
+  sh.walk = async (node, from, cid) => walk(node, from, cid, hooks.now ? null : await pictures(node, from));
   return sh;
 }
+/* a chapter's DOM. The browser's XML parser is about three times slower than its HTML one (a long book: a second and
+   more), so a chapter that is plain XHTML goes to the HTML parser, its self-closed tags written open and closed first
+   (<a id="x"/>, <div/>, <title/>: the HTML parser would leave them open; </br> would be read as a second line break),
+   and the blank after </body> left out (the HTML parser would put it inside the body).
+   One with XML of its own (prefixed tags like <svg:svg>, an inline DTD, CDATA in its body: in the head it only wraps a
+   style, which is not shown) keeps the XML parser, and one the XML parser refuses is read as HTML, as before */
+const VOIDS = new Set(['area', 'base', 'br', 'col', 'embed', 'hr', 'img', 'input', 'link', 'meta', 'param', 'source', 'track', 'wbr']);
+const openTags = src => src.replace(/<\/body\s*>\s*(?:<\/html\s*>\s*)?$/i, '').replace(/<\/br\s*>/gi, '').replace(/<([A-Za-z][^\s/>]*)((?:[^>"']|"[^"]*"|'[^']*')*?)\/>/g, (m, tag, at) => VOIDS.has(tag.toLowerCase()) ? m : `<${tag}${at}></${tag}>`);
+const plain = src => !/<\/?[A-Za-z][\w.-]*:|<!DOCTYPE[^>]*\[/i.test(src) && !src.includes('<![CDATA[', Math.max(0, src.search(/<body[\s>]/i)));
+const chapter = src => plain(src) ? new DOMParser().parseFromString(openTags(src), 'text/html')
+  : xml(src, 'application/xhtml+xml') || new DOMParser().parseFromString(src, 'text/html');
+
+/* a part's text: a BOM says its encoding; otherwise UTF-8 when it is valid UTF-8, else the encoding its XML declaration
+   or <meta charset> names (an older book written in ISO-8859-1 or Windows-1252 showed its accents as �); a damaged
+   UTF-8 one as before (only its bad bytes as �) */
+const decode = b => {
+  if (b[0] === 0xFF && b[1] === 0xFE) return new TextDecoder('utf-16le').decode(b);
+  if (b[0] === 0xFE && b[1] === 0xFF) return new TextDecoder('utf-16be').decode(b);
+  try { return new TextDecoder('utf-8', { fatal: true }).decode(b); } catch { /* not UTF-8 */ }
+  const head = new TextDecoder('latin1').decode(b.subarray(0, 1024)), m = /<\?xml[^>]*?encoding\s*=\s*["']([\w.:-]+)["']/i.exec(head) || /<meta[^>]+charset\s*=\s*["']?([\w.:-]+)/i.exec(head);
+  try { return new TextDecoder(m ? m[1] : 'utf-8').decode(b); } catch { return new TextDecoder().decode(b); }
+};
+
 /* what the reader gets: the TOC keeps the entries that point at an anchor on the sheet; without one, the headings */
 function result({ title = '', author = '', html, toc = [], sh, urls, chapters }) {
-  const anchors = new Set([...html.matchAll(/ id="([^"]+)"/g)].map(m => m[1]));
+  /* the anchors: the ones the walk wrote (sh.ids) and the parts' own; the whole sheet is not searched for every id */
+  const anchors = new Set(sh.ids);
+  for (const m of html.matchAll(/<section class="bk-ch" id="([^"]+)"/g)) anchors.add(m[1]);
   toc = toc.filter(t => t.text && anchors.has(t.id));
   if (!toc.length) toc = sh.heads.map(h => ({ ...h, lv: Math.min(h.lv, 3) }));
   return { title, author, html, toc: toc.slice(0, 400), words: sh.words, urls, chapters };
@@ -106,13 +135,13 @@ async function open(buf) {
   /* not a ZIP: a Kindle book (MOBI, AZW, AZW3) or a FictionBook (.fb2), read by js/ebook.js */
   const head = ArrayBuffer.isView(buf) ? new Uint8Array(buf.buffer, buf.byteOffset, buf.byteLength) : new Uint8Array(buf);
   if (!(head[0] === 0x50 && head[1] === 0x4B) && R.ebook) return R.ebook.open(buf);
-  const z = await R.zip.open(buf);
-  const container = xml(await z.text('META-INF/container.xml').catch(() => null));  /* damaged or missing: the .opf is looked for */
+  const z = await R.zip.open(buf), text = async p => { const b = await z.read(p); return b ? decode(b) : null; };
+  const container = xml(await text('META-INF/container.xml').catch(() => null));  /* damaged or missing: the .opf is looked for */
   const rootfile = byLocal(container, 'rootfile')[0];
   const opfPath = rootfile ? dec(rootfile.getAttribute('full-path') || '') : [...z.files.values()].map(f => f.name).find(n => /\.opf$/i.test(n));
-  let opf = xml(await z.text(opfPath || '').catch(() => null));
+  let opf = xml(await text(opfPath || '').catch(() => null));
   let opfP = opfPath;
-  if (!opf) { opfP = [...z.files.values()].map(f => f.name).find(n => /\.opf$/i.test(n)); opf = opfP ? xml(await z.text(opfP).catch(() => null)) : null; }
+  if (!opf) { opfP = [...z.files.values()].map(f => f.name).find(n => /\.opf$/i.test(n)); opf = opfP ? xml(await text(opfP).catch(() => null)) : null; }
   if (!opf) {
     /* a zipped FictionBook (.fbz) */
     const fb2 = [...z.files.values()].map(f => f.name).find(n => /\.fb2$/i.test(n));
@@ -128,9 +157,13 @@ async function open(buf) {
   if (!spine.length) throw new Error('bad_epub');
   /* each chapter file gets an anchor; a link to "file#frag" becomes "#c3-frag" */
   const chapterOf = new Map(spine.map((it, i) => [it.href, `c${i}`]));
+  const paths = new Map();  /* "from\nfile" -> path: a book's many links to the same notes file are joined once */
   const target = (from, href) => {
     if (/^(https?:|mailto:)/i.test(href)) return { ext: href };
-    const [file, frag] = href.split('#'), path = file ? join(from, dec(file)) : from, c = chapterOf.get(path);
+    const [file, frag] = href.split('#'), k = file ? `${from}\n${file}` : '';
+    let path = from;
+    if (k) { path = paths.get(k); if (path === undefined) paths.set(k, path = join(from, dec(file))); }
+    const c = chapterOf.get(path);
     if (!c) return null;
     return { id: frag ? `${c}-${safeId(dec(frag))}` : c };
   };
@@ -147,6 +180,7 @@ async function open(buf) {
   const picture = async n => { const p = pics[n]; if (!p) return null; try { const data = await z.read(p.path); return data ? new Blob([data], { type: p.type }) : null; } catch { return null; } };
   const xlink = el => el.getAttribute('xlink:href') || el.getAttributeNS('http://www.w3.org/1999/xlink', 'href');
   const sh = sheet({
+    now: true,
     image: (el, from) => { const src = el.localName.toLowerCase() === 'img' ? el.getAttribute('src') || el.getAttribute('href') || xlink(el) : xlink(el) || el.getAttribute('href'); return src ? image(from, src) : null; },
     link: (el, from) => { const href = el.getAttribute('href') || el.getAttributeNS('http://www.w3.org/1999/xlink', 'href'); return href ? target(from, href) : null; },
   });
@@ -154,8 +188,8 @@ async function open(buf) {
   for (let i = 0; i < spine.length; i++) {
     /* a long book read in pieces of about 40 ms: the window keeps answering (stored chapters are read without waiting) */
     if (performance.now() - t0 > 40) { await new Promise(r => setTimeout(r, 0)); t0 = performance.now(); }
-    const it = spine[i]; let src = null; try { src = await z.text(it.href); } catch { src = null; } if (!src) continue;
-    const doc = xml(src, 'application/xhtml+xml') || new DOMParser().parseFromString(src, 'text/html');
+    const it = spine[i]; let src = null; try { src = await text(it.href); } catch { src = null; } if (!src) continue;
+    const doc = chapter(src);
     const body = doc.body || byLocal(doc, 'body')[0]; if (!body) continue;
     html += `<section class="bk-ch" id="c${i}">${await sh.walk(body, it.href, `c${i}`)}</section>`;
   }
@@ -163,13 +197,13 @@ async function open(buf) {
   const toc = [];
   const navItem = Object.values(items).find(it => /\bnav\b/.test(it.props));
   if (navItem) {
-    const nav = xml(await z.text(navItem.href).catch(() => null), 'application/xhtml+xml');  /* a damaged one: the headings instead */
+    const nav = xml(await text(navItem.href).catch(() => null), 'application/xhtml+xml');  /* a damaged one: the headings instead */
     const tocNav = byLocal(nav, 'nav').find(n => /toc/.test(n.getAttribute('epub:type') || n.getAttributeNS('http://www.idpf.org/2007/ops', 'type') || '')) || byLocal(nav, 'nav')[0];
     const lis = (ol, lv) => { for (const li of [...(ol ? ol.children : [])].filter(c => c.localName === 'li')) { const a = [...li.children].find(c => c.localName === 'a' || c.localName === 'span'); const href = a && a.getAttribute('href'); const t = href && target(navItem.href, href); if (a && t && t.id) toc.push({ id: t.id, lv, text: a.textContent.replace(/\s+/g, ' ').trim() }); lis([...li.children].find(c => c.localName === 'ol'), lv + 1); } };
     lis(tocNav && [...tocNav.children].find(c => c.localName === 'ol'), 1);
   }
   if (!toc.length) {
-    const ncxItem = Object.values(items).find(it => /ncx/.test(it.type)), ncx = ncxItem && xml(await z.text(ncxItem.href).catch(() => null));
+    const ncxItem = Object.values(items).find(it => /ncx/.test(it.type)), ncx = ncxItem && xml(await text(ncxItem.href).catch(() => null));
     const pts = (el, lv) => { for (const p of [...(el ? el.children : [])].filter(c => c.localName === 'navPoint')) { const label = byLocal(p, 'text')[0], content = byLocal(p, 'content')[0], t = content && target(ncxItem.href, content.getAttribute('src') || ''); if (label && t && t.id) toc.push({ id: t.id, lv, text: label.textContent.replace(/\s+/g, ' ').trim() }); pts(p, lv + 1); } };
     if (ncx) pts(byLocal(ncx, 'navMap')[0], 1);
   }
@@ -190,5 +224,5 @@ function sample() {
     ['OEBPS/content.opf', opf], ['OEBPS/nav.xhtml', nav], ...chapters.map(([t, ps], i) => [`OEBPS/c${i}.xhtml`, ch(t, ps)])]);
 }
 
-R.epub = { open, sample, sheet, result, safeId };
+R.epub = { open, sample, sheet, result, safeId, chapter, openTags, decode };
 })();

@@ -1814,6 +1814,13 @@ function renderJson(src) {
   let v;
   /* plain JSON as it is; only what doesn't read is looked at for comments and trailing commas */
   const raw = src.replace(/^\uFEFF/, '');
+  /* an empty file: said, as an empty table is, not "not valid" */
+  if (!raw.trim()) {
+    mdBody.className = 'pages';
+    mdBody.innerHTML = `<div class="pg md-body wide json-pg"><div class="empty es es-sm"><b>${t('Empty file')}</b></div></div>`;
+    md.stats = [['0', t('values')]];
+    return;
+  }
   try { v = JSON.parse(raw); } catch { v = undefined; }
   if (v === undefined) try { v = JSON.parse(stripJsonComments(raw)); }
   catch (e) {

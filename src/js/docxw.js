@@ -73,7 +73,8 @@ async function fromHtml(root, o = {}) {
   const inline = async (node, f = {}) => {
     let out = '';
     for (const n of node.childNodes) {
-      if (n.nodeType === 3) { out += run(n.nodeValue.replace(/\s+/g, ' '), f); continue; }
+      /* (only the spaces the sheet itself folds into one: an unbreakable space, an ideographic one stay as they are) */
+      if (n.nodeType === 3) { out += run(n.nodeValue.replace(/[ \t\n\r\f]+/g, ' '), f); continue; }
       if (n.nodeType !== 1) continue;
       const t = n.localName, st = n.style || {};
       if (t === 'br') { out += '<w:r><w:br/></w:r>'; continue; }
@@ -122,10 +123,11 @@ async function fromHtml(root, o = {}) {
       if (n.nodeType !== 1) continue;
       const t = n.localName;
       /* the list of notes, at the end: the notes referred to are footnotes now; only those no number refers to any more
-         stay as text, under their heading */
+         stay as text, under their heading. Beside footnotes they are bullets: numbered again from 1 they read as the
+         footnotes' own numbers (Word numbers those 1, 2...); with no footnote left they keep the numbers they had */
       if (notesOl && (n === notesOl || (n.classList.contains('dx-notes-h') && n.nextElementSibling === notesOl))) {
         const left = noteLi.filter((_, i) => !noteIds.has(i + 1)); if (!left.length) continue;
-        if (n === notesOl) { const rest = n.cloneNode(false); left.forEach(li => rest.appendChild(li.cloneNode(true))); out += await blocks({ childNodes: [rest] }, lvl); continue; }
+        if (n === notesOl) { const rest = noteIds.size ? document.createElement('ul') : n.cloneNode(false); left.forEach(li => rest.appendChild(li.cloneNode(true))); out += await blocks({ childNodes: [rest] }, lvl); continue; }
       }
       if (/^h[1-6]$/.test(t)) { const lv = n.classList.contains('dx-title') ? 0 : Math.max(1, Math.min(6, +t[1] - (o.shift ? 1 : 0))); out += para(await inline(n), { style: lv ? `Heading${lv}` : 'Title', jc: align(n) }); continue; }
       if (t === 'p') { out += para(await inline(n), { style: quote || (n.classList.contains('dx-sub') ? 'Subtitle' : ''), jc: align(n) }); continue; }

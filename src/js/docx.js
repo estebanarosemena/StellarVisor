@@ -94,7 +94,10 @@ async function toHtml(buf) {
   /* the main part is the one the package says it is */
   const pkg = xml(await z.text('_rels/.rels'));
   const mainRel = pkg && [...pkg.getElementsByTagName('Relationship')].find(r => /\/officeDocument$/.test(r.getAttribute('Type') || ''));
-  const main = mainRel ? mainRel.getAttribute('Target').replace(/^\//, '') : [...z.files.keys()].find(n => /^word\/document\d*\.xml$/.test(n)) || 'word/document.xml';
+  /* (its address from the package's root, also written "/word/..." or "./word/..."; one the package doesn't hold: the
+     usual part) */
+  const said = mainRel ? (mainRel.getAttribute('Target') || '').split('/').reduce((a, s) => (s === '..' ? a.pop() : s && s !== '.' && a.push(s), a), []).join('/') : '';
+  const main = said && z.files.has(said.toLowerCase()) ? said : [...z.files.keys()].find(n => /^word\/document\d*\.xml$/.test(n)) || 'word/document.xml';
   const dir = main.includes('/') ? main.slice(0, main.lastIndexOf('/') + 1) : '';
   const doc = xml(await z.text(main));
   if (!doc || doc.getElementsByTagName('parsererror').length) throw new Error('bad_docx');
@@ -163,7 +166,8 @@ async function toHtml(buf) {
     let out = '';
     for (const c of r.children) {
       const t = c.tagName;
-      if (t === 'w:t') { out += esc(c.textContent); words += (c.textContent.match(/[\p{L}\p{N}]+/gu) || []).length; }
+      /* (spaces in a row stay as many as Word shows: every second one unbreakable, or the sheet would show one) */
+      if (t === 'w:t') { out += esc(c.textContent).replace(/ {2,}/g, m => '  '.repeat(m.length >> 1) + (m.length & 1 ? ' ' : '')); words += (c.textContent.match(/[\p{L}\p{N}]+/gu) || []).length; }
       else if (t === 'w:tab') out += '<span class="dx-tab"></span>';
       else if (t === 'w:br' || t === 'w:cr') out += c.getAttribute('w:type') === 'page' ? PB : '<br>';
       else if (t === 'w:drawing' || t === 'w:pict' || t === 'w:object') out += drawing(c);
