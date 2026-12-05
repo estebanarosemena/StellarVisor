@@ -658,7 +658,8 @@ html[data-mode=light] .rail:not(:hover,:focus-within){opacity:.62}
 .fm-a.acc{color:var(--accent2)}
 
 /* ================= the context menu ================= */
-.ctx{position:fixed;z-index:90;min-width:240px;max-width:320px;padding:5px;border-radius:var(--r-m);transform-origin:0 0;
+/* a long menu (a file several Community viewers open) scrolls inside the window instead of running off its foot */
+.ctx{position:fixed;z-index:90;min-width:240px;max-width:320px;max-height:calc(100vh - 16px);overflow-y:auto;overscroll-behavior:contain;padding:5px;border-radius:var(--r-m);transform-origin:0 0;
   background:color-mix(in oklab,var(--deep) 94%,var(--accent2) 6%);border:1px solid var(--line2);box-shadow:var(--rim),0 22px 60px -14px color-mix(in srgb,var(--shade) 75%,transparent),0 4px 10px -4px color-mix(in srgb,var(--shade) 40%,transparent)}
 .cx-i{display:flex;align-items:center;gap:11px;width:100%;min-height:34px;padding:6px 10px;border-radius:var(--r-s);color:var(--mute);font-size:var(--fs-sm);text-align:left;transition:background-color calc(120ms*var(--f)),color calc(120ms*var(--f))}
 .cx-i:hover{background:var(--raise2);color:var(--ink)}

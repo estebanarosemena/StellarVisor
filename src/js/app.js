@@ -58,10 +58,11 @@ const parentPath = p => {
 function fsNode(e) {
   let n = FS.map.get(e.path);
   if (!n) { n = { id: e.path, path: e.path, real: true, children: null }; FS.map.set(e.path, n); }
-  if (e.name || !n.name) n.name = e.name || baseName(e.path);
+  const nm = typeof e.name === 'string' ? e.name : '';  /* a saved name that isn't text (a broken recent list) */
+  if (nm || !n.name) n.name = nm || baseName(e.path);
   n.dir = !!e.dir;
-  if (e.modified) { n.mtime = e.modified; n.ago = R.ago(e.modified); }
-  if (!n.dir && e.size != null) { n.bytes = e.size; n.size = R.bytes(e.size); }
+  if (e.modified && Number.isFinite(+e.modified)) { n.mtime = +e.modified; n.ago = R.ago(n.mtime); }
+  if (!n.dir && e.size != null && Number.isFinite(+e.size)) { n.bytes = +e.size; n.size = R.bytes(n.bytes); }
   if (n.parent === undefined) { const pp = parentPath(e.path); n.parent = pp ? fsNode({ path: pp, dir: true }) : null; }
   return n;
 }
@@ -71,7 +72,29 @@ async function loadDir(n, force) {
   const list = await N.list(n.path);
   n.children = list.map(e => { const c = fsNode(e); c.parent = n; return c; });
   n.loaded = Date.now();
+  trimFS();
   return n;
+}
+/* every file of every folder listed since the start stayed known (a morning of browsing big folders kept hundreds of
+   thousands): past FS_MAX, the listings of the folders read longest ago are let go, down to three quarters. Never what is
+   in use: the folders on screen and in the history, the tree's, the open documents, places, drives, pinned and recent
+   files, the search results, with every folder above them (a list on screen finds its files by path when clicked) */
+const FS_MAX = 50000;
+function trimFS() {
+  if (FS.map.size <= FS_MAX) return;
+  const keep = new Set();
+  const hold = n => { for (let x = n; x && !keep.has(x); x = x.parent) keep.add(x); };
+  [ex.cur, ...ex.back, ...ex.fwd, ...(ex.results || []), tr.root, md.doc && md.doc.node, ...opened.map(e => e.node), ...[...drafts.values()].map(d => d.doc && d.doc.node),
+    ...PLACES.map(p => p.n), ...DRIVES.map(d => d.n)].forEach(hold);
+  for (const k of tr.open) hold(FS.map.get(k));
+  for (const r of recentList()) hold(FS.map.get(r.path));
+  const pins = R.load('sr.pins', null); if (Array.isArray(pins)) for (const p of pins) if (p && typeof p.path === 'string') hold(FS.map.get(p.path));
+  const old = [...FS.map.values()].filter(d => d.children && !keep.has(d)).sort((a, b) => (a.loaded || 0) - (b.loaded || 0));
+  for (const d of old) {
+    if (FS.map.size <= FS_MAX * .75) break;
+    for (const c of d.children) if (!keep.has(c) && !c.children) FS.map.delete(c.path);
+    d.children = null; d.loaded = 0; d.trSorted = d.trOf = null;
+  }
 }
 const nodeOf = id => (NATIVE ? FS.map.get(id) : R.nodeById(id));
 const isRoot = n => n.real && !n.parent;
@@ -340,11 +363,13 @@ const imgUrl = async (data, name) => R.photo && R.photo.wants(name) ? R.photo.op
 
 /* ================= Home: the start page (and the explorer, for a folder you pick) ================= */
 /* how far you read each file: Home's "where you left off", and the document opens there again */
-let posMap = R.load('sr.pos', {}), posT = 0;
+/* a saved value that is not a map of places (a hand-edited or broken file) counts as none: written into, it threw */
+const posSaved = () => { const v = R.load('sr.pos', {}); return v && typeof v === 'object' && !Array.isArray(v) ? v : {}; };
+let posMap = posSaved(), posT = 0;
 const posMine = new Set();
 const posKey = n => n && (n.real ? n.path : `s:${n.name}`);
 /* read where it is saved, so a place another window kept shows here too (this window's own, not saved yet, first) */
-const posOf = n => { const k = posKey(n); if (posMine.has(k)) return posMap[k] || null; const s = R.load('sr.pos', {}); return (s && s[k]) || null; };
+const posOf = n => { const k = posKey(n); if (posMine.has(k)) return posMap[k] || null; const v = posSaved()[k]; return v && typeof v === 'object' ? v : null; };
 /* what is saved, with the places this window changed written over it, the newest `max` kept: every window (each file
    opened from Windows has its own) saved its whole map, read when it started, so the last one to save wiped the places
    the others had kept meanwhile */
@@ -353,7 +378,7 @@ function savePos(p) {
   const n = md.doc && md.doc.node; if (!n) return;
   const k = posKey(n), old = posMap[k]; if (old && Math.abs(old.p - p) < .002) return;
   posMap[k] = { p: Math.round(p * 1000) / 1000, at: Date.now() }; posMine.add(k);
-  clearTimeout(posT); posT = setTimeout(() => { posMap = mergePos(R.load('sr.pos', {}), posMap, posMine, 80); posMine.clear(); R.save('sr.pos', posMap); }, 700);
+  clearTimeout(posT); posT = setTimeout(() => { posMap = mergePos(posSaved(), posMap, posMine, 80); posMine.clear(); R.save('sr.pos', posMap); }, 700);
 }
 /* forgotten (Settings > Clear recent files, the palette's Clear the recent list): a save still waiting must not bring
    them back */
@@ -420,9 +445,11 @@ function pinsList() {
   if (!NATIVE) return (saved || ['Projects', 'University', 'Meeting notes.md'].map(x => (R.nodeByName(x) || {}).id)).map(id => R.nodeById(id)).filter(Boolean);
   return (saved || []).filter(p => p && typeof p.path === 'string' && p.path).map(p => fsNode({ path: p.path, name: p.name, dir: !!p.dir }));
 }
-const isPinned = n => pinsList().some(x => x === n);
+/* in the app by path: a file listed again may be another node for the same file (it was pinned twice) */
+const samePin = (a, b) => a === b || (NATIVE && !!a && !!b && a.path === b.path);
+const isPinned = n => pinsList().some(x => samePin(x, n));
 function setPin(n, on) {
-  const list = pinsList().filter(x => x !== n); if (on) list.push(n);
+  const list = pinsList().filter(x => !samePin(x, n)); if (on) list.push(n);
   R.save('sr.pins', NATIVE ? list.map(x => ({ path: x.path, name: x.name, dir: !!x.dir })) : list.map(x => x.id));
   paintPins(); sound(on ? 'toggle_on' : 'toggle_off');
   toast(on ? t('Pinned to Home') : t('Removed from Pinned'), { sub: dispName(n), sound: false });
@@ -666,7 +693,8 @@ function paintCaps() {
   const mine = R.MODS.filter(m => inst.has(m.id)), n = mine.length;
   $('#caps').innerHTML = `<span class="hs-ics">${mine.slice(0, 5).map(m => appIcon(m, 'xs')).join('')}</span><span class="hs-t"><b>${n === 1 ? t('{n} viewer installed', { n }) : t('{n} viewers installed', { n })}</b> · ${t('everything works offline')}</span><button class="lnk" data-act="store">${t('See the store')}</button>`;
 }
-const ex = { cur: null, back: [], fwd: [], view: R.load('sr.exView', 'grid'), q: '', results: null, searching: false, sort: R.load('sr.sort', 'name') };
+const ex = { cur: null, back: [], fwd: [], view: R.load('sr.exView', 'grid') === 'list' ? 'list' : 'grid', q: '', results: null, searching: false, sort: R.load('sr.sort', 'name') };
+if (!['name', 'date', 'size', 'type'].includes(ex.sort)) ex.sort = 'name';  /* a saved way that isn't one: by name, with its check in the menu */
 const SORTS = [['name', t('Name')], ['date', t('Date modified')], ['size', t('Size')], ['type', t('Type')]];
 /* one collator, made once: localeCompare with options builds one per comparison (sorting a folder of 3000 files took
    over two seconds; ~75 ms with this) */
@@ -734,7 +762,13 @@ async function exGo(n, push = true, done) {
   const tok = ++exTok;
   if (NATIVE) {
     try { await loadDir(n); }
-    catch (e) { toast(t("Couldn't open this folder"), { sub: errText(e), sound: 'error' }); return; }
+    catch (e) {
+      toast(t("Couldn't open this folder"), { sub: errText(e), sound: 'error' });
+      /* the explorer had nothing to show yet (a pinned folder that is gone, opened from the start page): back to it,
+         not an empty explorer */
+      if (tok === exTok && !ex.seen && hmMode === 'folder') homeMode('dash');
+      return;
+    }
   }
   if (tok !== exTok) return;
   if (done) done();
@@ -950,7 +984,9 @@ function pgMine() {
    rating and commenting happen on GitHub, in the browser). StellarVisor goes online for this only while Community is
    open. A community viewer runs in a sandboxed frame of its own: it gets the one file you open with it, nothing else. */
 const COMMUNITY_REPO = 'estebanarosemena/StellarVisor-Community';
-const C_RAW = R.load('sr.communityBase', null) || `https://raw.githubusercontent.com/${COMMUNITY_REPO}/main/`;
+/* another catalog (sr.communityBase, for making viewers): a web address, its last slash added (anything else was fetched as
+   a relative path) */
+const C_RAW = (b => (typeof b === 'string' && /^https?:\/\/\S+$/.test(b) ? b.replace(/\/?$/, '/') : null))(R.load('sr.communityBase', null)) || `https://raw.githubusercontent.com/${COMMUNITY_REPO}/main/`;
 const C_WEB = `https://github.com/${COMMUNITY_REPO}`;
 const comm = { catalog: null, issues: {}, at: 0, loading: false, error: null, installed: new Map(), busy: new Set() };
 const CV_FILES = /^(viewer\.html|manifest\.json|icon\.svg|icon\.png)$/;
@@ -2970,6 +3006,8 @@ function openGuide() {
 /* ================= the palette (Ctrl K) ================= */
 let palOpen = false, palIdx = 0, palList = [], palRecent = false;
 const palO = $('#palO'), palQ = $('#palQ'), palRes = $('#palRes');
+/* a file's name and place as the palette matches them, folded once (kept while the name and the place stay the same) */
+const palText = n => { const w = where(n), k = `${n.name}\u0000${w}`; if (n.palK !== k) { n.palK = k; n.palT = norm(`${n.name} ${w}`); } return n.palT; };
 function palItems(q) {
   const nq = norm(q.trim());
   const G_ACTS = t('Actions');
@@ -2992,9 +3030,15 @@ function palItems(q) {
   const unsavedDocs = [...drafts.entries()].map(([k, d]) => ({ g: t('Unsaved'), t: d.doc.name, path: docWhere(d.doc), fi: R.fileIcon(d.doc.name), small: t('Unsaved changes'), run: () => reopenDraft(k) }));
   /* Home's "See all": every recent file (the first five otherwise; it showed fewer than Home itself) */
   if (!nq) return [...unsavedDocs, ...(palRecent ? rec : rec.slice(0, 5)), ...acts.slice(0, 5)];
-  const here = NATIVE ? ((ex.cur && ex.cur.children) || []).filter(n => !n.dir).map(n => file(n, t('In this folder'))) : R.nodes.filter(n => !n.dir).map(n => file(n));
-  const found = [...unsavedDocs, ...rec, ...here, ...mods, ...acts].filter(i => norm(`${i.t} ${i.path || ''}`).includes(nq));
-  const seen = new Set(), uniq = found.filter(i => { const k = `${i.t}|${i.path}`; if (seen.has(k)) return false; seen.add(k); return true; }).slice(0, 40);
+  /* the first 40 that match, in this order, each once. The folder's files are matched by their name and place before an
+     item is made for them, and no further than needed: every key made an item (its viewer, its icon) for each file of
+     the folder, and folded every name again (a folder of 10 000 files took ~25 ms a key) */
+  const uniq = [], seen = new Set();
+  const take = i => { if (uniq.length >= 40) return; const k = `${i.t}|${i.path}`; if (!seen.has(k) && norm(`${i.t} ${i.path || ''}`).includes(nq)) { seen.add(k); uniq.push(i); } };
+  [...unsavedDocs, ...rec].forEach(take);
+  const files = NATIVE ? ((ex.cur && ex.cur.children) || []) : R.nodes, gHere = NATIVE ? t('In this folder') : t('Files');
+  for (const n of files) { if (uniq.length >= 40) break; if (!n.dir && palText(n).includes(nq)) take(file(n, gHere)); }
+  [...mods, ...acts].forEach(take);
   if (NATIVE) uniq.push({ g: t('Search'), t: t('Search for “{q}” in your home folder', { q: q.trim() }), ic: 'search', run: () => { setFocus(false, { instant: true }); homeMode('folder'); if (view !== 'home') go('home'); exQ.value = q.trim(); ex.q = q.trim(); runSearch(); } });
   return uniq;
 }
@@ -3048,7 +3092,7 @@ palQ.addEventListener('keydown', e => {
   else if (e.key === 'Enter') { e.preventDefault(); palRun(palIdx); }
   /* Tab stays in the palette: it moves through the results like the arrows (it went on to the page behind the dim) */
   else if (e.key === 'Tab') { e.preventDefault(); if (!palList.length) return; palIdx = (palIdx + (e.shiftKey ? -1 : 1) + palList.length) % palList.length; sound('focus_move'); palHL(); }
-  else if (e.key.length === 1 || e.key === 'Backspace') { if (!e.repeat && !e.isComposing) sound('key_type'); }
+  else if ((e.key || '').length === 1 || e.key === 'Backspace') { if (!e.repeat && !e.isComposing) sound('key_type'); }
 });
 palRes.addEventListener('click', e => { const b = e.target.closest('.it'); if (b) palRun(+b.dataset.i); });
 palRes.addEventListener('pointermove', e => { const b = e.target.closest('.it'); if (b && +b.dataset.i !== palIdx) { palIdx = +b.dataset.i; palHL(); } });
@@ -3121,7 +3165,9 @@ document.addEventListener('click', e => {
   else if (a === 'folder') pickFolder(n => { openFolder(n); setTreeRoot(n); });
   else if (a === 'guide') openGuide();
 });
-const typing = e => e.target.closest('input,textarea,[contenteditable]');
+/* a key sent to the page itself (target: document or window, as a key synthesised by a test or a webview's autofill)
+   has no closest(): it is not typing (it threw, and the key went nowhere) */
+const typing = e => { const el = e.target; return !!(el && el.closest && el.closest('input,textarea,[contenteditable]:not([contenteditable="false"])')); };
 /* a window of its own over the page (an update, a PDF signature, an image's Save a copy; Settings is asked apart): the
    keys are its own and nothing moves behind it (Ctrl S behind Save a copy asked again, Ctrl N behind Settings made a
    document, the arrows turned the photo behind it). The focus mode's menu is not one of them: it stays in the page
@@ -3132,6 +3178,8 @@ addEventListener('keydown', e => {
   /* a word being composed (Chinese, Japanese): its Enter, arrows and Esc belong to the input method */
   if (e.isComposing || e.keyCode === 229) return;
   if (otherModal()) return;
+  /* a keydown without a key (the webview's autofill sends one) */
+  if (typeof e.key !== 'string') return;
   const k = e.key.toLowerCase(), mod = e.ctrlKey || e.metaKey;
   if (mod && k === 'k') { e.preventDefault(); if (palOpen) closePal(); else openPal(); return; }
   if (mod && e.key === ',') { e.preventDefault(); closeCtx(); if (palOpen) closePal(true); R.openSettings(); return; }
@@ -3178,7 +3226,7 @@ addEventListener('mouseup', e => { if (view !== 'home' || palOpen || settingsOn(
 
 /* ================= boot ================= */
 async function boot() {
-  if (NATIVE) { await N.win.restore(); N.win.show(); N.win.keep(); }  /* the window appears where you left it, with the start screen already painted */
+  if (NATIVE) { try { await N.win.restore(); } catch { /* the default size */ } N.win.show(); N.win.keep(); }  /* the window appears where you left it, with the start screen already painted */
   const t0 = performance.now();  /* the start screen shows at least half a second, counted from here (not on top of the loading) */
   /* started with a file (a double click, Open with, or ?abrir=name in the preview): it opens in focus mode, only the
      document, and without the start sound (you came for the file, not for the app); the full app is one click away.
@@ -3198,15 +3246,20 @@ async function boot() {
   await Promise.race([lists, new Promise(r => setTimeout(r, file ? 0 : 300))]);
   painted = true;
   /* the explorer is drawn when a folder is opened, the store's page when it is first shown (both hidden now) */
-  paintRecents(); paintPlaces(); paintDrives(); paintPins(); paintOpen(); paintTree(); paintCaps(); paintSnav(); paintStFoot(); buildDock(); paintRail(); syncTools();
+  /* whatever fails from here on (a part of Home that can't be drawn, a file that can't be opened) is said or left out,
+     and the app still shows: the start screen stayed over everything for good */
+  const tryIt = f => { try { f(); } catch (e) { console.error(e); } };
+  [paintRecents, paintPlaces, paintDrives, paintPins, paintOpen, paintTree, paintCaps, paintSnav, paintStFoot, buildDock, paintRail, syncTools].forEach(tryIt);
   /* a version downloaded in the background installs now, on the start screen (js/update.js); the app comes back updated */
-  if (!file && R.update && await R.update.atStart()) return;
-  if (file) { winFit = R.kindFor(file) === 'image' || R.kindFor(file) === 'video'; await openPath(file, { focus: true, instant: true }); }
-  /* Settings > General > When the app opens: Where I left off (the last document you had, if it is still there) */
-  else if (R.settings.startView === 'last') { const last = recents().find(r => r.n && !r.n.dir && R.kindFor(r.n.name)); if (last) await openNode(last.n, { instant: true, resume: true }); }
-  else if (!NATIVE) { const s = new URLSearchParams(location.search).get('abrir'), sn = s && R.nodeByName(s); if (sn) { file = s; openNode(sn, { focus: true, instant: true }); } }
+  if (!file && R.update) { let up = false; try { up = await R.update.atStart(); } catch (e) { console.error(e); } if (up) return; }
+  try {
+    if (typeof file === 'string' && file) { winFit = R.kindFor(file) === 'image' || R.kindFor(file) === 'video'; await openPath(file, { focus: true, instant: true }); }
+    /* Settings > General > When the app opens: Where I left off (the last document you had, if it is still there) */
+    else if (R.settings.startView === 'last') { const last = recents().find(r => r.n && !r.n.dir && R.kindFor(r.n.name)); if (last) await openNode(last.n, { instant: true, resume: true }); }
+    else if (!NATIVE) { const s = new URLSearchParams(location.search).get('abrir'), sn = s && R.nodeByName(s); if (sn) { file = s; openNode(sn, { focus: true, instant: true }); } }
+  } catch (e) { console.error(e); toast(t("Couldn't open the file"), { sub: errText(e), sound: 'error' }); }
   await Promise.race([document.fonts.ready, new Promise(r => setTimeout(r, 1500))]);
-  if (md.doc && md.mode === 'read' && (md.doc.kind === 'docx' || (md.paged && md.doc.kind === 'md'))) renderDoc(false);  /* pages are measured with the real fonts */
+  if (md.doc && md.mode === 'read' && (md.doc.kind === 'docx' || (md.paged && md.doc.kind === 'md'))) tryIt(() => renderDoc(false));  /* pages are measured with the real fonts */
   setTimeout(() => {
     const bootEl = $('#boot'); bootEl.classList.add('out'); setTimeout(() => bootEl.remove(), 500);
     R.warp.t = .7; setTimeout(() => { R.warp.t = 0; }, 320);
