@@ -258,7 +258,7 @@ async function start() {
   let r;
   try { r = await invoke('update_download', { stage: false }); } catch (e) { failView(...why('', errText(e))); return; }
   const at = (r && r.ts) || Date.now() / 1000;
-  let last = Date.now(), lastSt = '', again = 0;
+  let last = Date.now(), lastSt = '', again = 0, dl = false;
   const poll = async () => {
     if (!running || !box) return;
     let s = null; try { s = await invoke('update_state'); } catch { /* asked again */ }
@@ -266,7 +266,7 @@ async function start() {
     if (fresh && s.st !== lastSt) { lastSt = s.st; last = Date.now(); }
     if (fresh) {
       if (s.st === 'checking') { bar(0, true); say(t('Getting ready…')); }
-      else if (s.st === 'download') { stepTo('download'); bar(s.total ? s.got / s.total : 0, !s.total); last = Date.now();
+      else if (s.st === 'download') { dl = true; stepTo('download'); bar(s.total ? s.got / s.total : 0, !s.total); last = Date.now();
         say(s.total ? t('Downloading, {got} of {total}', { got: mb(s.got) || '0 MB', total: mb(s.total) }) : t('Downloading…'), t('Downloading…')); }
       else if (s.st === 'verify') { stepTo('verify'); bar(1); say(t('Checking the download…')); }
       else if (s.st === 'ready') { finish(s.ver); return; }
@@ -277,7 +277,11 @@ async function start() {
       }
       else if (s.st === 'uptodate') { running = false; close(); R.toast(t('You are on the latest version.')); return; }
       else if (s.st === 'cancelled') { running = false; close(); R.toast(t('Update cancelled.')); return; }
-      else if (s.st === 'failed') { failView(...why(s.why, s.error)); return; }
+      else if (s.st === 'failed') {
+        /* the connection lost or too slow once the file was coming: it is the download that stopped, not GitHub unreached */
+        const [say1, more] = why(s.why, s.error), cut = dl && s.why === 'error' && ['offline', 'timeout'].includes(errKind(s.error));
+        failView(cut ? WHY.incomplete() : say1, more); return;
+      }
     }
     if (Date.now() - last > 90000) { failView(t('The updater stopped answering. Try again later.')); return; }
     setTimeout(poll, 400);
