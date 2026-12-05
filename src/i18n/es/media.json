@@ -160,5 +160,7 @@
   "Preparing the sample video…": "Preparando el vídeo de muestra…",
   "Preparing the sample song…": "Preparando la canción de muestra…",
   "Only the first time: it is made right here.": "Solo la primera vez: se crea aquí mismo.",
-  "speed|Normal": "Normal"
+  "speed|Normal": "Normal",
+  "This song is too big to save with new tags": "Esta canción es demasiado grande para guardarla con etiquetas nuevas",
+  "Tags can be saved on songs of up to {size}.": "Las etiquetas se pueden guardar en canciones de hasta {size}."
 }

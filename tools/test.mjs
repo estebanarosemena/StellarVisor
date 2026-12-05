@@ -2686,6 +2686,40 @@ for (const f of ['archive.js', 'raster.js', 'mesh.js', 'audiokit.js', 'midi.js',
     ok(P.resolve('music/a.mp3', 'C:\\L') === 'C:\\L\\music\\a.mp3' && P.resolve('..\\x.mp3', 'C:\\L\\M') === 'C:\\L\\x.mp3' && P.resolve('file:///C:/M/a%20b.mp3', 'D:\\L') === 'C:\\M\\a b.mp3' && P.resolve('http://x/y.mp3', 'C:\\L') === null && P.resolve('a/../b.mp3', '/home/me') === '/home/me/b.mp3', 'resolve');
     ok(P.isList('a.M3U8') && !P.isList('a.mp3'), 'isList');
   });
+  await test('playlist: shares and devices are never paths, drive-relative and file: forms resolve, damaged XML stays quick', () => {
+    const P = R.playlist, r = P.resolve;
+    /* a network share (its credentials would go to the server at the first look) and a device: null */
+    ok(r('\\\\evil\\share\\a.mp3', 'C:\\L') === null && r('//evil/share/a.mp3', 'C:\\L') === null && r('file://evil/share/a.mp3', 'C:\\L') === null && r('\\\\?\\UNC\\evil\\s\\a.mp3', 'C:\\L') === null && r('a.mp3', '\\\\nas\\m\\L') === null, 'shares');
+    ok(r('\\\\?\\C:\\M\\a.mp3', 'C:\\L') === 'C:\\M\\a.mp3' && r('\\\\.\\C:\\M\\a.mp3', 'C:\\L') === 'C:\\M\\a.mp3', 'long paths');
+    ok(r('C:music\\a.mp3', 'C:\\L') === 'C:\\L\\music\\a.mp3' && r('D:music\\a.mp3', 'C:\\L') === 'D:\\music\\a.mp3' && r('\\Music\\a.mp3', 'D:\\L') === 'D:\\Music\\a.mp3', 'drive-relative');
+    ok(r('file:/C:/M/a.mp3', 'D:\\L') === 'C:\\M\\a.mp3' && r('file://localhost/C:/a.mp3', 'D:\\L') === 'C:\\a.mp3' && r('file:///C|/a.mp3', 'D:\\L') === 'C:\\a.mp3' && r('file:///C:/a%23b.mp3?x=1#f', 'D:\\L') === 'C:\\a#b.mp3' && r('file:///C:/a%ZZ.mp3', 'D:\\L') === null, 'file: forms');
+    ok(r('..\\..\\..\\..\\a.mp3', 'C:\\L\\M') === 'C:\\a.mp3' && r('file:///home/x%20y.mp3', '/home/me') === '/home/x y.mp3' && r('a\\b.mp3', '/home/me') === '/home/me/a/b.mp3', 'folding');
+    /* XSPF: a relative location is percent-encoded; a code point past Unicode's last doesn't throw */
+    const x = P.parse('<playlist><trackList><track><location>sub/My%20Song.mp3</location><title>T&#99999999;</title></track><track><title>no location</title></track></trackList></playlist>', 'x.xspf');
+    ok(x.length === 1 && x[0].ref === 'sub/My Song.mp3' && x[0].title === 'T\uFFFD', JSON.stringify(x));
+    ok(P.parse('<smil><body><seq><media src="..\\a&amp;b.mp3"/><media src="c.mp3" tid="{1}"/></seq></body></smil>', 'x.wpl').map(e => e.ref).join('|') === '..\\a&b.mp3|c.mp3', 'wpl');
+    /* openings never closed: each once, not a scan to the end from every one (30 000 took 10 s and 31 s) */
+    const took = clock(); P.parse('<track>'.repeat(30000), 'x.xspf'); P.parse('<media '.repeat(30000), 'x.wpl'); P.parse(`<media src="${'<media src="x'.repeat(30000)}`, 'x.wpl');
+    const ms = took(); ok(ms < 1500, `${ms} ms`);
+  });
+  await test('aiff: 24 and 32-bit, floats, little-endian and 8-bit samples are turned into the same WAV bytes', () => {
+    const ch = (id, d) => { const o = new Uint8Array(8 + d.length + (d.length & 1)); o.set(enc(id)); new DataView(o.buffer).setUint32(4, d.length, false); o.set(d, 8); return o; };
+    const aiff = (bits, comp, samples) => {
+      const comm = new Uint8Array(comp ? 22 : 18), cv = new DataView(comm.buffer), by = comp === 'fl64' ? 8 : comp === 'fl32' ? 4 : Math.ceil(bits / 8);
+      cv.setUint16(0, 1); cv.setUint32(2, samples.length); cv.setUint16(6, bits); comm.set([0x40, 0x0E, 0xAC, 0x44], 8); if (comp) comm.set(enc(comp), 18);
+      const ss = new Uint8Array(8 + samples.length * by); samples.forEach((b, i) => ss.set(b, 8 + i * by));
+      const body = cat(enc(comp ? 'AIFC' : 'AIFF'), ch('COMM', comm), ch('SSND', ss)), f = cat(enc('FORM'), new Uint8Array(4), body); new DataView(f.buffer).setUint32(4, body.length, false); return f;
+    };
+    const data = w => Array.from(w.subarray(44)).join();
+    ok(data(R.aiff.toWav(aiff(24, '', [[1, 2, 3], [0xFF, 0xFE, 0xFD]]))) === '3,2,1,253,254,255', '24');
+    ok(data(R.aiff.toWav(aiff(32, '', [[1, 2, 3, 4], [0x80, 0, 0, 9]]))) === '4,3,2,1,9,0,0,128', '32');
+    ok(data(R.aiff.toWav(aiff(16, 'sowt', [[1, 2], [3, 4]]))) === '1,2,3,4', 'sowt');
+    ok(data(R.aiff.toWav(aiff(8, '', [[0], [0x80], [0x7F]]))) === '128,0,255', '8');
+    const f32 = new Uint8Array(4); new DataView(f32.buffer).setFloat32(0, -0.5, false);
+    const w = R.aiff.toWav(aiff(32, 'fl32', [f32])); ok(new DataView(w.buffer, w.byteOffset).getFloat32(44, true) === -0.5 && new DataView(w.buffer, w.byteOffset).getUint16(20, true) === 3, 'fl32');
+    const f64 = new Uint8Array(8); new DataView(f64.buffer).setFloat64(0, 0.25, false);
+    const w2 = R.aiff.toWav(aiff(64, 'fl64', [f64])); ok(new DataView(w2.buffer, w2.byteOffset).getFloat32(44, true) === 0.25 && w2.length === 48, 'fl64');
+  });
   await test('aiff: big-endian samples copied into a WAV', () => {
     const ssnd = new Uint8Array(8 + 8), sv = new DataView(ssnd.buffer); [100, -100, 30000, -30000].forEach((v, i) => sv.setInt16(8 + i * 2, v, false));
     const comm = new Uint8Array(18), cv = new DataView(comm.buffer); cv.setUint16(0, 2); cv.setUint32(2, 2); cv.setUint16(6, 16); comm.set([0x40, 0x0E, 0xAC, 0x44], 8);
