@@ -23,7 +23,8 @@ if (R.ICONS) Object.assign(R.ICONS, {
 });
 /* its file icon (icons/svg/sv-gcode.svg: the icon theme has none) */
 if (R.FILE_ICONS) Object.assign(R.FILE_ICONS.ext, { gcode: 'sv-gcode', gco: 'sv-gcode', g: 'sv-gcode' });
-const MAX_SEG = 6e6;
+/* 4 194 304 (2^22): the arrays double from 65 536 up to it, 64 MB of moves at most */
+const MAX_SEG = 1 << 22;
 
 /* what a line of plastic is: the slicer's own words to one of these */
 const TYPES = ['travel', 'outer', 'inner', 'infill', 'solid', 'bridge', 'support', 'skirt', 'other'];
@@ -126,7 +127,8 @@ async function parse(input, pause) {
       let ce = end; while (ce > c + 1 && (b[ce - 1] === 13 || b[ce - 1] === 32)) ce--;
       const cm = dec.decode(b.subarray(c + 1, ce));
       if (thumb) {
-        if (/^\s*thumbnail(_\w+)? end/.test(cm)) { thumbs.push(thumb); thumb = null; } else thumb.data += cm.trim();
+        /* a picture that never ends (a damaged file) is dropped past 8 MB, not grown with every comment after it */
+        if (/^\s*thumbnail(_\w+)? end/.test(cm)) { thumbs.push(thumb); thumb = null; } else if ((thumb.data += cm.trim()).length > 8e6) thumb = null;
       } else if (cm.charCodeAt(0) === 84 && cm.startsWith('TYPE:')) { type = typeOf(cm.slice(5)); typed = true; }
       else if (/^\s*(?:feature|tool\b.*\bfeature)\s+(.+)/i.test(cm) && !typed) type = typeOf(cm);
       else if (cm === 'LAYER_CHANGE' || /^LAYER:-?\d+/.test(cm)) { slicerLayers = true; newLayer(z, n); }
@@ -315,7 +317,13 @@ function view(d, ctx) {
 
 /* ---------- on the sheet ---------- */
 const loc = () => (R.i18n ? R.i18n.locale : 'en-US');
-const unit = (v, u, digits = 0) => { try { return new Intl.NumberFormat(loc(), { style: 'unit', unit: u, unitDisplay: 'short', maximumFractionDigits: digits }).format(v); } catch { return `${R.num(v, digits)} ${u}`; } };
+const UNITS = new Map();   /* one formatter per language, unit and decimals */
+const unit = (v, u, digits = 0) => {
+  const k = `${loc()}|${u}|${digits}`;
+  let f = UNITS.get(k);
+  if (f === undefined) { try { f = new Intl.NumberFormat(loc(), { style: 'unit', unit: u, unitDisplay: 'short', maximumFractionDigits: digits }); } catch { f = null; } UNITS.set(k, f); }
+  return f ? f.format(v) : `${R.num(v, digits)} ${u}`;
+};
 function duration(s) {
   if (s == null || !Number.isFinite(s)) return '';
   const d = Math.floor(s / 86400), h = Math.floor(s % 86400 / 3600), m = Math.round(s % 3600 / 60);
