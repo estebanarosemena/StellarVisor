@@ -118,8 +118,10 @@
 .fi .ty{display:none}
 /* a folder of hundreds of files: only the cards near the screen are laid out and painted (600 cards took ~590 ms to
    their first frame, ~340 ms with this); the others hold a card's usual size until they are drawn, then keep theirs (as
-   measured: a card with a one-line name is 121 px high, 129 px in a wide window; a list row 38 px) */
-.ex-grid .fi{content-visibility:auto;contain-intrinsic-size:auto 122px auto 121px}
+   measured: a card with a one-line name is 121 px high, 129 px in a wide window; a list row 38 px). The size given is
+   the card's content, its padding comes on top: given as the whole card, a card not drawn yet held 145 px (a list row
+   50), and the first turn of the wheel moved the folder by half a step as the rows below shrank into place */
+.ex-grid .fi{content-visibility:auto;contain-intrinsic-size:auto 110px auto 97px}
 .fi.none b{color:var(--mute)}
 .fi.none .fic{opacity:.6}
 .nb-dl{position:absolute;right:2px;bottom:-4px;width:20px;height:20px;border-radius:50%;display:grid;place-items:center;font-style:normal;
@@ -129,7 +131,7 @@
 .fi:hover .nb-dl{transform:scale(1.12)}
 /* list view */
 .ex-grid.list{display:flex;flex-direction:column;gap:1px;padding:8px}
-.ex-grid.list .fi{flex-direction:row;text-align:left;padding:6px 10px;gap:12px;flex-shrink:0;contain-intrinsic-size:auto 600px auto 38px}
+.ex-grid.list .fi{flex-direction:row;text-align:left;padding:6px 10px;gap:12px;flex-shrink:0;contain-intrinsic-size:auto 580px auto 26px}
 .ex-grid.list .fi:active{transform:scale(.99)}
 .ex-grid.list .fi .tw{height:26px;width:30px}
 .ex-grid.list .fi:hover .tw{transform:none}
@@ -892,7 +894,7 @@ mark.hit.cur{background:var(--accent);color:var(--on-accent);box-shadow:0 0 0 2p
   .ex-grid:not(.list){grid-template-columns:repeat(auto-fill,minmax(136px,1fr));gap:6px}
   .ex-grid:not(.list) .fi .fic.xl{width:56px;height:56px}
   .ex-grid:not(.list) .fi .tw{width:72px;height:60px}
-  .ex-grid:not(.list) .fi{contain-intrinsic-size:auto 145px auto 129px}
+  .ex-grid:not(.list) .fi{contain-intrinsic-size:auto 133px auto 105px}
   .ex-grid:not(.list) .fi .thumb{width:76px;height:56px}
 }
 @media (max-width:1180px){.ef-hint{display:none}}

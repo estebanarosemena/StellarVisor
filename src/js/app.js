@@ -120,7 +120,10 @@ const where = n => !n ? '' : n.real ? (n.parent ? n.parent.path : '') : R.pathOf
 /* ---------- recent files ---------- */
 function recents() {
   if (!NATIVE) return R.RECENT.map(([name, when]) => ({ n: R.nodeByName(name), when }));
-  return recentList().map(r => ({ n: fsNode({ path: r.path, name: r.name, size: r.size, modified: r.mtime }), when: R.ago(r.at) }));
+  /* a file already listed keeps what its folder said: the size and date saved when it was opened were written over them
+     at every paint of Home (a photo changed by another program since showed its old thumbnail, the explorer its old
+     size and date; a path that is a folder now was made a file again) */
+  return recentList().map(r => { const k = FS.map.get(r.path); return { n: k && (k.mtime || k.dir) ? k : fsNode({ path: r.path, name: r.name, size: r.size, modified: r.mtime }), when: R.ago(r.at) }; });
 }
 /* what is saved, as far as it can be read (a list that is not one, or an entry without its path, stopped the start) */
 const recentList = () => { const l = R.load('sr.recent', []); return Array.isArray(l) ? l.filter(r => r && typeof r.path === 'string' && r.path) : []; };
@@ -448,8 +451,11 @@ function homeMode(m) {
 }
 function openFolder(n) {
   if (!n) return;
+  /* the explorer was not on screen: a folder that can't be read goes back to the start page, not to the folder the
+     explorer showed last time */
+  const shown = view === 'home' && hmMode === 'folder';
   setFocus(false, { instant: true });
-  homeMode('folder'); if (view !== 'home') go('home'); exGo(n);
+  homeMode('folder'); if (view !== 'home') go('home'); exGo(n, true, null, !shown);
 }
 function pickFolder(then) {
   if (!NATIVE) { toast(t('Choose a folder'), { sub: t("In the app, the system's folder picker opens."), sound: 'unavailable' }); return; }
@@ -566,8 +572,17 @@ async function treeFollow(n) {
 }
 async function setTreeRoot(n) {
   if (!n || !n.dir) return;
+  /* a folder that can't be read (a pinned one deleted since, a drive taken out) leaves the tree as it was: it became the
+     root anyway, and the panel said "This folder is empty." */
+  const was = { root: tr.root, open: [...tr.open], cur: tr.cur };
   const tok = ++tr.tok; tr.root = n; tr.open.clear(); tr.cur = -1;
-  if (NATIVE) { try { await loadDir(n); } catch (e) { toast(t("Couldn't open this folder"), { sub: errText(e), sound: 'error' }); } }
+  if (NATIVE) {
+    try { await loadDir(n); } catch (e) {
+      if (tok !== tr.tok) return;
+      tr.root = was.root; was.open.forEach(k => tr.open.add(k)); tr.cur = was.cur; paintTree();
+      toast(t("Couldn't open this folder"), { sub: errText(e), sound: 'error' }); return;
+    }
+  }
   if (tok !== tr.tok) return;
   paintTree(); sound('navigate');
 }
@@ -668,8 +683,11 @@ function closeOpen(k, force) {
   opened.splice(i, 1); drafts.delete(e.key); sound('panel_close');
   if (cur) {
     md.dirty = false;
-    const next = opened[Math.min(i, opened.length - 1)];
-    if (next) switchOpen(next.key); else closeDocView();
+    const next = opened[Math.min(i, opened.length - 1)], was = md.doc;
+    /* the next one may not open (its file deleted or renamed since): the document closed does not stay on screen, out
+       of the list, as if it were still open */
+    if (next) Promise.resolve(switchOpen(next.key)).catch(e => console.error(e)).then(() => { if (md.doc === was) { closeDocView(); paintOpen(); paintTree(); paintDock(); } });
+    else closeDocView();
   } else if (e.doc && !inUse(e.doc)) freeDoc(e.doc);
   paintOpen(); paintTree(); paintDock();
 }
@@ -774,16 +792,18 @@ function renderEx(animate, keepScroll) {
   placeInd($('#exView'), !animate);
 }
 let exTok = 0;
-async function exGo(n, push = true, done) {
+async function exGo(n, push = true, done, fresh) {
   if (!n || !n.dir) return;
   const tok = ++exTok;
   if (NATIVE) {
     try { await loadDir(n); }
     catch (e) {
-      toast(t("Couldn't open this folder"), { sub: errText(e), sound: 'error' });
-      /* the explorer had nothing to show yet (a pinned folder that is gone, opened from the start page): back to it,
-         not an empty explorer */
-      if (tok === exTok && !ex.seen && hmMode === 'folder') homeMode('dash');
+      /* a pinned folder that is gone (deleted, or on a drive taken out) can be unpinned from the message itself */
+      const why = errText(e), gone = /os error [23]\b/.test(why) && isPinned(n);
+      toast(t("Couldn't open this folder"), Object.assign({ sub: why, sound: 'error' }, gone ? { action: t('Unpin'), onAction: () => setPin(n, false) } : {}));
+      /* the explorer had nothing to show yet, or was not on screen (a pinned folder that is gone, opened from the start
+         page or the reader): back to the start page, not an empty explorer or the last folder it showed */
+      if (tok === exTok && (!ex.seen || fresh) && hmMode === 'folder') homeMode('dash');
       return;
     }
   }
@@ -1147,7 +1167,7 @@ function pgUpdates() {
   const list = R.MODS.filter(m => inst.has(m.id));
   return `<div class="st-head" data-asm><div><h1>${t("What's new")}</h1><p>${t('Viewers arrive and grow with each version of StellarVisor.')}</p></div></div>
     <div class="upd-ok" data-asm><span class="uo-ic">${ic('check')}</span><span><b>StellarVisor ${R.VERSION}</b><small>${t('{n} viewers included, up to date.', { n: list.length })}</small></span></div>
-    <div class="s-head" data-asm><div><h2>${t('In this version')}</h2></div></div><div class="rows2 one">${list.map(m => `<div class="arow" data-asm data-detail="${m.id}" role="button" tabindex="0">${appIcon(m, 'sm')}<span class="ar-t"><b>${m.name} ${m.ver}</b><small>${m.feats.slice(0, 3).join(' · ')}</small></span></div>`).join('')}</div>`;
+    <div class="s-head" data-asm><div><h2>${t('In this version')}</h2></div></div><div class="rows2 one">${list.map(m => `<div class="arow" data-asm data-detail="${m.id}">${appIcon(m, 'sm')}<span class="ar-t">${cardName(m, `<b>${m.name} ${m.ver}</b>`)}<small>${m.feats.slice(0, 3).join(' · ')}</small></span></div>`).join('')}</div>`;
 }
 function pgSearch() {
   /* the formats with their dot, so ".epub" finds the viewer as "epub" does (it found nothing) */
@@ -1273,7 +1293,6 @@ stPage.addEventListener('click', e => {
   if ('back' in d) return storeBack();
   if (d.detail) return openDetail(R.modById(d.detail));
 });
-stPage.addEventListener('keydown', e => { if ((e.key === 'Enter' || e.key === ' ') && e.target.matches('[data-detail][role=button]')) { e.preventDefault(); openDetail(R.modById(e.target.dataset.detail)); } });
 enter.store = () => { markSnav(true); heroResume(); placeInd($('#stOrigin'), true); };
 
 /* ================= the reader ================= */
@@ -3548,7 +3567,13 @@ async function boot() {
   try {
     if (typeof file === 'string' && file) { winFit = R.kindFor(file) === 'image' || R.kindFor(file) === 'video'; await openPath(file, { focus: true, instant: true }); }
     /* Settings > General > When the app opens: Where I left off (the last document you had, if it is still there) */
-    else if (R.settings.startView === 'last') { const last = recents().find(r => r.n && !r.n.dir && R.kindFor(r.n.name)); if (last) await openNode(last.n, { instant: true, resume: true }); }
+    else if (R.settings.startView === 'last') {
+      let last = recents().find(r => r.n && !r.n.dir && R.kindFor(r.n.name));
+      /* gone since (deleted, renamed, on a drive taken out): the app starts on Home, without an error about a file you
+         removed yourself, and the file leaves the recent list as when it is clicked */
+      if (last && NATIVE && last.n.real) { try { await N.stat(last.n.path); } catch (e) { if (/os error [23]\b/.test(errText(e))) { dropRecent(last.n.path); last = null; } } }
+      if (last) await openNode(last.n, { instant: true, resume: true });
+    }
     else if (!NATIVE) { const s = new URLSearchParams(location.search).get('abrir'), sn = s && R.nodeByName(s); if (sn) { file = s; openNode(sn, { focus: true, instant: true }); } }
   } catch (e) { console.error(e); toast(t("Couldn't open the file"), { sub: errText(e), sound: 'error' }); }
   await Promise.race([document.fonts.ready, new Promise(r => setTimeout(r, 1500))]);
