@@ -121,6 +121,7 @@ function id3(b, T = blank()) {
     let d = body.subarray(i + hl, Math.min(body.length, i + hl + len));
     i += hl + len;
     if (ver === 3 && fl & 0xC0) continue;            /* compressed or encrypted */
+    if (ver === 3 && fl & 0x20) d = d.subarray(1);   /* grouped: its group's number comes first (read as the text's encoding, kept on a retag) */
     if (ver === 4) {
       if (fl & 0x0C) continue;
       if (fl & 0x40) d = d.subarray(1);
@@ -1122,6 +1123,10 @@ function lyrics(force) {
 }
 
 /* ---------- Windows' media keys and overlay ---------- */
+/* one press of the play/pause key: the webview may hand it to the page (a keydown) and to the media session (its play
+   or pause action) both, in either order; the first one plays or pauses, the other, a moment later, is the same press */
+let mediaAt = -1e9;
+const mediaKey = () => { const now = performance.now(); if (now - mediaAt < 400) return false; mediaAt = now; return true; };
 function session() {
   const ms = navigator.mediaSession, p = P; if (!ms || !p) return;
   const T = p.d.view.track, tg = tagsOf(T), V = p.d.view;
@@ -1130,8 +1135,8 @@ function session() {
     ms.metadata = new window.MediaMetadata({ title: titleOf(T), artist: tg.artist || '', album: tg.album || '', artwork: cov ? [{ src: cov, sizes: '512x512', type: (tg.pic && tg.pic.mime) || 'image/jpeg' }] : [] });
     ms.playbackState = playing() ? 'playing' : 'paused';
     const set = (k, f) => { try { ms.setActionHandler(k, f); } catch { /* not supported */ } };
-    set('play', () => { if (P === p && p.a.paused) toggle(); });
-    set('pause', () => { if (P === p && !p.a.paused) toggle(); });
+    set('play', () => { if (P === p && p.a.paused && mediaKey()) toggle(); });
+    set('pause', () => { if (P === p && !p.a.paused && mediaKey()) toggle(); });
     set('stop', () => { if (P === p) p.a.pause(); });
     set('seekbackward', e => { if (P === p) seek(-(e && e.seekOffset || 5), true); });
     set('seekforward', e => { if (P === p) seek(e && e.seekOffset || 5, true); });
@@ -1279,7 +1284,8 @@ if (typeof addEventListener === 'function') addEventListener('keydown', e => {
     const it = [...pop.querySelectorAll('button')], i = it.indexOf(e.target), j = k === 'Home' ? 0 : k === 'End' ? it.length - 1 : (i + (k === 'ArrowDown' ? 1 : -1) + it.length) % it.length;
     if (it[j]) it[j].focus({ preventScroll: true }); e.preventDefault(); return;
   }
-  if (k === ' ' || k === 'k' || k === 'K' || k === 'MediaPlayPause') toggle();
+  if (k === 'MediaPlayPause') { if (mediaKey()) toggle(); }
+  else if (k === ' ' || k === 'k' || k === 'K') toggle();
   else if (k === 'ArrowLeft' || k === 'j' || k === 'J') seek(e.shiftKey ? -15 : -5, true);
   else if (k === 'ArrowRight') seek(e.shiftKey ? 15 : 5, true);
   else if (k === 'ArrowUp') vol(a.volume + 0.05);

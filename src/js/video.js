@@ -73,6 +73,19 @@ function fpsFrom(deltas) {
   const near = RATES.reduce((b, r) => (Math.abs(r - f) < Math.abs(b - f) ? r : b), RATES[0]);
   return Math.abs(near - f) / near < 0.02 ? near : Math.round(f * 100) / 100;
 }
+/* a frame forward or back (dir ±1) while paused: where to seek, and the start of the frame that will be on screen.
+   at: the start of the frame on screen (requestVideoFrameCallback's mediaTime), when known. A step of 1/fps from
+   wherever the clock stands can land inside the same frame (the clock sits near a frame's end after a pause, or the
+   rate is a guess); from the frame's own start, the middle of the next or the previous one is always another frame. */
+function frameStep(cur, at, fps, dir, dur) {
+  const f = 1 / (fps || 30), end = Number.isFinite(dur) && dur > 0 ? dur : Infinity;
+  if (at == null || !Number.isFinite(at) || Math.abs(cur - at) >= f * 1.5) { const to = clamp(cur + dir * f, 0, end); return { to, at: null }; }
+  const next = at + dir * f, to = next + f / 2;
+  /* before the first frame: the first one stays; past the end: the end, the last frame (a frame starting before it) */
+  if (next < -1e-6) return { to: 0, at: 0 };
+  if (to > end) return { to: end, at: next < end - 1e-3 ? next : at };
+  return { to, at: next };
+}
 const rateText = r => R.num(r, r % 1 ? 2 : 0).replace(/(\d)0$/, '$1');
 const fpsText = f => (Number.isInteger(f) ? String(f) : R.num(f, 3).replace(/0+$/, '').replace(/[.,]$/, ''));
 /* a language tag as a name in the interface's language (es -> Spanish / español) */
@@ -472,7 +485,7 @@ function render(d, ctx) {
     paint(p);
   });
   on(v, 'durationchange', () => { if (Number.isFinite(v.duration) && v.duration && Math.abs(v.duration - S.dur) > .5) { S.dur = v.duration; $('.vp-dur').textContent = clock(S.dur); paintChapters(p); ctx.meta({ stats: stats(S) }); } });
-  on(v, 'play', () => { p.started = true; p.hid = 0; root.classList.remove('paused', 'ended', 'ask'); root.classList.add('playing'); hideCard(p, '.vp-resume'); paintPlay(p); loop(p); measureFps(p); wake(p); });
+  on(v, 'play', () => { p.started = true; p.hid = 0; root.classList.remove('paused', 'ended', 'ask'); root.classList.add('playing'); hideCard(p, '.vp-resume'); paintPlay(p); loop(p); watchFrames(p); wake(p); });
   on(v, 'pause', () => { root.classList.add('paused'); root.classList.remove('playing'); paintPlay(p); keepPos(p, true); wake(p); });
   on(v, 'ended', () => { root.classList.add('ended'); paintPlay(p); if (p.ctx.progress) p.ctx.progress(1); forget(p); wake(p); });
   on(v, 'waiting', () => { $('.vp-spin').hidden = false; });
@@ -543,7 +556,9 @@ function skip(p, s) {
 }
 function step(p, dir) {
   const v = p.v; if (!v.paused) v.pause();
-  const f = 1 / (p.S.fps || 30); v.currentTime = clamp(v.currentTime + dir * f, 0, v.duration || 0);
+  const s = frameStep(v.currentTime, p.frameT, p.S.fps, dir, v.duration);
+  v.currentTime = s.to; p.frameT = s.at;   /* until the frame shown says where it really starts (watchFrames) */
+  watchFrames(p);
   osd(p, dir > 0 ? t('Next frame') : t('Previous frame'));
 }
 function speed(p, dir) {
@@ -677,18 +692,25 @@ function loop(p) {
   const f = () => { if (p.gone) return; paint(p); if (!p.v.paused) p.raf = requestAnimationFrame(f); };
   p.raf = requestAnimationFrame(f);
 }
-/* the frame rate, from the times of the frames shown (requestVideoFrameCallback) while it plays at 1x */
-function measureFps(p) {
-  const v = p.v, S = p.S; if (S.fps || !v.requestVideoFrameCallback || p.frameCb) return;
-  let last = -1;
-  const cb = (now, m) => {
-    p.frameCb = 0; if (p.gone || S.fps) return;
-    if (last >= 0 && v.playbackRate === 1) p.deltas.push(m.mediaTime - last);
-    last = m.mediaTime;
-    if (p.deltas.length >= 40) { S.fps = fpsFrom(p.deltas); if (S.fps) { p.ctx.meta({ stats: stats(S) }); return; } p.deltas = []; }
-    if (!v.paused) p.frameCb = v.requestVideoFrameCallback(cb);
-  };
-  p.frameCb = v.requestVideoFrameCallback(cb);
+/* the frames shown (requestVideoFrameCallback): the start of the one on screen (p.frameT, for a step of a frame), and
+   the frame rate from the times between them while it plays at 1x. Asked again for each frame while it plays; paused,
+   once (a step), for the frame the seek brings */
+function watchFrames(p) {
+  const v = p.v, S = p.S; if (!v.requestVideoFrameCallback || p.frameCb || p.gone) return;
+  if (!p.onFrame) {
+    let last = -1;
+    p.onFrame = (now, m) => {
+      p.frameCb = 0; if (p.gone) return;
+      p.frameT = m.mediaTime;
+      if (!S.fps && !v.paused) {
+        if (last >= 0 && v.playbackRate === 1) p.deltas.push(m.mediaTime - last);
+        last = m.mediaTime;
+        if (p.deltas.length >= 40) { S.fps = fpsFrom(p.deltas); if (S.fps) p.ctx.meta({ stats: stats(S) }); else p.deltas = []; }
+      } else last = -1;
+      if (!v.paused) p.frameCb = v.requestVideoFrameCallback(p.onFrame);
+    };
+  }
+  p.frameCb = v.requestVideoFrameCallback(p.onFrame);
 }
 
 /* ---------- the controls come and go ---------- */
@@ -847,7 +869,7 @@ function onKey(e) {
   /* a field, the folder tree or the left panel keep their keys */
   if (at('input, textarea, select, [contenteditable]:not([contenteditable="false"]), #side, .tr, [role=tree]')) return;
   if (e.ctrlKey || e.metaKey || e.altKey) return;
-  const v = p.v, k = e.key, low = k.length === 1 ? k.toLowerCase() : k;
+  const v = p.v, k = e.key || '', low = k.length === 1 ? k.toLowerCase() : k;
   if (k === 'Escape') { if (closeMenu(p)) { e.preventDefault(); e.stopPropagation(); } return; }
   /* in a menu: the arrows go from choice to choice, Tab leaves it (closed, from its button) */
   if (p.menu && at('.vp-menu')) {
@@ -925,5 +947,5 @@ const playing = () => !!(P && !P.gone && !P.v.paused && !P.v.ended);
 
 R.video = { open, render, unmount, free, sample, size, chrome, hide, show, playing, editable: false,
   /* the pure parts, for tools/test.mjs */
-  clock, fileClock, sidecars, cuesAt, fpsFrom, cueHTML, langName, boxes, parseMoov, qtText, webmDuration };
+  clock, fileClock, sidecars, cuesAt, fpsFrom, frameStep, cueHTML, langName, boxes, parseMoov, qtText, webmDuration };
 })();

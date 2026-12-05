@@ -1205,7 +1205,7 @@ document.addEventListener('keydown', e => {
   /* not under a dialog, a menu, the palette or Settings (the music and video players' rule): they keep their keys */
   if (!document.querySelector('#v-md.is-on') || document.querySelector('.overlay.on, .su-ov, .ctx:not([hidden]), #ctx:not([hidden]), .fmenu-o.on, #pal.on') || (R.settingsOpen && R.settingsOpen())) return;
   if (e.target.closest && e.target.closest('input:not([type=range]), textarea, select, [contenteditable="true"], [contenteditable="plaintext-only"]')) return;
-  const mod = e.ctrlKey || e.metaKey, k = e.key.toLowerCase();
+  const mod = e.ctrlKey || e.metaKey, k = (e.key || '').toLowerCase();   /* a synthetic keydown may have no key */
   const stop = () => { e.preventDefault(); e.stopPropagation(); };
   if (mod && k === 'z' && !e.shiftKey) { stop(); undo(); return; }
   if (mod && (k === 'y' || (k === 'z' && e.shiftKey))) { stop(); redo(); return; }
