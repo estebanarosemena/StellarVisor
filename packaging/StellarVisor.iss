@@ -1772,6 +1772,9 @@ begin
   end
   else if CurUninstallStep = usPostUninstall then
   begin
+    { the installer of an update the app downloaded and never installed, and the updater's copy of the program, in the
+      user's temporary folder (src-tauri/src/update.rs update_dir): nothing there is of use without StellarVisor }
+    DelTree(AddBackslash(GetTempDir) + 'StellarVisor-update', True, True, True);
     { the app's settings live in its WebView2 profile, %LOCALAPPDATA%\<identifier> }
     Data := ExpandConstant('{localappdata}\{#AppId}');
     if DirExists(Data) and not UninstallSilent then
