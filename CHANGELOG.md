@@ -75,7 +75,6 @@ and the updater says what went wrong in your language.
 - 3D models turn, zoom and reset with the keyboard; the chart kinds are one radio group with arrow keys; the video
   player's buttons and the music list keep the focus where it belongs.
 - Toasts are announced from the first one; the logo is a button, search fields are named, decoration is hidden.
-- Settings moves the keyboard to the section it switches to.
 
 ## [2.0.0] - 2026-12-03
 
