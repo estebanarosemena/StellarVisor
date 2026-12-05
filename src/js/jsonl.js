@@ -64,15 +64,28 @@ function cellText(v) {
   let s; try { s = JSON.stringify(v); } catch { s = String(v); }
   return s.length > 160 ? `${s.slice(0, 160)}…` : s;
 }
-const cellOf = (r, k) => (r.err ? undefined : k === VALUE ? (r.v && typeof r.v === 'object' && !Array.isArray(r.v) ? undefined : r.v) : r.v && typeof r.v === 'object' && !Array.isArray(r.v) ? r.v[k] : undefined);
+/* a record's value under a key: its own only (a record without "constructor" or "__proto__" has nothing there, not
+   what every object inherits) */
+const cellOf = (r, k) => (r.err ? undefined : k === VALUE ? (r.v && typeof r.v === 'object' && !Array.isArray(r.v) ? undefined : r.v) : r.v && typeof r.v === 'object' && !Array.isArray(r.v) && Object.hasOwn(r.v, k) ? r.v[k] : undefined);
 const typeCls = v => v === null ? 'tk-k' : typeof v === 'string' ? '' : typeof v === 'number' ? 'tk-n' : typeof v === 'boolean' ? 'tk-k' : v === undefined ? '' : 'tk-c';
-/* sorting: numbers before text, empty last */
-const cmp = (a, b) => {
-  const ea = a === undefined || a === null, eb = b === undefined || b === null; if (ea || eb) return ea === eb ? 0 : ea ? 1 : -1;
-  if (typeof a === 'number' && typeof b === 'number') return a - b;
-  if (typeof a === 'number') return -1; if (typeof b === 'number') return 1;
-  return String(typeof a === 'object' ? JSON.stringify(a) : a).localeCompare(String(typeof b === 'object' ? JSON.stringify(b) : b), undefined, { numeric: true });
-};
+/* sorting: numbers before text, empty last; text in the reader's order, numbers inside it by value ("file 9" before
+   "file 10"). Each record's key is made once (a list or an object as its JSON), and the different texts are put in
+   order once by one collator: a column of a few values (a level, a status) costs nothing, and 150 000 different
+   texts take seconds, not the minute and a half of a new comparison rule made at every step */
+let COLL = null;
+function order(idx, k) {
+  const kind = new Uint8Array(idx.length), val = new Float64Array(idx.length), texts = new Map(), at = new Map();
+  idx.forEach((i, j) => {
+    const v = k(i);
+    if (v === undefined || v === null) kind[j] = 2;
+    else if (typeof v === 'number') val[j] = v;
+    else { const s = typeof v === 'object' ? cellText(v) : String(v); kind[j] = 1; texts.set(j, s); at.set(s, 0); }
+  });
+  const coll = COLL || (COLL = new Intl.Collator(undefined, { numeric: true }));
+  [...at.keys()].sort(coll.compare).forEach((s, r) => at.set(s, r));
+  for (const [j, s] of texts) val[j] = at.get(s);
+  return { kind, val };
+}
 /* the records shown: the search (over each line's text, case and accents aside) and the order */
 async function filter(V, ui, progress) {
   const q = D().fold(ui.q.trim());
@@ -90,10 +103,12 @@ async function filter(V, ui, progress) {
     }
   }
   if (ui.sort != null && V.n <= SORT_MAX) {
-    const idx = out || Array.from({ length: V.n }, (_, i) => i), key = new Array(V.n);
-    for (const i of idx) key[i] = cellOf(rec(V, i), ui.sort);
-    idx.sort((a, b) => ui.dir * cmp(key[a], key[b]) || a - b);
-    out = idx;
+    const idx = out || Array.from({ length: V.n }, (_, i) => i), { kind, val } = order(idx, i => cellOf(rec(V, i), ui.sort)), dir = ui.dir;
+    /* positions in idx, sorted (numbers, then text, then empty; all of it turned round going down), then back to
+       record numbers */
+    const pos = Array.from(idx, (_, j) => j);
+    pos.sort((a, b) => dir * (kind[a] - kind[b] || val[a] - val[b]) || idx[a] - idx[b]);
+    out = pos.map(j => idx[j]);
   }
   return out;
 }

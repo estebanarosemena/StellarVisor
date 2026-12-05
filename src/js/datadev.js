@@ -40,14 +40,19 @@ const hexDump = (b, max = 4096) => {
 };
 
 /* ---------- a typed tree of values (the JSON viewer's look: js/app.js renderJson, reader.css .jt) ----------
-   A value: null, boolean, number, string, array, plain object; or { $t: 'date' | 'data' | 'int' | 'real' | 'uid', v, s }
-   for the types a property list or a registry file have beside them (s: how it is written). Two levels open; a branch
-   holds at most 400 children drawn, then "and N more"; past a budget the folded branches draw when opened. */
-const TREE_MAX = 400;
+   A value: null, boolean, number, string, array, plain object; or a typed one, tv('date' | 'data' | 'int' | 'real' |
+   'uid', v, s), for the types a property list has beside them (s: how it is written). A typed value carries a mark no
+   file can write (a symbol), so a JSON record { "$t": "data", "v": 1 } stays a plain object. Two levels open; a branch
+   holds at most 400 children drawn, then "and N more"; past a budget, or 100 levels below where drawing began, the
+   branches stay folded and draw when opened (a value of 400 × 400 × 400 or a million levels deep never hangs). */
+const TREE_MAX = 400, TREE_DEEP = 100;
+const TV = Symbol('dd.typed');
+const tv = (type, v, s) => ({ $t: type, v, s, [TV]: true });
+const isTv = x => x !== null && typeof x === 'object' && x[TV] === true;
 function tree(v, o = {}) {
-  let budget = o.budget || 6000;
+  let budget = o.budget || 6000, base = 0;
   const lazy = [];
-  const typed = x => x && typeof x === 'object' && typeof x.$t === 'string' && 'v' in x;
+  const typed = isTv;
   const leaf = x => {
     if (x === null || x === undefined) return '<span class="tk-k">null</span>';
     if (typed(x)) return `<span class="${x.$t === 'date' ? 'tk-f' : x.$t === 'data' ? 'tk-c' : 'tk-n'}">${esc(x.s ?? String(x.v))}</span>${x.$t === 'date' || x.$t === 'data' || x.$t === 'uid' ? ` <span class="jt-b">${esc(x.$t === 'date' ? t('date') : x.$t === 'data' ? t('data') : 'UID')}</span>` : ''}`;
@@ -65,16 +70,16 @@ function tree(v, o = {}) {
     const k = key == null ? '' : `<span class="tk-f">${esc(key)}</span><span class="jt-p">:</span> `;
     budget--;
     if (!isBranch(x)) return `<div class="jt-l">${k}${leaf(x)}</div>`;
-    const arr = Array.isArray(x), len = arr ? x.length : Object.keys(x).length, open = depth < (o.open ?? 2);
+    const arr = Array.isArray(x), len = arr ? x.length : Object.keys(x).length, open = depth < (o.open ?? 2) && budget > 0;
     const head = `<summary>${k}<span class="jt-b">${arr ? `[${num(len)}]` : `{${num(len)}}`}</span></summary>`;
-    if (!open && budget <= 0) return `<details class="jt" data-ddlz="${lazy.push([x, depth]) - 1}">${head}<div class="jt-c"></div></details>`;
+    if (!open && (budget <= 0 || depth - base >= TREE_DEEP)) return `<details class="jt" data-ddlz="${lazy.push([x, depth]) - 1}">${head}<div class="jt-c"></div></details>`;
     return `<details class="jt"${open ? ' open' : ''}>${head}<div class="jt-c">${kids(x, depth)}</div></details>`;
   };
   const html = `<div class="jt-root dd-tree">${node(v, o.key ?? null, 0)}</div>`;
   /* the folded branches past the budget draw when they open (wire(box) once the html is on the page) */
   const wire = box => box.addEventListener('toggle', e => {
     const el = e.target; if (!el.open || !el.dataset || el.dataset.ddlz == null) return;
-    const it = lazy[+el.dataset.ddlz]; el.removeAttribute('data-ddlz'); if (!it) return; budget = 4000;
+    const it = lazy[+el.dataset.ddlz]; el.removeAttribute('data-ddlz'); if (!it) return; budget = 4000; base = it[1];
     el.lastElementChild.innerHTML = kids(it[0], it[1]);
   }, true);
   return { html, wire };
@@ -90,7 +95,7 @@ const PAGE = 400;
 function list(box, o) {
   const ui = o.ui || {};
   if (ui.shown == null) ui.shown = PAGE;
-  box.innerHTML = `<div class="dd-list"><table class="dd-tbl${o.cls ? ` ${o.cls}` : ''}" aria-label="${esc(o.label || '')}"><thead><tr>${o.cols.map(c => `<th scope="col" class="${c.cls || ''}"${c.sort ? ` aria-sort="${o.sortKey && o.sortKey() === c.k ? (o.sortDir() > 0 ? 'ascending' : 'descending') : 'none'}"` : ''}>${c.sort ? `<button class="dd-sort${o.sortKey && o.sortKey() === c.k ? (o.sortDir() > 0 ? ' asc' : ' desc') : ''}" data-ddsort="${c.k}">${esc(c.label)}</button>` : esc(c.label)}</th>`).join('')}</tr></thead><tbody></tbody></table><div class="dd-more"></div></div>
+  box.innerHTML = `<div class="dd-list"><table class="dd-tbl${o.cls ? ` ${o.cls}` : ''}" aria-label="${esc(o.label || '')}"><thead><tr>${o.cols.map(c => `<th scope="col" class="${esc(c.cls || '')}"${c.sort ? ` aria-sort="${o.sortKey && o.sortKey() === c.k ? (o.sortDir() > 0 ? 'ascending' : 'descending') : 'none'}"` : ''}>${c.sort ? `<button class="dd-sort${o.sortKey && o.sortKey() === c.k ? (o.sortDir() > 0 ? ' asc' : ' desc') : ''}" data-ddsort="${esc(c.k)}">${esc(c.label)}</button>` : esc(c.label)}</th>`).join('')}</tr></thead><tbody></tbody></table><div class="dd-more"></div></div>
     <aside class="dd-detail" aria-label="${esc(t('Details'))}" hidden></aside>`;
   const page = box.closest('.dd-pg') || box, tbody = box.querySelector('tbody'), more = box.querySelector('.dd-more'), aside = box.querySelector('.dd-detail');
   let rows = [], io = null;
@@ -166,7 +171,7 @@ const typed = (input, fn, wait = 140) => { let tm = 0; input.addEventListener('i
 /* text folded for searching: case and accents off */
 const fold = s => { const x = String(s ?? '').toLowerCase(); return /[^\x00-\x7f]/.test(x) ? x.normalize('NFD').replace(/[\u0300-\u036f]/g, '') : x; };
 
-R.dd = { esc, ICON, num, bytes, ms, when, fmt, text, hexDump, tree, list, kv, cards, seg, segFix, segTo, typed, fold, PAGE };
+R.dd = { esc, ICON, num, bytes, ms, when, fmt, text, hexDump, tree, tv, isTv, list, kv, cards, seg, segFix, segTo, typed, fold, PAGE };
 
 /* ---------- the store's glyphs (24 × 24, drawn with the stroke of the others) ---------- */
 if (R.ICONS) Object.assign(R.ICONS, {
