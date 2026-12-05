@@ -59,10 +59,11 @@ function parse(text) {
   }
   entries.sort((a, b) => (a.start || 0) - (b.start || 0));
   entries.forEach((e, i) => { e.i = i; });
-  const starts = entries.map(e => e.start).filter(v => !isNaN(v));
-  const t0 = starts.length ? Math.min(...starts) : 0;
+  /* (a loop, not Math.min(...list): an archive of 150 000 requests is more arguments than a call can take) */
+  let t0 = Infinity; for (const e of entries) if (e.start < t0) t0 = e.start;
+  if (t0 === Infinity) t0 = 0;
   const end = entries.reduce((m, e) => Math.max(m, isNaN(e.start) ? 0 : e.start - t0 + e.time), 0);
-  const pages = arr(log.pages).map(p => ({ id: String(p.id || ''), title: String(p.title || ''), onLoad: pos(p.pageTimings && p.pageTimings.onLoad), dcl: pos(p.pageTimings && p.pageTimings.onContentLoad) }));
+  const pages = arr(log.pages).filter(p => p && typeof p === 'object').map(p => ({ id: String(p.id || ''), title: String(p.title || ''), onLoad: pos(p.pageTimings && p.pageTimings.onLoad), dcl: pos(p.pageTimings && p.pageTimings.onContentLoad) }));
   const creator = log.creator ? `${log.creator.name || ''} ${log.creator.version || ''}`.trim() : '';
   const browser = log.browser ? `${log.browser.name || ''} ${log.browser.version || ''}`.trim() : '';
   return { entries, t0, end, pages, creator, browser, version: String(log.version || '') };

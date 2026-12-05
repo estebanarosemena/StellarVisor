@@ -100,7 +100,7 @@ function dnsName(b, s, e, p) {
     if (l === 0) { if (end < 0) end = p + 1; break; }
     if ((l & 0xC0) === 0xC0) { if (p + 1 >= e || ++jumps > 24) return null; if (end < 0) end = p + 2; p = s + (((l & 0x3F) << 8) | b[p + 1]); continue; }
     if (l > 63 || p + 1 + l > e || (len += l + 1) > 255) return null;
-    parts.push(LATIN.decode(b.subarray(p + 1, p + 1 + l))); p += 1 + l;
+    parts.push(UTF8.decode(b.subarray(p + 1, p + 1 + l))); p += 1 + l;  /* (UTF-8: mDNS names such as Ana’s iPhone) */
   }
   return end < 0 ? null : [parts.join('.') || '<root>', end];
 }
@@ -273,7 +273,7 @@ function render(d, ctx) {
     const q = dd.fold(ui.q.trim());
     if (!q && !ui.proto) return V.all || (V.all = Uint32Array.from({ length: V.n }, (_, i) => i));
     const out = [];
-    for (let i = 0; i < V.done; i++) { const s = V.sum[i]; if ((!ui.proto || s[0] === ui.proto) && (!q || `${s[0]} ${s[1]} ${s[2]} ${s[3]}`.toLowerCase().includes(q))) out.push(i); }
+    for (let i = 0; i < V.done; i++) { const s = V.sum[i]; if ((!ui.proto || s[0] === ui.proto) && (!q || dd.fold(`${s[0]} ${s[1]} ${s[2]} ${s[3]}`).includes(q))) out.push(i); }
     return out;
   };
   const head = () => {
