@@ -1073,6 +1073,8 @@ function renderCommunity() {
     if (sent || !fr.contentWindow) return; sent = true;
     const bytes = new Uint8Array(d.cvBuf || new ArrayBuffer(0)).slice().buffer;
     fr.contentWindow.postMessage({ type: 'open', name: d.name, bytes, lang: R.i18n.lang, paper: md.paper, mode: R.ROOT.dataset.mode }, '*', [bytes]);
+    /* handed over once: the frame and the file's bytes are not held here after the document goes */
+    if (cvFrame && cvFrame.send === send) cvFrame = null;
   };
   cvFrame = { win: fr.contentWindow, send };
   fr.addEventListener('load', () => setTimeout(send, 400));

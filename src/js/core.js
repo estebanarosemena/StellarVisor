@@ -337,7 +337,8 @@ document.addEventListener('pointerover', e => {
 /* ---------- toasts: dark glass, a small planet as the signifier; they sit beside the dock or above it ---------- */
 R.toast = (msg, o = {}) => {
   const box = R.$('#toasts'); const el = document.createElement('div'); el.className = 'toast'; if (o.sticky) el.dataset.sticky = '1';
-  /* read out by a screen reader: the corner is a polite live region, an error or a warning interrupts */
+  /* read out by a screen reader: the corner is a polite live region (in index.html from the start: made live at the
+     first toast, that toast itself went unheard), an error or a warning interrupts */
   if (!box.hasAttribute('aria-live')) { box.setAttribute('aria-live', 'polite'); box.setAttribute('aria-relevant', 'additions'); }
   if (o.sound === 'error' || o.sound === 'warning') el.setAttribute('role', 'alert');
   el.innerHTML = `<span><span class="tm">${R.esc(msg)}</span>${o.sub ? `<span class="tt">${R.esc(o.sub)}</span>` : ''}</span>`;
