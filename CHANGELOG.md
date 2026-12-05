@@ -5,43 +5,79 @@ patches (1.0.x), new things and medium changes are minor versions (1.x.0), and a
 
 ## [Unreleased]
 
-More review rounds over the whole app: big files open much faster, hostile files can no longer freeze a viewer, and
-the updater explains what went wrong in your language.
+Four more review rounds over the whole app: big files open much faster, crafted files can no longer freeze a viewer,
+and the updater says what went wrong in your language.
 
-### Changed
-- **Faster with big files.** JSON and CSV (open and sort), long Markdown and code, Word, ZIP, PDF, diffs of huge
-  patches (drawn in pieces), Windows event logs, OpenAPI documents, calendars (100,000+ lines now open; twice as fast),
-  contacts with photos (37 s down to a quarter of a second), folders of thousands of songs, comics, bank statements and
-  invoices. Long lists (explorer, folder tree, songs, contacts) lay out only what is on screen.
-- **Faster start:** each language's translations are read in one request instead of fourteen, with less work before
-  the first paint.
-- **Lighter on memory:** a long MP3's waveform, the image editor's undo (32 MB at most), thumbnails far out of view,
-  pictures used several times in a Word document, book or e-mail, and the sound of each click.
-- **Updates:** a failure says what happened in your language (no connection, GitHub too slow, a full disk, Windows
-  refusing the files, a download cut short), with the technical detail small underneath; an update already downloaded
-  in the background installs without going online again. The progress window speaks each step once to a screen
-  reader. With *Check for updates automatically* off, opening *Settings > Updates* no longer contacts GitHub.
-- 3D models turn, zoom and reset with the keyboard; the chart kinds and the video player's buttons work better from
-  the keyboard.
-- Calendars say "second-to-last Monday" and "3rd Friday from the end" instead of "-2. Monday", with the weekday's
-  gender in Portuguese, Italian and Russian.
+### Faster
+- **Big files.** JSON and CSV open and sort much faster; long Markdown and code render faster; Word documents are
+  converted without waiting at every run of text, and A4 pages are cut after everything is measured (a 435-page
+  document: 16.5 s to 7.3 s). Diffs of huge patches are drawn 1,500 lines at a time; Windows event logs sort only the
+  new events while they load (7.8 s of sorting down to 1.5 s); OpenAPI documents that merge the same schema hundreds of
+  times open a schema in under a second (was 4.6 s).
+- **Calendars and contacts.** Calendars of 100,000+ lines open, and read in about half the time; contacts with big
+  photos open in a quarter of a second (was 37 s), and 5,000 contacts sort in 0.3 s (was 3.4 s).
+- **Long lists** lay out only what is on screen: the explorer, the folder tree, archives (20,000 files: first frame
+  in about 5 s instead of 13 s), songs, contacts. Folders of thousands of songs and comics of thousands of pages sort
+  with one collator (3,000 songs in 21 ms instead of about 2 s).
+- **Start-up:** each language's translations are read in one request instead of fourteen, with less work before the
+  first paint.
+- **Lighter on memory:** a long MP3's waveform, the image editor's undo (about 32 MB at most), thumbnails far out of
+  view, pictures used several times in a Word document, book or e-mail, the privacy panel, and the sound of each click.
+- Bank statements, invoices, charts, certificates, CPU profiles and listings make their number and date formatters
+  once instead of at every value; presentations draw each slide once in Present mode; books read a chapter's pictures
+  first and then build it in one pass.
 
 ### Fixed
-- Crafted or damaged files (pictures' metadata, RAW previews, PNG text bombs, fonts, HEIC, diffs, OpenAPI, event logs,
-  SQLite, 3D models) are read in bounded time and memory instead of freezing the reader.
-- CSV exports (calendar, contacts, Windows events, bank statements) neutralise cells a spreadsheet would run as
-  formulas.
-- Notebooks, web archives and pictures inside them can no longer add attributes to the page.
 - Invoices and bank statements use the currency's own decimals (yen 0, dinar 3), so correct totals no longer fail
-  their check; amounts like 1.234.567 are read.
-- E-mail subjects split inside a character and attachment names sent in pieces (RFC 2231) are read right.
-- Very large Markdown outlines, long pen strokes in PDFs and huge calendars no longer fail with "Maximum call stack
-  size exceeded".
+  their check; amounts like 1.234.567 are read; an OFX 1 file that sometimes closes a value no longer loses
+  transactions.
+- Databases: a WITHOUT ROWID table opens; a row written before ALTER TABLE added a column shows that column's default;
+  a damaged schema row no longer stops the whole file.
+- Web archives saved from frames show their frames' pages instead of an empty page.
+- E-mail subjects split inside a character, and attachment names sent in pieces or in another character set
+  (RFC 2231), are read right.
+- Calendars: times next to a clock change, Friday-the-13th rules and older time-zone rules are read right; repeating
+  rules say "second-to-last Monday" and "2nd Monday" instead of "-2. Monday" or "2. Monday", with the weekday's gender
+  in Portuguese, Italian and Russian.
+- Very large Markdown outlines, long pen strokes in PDFs, huge calendars and big Word tables no longer fail with
+  "Maximum call stack size exceeded".
+- Notebooks: repeated writes to an output show as one text, as in Jupyter, and a progress bar shows its last state.
+- Word copies: an empty paragraph is one line again (it was twice as tall in Word); a picture shown several times is
+  saved once.
+- The video player's frame step always lands on the previous or next frame; the play/pause media key acts once per
+  press; Space presses the button you reached with Tab.
+- A book reopens at the line you left; certificates in a PKCS #12 file say what they are instead of "damaged".
 - A file opened while StellarVisor was closing is no longer lost.
-- Times next to a clock change and Friday-the-13th rules in calendars; repeated writes in notebook outputs show as one
-  text, as in Jupyter.
+- Searches typed just before leaving a document no longer reach the next one; a picture or comic page left while
+  loading no longer gives its size to the next one.
+- Updates: a failure says what happened in your language (no connection, GitHub too slow, a full disk, Windows
+  refusing the files, a download cut short), with the technical detail small underneath; an update already downloaded
+  in the background installs without going online again; a check that gets no answer says so.
 - Uninstalling also deletes a downloaded update that was never installed. Texts the app no longer shows were removed
   from the translations.
+
+### Safer
+- Crafted or damaged files (pictures' metadata, RAW previews, PNG text bombs, fonts, HEIC, diffs, OpenAPI, event logs,
+  SQLite, 3D models, G-code, certificates, Windows programs) are read in bounded time and memory instead of freezing
+  the reader.
+- CSV exports (calendar, contacts, Windows events, bank statements) neutralise cells a spreadsheet would run as
+  formulas.
+- Notebooks, web archives and pictures inside them can no longer add attributes to the page; an OpenAPI property named
+  `__proto__` stays a plain property.
+- The updater checks a release's version before it names a file with it, and leaves no half-written file on a full
+  disk; the app's content policy no longer allows blob: frames; the build workflow is read-only except where it
+  publishes a release.
+- With *Check for updates automatically* off, opening *Settings > Updates* no longer contacts GitHub.
+
+### Accessibility
+- The update window's progress is a progress bar that a screen reader hears once per step (not every megabyte), and a
+  failure is announced.
+- 3D models turn, zoom and reset with the keyboard; the chart kinds are one radio group with arrow keys; the video
+  player's buttons and the music list keep the focus where it belongs.
+- Toasts are announced from the first one; the logo is a button, search fields are named, decoration is hidden.
+- Settings moves the keyboard to the section it switches to.
+
+## [2.0.0] - 2026-12-03
 
 Eleven new viewers, photos from phones and cameras, charts, and three deep review rounds over the whole app.
 StellarVisor now has thirty-one viewers for more than 160 kinds of file (twenty and 114 in 1.20).
