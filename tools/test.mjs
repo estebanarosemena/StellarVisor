@@ -1913,6 +1913,10 @@ for (const f of ['oxml.js', 'invoice.js', 'bank.js', 'ipynb.js', 'slides.js']) v
     const h = N.outputs({ outputs: outs, count: 1 }, {});
     ok((h.match(/<pre/g) || []).length === 3, `boxes: ${(h.match(/<pre/g) || []).length}`);
     ok(/>done\n<\/pre>/.test(h) && !/1999%/.test(h) && /err">warning/.test(h) && />after<\/pre>$/.test(h), h.slice(0, 300));
+    /* more writes than the size a text is cut to (200,000 characters): the bar's last state still shows */
+    const bar = Array.from({ length: 5000 }, (_, i) => ({ output_type: 'stream', name: 'stderr', text: `\r${String(i).padStart(4)}/5000 |${'#'.repeat(Math.floor(i / 50)).padEnd(100)}|` }));
+    const big = N.outputs({ outputs: [...bar, { output_type: 'stream', name: 'stderr', text: '\n' }], count: 2 }, {});
+    ok(/4999\/5000/.test(big) && !/4998\/5000/.test(big) && !/…/.test(big) && big.length < 400, `the last state: ${big.slice(0, 200)}`);
   });
   await test('notebook: not JSON, not a notebook', () => {
     let err = ''; try { N.parse('{bad'); } catch (e) { err = e.message; } ok(/isn't valid JSON/.test(err), err);
