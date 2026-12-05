@@ -15,7 +15,7 @@ const text = v => Array.isArray(v) ? v.join('') : typeof v === 'string' ? v : v 
 /* ---------- reading: nbformat 4 (cells) and 3 (worksheets of cells, "input", "prompt_number") into one shape ---------- */
 function parse(src) {
   let nb;
-  try { nb = JSON.parse(String(src).replace(/^﻿/, '')); }
+  try { nb = JSON.parse(String(src).replace(/^\uFEFF/, '')); }
   catch (e) { const err = new Error(t("This notebook isn't valid JSON: {why}", { why: e.message })); err.code = 'bad_json'; throw err; }
   if (!nb || typeof nb !== 'object' || (!Array.isArray(nb.cells) && !Array.isArray(nb.worksheets))) { const err = new Error(t("This file isn't a Jupyter notebook.")); err.code = 'not_nb'; throw err; }
   const meta = nb.metadata || {}, ks = meta.kernelspec || {}, li = meta.language_info || {};
@@ -46,9 +46,10 @@ function out3(o) {
 /* ---------- terminal colours: an error's traceback, a progress bar's output ---------- */
 const ANSI = ['k', 'r', 'g', 'y', 'b', 'm', 'c', 'w'];
 const rgb256 = n => { if (n < 16) return null; if (n >= 232) { const v = 8 + (n - 232) * 10; return `rgb(${v},${v},${v})`; } n -= 16; const c = x => (x ? 55 + x * 40 : 0); return `rgb(${c(Math.floor(n / 36))},${c(Math.floor(n / 6) % 6)},${c(n % 6)})`; };
+/* a carriage return draws the line again (a progress bar): only what was written last on each line stays */
+const redrawn = s => (String(s).includes('\r') ? String(s).split('\n').map(l => { const k = l.lastIndexOf('\r'); return k >= 0 && k < l.length - 1 ? l.slice(k + 1) : l.replace(/\r$/, ''); }).join('\n') : String(s));
 function ansi(s) {
-  /* a carriage return draws the line again (a progress bar): only what was written last on each line stays */
-  s = String(s).split('\n').map(l => { const k = l.lastIndexOf('\r'); return k >= 0 && k < l.length - 1 ? l.slice(k + 1) : l.replace(/\r$/, ''); }).join('\n');
+  s = redrawn(s);
   s = s.replace(/\x1b\[[\d;?]*[A-Za-ln-z]|\x1b\][^\x07]*\x07|\x1b[()][A-Z0-9]/g, '');
   let out = '', st = { fg: null, bg: null, b: false, i: false, u: false };
   const rgb = v => /^rgb/.test(v || '');
@@ -157,7 +158,9 @@ function merged(list) {
 }
 function outputs(c, mdIds) {
   return merged(c.outputs).map(o => {
-    if (o.output_type === 'stream') return `<pre class="nb-text${o.name === 'stderr' ? ' err' : ''}">${ansi(cut(o.parts.join('')))}</pre>`;
+    /* the lines drawn again are let go before the text is cut to its size: thousands of writes of a progress bar are
+       more than the size, and its last state is at their end */
+    if (o.output_type === 'stream') return `<pre class="nb-text${o.name === 'stderr' ? ' err' : ''}">${ansi(cut(redrawn(o.parts.join(''))))}</pre>`;
     if (o.output_type === 'error') return `<pre class="nb-text nb-err">${ansi(cut((Array.isArray(o.traceback) && o.traceback.length ? o.traceback.join('\n') : `${o.ename || 'Error'}: ${o.evalue || ''}`)))}</pre>`;
     if (o.output_type === 'execute_result' || o.output_type === 'display_data') {
       const body = richOut(o, mdIds); if (!body) return '';

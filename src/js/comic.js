@@ -50,7 +50,7 @@ const xmlText = (root, name) => { const e = root ? [...root.children].find(c => 
 function comicInfo(src) {
   const info = { title: '', series: '', number: '', writer: '', year: '', summary: '', manga: false }, marks = [];
   if (!src) return { info, marks };
-  const d = new DOMParser().parseFromString(src.replace(/^﻿/, ''), 'application/xml');
+  const d = new DOMParser().parseFromString(src.replace(/^\uFEFF/, ''), 'application/xml');
   const root = d.documentElement;
   if (!root || d.getElementsByTagName('parsererror').length || root.localName.toLowerCase() !== 'comicinfo') return { info, marks };
   for (const k of ['Title', 'Series', 'Number', 'Writer', 'Year', 'Summary']) info[k.toLowerCase()] = xmlText(root, k).slice(0, 300);
@@ -162,7 +162,7 @@ function preload() {
   const c = S.c, mine = S;
   for (const k of [S.si + 1, S.si + 2, S.si - 1]) {
     for (const i of S.slots[k] || []) {
-      urlOf(i).then(u => { if (S !== mine || c.pages[i].w) return; const im = new Image(); im.src = u; return im.decode().then(() => learn(i, im.naturalWidth, im.naturalHeight)); }).catch(() => {});
+      urlOf(i).then(u => { if (S !== mine || c.pages[i].w) return; const im = new Image(); im.src = u; return im.decode().then(() => { if (S && S.c === c) learn(i, im.naturalWidth, im.naturalHeight); }); }).catch(() => {});  /* another comic may have come while it decoded: its page i is not this one */
     }
   }
 }

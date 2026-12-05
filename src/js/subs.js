@@ -129,7 +129,7 @@ function detect(text, name) {
   return e === 'vtt' ? 'vtt' : 'srt';
 }
 function parse(text, name = '') {
-  text = String(text).replace(/^﻿/, '').replace(/\r\n?/g, '\n');
+  text = String(text).replace(/^\uFEFF/, '').replace(/\r\n?/g, '\n');
   const fmt = detect(text, name);
   const r = fmt === 'vtt' ? parseArrow(text, true) : fmt === 'srt' ? parseArrow(text, false) : fmt === 'ass' || fmt === 'ssa' ? parseAss(text) : fmt === 'lrc' ? parseLrc(text) : parseSbv(text);
   r.cues.forEach(c => { if (!(c.end >= c.start)) c.end = c.start; });
@@ -178,7 +178,7 @@ function fixOverlaps(cues) {
 /* ---------- on the sheet ---------- */
 /* what a cue shows: its tags out, italics, bold and underline kept (escaped first, then only those three come back) */
 const showText = s => esc(String(s).replace(/\{\\[^}]*\}/g, '').replace(/<v(?:\.[^\s>]*)?\s+([^>]*)>/gi, '$1: ').replace(/<\/?(?!(?:i|b|u)>)[a-z][^>]*>|<\d[\d:.]*>|<\/[a-z]+>/gi, m => (/^<\/?(i|b|u)>$/i.test(m) ? m : ''))).replace(/&lt;(\/?)(i|b|u)&gt;/gi, '<$1$2>').replace(/\n/g, '<br>');
-const fold = s => String(s).toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
+const fold = s => String(s).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
 const FMT = { srt: 'SRT', vtt: 'WebVTT', ass: 'ASS', ssa: 'SSA', sbv: 'SBV', lrc: 'LRC' };
 function stats(S) {
   const len = S.cues.reduce((m, c) => Math.max(m, c.end), 0), f = FMT[S.fmt] || S.fmt.toUpperCase();

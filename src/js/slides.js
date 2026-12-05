@@ -809,7 +809,7 @@ function textHtml(T, th, C) {
     const bu = p.bullet ? `<span class="sl-bu" style="${p.indent < 0 ? `width:${P(-p.indent)}px;` : 'margin-right:.4em;'}font-size:${f2(p.bullet.size / 100 * 4 / 3 * s)}px;color:${css(p.bullet.color)};${p.bullet.font ? `font-family:${esc(fontCss(p.bullet.font, th))};` : ''}">${esc(p.bullet.text)}</span>` : '';
     const body = p.runs.length ? p.runs.map(run).join('') : '';
     const endPx = f2(p.end.sz / 100 * 4 / 3 * s);
-    return `<p style="${st}font-size:${endPx}px">${bu}${body || '​'}</p>`;
+    return `<p style="${st}font-size:${endPx}px">${bu}${body || '\u200B'}</p>`;
   }).join('');
   return ps;
 }

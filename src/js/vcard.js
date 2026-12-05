@@ -197,17 +197,28 @@ function render(d, ctx) {
   paint(d, ctx, root);
   const q = root.querySelector('.vc-q input'); let qt = 0;
   q.addEventListener('input', () => { clearTimeout(qt); qt = setTimeout(() => { if (!root.isConnected) return; ui.q = q.value; paint(d, ctx, root); ctx.top(); }, 80); });
-  /* a card or the close button draws the page again: the focus goes on to the card in the new drawing, so the keyboard
-     carries on from where it was */
+  /* a card or the close button shows or hides the details in place (drawing the page again laid out thousands of cards:
+     about a second for 3,000); the focus stays on the card, or goes back to it from the close button */
   const focusCard = i => { const el = ctx.body.querySelector(`[data-vc="${i}"]`); if (el) el.focus({ preventScroll: true }); };
+  const cur = () => (ui.sel != null ? V.contacts[ui.sel] || null : null);
+  const showSel = () => {
+    const c = cur();
+    root.classList.toggle('has-sel', !!c);
+    for (const el of root.querySelectorAll('.vc-card.on')) { el.classList.remove('on'); el.setAttribute('aria-pressed', 'false'); }
+    const on = c && root.querySelector(`[data-vc="${ui.sel}"]`); if (on) { on.classList.add('on'); on.setAttribute('aria-pressed', 'true'); }
+    let box = root.querySelector('.vc-detail');
+    if (!c) { if (box) box.remove(); return; }
+    if (!box) { box = document.createElement('aside'); box.className = 'vc-detail'; box.setAttribute('aria-label', t('Contact details')); root.querySelector('.vc-body').append(box); }
+    box.innerHTML = detail(c, ui);
+  };
   root.addEventListener('click', e => {
     const card = e.target.closest('[data-vc]');
-    if (card) { const f = document.activeElement === card, i = +card.dataset.vc; ui.sel = ui.sel === i ? null : i; ui.qr = false; R.sound && R.sound(ui.sel == null ? 'panel_close' : 'panel_open'); ctx.redraw(); if (f) focusCard(i); return; }
-    const x = e.target.closest('[data-vcclose]'); if (x) { const f = document.activeElement === x, was = ui.sel; ui.sel = null; R.sound && R.sound('panel_close'); ctx.redraw(); if (f && was != null) focusCard(was); return; }
+    if (card) { const i = +card.dataset.vc; ui.sel = ui.sel === i ? null : i; ui.qr = false; R.sound && R.sound(ui.sel == null ? 'panel_close' : 'panel_open'); showSel(); return; }
+    const x = e.target.closest('[data-vcclose]'); if (x) { const f = document.activeElement === x, was = ui.sel; ui.sel = null; R.sound && R.sound('panel_close'); showSel(); if (f && was != null) focusCard(was); return; }
     /* the details are drawn again with the code (or without it): the button keeps the focus */
     const qb = e.target.closest('[data-vcqr]');
-    if (qb) { const f = document.activeElement === qb; ui.qr = !ui.qr; R.sound && R.sound(ui.qr ? 'toggle_on' : 'toggle_off'); const box = root.querySelector('.vc-detail'); if (box && sel) { box.innerHTML = detail(sel, ui); const nb = f && box.querySelector('[data-vcqr]'); if (nb) nb.focus({ preventScroll: true }); } return; }
-    if (e.target.closest('[data-vcone]')) { if (sel) ctx.save(new TextEncoder().encode(sel.raw), `${fileName(sel.name) || R.tc('vcard', 'Contact')}.vcf`, { name: 'vCard', extensions: ['vcf'] }, 'text/vcard'); return; }
+    if (qb) { const f = document.activeElement === qb, c = cur(); ui.qr = !ui.qr; R.sound && R.sound(ui.qr ? 'toggle_on' : 'toggle_off'); const box = root.querySelector('.vc-detail'); if (box && c) { box.innerHTML = detail(c, ui); const nb = f && box.querySelector('[data-vcqr]'); if (nb) nb.focus({ preventScroll: true }); } return; }
+    if (e.target.closest('[data-vcone]')) { const c = cur(); if (c) ctx.save(new TextEncoder().encode(c.raw), `${fileName(c.name) || R.tc('vcard', 'Contact')}.vcf`, { name: 'vCard', extensions: ['vcf'] }, 'text/vcard'); return; }
     if (e.target.closest('[data-vccsv]')) { ctx.save(new TextEncoder().encode(toCsv(sorted)), `${d.name.replace(/\.[^.]+$/, '')}.csv`, { name: 'CSV', extensions: ['csv'] }, 'text/csv'); return; }
     if (e.target.closest('[data-vcsplit]')) splitAll(d, ctx, sorted);
   });
@@ -235,6 +246,23 @@ function paint(d, ctx, root) {
   grid.innerHTML = html || (V.contacts.length ? `<div class="es es-sm"><b>${t('No contacts')}</b><p>${t('No contact matches the search.')}</p></div>` : `<div class="es es-sm"><b>${t('No contacts')}</b><p>${t('This file has no contacts StellarVisor can read.')}</p></div>`);
   root.querySelector('.vc-count').textContent = fq ? (list.length === 1 ? t('{n} contact', { n: 1 }) : t('{n} contacts', { n: R.num(list.length) })) : '';
   ctx.refind();
+  requestAnimationFrame(() => guessSize(grid));
+}
+/* the cards out of sight are not laid out (vcard.css) and are taken for a size until they come near: the size of the
+   rows drawn on screen, so a jump to a far letter of the outline lands on it (with a fixed guess the cards on the way
+   came in taller or shorter than thought and moved it hundreds of pixels off) */
+function guessSize(grid, tries = 0) {
+  if (!grid.isConnected) return;
+  const cards = [...grid.children].filter(c => c.classList.contains('vc-card')).slice(0, 80);
+  if (!cards.length) return;
+  const cs = getComputedStyle(cards[0]), edge = ['paddingTop', 'paddingBottom', 'borderTopWidth', 'borderBottomWidth'].reduce((s, k) => s + (parseFloat(cs[k]) || 0), 0);
+  const rows = new Map(), H = innerHeight;
+  /* (in the sheet's own pixels: offsetHeight, not the screen's, which the desk's zoom scales) */
+  for (const c of cards) { const b = c.getBoundingClientRect(); if (b.bottom < 0 || b.top > H) continue; const k = c.offsetTop; rows.set(k, Math.max(rows.get(k) || 0, c.offsetHeight)); }
+  /* not on screen yet (the sheet is shown after it is drawn): a few frames later */
+  if (!rows.size) { if (tries < 20) requestAnimationFrame(() => guessSize(grid, tries + 1)); return; }
+  const avg = [...rows.values()].reduce((s, h) => s + h, 0) / rows.size - edge;
+  if (avg > 8) grid.style.setProperty('--vc-h', `${Math.round(avg)}px`);
 }
 function detail(c, ui) {
   const bd = dateOf(c.bday), an = dateOf(c.anniversary);
@@ -291,6 +319,31 @@ function sample() {
   ];
   return new TextEncoder().encode(v.map(c => c.join('\r\n')).join('\r\n') + '\r\n').buffer;
 }
+
+/* a letter of the outline: the reader scrolls there smoothly, to where the letter's card was thought to be; the cards
+   on the way come in at their own size (taller or shorter than the guess) and move it, so once the scroll stops the
+   card is set where the jump meant it to land (96 px below the top, as app.js jumpTo puts a heading). A wheel, a key
+   or a press of your own ends it at once */
+if (typeof document !== 'undefined') document.addEventListener('click', e => {
+  const a = e.target.closest && e.target.closest('#toc a[data-h^="vc-l-"]'); if (!a) return;
+  const el = document.getElementById(a.dataset.h); if (!el || !el.closest('.vc-grid')) return;
+  let sc = el.parentElement;
+  while (sc && !(sc.scrollHeight > sc.clientHeight && /auto|scroll/.test(getComputedStyle(sc).overflowY))) sc = sc.parentElement;
+  if (!sc) return;
+  let n = 0, timer = 0;
+  const done = () => { clearTimeout(timer); clearTimeout(end); sc.removeEventListener('scroll', later); for (const k of ['wheel', 'keydown', 'pointerdown']) sc.removeEventListener(k, done); };
+  const later = () => {
+    clearTimeout(timer);
+    timer = setTimeout(() => {
+      if (!el.isConnected) return done();
+      const off = el.getBoundingClientRect().top - sc.getBoundingClientRect().top - 96;
+      if (Math.abs(off) > 4 && n++ < 6) sc.scrollBy({ top: off, behavior: 'instant' }); else done();
+    }, 150);
+  };
+  const end = setTimeout(done, 8000);
+  sc.addEventListener('scroll', later);
+  for (const k of ['wheel', 'keydown', 'pointerdown']) sc.addEventListener(k, done, { passive: true });
+});
 
 R.vcard = { parse, open, toCsv, split, qrCard, adrLines, render, sample };
 })();

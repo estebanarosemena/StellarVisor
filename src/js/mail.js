@@ -14,7 +14,7 @@ const qp = (s, header) => bytesOf((header ? s.replace(/_/g, ' ') : s).replace(/=
 
 /* =?utf-8?B?...?= and =?iso-8859-1?Q?...?= in headers */
 /* a header written as raw UTF-8 (read here byte by byte) is read again as UTF-8 */
-const raw8 = s => { if (!/[-ÿ]/.test(s)) return s; try { return new TextDecoder('utf-8', { fatal: true }).decode(bytesOf(s)); } catch { return s; } };
+const raw8 = s => { if (!/[\u0080-ÿ]/.test(s)) return s; try { return new TextDecoder('utf-8', { fatal: true }).decode(bytesOf(s)); } catch { return s; } };
 /* encoded words side by side in the same character set are one text: their bytes are joined before they are read (a
    mailer may cut a long subject in the middle of a character, and each half alone reads as "\ufffd") */
 const ENC_WORD = /=\?([^?]+)\?([BbQq])\?([^?]*)\?=/g;
@@ -51,7 +51,10 @@ const param = (v, name) => {
     });
     return pieces[0].ext ? decodeText(bytesOf(raw), cs) : words(raw);
   }
-  const m = new RegExp(`(?:^|;)\\s*${name}\\*?=\\s*(?:"([^"]*)"|([^;\\s]*))`, 'i').exec(v); if (!m) return ''; let t = m[1] ?? m[2] ?? ''; const ext = /^([^']*)'[^']*'(.*)$/.exec(t); if (ext) { try { t = decodeURIComponent(ext[2]); } catch {} } return words(t);
+  /* name*=iso-8859-1''r%E9sum%E9.txt: the %-escapes are bytes in the character set it names (not always UTF-8) */
+  const m = new RegExp(`(?:^|;)\\s*${name}(\\*?)=\\s*(?:"([^"]*)"|([^;\\s]*))`, 'i').exec(v); if (!m) return ''; const t = m[2] ?? m[3] ?? '';
+  const ext = m[1] && /^([^']*)'[^']*'(.*)$/.exec(t);
+  return ext ? decodeText(bytesOf(ext[2].replace(/%([0-9A-Fa-f]{2})/g, (_, h) => String.fromCharCode(parseInt(h, 16)))), ext[1] || 'utf-8') : words(t);
 };
 
 /* every leaf part of the message, in order */

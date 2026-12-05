@@ -454,15 +454,20 @@ await test('qr: sizes, capacity and the fixed patterns', () => {
 });
 
 await test('calendar: "last" and "2nd" are asked for with the weekday, so they can agree with it', () => {
-  const seen = [], tc = R.tc;
+  const seen = [], tc = R.tc, has = R.i18n.has;
+  /* a language that translates the keys: they are asked for with the weekday */
   R.tc = (c, s, v) => { seen.push(`${c}|${s}`); return tc(c, s, v); };
+  R.i18n.has = () => true;
   try {
     const r = R.ical.repeats(R.ical.rule({ value: 'FREQ=MONTHLY;BYDAY=-1MO,2SU' }));
     ok(seen.includes('mon|last {day}') && seen.includes('sun|{n}. {day}') && /Monday/.test(r), `asked: ${seen.join(', ')} → ${r}`);
-  } finally { R.tc = tc; }
+  } finally { R.tc = tc; R.i18n.has = has; }
   /* counted from the end: never "-2. Monday" */
   const back = R.ical.repeats(R.ical.rule({ value: 'FREQ=MONTHLY;BYDAY=-2MO,-3FR' }));
-  ok(back.includes('second-to-last Monday') && back.includes('3. Friday from the end') && !/-\d/.test(back), `from the end: ${back}`);
+  ok(back.includes('second-to-last Monday') && back.includes('3rd Friday from the end') && !/-\d/.test(back), `from the end: ${back}`);
+  /* English says the place with its own endings, never "2. Monday" */
+  const en = R.ical.repeats(R.ical.rule({ value: 'FREQ=YEARLY;BYDAY=1MO,2TU,3WE,4TH,11FR,12SA,13SU,21MO,22TU,23WE,-21TH' }));
+  ok(en.includes('1st Monday, 2nd Tuesday, 3rd Wednesday, 4th Thursday, 11th Friday, 12th Saturday, 13th Sunday, 21st Monday, 22nd Tuesday, 23rd Wednesday, 21st Thursday from the end') && !/\d\./.test(en), `English places: ${en}`);
 });
 
 // ---------- e-mails (js/mail.js): MIME parts and plain text ----------
@@ -484,6 +489,7 @@ await test('mail: a subject cut inside a character, and an attachment name in RF
   ok(M.words('=?iso-8859-1?Q?Caf=E9?= y =?utf-8?Q?t=C3=A9?=') === 'Café y té' && M.words('Plain') === 'Plain', M.words('=?iso-8859-1?Q?Caf=E9?= y =?utf-8?Q?t=C3=A9?='));
   ok(M.param("attachment; filename*0*=UTF-8''Informe%20a%C3%B1o; filename*1*=%202026.pdf", 'filename') === 'Informe año 2026.pdf', M.param("attachment; filename*0*=UTF-8''Informe%20a%C3%B1o; filename*1*=%202026.pdf", 'filename'));
   ok(M.param('attachment; filename*1="b.txt"; filename*0="a-"', 'filename') === 'a-b.txt' && M.param('inline; filename="x.png"', 'filename') === 'x.png' && M.param("a; filename*=utf-8''%C3%B1.pdf", 'filename') === 'ñ.pdf', 'pieces in order, the plain forms');
+  ok(M.param("text/plain; name*=iso-8859-1''r%E9sum%E9.txt", 'name') === 'résumé.txt' && M.param("a; filename*=''50%25.txt", 'filename') === '50%.txt' && M.param('a; filename="100%.txt"', 'filename') === '100%.txt', 'one piece in another character set, a bare %');
 });
 /* the browser's HTML parser, as much of it as the e-mail cleaner walks (nodes, their attributes and text), on the XML
    stub above; lent only while these tests run */
@@ -1182,6 +1188,25 @@ vm.runInContext(readFileSync(join(root, 'src/js/mht.js'), 'utf8'), ctx, { filena
     for (const bad of ['', 'just text, no headers', 'Content-Type: multipart/related; boundary="b"\r\n\r\n--b\r\nContent-Type: image/png\r\n\r\nxx\r\n--b--\r\n']) { try { M.open(enc(bad)); } catch { threw++; } }
     ok(threw === 3, `what isn't a page was taken for one (${threw} of 3 refused)`);
     ok(M.norm('https://a/b%20c.png#x') === 'https://a/b c.png' && M.norm('a.png?x=1&amp;y=2') === 'a.png?x=1&y=2', 'addresses as the archive names them');
+  }));
+  await test('mht: a page made of frames shows its frames; an article\'s iframes stay out', () => withDom(() => {
+    const arch = (pages, root = 'http://x/') => enc(['Content-Type: multipart/related; boundary="b"', `Snapshot-Content-Location: ${root}`, '', ...pages.flatMap(([loc, html, id]) => ['--b', 'Content-Type: text/html; charset=utf-8', loc ? `Content-Location: ${loc}` : `Content-ID: <${id}>`, '', html]), '--b--', ''].join('\r\n'));
+    /* a frameset (Internet Explorer: frames by address, one of them a frameset itself; Chrome: by cid:) */
+    const fs = M.open(arch([['http://x/', '<html><frameset cols="20%,*"><frame src="menu.html"><frame src="http://x/main/top.html"><noframes>Your browser has no frames</noframes></frameset></html>'],
+      ['http://x/menu.html', '<h2>Menu</h2><p>Home</p>'], ['http://x/main/top.html', '<frameset rows="*,*"><frame src="inner.html"><frame src="../menu.html"></frameset>'], ['http://x/main/inner.html', '<h1>Article</h1><p>The text of the page.</p>']]));
+    ok(/Menu/.test(fs.html) && /The text of the page/.test(fs.html) && !/browser has no frames/.test(fs.html) && (fs.html.match(/Menu/g) || []).length === 1, `frameset: ${fs.html}`);
+    ok(fs.toc.map(x => x.text).join() === 'Menu,Article' && fs.kinds.frame === 0, `outline and count: ${JSON.stringify(fs.toc)} ${fs.kinds.frame}`);
+    const chrome = M.open(arch([['http://y/', '<frameset><frame src="cid:frame-1@mhtml.blink"></frameset>'], [null, '<p>From the cid frame</p>', 'frame-1@mhtml.blink']], 'http://y/'));
+    ok(/From the cid frame/.test(chrome.html), `cid frame: ${chrome.html}`);
+    /* an article with an advertising iframe: the article alone, the iframe counted */
+    const art = M.open(arch([['http://z/', '<h1>News</h1><p>Body</p><iframe src="http://z/ad.html"></iframe>'], ['http://z/ad.html', '<p>BUY NOW</p>']], 'http://z/'));
+    ok(/Body/.test(art.html) && !/BUY NOW/.test(art.html) && art.kinds.frame === 1, `iframe left out: ${art.html}`);
+    /* a page that is only an iframe: its page is shown */
+    const only = M.open(arch([['http://w/', '<body><iframe src="doc.html"></iframe></body>'], ['http://w/doc.html', '<p>Inside</p>']], 'http://w/'));
+    ok(/Inside/.test(only.html), `only an iframe: ${only.html}`);
+    /* a frame that names itself is shown once */
+    const loop = M.open(arch([['http://v/', '<frameset><frame src="a.html"></frameset>'], ['http://v/a.html', '<p>A</p><frameset><frame src="a.html"><frame src="/"></frameset>']], 'http://v/'));
+    ok((loop.html.match(/<p>A<\/p>/g) || []).length === 1, `loop: ${loop.html}`);
   }));
 }
 
@@ -1903,6 +1928,12 @@ for (const f of ['oxml.js', 'invoice.js', 'bank.js', 'ipynb.js', 'slides.js']) v
     const M = B.months(a.txs); ok(M.length === 3 && M[0].key === '2026-09' && M[0].n === 15 && M[0].in === 2898.48, 'the months');
     ok(B.breakdown(a.txs, 'payee').out[0].label === 'Rent · Calle Mayor 12', 'where it went');
   });
+  await test('bank: OFX 1 that closes a value now and then and leaves an empty one open keeps every transaction', () => {
+    const tx = (amt, memo) => `<STMTTRN>\n<TRNTYPE>DEBIT\n<DTPOSTED>20240105\n${memo}\n<TRNAMT>${amt}\n<FITID>${amt}\n<NAME>Caf&#xE9; &amp; Co&#233;\n</STMTTRN>`;
+    const s = `OFXHEADER:100\nDATA:OFXSGML\n\n<OFX><BANKMSGSRSV1><STMTTRNRS><STMTRS><CURDEF>USD<BANKACCTFROM><BANKID>1<ACCTID>2<ACCTTYPE>CHECKING</BANKACCTFROM><BANKTRANLIST>\n${[tx('-1.00', '<MEMO>a</MEMO>'), tx('-2.00', '<MEMO>'), tx('-3.00', '<MEMO>c'), tx('-4.00', '<NAME></NAME>')].join('\n')}\n</BANKTRANLIST></STMTRS></STMTTRNRS></BANKMSGSRSV1></OFX>`;
+    const a = B.parse(s, 'a.ofx').accounts[0];
+    ok(a.txs.map(x => x.amount).join() === '-1,-2,-3,-4' && a.txs[1].id === '-2.00' && a.txs[1].payee === 'Café & Coé', `transactions: ${a.txs.map(x => `${x.amount} ${x.payee}|${x.memo}|${x.id}`).join(' ; ')}`);
+  });
   await test('bank: OFX 2 (XML), QIF with splits and day/month dates, amounts, CSV', () => {
     const x = `<?xml version="1.0"?><?OFX OFXHEADER="200" VERSION="211"?><OFX><CREDITCARDMSGSRSV1><CCSTMTTRNRS><CCSTMTRS><CURDEF>USD</CURDEF><CCACCTFROM><ACCTID>4111</ACCTID></CCACCTFROM><BANKTRANLIST><STMTTRN><TRNTYPE>DEBIT</TRNTYPE><DTPOSTED>20240105</DTPOSTED><TRNAMT>-12.50</TRNAMT><FITID>1</FITID><NAME>Shop &amp; Co</NAME></STMTTRN><STMTTRN><TRNTYPE>CREDIT</TRNTYPE><DTPOSTED>20240107</DTPOSTED><TRNAMT>100</TRNAMT><FITID>2</FITID><PAYEE><NAME>Refund</NAME></PAYEE></STMTTRN></BANKTRANLIST><LEDGERBAL><BALAMT>-300.00</BALAMT><DTASOF>20240131</DTASOF></LEDGERBAL></CCSTMTRS></CCSTMTTRNRS></CREDITCARDMSGSRSV1></OFX>`;
     const X2 = B.parse(x, 'a.qfx'), c = X2.accounts[0].chrono;
@@ -1937,6 +1968,10 @@ for (const f of ['oxml.js', 'invoice.js', 'bank.js', 'ipynb.js', 'slides.js']) v
     const h = N.outputs({ outputs: outs, count: 1 }, {});
     ok((h.match(/<pre/g) || []).length === 3, `boxes: ${(h.match(/<pre/g) || []).length}`);
     ok(/>done\n<\/pre>/.test(h) && !/1999%/.test(h) && /err">warning/.test(h) && />after<\/pre>$/.test(h), h.slice(0, 300));
+    /* more writes than the size a text is cut to (200,000 characters): the bar's last state still shows */
+    const bar = Array.from({ length: 5000 }, (_, i) => ({ output_type: 'stream', name: 'stderr', text: `\r${String(i).padStart(4)}/5000 |${'#'.repeat(Math.floor(i / 50)).padEnd(100)}|` }));
+    const big = N.outputs({ outputs: [...bar, { output_type: 'stream', name: 'stderr', text: '\n' }], count: 2 }, {});
+    ok(/4999\/5000/.test(big) && !/4998\/5000/.test(big) && !/…/.test(big) && big.length < 400, `the last state: ${big.slice(0, 200)}`);
   });
   await test('notebook: not JSON, not a notebook', () => {
     let err = ''; try { N.parse('{bad'); } catch (e) { err = e.message; } ok(/isn't valid JSON/.test(err), err);

@@ -47,9 +47,20 @@ function amount(s) {
 }
 
 /* ---------- OFX: one reader for both flavours ---------- */
-const unent = s => s.replace(/&(lt|gt|amp|quot|apos|nbsp|#\d+);/gi, (m, e) => ({ lt: '<', gt: '>', amp: '&', quot: '"', apos: "'", nbsp: ' ' })[e.toLowerCase()] ?? (e[0] === '#' ? String.fromCharCode(+e.slice(1)) : m));
+/* &amp; &#233; &#xE9; (a number past Unicode's last is left as written) */
+const unent = s => s.replace(/&(lt|gt|amp|quot|apos|nbsp|#\d{1,7}|#x[0-9a-f]{1,6});/gi, (m, e) => {
+  const named = { lt: '<', gt: '>', amp: '&', quot: '"', apos: "'", nbsp: ' ' }[e.toLowerCase()];
+  if (named != null) return named;
+  const n = /^#x/i.test(e) ? parseInt(e.slice(2), 16) : +e.slice(1);
+  return n > 0 && n <= 0x10FFFF ? String.fromCodePoint(n) : m;
+});
 /* the tree: an element holding text is a value; one closed somewhere in the file is a group (in SGML the values are
-   never closed, the groups always are) */
+   never closed, the groups always are). Some banks close a value now and then (<MEMO>a</MEMO>) and leave an empty
+   one open elsewhere (<MEMO> and the next line): the values OFX defines are never taken for groups, or the rest of
+   that transaction would go inside the empty one and be lost */
+const LEAF = new Set(['TRNTYPE', 'DTPOSTED', 'DTUSER', 'DTAVAIL', 'TRNAMT', 'FITID', 'CORRECTFITID', 'CORRECTACTION', 'SRVRTID', 'CHECKNUM', 'REFNUM', 'SIC', 'PAYEEID', 'NAME', 'EXTDNAME', 'MEMO',
+  'INV401KSOURCE', 'CURRATE', 'CURSYM', 'CURDEF', 'BANKID', 'BRANCHID', 'BROKERID', 'ACCTID', 'ACCTTYPE', 'ACCTKEY', 'BALAMT', 'DTASOF', 'DTSTART', 'DTEND', 'CODE', 'SEVERITY', 'MESSAGE',
+  'TRNUID', 'DTSERVER', 'LANGUAGE', 'ORG', 'FID', 'ADDR1', 'ADDR2', 'ADDR3', 'CITY', 'STATE', 'POSTALCODE', 'COUNTRY', 'PHONE']);
 function ofxTree(body) {
   const closed = new Set([...body.matchAll(/<\/([A-Za-z0-9_.]+)\s*>/g)].map(m => m[1].toUpperCase()));
   const root = { n: '#', c: [] }, stack = [root];
@@ -61,7 +72,7 @@ function ofxTree(body) {
     if (++count > 3e6) throw new Error('too_big');
     const el = { n: name, c: [], v: unent(txt) };
     stack[stack.length - 1].c.push(el);
-    if (!txt && closed.has(name)) stack.push(el);
+    if (!txt && closed.has(name) && !LEAF.has(name)) stack.push(el);
   }
   return root;
 }
@@ -131,7 +142,7 @@ function qifOrder(parts) {
 const qifIso = (p, order) => { if (!p) return ''; const [mo, d] = p.iso || order === 'mdy' ? [p.a, p.b] : [p.b, p.a]; return validDay(p.y, mo, d) ? `${p.y}-${pad(mo)}-${pad(d)}` : ''; };
 const QIF_TYPE = { bank: 'checking', cash: 'cash', ccard: 'card', 'oth a': 'account', 'oth l': 'credit', invst: 'investment', 'port': 'investment' };
 function parseQif(text, order) {
-  const lines = text.replace(/^﻿/, '').split(/\r\n|\r|\n/);
+  const lines = text.replace(/^\uFEFF/, '').split(/\r\n|\r|\n/);
   const accounts = [], acctByName = new Map();
   let section = '', inAccount = false, autoswitch = false, cur = null, rec = null, defaultAcct = null;
   const acct = (name, type) => {
@@ -219,7 +230,7 @@ function open(buf, name) {
 }
 
 /* ---------- what the table, the months and the breakdown show ---------- */
-const fold = s => String(s || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
+const fold = s => String(s || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
 /* a payee as a bank writes it: "CARD 1234 COFFEE ORBIT 12/03" and "COFFEE ORBIT*88" are the same place */
 const payeeKey = s => fold(s).replace(/\b(card|tarjeta|carte|compra|purchase|pos|cb|debit|achat)\b/g, ' ').replace(/[*#].*$/, '').replace(/\b\d[\d/.:-]*\b/g, ' ').replace(/[^\p{L}\p{N}&]+/gu, ' ').trim() || fold(s).trim();
 function months(txs, dp = 2) {
