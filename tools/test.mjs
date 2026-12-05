@@ -454,15 +454,20 @@ await test('qr: sizes, capacity and the fixed patterns', () => {
 });
 
 await test('calendar: "last" and "2nd" are asked for with the weekday, so they can agree with it', () => {
-  const seen = [], tc = R.tc;
+  const seen = [], tc = R.tc, has = R.i18n.has;
+  /* a language that translates the keys: they are asked for with the weekday */
   R.tc = (c, s, v) => { seen.push(`${c}|${s}`); return tc(c, s, v); };
+  R.i18n.has = () => true;
   try {
     const r = R.ical.repeats(R.ical.rule({ value: 'FREQ=MONTHLY;BYDAY=-1MO,2SU' }));
     ok(seen.includes('mon|last {day}') && seen.includes('sun|{n}. {day}') && /Monday/.test(r), `asked: ${seen.join(', ')} → ${r}`);
-  } finally { R.tc = tc; }
+  } finally { R.tc = tc; R.i18n.has = has; }
   /* counted from the end: never "-2. Monday" */
   const back = R.ical.repeats(R.ical.rule({ value: 'FREQ=MONTHLY;BYDAY=-2MO,-3FR' }));
-  ok(back.includes('second-to-last Monday') && back.includes('3. Friday from the end') && !/-\d/.test(back), `from the end: ${back}`);
+  ok(back.includes('second-to-last Monday') && back.includes('3rd Friday from the end') && !/-\d/.test(back), `from the end: ${back}`);
+  /* English says the place with its own endings, never "2. Monday" */
+  const en = R.ical.repeats(R.ical.rule({ value: 'FREQ=YEARLY;BYDAY=1MO,2TU,3WE,4TH,11FR,12SA,13SU,21MO,22TU,23WE,-21TH' }));
+  ok(en.includes('1st Monday, 2nd Tuesday, 3rd Wednesday, 4th Thursday, 11th Friday, 12th Saturday, 13th Sunday, 21st Monday, 22nd Tuesday, 23rd Wednesday, 21st Thursday from the end') && !/\d\./.test(en), `English places: ${en}`);
 });
 
 // ---------- e-mails (js/mail.js): MIME parts and plain text ----------

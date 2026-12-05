@@ -14,7 +14,7 @@ const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': 
 const DAY = 86400000;
 
 /* ---------- lines and components ---------- */
-function unfold(text) { return String(text).replace(/^﻿/, '').replace(/\r\n?/g, '\n').replace(/\n[ \t]/g, '').split('\n').filter(l => l.trim()); }
+function unfold(text) { return String(text).replace(/^\uFEFF/, '').replace(/\r\n?/g, '\n').replace(/\n[ \t]/g, '').split('\n').filter(l => l.trim()); }
 /* NAME;PARAM=a,"b;c":value -> { name, params: { PARAM: 'a,b;c' }, value } (quoted values may hold ; : and ,) */
 function line(l) {
   const m = /^([A-Za-z0-9-]+)/.exec(l); if (!m) return null;
@@ -305,7 +305,7 @@ function toCsv(cal) {
     const endMs = ev.allDay ? s + Math.max(DAY, ev.len) - DAY : ev.start.utc + ev.len, end = ev.allDay ? new Date(endMs).toISOString().slice(0, 10) : localStamp(endMs);
     return [ev.title, start, end, ev.allDay ? t('Yes') : t('No'), ev.place, ev.org ? (ev.org.name ? `${ev.org.name} <${ev.org.mail}>` : ev.org.mail) : '', ev.rule ? repeats(ev.rule) : '', ev.desc];
   });
-  return '﻿' + [head, ...rows].map(r => r.map(csvCell).join(',')).join('\r\n') + '\r\n';
+  return '\uFEFF' + [head, ...rows].map(r => r.map(csvCell).join(',')).join('\r\n') + '\r\n';
 }
 /* "Every week on Monday, Wednesday", "Every 2 months, 6 times" */
 function repeats(r) {
@@ -317,15 +317,20 @@ function repeats(r) {
   const end = r.count ? (r.count === 1 ? t('once') : t('{n} times', { n: r.count })) : r.untilW ? t('until {date}', { date: dtf('until', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' }).format(new Date(Date.UTC(r.untilW.y, r.untilW.m - 1, r.untilW.d, 12))) }) : '';
   return [base, days, end].filter(Boolean).join(' · ');
 }
-/* "Monday", "2. Monday", "last Monday", "second-to-last Monday", "3. Monday from the end" (BYDAY=MO, 2MO, -1MO,
-   -2MO, -3MO): counted from the end, the number is said as a place before the last, never as "-2." */
+/* "Monday", "2nd Monday", "last Monday", "second-to-last Monday", "3rd Monday from the end" (BYDAY=MO, 2MO, -1MO,
+   -2MO, -3MO): counted from the end, the number is said as a place before the last, never as "-2." The keys write
+   the place as "{n}." (what most languages do, with their own marks); English, which has no translation of them,
+   says it with its own endings: 1st, 2nd, 3rd, 4th, 11th, 21st */
+const EN_TH = ['th', 'st', 'nd', 'rd'];
+const enOrdinal = n => { const v = n % 100; return `${n}${EN_TH[(v - 20) % 10] || EN_TH[v] || EN_TH[0]}`; };
 function nthDay(n, wd) {
   const day = weekday(wd, 'long'), g = WDC[wd];
   if (!n) return day;
-  if (n > 0) return R.tc(g, '{n}. {day}', { n, day });
+  const place = (key, k) => (R.i18n && R.i18n.has && (R.i18n.has(`${g}|${key}`) || R.i18n.has(key)) ? R.tc(g, key, { n: k, day }) : key.replace('{n}.', enOrdinal(k)).replace('{day}', day));
+  if (n > 0) return place('{n}. {day}', n);
   if (n === -1) return R.tc(g, 'last {day}', { day });
   if (n === -2) return R.tc(g, 'second-to-last {day}', { day });
-  return R.tc(g, '{n}. {day} from the end', { n: -n, day });
+  return place('{n}. {day} from the end', -n);
 }
 const WDC = ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat'];
 /* date and time formatters, one per language and use, made once: toLocaleDateString / toLocaleTimeString with options
