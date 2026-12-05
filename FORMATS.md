@@ -2,7 +2,7 @@
 
 # 📂 Everything StellarVisor opens
 
-StellarVisor has **31 viewers** for **166 kinds of file**, all included and offline.
+StellarVisor has **33 viewers** for **198 kinds of file**, all included and offline.
 Open a file from Windows (double click or *Open with*), drop it on the window, or find it in the explorer on the left.
 
 ## Documents
@@ -11,11 +11,12 @@ Open a file from Windows (double click or *Open with*), drop it on the window, o
 |---|---|---|
 | **Markdown** | Your notes on a real sheet.<br>Continuous sheet or A4 pages<br>Night, Paper or Sepia<br>One-click editing (Ctrl E) | `.md` `.markdown` `.mdown` `.mkd` |
 | **PDF** | Read, highlight and sign any PDF.<br>Sharp pages at any zoom<br>Search, bookmarks and links<br>Highlight, write, draw and sign | `.pdf` |
-| **Documents** | Word without Word: read it and edit the basics.<br>A4 pages, in Night, Paper or Sepia<br>Edit: font, size, color, styles, margins<br>Saves a .docx copy, the original untouched | `.docx` |
+| **Documents** | Word without Word: read it and edit the basics.<br>A4 pages, in Night, Paper or Sepia<br>Edit: font, size, color, styles, margins<br>Saves a .docx copy, the original untouched | `.docx` `.doc` `.odt` `.rtf` `.fodt` `.dotx` `.docm` `.dotm` `.dot` |
 | **Books** | Books and comics that remember where you left off.<br>EPUB, MOBI, AZW3 and FB2<br>Comics: CBZ, CBR and CB7<br>Two pages side by side, manga order | `.epub` `.mobi` `.azw3` `.azw` `.fb2` `.fbz` `.cbz` `.cbr` `.cb7` `.cbt` |
-| **Emails** | Read a saved email, with its attachments.<br>.eml emails from any app<br>Attachments you can open or save<br>No trackers or internet images | `.eml` |
+| **Emails** | Read a saved email, with its attachments.<br>.eml, Outlook .msg and whole mailboxes<br>.eml emails from any app<br>Attachments you can open or save | `.eml` `.msg` `.oft` `.emlx` `.mbox` `.mbx` |
 | **Web archives** | A saved web page, without its trackers.<br>.mht and .mhtml<br>Pictures from the archive itself<br>No scripts, no trackers | `.mht` `.mhtml` |
 | **Presentations** | PowerPoint slides, without PowerPoint.<br>Slides, notes and thumbnails<br>Tables, charts and SmartArt<br>Present with F5 | `.pptx` `.ppsx` `.potx` `.pptm` `.odp` |
+| **Markup documents** | reStructuredText, Org, AsciiDoc and LaTeX, read as documents.<br>Headings as the outline<br>Tables, notes and code<br>BibTeX references you can search | `.rst` `.rest` `.org` `.adoc` `.asciidoc` `.tex` `.ltx` `.latex` `.bib` |
 
 ## Images and media
 
@@ -33,7 +34,7 @@ Open a file from Windows (double click or *Open with*), drop it on the window, o
 
 | Viewer | What it does | Extensions |
 |---|---|---|
-| **Tables** | CSV and TSV as a real table.<br>Header stays put as you scroll<br>Sort by any column<br>Comma, semicolon or tab | `.csv` `.tsv` |
+| **Tables** | CSV, Excel and LibreOffice sheets as real tables.<br>Excel and LibreOffice workbooks<br>Every sheet, with its formulas and formats<br>Header stays put as you scroll | `.csv` `.tsv` `.xlsx` `.xls` `.ods` `.xlsm` `.xltx` `.xltm` `.xlt` `.fods` |
 | **JSON and data** | JSON as a collapsible tree.<br>JSON as a collapsible tree<br>Tells you if the JSON isn't valid<br>YAML, TOML and XML in color | `.json` `.jsonc` `.yaml` `.yml` `.toml` `.xml` |
 | **Archives** | Look inside without extracting.<br>Browse without extracting<br>Open what's inside with the other viewers<br>Save just what you choose | `.zip` |
 | **Databases** | See what's inside a SQLite database.<br>All its tables<br>Rows sortable by column<br>How each table is built | `.sqlite` `.sqlite3` `.db` `.db3` |
@@ -55,6 +56,7 @@ Open a file from Windows (double click or *Open with*), drop it on the window, o
 | **Event logs** | Windows' event logs, in plain words.<br>Time, level, source and ID<br>Filters and search<br>What common events mean | `.evtx` |
 | **Profiles** | Where a program spends its time, as a flame graph.<br>Chrome, Edge and Node.js profiles<br>speedscope files<br>Zoom and search | `.cpuprofile` |
 | **Jupyter notebooks** | Read a notebook with its charts, without running it.<br>Text, code and outputs<br>Tables, charts and errors<br>Nothing runs | `.ipynb` |
+| **Translations** | Every text of a program beside its translation.<br>Text and translation side by side<br>What is missing or fuzzy<br>Plural forms and context | `.po` `.pot` |
 
 ## Code languages with colours
 

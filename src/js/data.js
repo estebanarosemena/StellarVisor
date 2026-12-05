@@ -194,6 +194,34 @@ const SHOTS = {
   SHOTS.gcode = [[R.t('Layer by layer'), 'gcode'], [R.t('What the slicer says'), 'gcodeInfo']];
   SHOTS.sheet.push([R.t('Charts of your columns'), 'chart']);
 }
+/* office files, mail and markup: Excel and LibreOffice sheets (js/workbook.js), OpenDocument text, RTF and Word 97-2003
+   in the Word reader (js/odt.js), Outlook messages and mailboxes (js/msg.js, js/mbox.js), and documents written in
+   reStructuredText, Org, AsciiDoc, LaTeX, BibTeX and gettext (js/markup.js) */
+{
+  const by = id => R.MODS.find(m => m.id === id), sheet = by('sheet'), doc = by('doc'), mail = by('mail');
+  sheet.ext.push('xlsm', 'xltx', 'xltm', 'xlt', 'fods'); sheet.later = null;
+  sheet.blurb = R.t('CSV, Excel and LibreOffice sheets as real tables.');
+  sheet.long = R.t('Opens CSV and TSV as a table with a fixed header; sort by any column and edit the text if needed. Excel (.xlsx, .xlsm, .xls) and LibreOffice (.ods) workbooks open read-only with every sheet in its tab: the values as last saved, with their number and date formats, merged cells, colours and the formula behind each cell, even in sheets of a million rows. Save any sheet as CSV.');
+  sheet.feats.unshift(R.t('Excel and LibreOffice workbooks'), R.t('Every sheet, with its formulas and formats'));
+  doc.ext.push('fodt', 'dotx', 'docm', 'dotm', 'dot'); doc.later = null;
+  doc.long = R.t('Reads Word documents (.docx, and the old .doc), OpenDocument text (.odt) and Rich Text (.rtf) as A4 pages, with their headings, lists, tables, images, links and formatting, plus an outline that follows your reading. Edit them on the same sheet with the Word basics: bold, italic, underline, font, size, color, styles, alignment, lists and margins; saving creates a .docx copy and leaves the original untouched. You can also start a new one.');
+  doc.feats.push(R.t('Also .doc, .odt and .rtf'));
+  mail.ext.push('oft', 'emlx', 'mbox', 'mbx'); mail.later = null;
+  mail.long = R.t("Opens saved emails from any app: .eml, Outlook's .msg and Apple Mail's .emlx, with subject, sender, recipients and date, the message cleaned of trackers (images from the internet aren't loaded) and its attachments, which you can open with the other viewers or save. A whole mailbox (.mbox, from Thunderbird or a Gmail export) opens as a list of its messages, newest first, with a search.");
+  mail.feats.unshift(R.t('.eml, Outlook .msg and whole mailboxes'));
+  R.MODS.push({ id: 'markup', name: R.t('Markup documents'), short: 'reST · LaTeX', ic: 'markup', tone: 'mint', cat: 'docs', size: .1, ver: '1.0.0', builtin: true, hot: R.t('New'), ext: ['rst', 'rest', 'org', 'adoc', 'asciidoc', 'tex', 'ltx', 'latex', 'bib'], kind: R.t('Markup document'),
+    blurb: R.t('reStructuredText, Org, AsciiDoc and LaTeX, read as documents.'),
+    long: R.t('Opens text written in a markup of its own as a document you can read: reStructuredText (.rst), Org (.org), AsciiDoc (.adoc) and LaTeX (.tex), with their headings as the outline, lists, tables, notes and code in colour, and a switch to the source. A BibTeX file (.bib) shows its references as a list you can search, with links to their DOI. LaTeX is shown as readable text and structure, not typeset. Read-only.'),
+    feats: [R.t('Headings as the outline'), R.t('Tables, notes and code'), R.t('BibTeX references you can search'), R.t('A switch to the source')] });
+  R.MODS.push({ id: 'gettext', name: R.t('Translations'), short: 'gettext', ic: 'translate', tone: 'steel', cat: 'code', size: .1, ver: '1.0.0', builtin: true, hot: R.t('New'), ext: ['po', 'pot'], kind: R.t('Translation file'),
+    blurb: R.t('Every text of a program beside its translation.'),
+    long: R.t('Opens gettext translations (.po) and templates (.pot) as a table: each text of the program beside its translation, with its context, plural forms and the translator’s notes. See at a glance how much is translated, and filter what is missing or fuzzy. Read-only.'),
+    feats: [R.t('Text and translation side by side'), R.t('What is missing or fuzzy'), R.t('Plural forms and context'), R.t('Search every text')] });
+  SHOTS.sheet.unshift([R.t('Excel and LibreOffice sheets'), 'workbook']);
+  SHOTS.mail.push([R.t('Outlook messages'), 'msg'], [R.t('A whole mailbox'), 'mbox']);
+  SHOTS.markup = [[R.t('Read as a document'), 'markup'], [R.t('BibTeX references'), 'bib']];
+  SHOTS.gettext = [[R.t('Text and translation side by side'), 'po']];
+}
 R.MODS.forEach(m => { m.shots = SHOTS[m.id] || []; });
 R.CAT = {
   docs: { t: R.t('Documents'), ic: 'doc', p: R.t('Read and edit documents, books and emails.') },
@@ -226,6 +254,9 @@ R.SHELVES[0].ids.push('gcode'); R.SHELVES[3].ids.push('gcode'); R.TOP.push('gcod
 /* office, notebooks and money: on the shelves, after the others */
 R.SHELVES[0].ids.push('slides', 'notebook', 'bank', 'invoice'); R.SHELVES[1].ids.push('slides'); R.SHELVES[2].ids.push('notebook', 'bank', 'invoice');
 R.TOP.push('slides', 'notebook', 'bank', 'invoice');
+/* documents in a markup of their own and translations, on the shelves */
+R.SHELVES[0].ids.push('markup', 'gettext'); R.SHELVES[1].ids.push('markup'); R.SHELVES[2].ids.push('gettext');
+R.TOP.push('markup', 'gettext');
 R.modById = id => R.MODS.find(m => m.id === id);
 /* each extension's viewer, the first in the catalog that lists it (made at the first look-up, once the catalog is
    whole; it is asked several times for every file of a listing) */
@@ -265,6 +296,19 @@ R.kindFor = name => {
 {
   const before = R.kindFor;
   R.kindFor = name => { const e = R.ext(name), m = R.modFor(name); return e === '3mf' ? 'model' : m && m.id === 'gcode' ? 'gcode' : before(name); };
+}
+/* workbooks (js/workbook.js), every word processor's document in the Word reader (js/odt.js), Outlook messages and
+   mailboxes (js/msg.js, js/mbox.js), and markup documents and translations (js/markup.js) */
+{
+  const before = R.kindFor;
+  R.kindFor = name => {
+    const e = R.ext(name), m = R.modFor(name), id = m && m.builtin ? m.id : '';
+    if (id === 'sheet' && e !== 'csv' && e !== 'tsv') return 'workbook';
+    if (id === 'doc') return 'docx';
+    if (id === 'mail') return e === 'mbox' || e === 'mbx' ? 'mbox' : 'mail';
+    if (id === 'markup' || id === 'gettext') return 'markup';
+    return before(name);
+  };
 }
 
 /* the Code viewer's languages: [id, name, badge, size in MB, extensions] */
@@ -336,6 +380,15 @@ R.TREE.children.find(c => c.name === 'Downloads').children.push(f('Vase.gcode', 
   const at = name => R.TREE.children.find(x => x.name === name).children;
   at('Documents').push(f('Reading report Q4.pptx', '1,2 MB', A.today()), f('Invoice RE-2026-0412.xml', '9 KB', A.mon()), f('Statement Sep-Nov 2026.ofx', '14 KB', A.yesterday()));
   R.TREE.children.find(x => x.name === 'Documents').children[1].children.push(f('reading-habits.ipynb', '84 KB', A.tue()));
+}
+/* office files, mail and markup: their samples (R.workbook.sample makes Budget 2027.xlsx; R.docx.sample, R.msg.sample,
+   R.mbox.sample and R.markup.sample the others) */
+{
+  const at = name => R.TREE.children.find(x => x.name === name).children, docs = at('Documents');
+  docs.push(f('Meeting minutes.odt', '28 KB', A.today()), f('Cover letter.rtf', '36 KB', A.wed()), f('Trip planning.org', '3 KB', A.yesterday()));
+  docs[1].children.push(f('Thesis - chapter 2.tex', '22 KB', A.tue()), f('References.bib', '14 KB', A.tue()));
+  docs[0].children[0].children.push(f('install.rst', '4 KB', A.today()), f('release-notes.adoc', '5 KB', A.today()), f('es.po', '38 KB', A.yesterday()));
+  at('Downloads').push(f('Release notes for Thursday.msg', '64 KB', A.today()), f('Travel.mbox', '2,4 MB', A.mon()));
 }
 (function link(n, p) { n.parent = p; if (n.dir) n.children.forEach(c => link(c, n)); })(R.TREE, null);
 R.nodes = [];

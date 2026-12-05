@@ -1338,6 +1338,12 @@ Object.defineProperties(VIEWS, Object.fromEntries([['slides', 'slides'], ['noteb
   const add = (sel, kinds) => $$(sel, dtools).forEach(el => { el.dataset.k += ` ${kinds}`; });
   add('.zoom, .papers, .dt-sep[data-k~="vcard"]', 'slides notebook bank invoice'); add('#tbToc', 'slides notebook bank invoice');
 }
+/* workbooks, mailboxes and markup documents (js/workbook.js, js/mbox.js, js/markup.js): viewers in their own files too */
+Object.defineProperties(VIEWS, Object.fromEntries([['workbook', 'workbook'], ['mbox', 'mbox'], ['markup', 'markup']].map(([k, m]) => [k, { get: () => R[m], enumerable: true }])));
+{
+  const add = (sel, kinds) => $$(sel, dtools).forEach(el => { el.dataset.k += ` ${kinds}`; });
+  add('.zoom, .papers, .dt-sep[data-k~="vcard"]', 'markup'); add('.papers', 'workbook mbox'); add('#tbToc', 'markup');
+}
 function officeXml(d, k) {
   if (k !== 'code' || !R.invoice || !R.invoice.isInvoice(d)) return false;
   if (!d.invXml) { const r = R.invoice.render(d, viewCtx(d)) || {}; md.stats = r.stats || []; md.toc = r.toc || []; return true; }
@@ -1482,7 +1488,7 @@ async function openDoc(n, kind, o = {}) {
     try { url = await MEDIA(kind).sample(n.name); if (tok === openTok) view = await MEDIA(kind).open(url, n.name, { resume: !!o.resume }); } catch (e) { done(); if (url) URL.revokeObjectURL(url); toast(t("Couldn't open the file"), { sub: `${n.name}: ${errText(e)}`, sound: 'error' }); return; }
     done();
     if (tok !== openTok) { freeDoc({ kind, url, view }); return; }
-  } else if (kind === 'mail') { mail = R.mail.open(R.mail.sample()); }
+  } else if (kind === 'mail') { mail = R.mail.open(R.mail.sample(n.name)); }
   else if (VIEWS[kind]) { try { view = await VIEWS[kind].open(VIEWS[kind].sample(n.name), n.name); } catch (e) { toast(t("Couldn't read the file"), { sub: `${n.name}: ${errText(e)}`, sound: 'error' }); return; } if (tok !== openTok) { freeDoc({ kind, view }); return; } }
   else if (kind === 'model') { try { model = await R.model.open(R.model.sample(), n.name); } catch (e) { toast(t("Couldn't read the model"), { sub: `${n.name}: ${docxErr(e)}`, sound: 'error' }); return; } if (tok !== openTok) return; }
   else if (kind === 'db') { db = R.sqlite.open(R.sqlite.sample()); }
@@ -2561,7 +2567,7 @@ async function saveDocx() {
   if (md.mode === 'edit') syncDocx();
   const box = document.createElement('div'); box.innerHTML = d.docx.html;
   let bytes; try { bytes = await R.docxw.fromHtml(box, { margins: d.docx.margins, shift: true }); } catch (e) { toast(t("Couldn't create the document"), { sub: errText(e), sound: 'error' }); return; }
-  const stem = d.name.replace(/\.docx$/i, ''), name = d.node || d.inZip || d.inMail || d.real ? t('{name} (edited).docx', { name: stem }) : `${stem}.docx`;
+  const stem = d.name.replace(/\.(docx|docm|dotx|dotm|doc|dot|odt|fodt|rtf)$/i, ''), name = d.node || d.inZip || d.inMail || d.real ? t('{name} (edited).docx', { name: stem }) : `${stem}.docx`;
   if (!NATIVE) {
     const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([bytes], { type: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document' })); a.download = name; a.click();
     setTimeout(() => URL.revokeObjectURL(a.href), 4000); if (md.doc === d) md.dirty = false; drafts.delete(docKey(d)); syncTools(); paintInfo(); paintOpen(); paintTree(); paintDock(); toast(t('Document ready'), { sub: name, sound: 'success' }); return;
