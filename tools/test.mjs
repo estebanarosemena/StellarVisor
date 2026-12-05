@@ -698,6 +698,21 @@ vm.runInContext(readFileSync(join(root, 'src/js', 'audio.js'), 'utf8'), ctx, { f
     const s = J.id3.size, audio = out.subarray(s, out.length - 128);
     ok(audio.length === MP3.length && audio.every((x, i) => x === MP3[i]), 'the audio is byte for byte the same');
     ok(new TextDecoder('latin1').decode(out.subarray(out.length - 128, out.length - 118)).startsWith('TAGNew'), 'ID3v1 rewritten');
+    /* the artist and the year cleared: the album artist (TPE2) and the original date (TDOR) would stand in for them */
+    const withDor = cat(id3v23([f23('TIT2', cat(Uint8Array.of(0), lat('T'))), f23('TPE1', cat(Uint8Array.of(0), lat('Ana'))), f23('TPE2', cat(Uint8Array.of(0), lat('Band'))),
+      f23('TDOR', cat(Uint8Array.of(0), lat('1980'))), f23('TYER', cat(Uint8Array.of(0), lat('2019'))), f23('TXXX', cat(Uint8Array.of(0), lat('MOOD'), Uint8Array.of(0), lat('calm')))]), MP3);
+    const D = await A.probe(mem(withDor), withDor.length), cl = A.mp3Retag(withDor, Object.assign({}, D.tags, { artist: '', year: '' }), D), E = await A.probe(mem(cl), cl.length);
+    ok(E.tags.artist === '' && E.tags.year === '' && E.tags.title === 'T', `cleared fields came back: ${JSON.stringify([E.tags.artist, E.tags.year])}`);
+    ok(E.id3.frames.some(f => f.id === 'TXXX') && !E.id3.frames.some(f => f.id === 'TPE2' || f.id === 'TDOR'), 'the other kept frames stay');
+    const kept2 = A.mp3Retag(withDor, Object.assign({}, D.tags, { title: 'U' }), D), F = await A.probe(mem(kept2), kept2.length);
+    ok(F.id3.frames.some(f => f.id === 'TPE2') && F.id3.frames.some(f => f.id === 'TDOR') && F.tags.artist === 'Ana', 'TPE2 and TDOR kept while the fields are filled');
+  });
+  await test('audio: SYLT timed in MPEG frames follows the stream', async () => {
+    const sylt = rate => { const fr = f23('SYLT', cat(Uint8Array.of(0), lat('eng'), Uint8Array.of(1, 1, 0), lat('one'), Uint8Array.of(0), be(100))); return cat(id3v23([fr]), rate === 48000 ? Uint8Array.of(0xFF, 0xFB, 0x94, 0x64) : rate === 22050 ? Uint8Array.of(0xFF, 0xF3, 0x90, 0x64) : MP3.subarray(0, 4), new Uint8Array(400)); };
+    for (const [rate, ms] of [[44100, Math.round(100 * 1152 * 1000 / 44100)], [48000, 2400], [22050, Math.round(100 * 576 * 1000 / 22050)]]) {
+      const b = sylt(rate), I = await A.probe(mem(b), b.length);
+      ok(I.rate === rate && I.tags.sylt && I.tags.sylt[0].start === ms, `${rate} Hz: ${I.rate} ${I.tags.sylt && I.tags.sylt[0].start} ms, wanted ${ms}`);
+    }
   });
   await test('audio: FLAC blocks, Vorbis comments and the picture', async () => {
     const vc = list => cat(le(6), lat('vendor'), le(list.length), ...list.map(s => { const b = te(s); return cat(le(b.length), b); }));
@@ -996,6 +1011,17 @@ vm.runInContext(readFileSync(join(root, 'src/js', 'exif.js'), 'utf8'), ctx, { fi
     ok(!I.gps && !I.camera && !I.who && !I.words && !I.thumb && !I.taken && !I.place && I.orientation === 6, 'something personal is left');
     ok(X.strip(photo, 1).bytes.length === b.length - 36 && !X.jpegSegments(X.strip(photo, 1).bytes).segs.some(s => s.m === 0xE1), 'no EXIF at all when the photo is upright');
     ok(X.strip(b, 6).bytes.length === b.length, 'cleaning a clean copy changes nothing');
+  });
+  await test('exif: a progressive JPEG loses the metadata between its scans too', async () => {
+    const one = seg(0xDA, new Uint8Array([1, 1, 0, 0, 63, 0])), data = new Uint8Array([0x12, 0xFF, 0x00, 0x34, 0xFF, 0xD0, 0x56]);
+    const icc2 = seg(0xE2, cat(enc('ICC_PROFILE\0'), new Uint8Array([1, 1]), new Uint8Array(8).fill(3)));
+    const mid = cat(exifSeg(spec), seg(0xFE, enc('Jo was here')), seg(0xC4, new Uint8Array(20).fill(7)), icc2, new Uint8Array([0xFF]), seg(0xED, cat(enc('Photoshop 3.0\0'), new Uint8Array(4))));
+    const p = cat(new Uint8Array([0xFF, 0xD8]), tables, one, data, mid, one, data, new Uint8Array([0xFF, 0xD9]));
+    const I = await X.read(p); ok(I.gps && I.words && I.words.caption.includes('Jo was here'), 'the metadata between the scans is read');
+    const out = X.strip(p, 1).bytes, J = X.jpegSegments(out), C = await X.read(out);
+    ok(!C.gps && !C.camera && !C.words && J.later.length === 1 && J.later[0].m === 0xE2, `between the scans: ${J.later.map(s => s.m.toString(16))}`);
+    const want = cat(one, data, seg(0xC4, new Uint8Array(20).fill(7)), icc2, new Uint8Array([0xFF]), one, data, new Uint8Array([0xFF, 0xD9])), got = out.slice(J.sos, J.eoi);
+    ok(got.length === want.length && got.every((v, i) => v === want[i]), 'the scans and the tables between them are copied as they are');
   });
   await test('exif: PNG keeps colour and pixels, drops text, eXIf and tIME', async () => {
     const chunk = (type, data) => { const o = new Uint8Array(12 + data.length), dv = new DataView(o.buffer); dv.setUint32(0, data.length); o.set(enc(type), 4); o.set(data, 8); dv.setUint32(8 + data.length, X.crc32(o.subarray(4, 8 + data.length))); return o; };

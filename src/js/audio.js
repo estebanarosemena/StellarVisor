@@ -162,7 +162,8 @@ function id3frame(id, d, T, ver = 4) {
       const [a, nx] = term(d, n, e); const text = clean(id3text(d.subarray(n, a), e)); n = nx;
       if (n + 4 > d.length) break;
       const at = be32(d, n); n += 4;
-      lines.push({ start: fmt === 1 ? Math.round(at * 1152 / 44.1) : at, text: text.replace(/^[\r\n]+/, '') });
+      /* format 1 counts MPEG frames: taken as MP3's 1152 samples at 44.1 kHz until the stream is known (probe) */
+      lines.push({ start: fmt === 1 ? Math.round(at * 1152 / 44.1) : at, text: text.replace(/^[\r\n]+/, ''), ...(fmt === 1 ? { frame: at } : {}) });
     }
     if (lines.length && !T.sylt) T.sylt = lines;
     return;
@@ -424,7 +425,15 @@ async function probe(read, sz = 0) {
       if (tail.length === 128) I.v1 = id3v1(tail, I.tags);
     }
   } catch (e) { I.err = String(e && e.message || e); }
+  syltFrames(I);
   return I;
+}
+/* synchronised lyrics timed in MPEG frames (SYLT format 1), in milliseconds now that the stream's rate is known:
+   a frame is 384 samples (Layer I), 576 (Layer III at under 32 kHz), 1024 (AAC) or 1152 */
+function syltFrames(I) {
+  const ls = I.tags && I.tags.sylt; if (!ls || !I.rate || !ls.some(l => l.frame != null)) return;
+  const spf = I.fmt === 'MP1' ? 384 : I.fmt === 'MP3' && I.rate < 32000 ? 576 : I.fmt === 'AAC' ? 1024 : 1152;
+  for (const l of ls) if (l.frame != null) l.start = Math.round(l.frame * spf * 1000 / I.rate);
 }
 
 /* ================= writing tags ================= */
@@ -439,7 +448,10 @@ function id3build(T, o = {}) {
   if (T.pic && T.pic.data && T.pic.data.length) fr.push(id3frameBytes('APIC', concat([Uint8Array.of(3), ascii(T.pic.mime || mimeOf(T.pic.data)), Uint8Array.of(0, 3, 0), T.pic.data])));
   if (o.sylt && o.sylt.length) fr.push(id3frameBytes('SYLT', concat([Uint8Array.of(3), ascii('eng'), Uint8Array.of(2, 1, 0), ...o.sylt.map(l => concat([enc8(l.text), Uint8Array.of(0), W32(Math.max(0, Math.round(l.start)))]))])));
   if (o.lyrics) fr.push(id3frameBytes('USLT', concat([Uint8Array.of(3), ascii('eng'), Uint8Array.of(0), enc8(o.lyrics)])));
-  for (const f of o.keep || []) if (/^[A-Z0-9]{4}$/.test(f.id) && !ID3_OWN.has(f.id) && !(o.sylt && f.id === 'SYLT') && !(o.lyrics && f.id === 'USLT')) fr.push(id3frameBytes(f.id, f.data));
+  /* a field left empty stays empty: the frames read in its place when it is missing (the album artist for the artist,
+     the original release date for the year) go with it, or the cleared value would come back from them */
+  const empty = v => !String(v || '').trim(), stand = { TPE2: empty(T.artist), TDOR: empty(T.year) };
+  for (const f of o.keep || []) if (/^[A-Z0-9]{4}$/.test(f.id) && !ID3_OWN.has(f.id) && !stand[f.id] && !(o.sylt && f.id === 'SYLT') && !(o.lyrics && f.id === 'USLT')) fr.push(id3frameBytes(f.id, f.data));
   const body = concat([...fr, new Uint8Array(o.padding ?? 512)]);
   return concat([ascii('ID3'), Uint8Array.of(4, 0, 0), SS(body.length), body]);
 }

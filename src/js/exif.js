@@ -162,6 +162,7 @@ const reEsc = s => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 function inner(s, name) {
   const out = [], open = new RegExp(`<${reEsc(name)}(?:\\s[^<>]*)?>`, 'g'), close = `</${name}>`;
   for (let m; (m = open.exec(s));) {
+    if (m[0].endsWith('/>')) continue;   /* <name .../> holds nothing (its attributes are read by xmpGet) */
     const a = m.index + m[0].length, b = s.indexOf(close, a); if (b < 0) break;   /* none after this one: none after a later one */
     out.push(s.slice(a, b)); open.lastIndex = b + close.length;
   }
@@ -223,7 +224,10 @@ function readIrb(b, o, end) {
 }
 
 /* ---------- JPEG: its segments ---------- */
-/* the segments before the first scan, and where the picture ends (EOI, found by walking the scans) */
+/* the segments before the first scan, and where the picture ends (EOI, found by walking the scans).
+   later: the APPn and COM segments between the scans (a progressive JPEG has tables there, and a writer may put
+   metadata there too), at most LATER_MAX of them; laterMore: there were more */
+const LATER_MAX = 65536;
 function jpegSegments(b) {
   const segs = []; let o = 2, sos = -1;
   while (o + 4 <= b.length) {
@@ -237,12 +241,14 @@ function jpegSegments(b) {
     segs.push({ m, o, len, d: o + 4, end: o + 2 + len });
     o += 2 + len;
   }
-  if (sos < 0) return { segs, sos: -1, eoi: b.length };
+  if (sos < 0) return { segs, sos: -1, eoi: b.length, later: [] };
   /* from SOS: entropy-coded data (0xFF00 stuffing, restart markers), then more tables and scans, until EOI */
-  let p = sos;
+  let p = sos; const later = [], res = eoi => ({ segs, sos, eoi, later, laterMore: later.length >= LATER_MAX });
   for (;;) {
-    if (p + 4 > b.length) return { segs, sos, eoi: b.length };
+    while (b[p + 1] === 0xFF && p + 2 < b.length) p++;   /* fill bytes before a marker */
+    if (p + 4 > b.length) return res(b.length);
     const m = b[p + 1], len = be16(b, p + 2);
+    if (((m >= 0xE0 && m <= 0xEF) || m === 0xFE) && later.length < LATER_MAX && len >= 2 && p + 2 + len <= b.length) later.push({ m, o: p, len, d: p + 4, end: p + 2 + len });
     p += 2 + len;
     if (m === 0xDA) {
       while (p + 1 < b.length) {
@@ -252,16 +258,16 @@ function jpegSegments(b) {
         break;
       }
     }
-    if (p + 1 >= b.length) return { segs, sos, eoi: b.length };
-    if (b[p + 1] === 0xD9) return { segs, sos, eoi: p + 2 };
-    if (b[p] !== 0xFF) return { segs, sos, eoi: b.length };
+    if (p + 1 >= b.length) return res(b.length);
+    if (b[p + 1] === 0xD9) return res(p + 2);
+    if (b[p] !== 0xFF) return res(b.length);
   }
 }
 const segName = (b, s) => ascii(b, s.d, Math.min(s.len - 2, 32));
 
 function readJpeg(b, info) {
   const J = jpegSegments(b); if (!J) return;
-  for (const s of J.segs) {
+  for (const s of J.later.length ? J.segs.concat(J.later) : J.segs) {
     const name = segName(b, s);
     if (s.m === 0xE1 && name.startsWith('Exif\0')) { info.exif = readTiff(b, s.d + 6, s.end); info.parts.push(['exif', s.len + 2]); }
     else if (s.m === 0xE1 && name.startsWith('http://ns.adobe.com/xap/1.0/')) { const z = b.indexOf(0, s.d); info.xmp.push(text(b.subarray(z + 1, s.end))); info.parts.push(['xmp', s.len + 2]); }
@@ -396,7 +402,7 @@ function readIsoBmff(b, info) {
        whose fields take no bytes, would otherwise keep the reader busy for minutes) */
     if (n) { if (lv >= 1 && is) num(is); const off = num(os), len = num(ls); ext.push([base + off, len]); p += (n - 1) * ((lv >= 1 ? is : 0) + os + ls); }
     const it = items.get(id); if (!it || method !== 0 || !ext.length) continue;
-    const [off, len] = ext[0]; if (off + len > b.length) continue;
+    const [off, len] = ext[0]; if (!(off + len <= b.length)) continue;   /* (NaN: the box ends inside an item) */
     if (it.type === 'Exif' && len > 4) { const skip = be32(b, off); info.exif = readTiff(b, off + 4 + skip, off + len); info.parts.push(['exif', len]); }
     else if (it.type === 'mime' && /rdf\+xml|xmp/i.test(it.ct)) { info.xmp.push(text(b.subarray(off, off + len))); info.parts.push(['xmp', len]); }
   }
@@ -536,7 +542,16 @@ function cleanJpeg(b, orient) {
     keep.push(seg);
   }
   if (!jfif && orient > 1 && orient <= 8) keep.splice(1, 0, app1(orientationTiff(orient)));
-  keep.push(b.subarray(J.sos, J.eoi));
+  /* from the first scan to EOI the bytes as they are, but for the APPn and COM segments between the scans (the same
+     rule as above: the colour profile and Adobe's segment stay) */
+  if (J.laterMore) throw new Error('bad_jpeg');   /* tens of thousands of them: not a photo, and not surely cleaned */
+  let at = J.sos;
+  for (const s of J.later) {
+    const name = segName(b, s);
+    if ((s.m === 0xE2 && name.startsWith('ICC_PROFILE\0')) || (s.m === 0xEE && name.startsWith('Adobe'))) continue;
+    keep.push(b.subarray(at, s.o)); at = s.end;
+  }
+  keep.push(b.subarray(at, J.eoi));
   /* the copy must still be a JPEG this reader can walk (a broken one would also read as "nothing left") */
   const out = cat(keep), C = jpegSegments(out); if (!C || C.sos < 0) throw new Error('bad_jpeg');
   return out;
