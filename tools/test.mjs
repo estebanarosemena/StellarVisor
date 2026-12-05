@@ -1585,6 +1585,14 @@ for (const f of ['oxml.js', 'invoice.js', 'bank.js', 'ipynb.js', 'slides.js']) v
     let err = ''; try { N.parse('{bad'); } catch (e) { err = e.message; } ok(/isn't valid JSON/.test(err), err);
     err = ''; try { N.parse('{"a":1}'); } catch (e) { err = e.message; } ok(/isn't a Jupyter notebook/.test(err), err);
   });
+  await test('notebook: a cell attachment\'s type never opens an attribute; a broken %-escape is no attachment', () => {
+    const img = name => `<p><img alt="pic" data-src="nb-att-${name}"></p>`;
+    const bad = N.tidyMd(img('a.png'), { 'a.png': { 'image/png" style="position:fixed;inset:0': 'AAAA' } });
+    ok(!/style=|position/.test(bad) && /nb-pic/.test(bad), `a made-up type: ${bad}`);
+    ok(/src="data:image\/png;base64,iVBORw0KGgo="/.test(N.tidyMd(img('a.png'), { 'a.png': { 'image/png': 'iVBORw0KGgo=' } })), 'a real attachment');
+    let out = ''; try { out = N.tidyMd(img('%E0%A4%A'), { x: {} }); } catch (e) { out = `threw ${e.message}`; } ok(/nb-pic/.test(out), out);
+    ok(/nb-pic/.test(N.tidyMd(img('__proto__'), {})) && /nb-pic/.test(N.tidyMd(img('x'), { x: 'iVBOR' })), 'an inherited name, a bundle that is not an object');
+  });
   await test('slides: the sample deck, its titles, hidden slide, notes, table and chart', async () => {
     const D = await S.open(S.sample(), 'deck.pptx');
     ok(D.W === 12192000 && D.H === 6858000 && D.slides.length === 6, `the deck ${D.slides.length}`);

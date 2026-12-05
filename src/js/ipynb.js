@@ -157,10 +157,14 @@ function outputs(c, mdIds) {
 }
 /* the renderer's HTML in a notebook: its tasks are not ticked from here (nothing is written back), its pictures are the
    cell's attachments or a note (a picture beside the file or on the internet is not loaded) */
+/* an attachment's picture types: only these, by their exact name (the name is the file's own text, written into src) */
+const ATT_IMG = /^image\/(png|jpeg|gif|webp|svg\+xml)$/;
 function tidyMd(html, att) {
   return html.replace(/ data-task="\d+"/g, ' disabled').replace(/<img([^>]*?) data-src="([^"]*)"([^>]*)>/g, (m, a, src, b) => {
     const k = /^nb-att-(.+)$/.exec(src), alt = (/ alt="([^"]*)"/.exec(a + b) || [])[1] || '';
-    if (k && att && att[decodeURIComponent(k[1])]) { const bundle = att[decodeURIComponent(k[1])], mime = Object.keys(bundle).find(x => /^image\//.test(x)); if (mime) return `<img class="nb-img" src="data:${mime};base64,${esc(mime === 'image/svg+xml' && !/^[A-Za-z0-9+/=\s]+$/.test(text(bundle[mime])) ? utf8b64(text(bundle[mime])) : b64(text(bundle[mime])))}" alt="${alt}" draggable="false">`; }
+    let name = null; if (k) { try { name = decodeURIComponent(k[1]); } catch { name = null; } }  /* a malformed %-escape: no attachment */
+    const bundle = name != null && att && Object.hasOwn(att, name) ? att[name] : null;
+    if (bundle && typeof bundle === 'object') { const mime = Object.keys(bundle).find(x => ATT_IMG.test(x)); if (mime) return `<img class="nb-img" src="data:${mime};base64,${esc(mime === 'image/svg+xml' && !/^[A-Za-z0-9+/=\s]+$/.test(text(bundle[mime])) ? utf8b64(text(bundle[mime])) : b64(text(bundle[mime])))}" alt="${alt}" draggable="false">`; }
     return `<span class="nb-pic">${R.ic ? R.ic('img') : ''}${alt || esc(src)}</span>`;
   });
 }
@@ -200,7 +204,7 @@ function render(d, ctx) {
   });
   const words = NB.cells.filter(c => c.type === 'markdown').reduce((s, c) => s + (c.source.match(/[\p{L}\p{N}]+/gu) || []).length, 0);
   return {
-    stats: [[R.num(NB.cells.length), NB.cells.length === 1 ? t('cell') : t('cells')], [R.num(nCode), nCode === 1 ? t('code cell') : t('code cells'), t('{n} of them run', { n: R.num(nRun) })], [esc(NB.kernel || NB.lang), t('language'), NB.kernel || NB.lang], [R.num(words), t('words')]],
+    stats: [[R.num(NB.cells.length), NB.cells.length === 1 ? t('cell') : t('cells')], [R.num(nCode), nCode === 1 ? t('code cell') : t('code cells'), t('{n} of them run', { n: R.num(nRun) })], [NB.kernel || NB.lang, t('language'), NB.kernel || NB.lang], [R.num(words), t('words')]],
     toc,
   };
 }
@@ -234,5 +238,5 @@ function sample() {
   return new TextEncoder().encode(JSON.stringify(nb, null, 1)).buffer;
 }
 
-R.ipynb = { parse, ansi, cleanHtml, open, render, sample };
+R.ipynb = { parse, ansi, cleanHtml, tidyMd, open, render, sample };
 })();
