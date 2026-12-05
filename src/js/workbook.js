@@ -18,7 +18,22 @@ const MAX_CELLS = 2e6, MAX_COL = 16384, MAX_ROW = 1048576;
 const colName = c => { let s = ''; for (c++; c > 0; c = Math.floor((c - 1) / 26)) s = String.fromCharCode(65 + (c - 1) % 26) + s; return s; };
 const colNum = s => { let n = 0; for (const ch of String(s).toUpperCase()) { const k = ch.charCodeAt(0) - 64; if (k < 1 || k > 26) return -1; n = n * 26 + k; } return n - 1; };
 /* "B12" -> [11, 1] (0-based row, column); null when it isn't an address */
-const parseRef = s => { const m = /^\$?([A-Za-z]{1,3})\$?(\d{1,7})$/.exec(String(s).trim()); if (!m) return null; const c = colNum(m[1]), r = +m[2] - 1; return c >= 0 && c < MAX_COL && r >= 0 && r < MAX_ROW ? [r, c] : null; };
+/* (read character by character: a sheet has a million addresses) */
+const parseRef = s => {
+  s = String(s); let i = 0, n = s.length;
+  while (i < n && s.charCodeAt(i) <= 32) i++;
+  while (n > i && s.charCodeAt(n - 1) <= 32) n--;
+  if (s.charCodeAt(i) === 36) i++;
+  let c = 0, k = 0;
+  for (; i < n && k < 4; i++, k++) { let ch = s.charCodeAt(i); if (ch >= 97 && ch <= 122) ch -= 32; if (ch < 65 || ch > 90) break; c = c * 26 + ch - 64; }
+  if (k < 1 || k > 3) return null;
+  if (s.charCodeAt(i) === 36) i++;
+  let r = 0, d = 0;
+  for (; i < n; i++, d++) { const ch = s.charCodeAt(i); if (ch < 48 || ch > 57 || d >= 7) return null; r = r * 10 + ch - 48; }
+  if (!d) return null;
+  c--; r--;
+  return c >= 0 && c < MAX_COL && r >= 0 && r < MAX_ROW ? [r, c] : null;
+};
 const parseRange = s => { const [a, b] = String(s).split(':'), p = parseRef(a), q = b ? parseRef(b) : p; return p && q ? [Math.min(p[0], q[0]), Math.min(p[1], q[1]), Math.max(p[0], q[0]), Math.max(p[1], q[1])] : null; };
 
 /* ================= number formats (Excel's codes; OpenDocument's are read as text already written) ================= */
@@ -303,6 +318,17 @@ const unx = s => s.indexOf('&') < 0 ? s : s.replace(/&(#x[0-9a-f]{1,6}|#\d{1,7}|
 /* OOXML's own escapes for characters XML can't hold: _x000D_ */
 const unxo = s => s.indexOf('_x') < 0 ? s : s.replace(/_x([0-9A-Fa-f]{4})_/g, (_, h) => String.fromCharCode(parseInt(h, 16)));
 const attrsOf = s => { const a = {}; for (const m of String(s).matchAll(/([\w:.-]+)\s*=\s*(?:"([^"]*)"|'([^']*)')/g)) { const k = m[1], i = k.indexOf(':'); a[i >= 0 && k.slice(0, i) !== 'r' ? k.slice(i + 1) : k] = unx(m[2] ?? m[3]); } return a; };
+/* a cell's or a row's attributes in their usual form (name="value", nothing escaped), read without a regular expression */
+const fastAttrs = s => {
+  if (s.indexOf("'") >= 0 || s.indexOf('&') >= 0) return attrsOf(s);
+  const a = {}; let i = 0;
+  while ((i = s.indexOf('="', i)) >= 0) {
+    let k = i - 1; while (k >= 0 && s.charCodeAt(k) > 32) k--;
+    const e = s.indexOf('"', i + 2); if (e < 0) break;
+    a[s.slice(k + 1, i)] = s.slice(i + 2, e); i = e + 1;
+  }
+  return a;
+};
 const relsMap = xml => { const m = new Map(); if (!xml) return m; for (const x of xml.matchAll(/<(?:\w+:)?Relationship\b([^>]*)>/g)) { const a = attrsOf(x[1]); if (a.Id) m.set(a.Id, { target: a.Target || '', type: a.Type || '', ext: a.TargetMode === 'External' }); } return m; };
 const joinPath = (dir, target) => (target.startsWith('/') ? target.slice(1) : dir + target).split('/').reduce((a, s) => (s === '..' ? a.pop() : s && s !== '.' && a.push(s), a), []).join('/');
 /* rich text (<r><t>..</t></r>) and phonetic hints (<rPh>, not shown) */
@@ -382,11 +408,11 @@ function readSheetXml(xml, sst, S, budget) {
   const sd = xml.search(/<(?:\w+:)?sheetData\b/), sdEnd = xml.lastIndexOf('sheetData>');
   const head = sd >= 0 ? xml.slice(0, sd) : xml, tail = sdEnd >= 0 ? xml.slice(sdEnd) : '';
   const fpr = /<(?:\w+:)?sheetFormatPr\b([^>]*)/.exec(head), defW = fpr && +attrsOf(fpr[1]).defaultColWidth || 0;
-  sh.defW = defW ? Math.round(defW * 7 + 5) : 72;
+  sh.defW = defW ? Math.round(defW * 8 + 5) : 80;
   for (const m of head.matchAll(/<(?:\w+:)?col\b([^>]*)\/?>/g)) {
     const a = attrsOf(m[1]), lo = Math.max(1, +a.min || 1) - 1, hi = Math.min(MAX_COL, +a.max || lo + 1) - 1;
     if (hi - lo > 4096) continue;
-    for (let c = lo; c <= hi; c++) { if (a.width != null) sh.colW[c] = Math.round(+a.width * 7 + 5); if (a.hidden === '1' || a.hidden === 'true') sh.hidden.c.add(c); }
+    for (let c = lo; c <= hi; c++) { if (a.width != null) sh.colW[c] = Math.round(+a.width * 8 + 5); if (a.hidden === '1' || a.hidden === 'true') sh.hidden.c.add(c); }
   }
   for (const m of tail.matchAll(/<(?:\w+:)?mergeCell\b([^>]*)\/?>/g)) { const g = parseRange(attrsOf(m[1]).ref || ''); if (g && sh.merges.length < 100000) sh.merges.push(g); }
   for (const m of tail.matchAll(/<(?:\w+:)?hyperlink\b([^>]*)\/?>/g)) { const a = attrsOf(m[1]); if (sh.links.length < 20000) sh.links.push(a); }
@@ -397,18 +423,25 @@ function readSheetXml(xml, sst, S, budget) {
   let m, r = -1, c = -1, row = null;
   while ((m = re.exec(body))) {
     if (m[1] !== undefined) {
-      const a = attrsOf(m[1] || ''); r = a.r ? +a.r - 1 : r + 1; c = -1;
+      const a = fastAttrs(m[1] || ''); r = a.r ? +a.r - 1 : r + 1; c = -1;
       if (!(r >= 0 && r < MAX_ROW)) { r = Math.max(0, Math.min(MAX_ROW - 1, r || 0)); }
       row = null;
       if (a.hidden === '1' || a.hidden === 'true') sh.hidden.r.add(r);
       continue;
     }
-    const a = attrsOf(m[3] || ''), inner = m[4] || '';
+    const a = fastAttrs(m[3] || ''), inner = m[4] || '';
     const p = a.r ? parseRef(a.r) : null;
     if (p) { if (p[0] !== r) { r = p[0]; row = null; } c = p[1]; } else { c++; if (r < 0) r = 0; }
     if (c >= MAX_COL) continue;
-    const vm = /<(?:\w+:)?v>([\s\S]*?)<\/(?:\w+:)?v>/.exec(inner), fm = /<(?:\w+:)?f\b([^>]*?)(?:\/>|>([\s\S]*?)<\/(?:\w+:)?f>)/.exec(inner);
-    let v = vm ? unx(vm[1]) : null, type = a.t || 'n', f = null;
+    /* the value: <v>…</v> found directly in the usual case, a prefixed tag by the expression */
+    let vText = null;
+    if (inner) {
+      const vi = inner.indexOf('<v>');
+      if (vi >= 0) { const ve = inner.indexOf('</v>', vi); vText = ve >= 0 ? inner.slice(vi + 3, ve) : null; }
+      else if (inner.indexOf(':v>') >= 0) { const vm = /<(?:\w+:)?v>([\s\S]*?)<\/(?:\w+:)?v>/.exec(inner); vText = vm ? vm[1] : null; }
+    }
+    const fm = inner && (inner.indexOf('<f') >= 0 || inner.indexOf(':f') >= 0) ? /<(?:\w+:)?f\b([^>]*?)(?:\/>|>([\s\S]*?)<\/(?:\w+:)?f>)/.exec(inner) : null;
+    let v = vText != null ? unx(vText) : null, type = a.t || 'n', f = null;
     if (fm) {
       const fa = attrsOf(fm[1]);
       f = fm[2] != null ? unxo(unx(fm[2])) : '';
@@ -699,7 +732,7 @@ function openXls(buf) {
   const sheets = [];
   let budget = MAX_CELLS;
   for (const meta of sheetsMeta) {
-    const sh = { name: meta.name || t('Sheet {n}', { n: sheets.length + 1 }), state: meta.state, rows: [], nr: 0, nc: 0, merges: [], colW: [], hidden: { c: new Set(), r: new Set() }, formulas: 0, cells: 0, cut: false, defW: 72 };
+    const sh = { name: meta.name || t('Sheet {n}', { n: sheets.length + 1 }), state: meta.state, rows: [], nr: 0, nc: 0, merges: [], colW: [], hidden: { c: new Set(), r: new Set() }, formulas: 0, cells: 0, cut: false, defW: 80 };
     sheets.push(sh);
     if (meta.chart) { sh.chart = true; continue; }
     let k = byPos.get(meta.pos); if (k == null) continue;
@@ -740,9 +773,9 @@ function openXls(buf) {
         }
         case 0x0207: if (pendingStr) { pendingStr.v = biff8 ? ustr(at, 2).s : b8s(at + 2, dv.getUint16(at, true)); pendingStr = null; } break;
         case 0x00E5: { const n = dv.getUint16(at, true); for (let j = 0; j < n && at + 2 + j * 8 + 8 <= at + len; j++) { const p = at + 2 + j * 8; sh.merges.push([dv.getUint16(p, true), dv.getUint16(p + 4, true), dv.getUint16(p + 2, true), dv.getUint16(p + 6, true)]); } break; }
-        case 0x007D: if (len >= 10) { const lo = r, hi = Math.min(MAX_COL - 1, c), w = x, hid = dv.getUint16(at + 8, true) & 1; if (hi - lo < 4096) for (let cc = lo; cc <= hi; cc++) { sh.colW[cc] = Math.round(w / 256 * 7 + 5); if (hid) sh.hidden.c.add(cc); } } break;
+        case 0x007D: if (len >= 10) { const lo = r, hi = Math.min(MAX_COL - 1, c), w = x, hid = dv.getUint16(at + 8, true) & 1; if (hi - lo < 4096) for (let cc = lo; cc <= hi; cc++) { sh.colW[cc] = Math.round(w / 256 * 8 + 5); if (hid) sh.hidden.c.add(cc); } } break;
         case 0x0208: if (len >= 16 && (dv.getUint16(at + 12, true) & 0x20)) sh.hidden.r.add(r); break;
-        case 0x0055: if (len >= 2) sh.defW = Math.round(dv.getUint16(at, true) * 7 + 5); break;
+        case 0x0055: if (len >= 2) sh.defW = Math.round(dv.getUint16(at, true) * 8 + 5); break;
         default: break;
       }
     }
@@ -844,7 +877,7 @@ function toCsv(WB, sh) {
 }
 
 /* ================= on the sheet: a grid that draws only the rows and columns in view ================= */
-const RH = 26, RN_W = 52, OVER = 24;
+const RH = 26, RN_MIN = 52, OVER = 24;
 const ICON = n => (R.ic ? R.ic(n) : '');
 /* a cell's text, kept once written (a search reads every cell) */
 const textOf = (WB, cell) => cell.ts ?? (cell.ts = cellText(WB, cell).s);
@@ -930,10 +963,10 @@ function render(d, ctx) {
   if (!table) { bar.hidden = true; return { stats: sheetStats(), toc: [] }; }
 
   /* the columns: their widths and where each starts; hidden ones left out */
-  const SHOW_C = Math.min(sh.nc, 4096);
+  const SHOW_C = Math.min(sh.nc, 4096), RN_W = Math.max(RN_MIN, String(sh.nr).length * 8 + 18);   /* the row numbers fit their longest */
   const cols = []; for (let c = 0; c < SHOW_C; c++) if (!sh.hidden.c.has(c)) cols.push(c);
   const colsL = Int32Array.from(cols), colX = new Float64Array(colsL.length + 1);
-  colsL.forEach((c, k) => { colX[k + 1] = colX[k] + Math.max(24, Math.min(900, sh.colW[c] || sh.defW || 72)); });
+  colsL.forEach((c, k) => { colX[k + 1] = colX[k] + Math.max(24, Math.min(900, sh.colW[c] || sh.defW || 80)); });
   let rowsL = rowList(WB, sh, ui.q);
   const MI = mergeIndex(sh), href = sh.href || null;
   const cellAt = (r, c) => { const row = sh.rows[r]; return row ? row[c] : undefined; };

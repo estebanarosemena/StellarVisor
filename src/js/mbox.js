@@ -45,7 +45,10 @@ function open(buf, name) {
   if (!spans.length) { const e = new Error(t("This file isn't a mailbox: it has no message.")); e.code = 'not_mbox'; throw e; }
   const M = R.mail.mime, msgs = [];
   for (let i = 0; i < spans.length; i++) {
-    const [s, e] = spans[i], head = M.latin1(b.subarray(s, Math.min(e, s + 65536)));
+    /* only the headers are read here: up to the first empty line (64 KB at most) */
+    const [s, e] = spans[i], lim = Math.min(e, s + 65536);
+    let he = s; while (he < lim) { const nl = b.indexOf(0x0A, he); if (nl < 0 || nl >= lim) { he = lim; break; } if (b[nl + 1] === 0x0A || (b[nl + 1] === 0x0D && b[nl + 2] === 0x0A)) { he = nl + 1; break; } he = nl + 1; }
+    const head = M.latin1(b.subarray(s, he));
     const { h } = M.split(head);
     const d = h.date ? new Date(h.date.replace(/\s*\([^)]*\)\s*$/, '')) : null;
     msgs.push({ i, span: spans[i], from: M.words(h.from || ''), to: M.words(h.to || ''), subject: M.words(h.subject || ''), date: d && !isNaN(d) ? d : null, size: e - s, att: /multipart\/(mixed|related)/i.test(h['content-type'] || '') });

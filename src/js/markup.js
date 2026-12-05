@@ -523,7 +523,7 @@ function renderBib(d, ctx, V, ui) {
     const doi = f.doi && bibClean(f.doi).replace(/^https?:\/\/(dx\.)?doi\.org\//i, ''), url = f.url && bibClean(f.url);
     const book = /^(book|inbook|proceedings|phdthesis|mastersthesis|manual)$/.test(x.type);
     return `<li class="bb-it" data-bbk="${esc(x.key)}"><div class="bb-top"><code class="bb-key">${esc(x.key)}</code><span class="bb-type">${esc(x.type)}</span>${y ? `<span class="bb-year">${y}</span>` : ''}</div>
-      <p class="bb-ref">${a ? `<span class="bb-au">${esc(a)}</span>. ` : ''}${title ? (book ? `<i>${esc(title)}</i>` : `“${esc(title)}”`) : ''}${where ? `. <span class="bb-in">${esc(where)}</span>` : ''}${vol ? `, ${esc(vol)}` : ''}.</p>
+      <p class="bb-ref">${a ? `<span class="bb-au">${esc(a)}</span>${a.endsWith('.') ? '' : '.'} ` : ''}${title ? (book ? `<i>${esc(title)}</i>` : `“${esc(title)}”`) : ''}${where ? `. <span class="bb-in">${esc(where)}</span>` : ''}${vol ? `, ${esc(vol)}` : ''}.</p>
       ${doi || url ? `<p class="bb-links">${doi && /^10\.\S+$/.test(doi) ? `<a href="https://doi.org/${esc(doi)}" target="_blank" rel="noopener">doi:${esc(doi)}</a>` : ''}${url && /^https?:/i.test(url) ? `<a href="${esc(url)}" target="_blank" rel="noopener">${esc(url.replace(/^https?:\/\//, '').slice(0, 80))}</a>` : ''}</p>` : ''}</li>`;
   };
   const sorted = list.slice().sort((a, b) => yearOf(b) - yearOf(a) || String(a.key).localeCompare(String(b.key)));
