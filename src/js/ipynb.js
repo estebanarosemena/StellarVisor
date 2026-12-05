@@ -143,9 +143,21 @@ function richOut(o, mdIds) {
   if (Object.keys(data).some(k => /widget|plotly|bokeh|vega|javascript/i.test(k))) return `<p class="nb-note">${t('An interactive output (a widget or a chart that runs code): StellarVisor shows notebooks without running them.')}</p>`;
   return '';
 }
+/* writes to the same stream one after another are one text, as Jupyter shows them: a progress bar redrawn with \r over
+   thousands of writes keeps only its last state, in one box instead of thousands */
+function merged(list) {
+  const out = [];
+  for (const o of list) {
+    const last = out[out.length - 1];
+    if (o.output_type !== 'stream') { out.push(o); continue; }
+    if (last && last.output_type === 'stream' && last.name === o.name) last.parts.push(text(o.text));
+    else out.push({ output_type: 'stream', name: o.name, parts: [text(o.text)] });
+  }
+  return out;
+}
 function outputs(c, mdIds) {
-  return c.outputs.map(o => {
-    if (o.output_type === 'stream') return `<pre class="nb-text${o.name === 'stderr' ? ' err' : ''}">${ansi(cut(text(o.text)))}</pre>`;
+  return merged(c.outputs).map(o => {
+    if (o.output_type === 'stream') return `<pre class="nb-text${o.name === 'stderr' ? ' err' : ''}">${ansi(cut(o.parts.join('')))}</pre>`;
     if (o.output_type === 'error') return `<pre class="nb-text nb-err">${ansi(cut((Array.isArray(o.traceback) && o.traceback.length ? o.traceback.join('\n') : `${o.ename || 'Error'}: ${o.evalue || ''}`)))}</pre>`;
     if (o.output_type === 'execute_result' || o.output_type === 'display_data') {
       const body = richOut(o, mdIds); if (!body) return '';
@@ -238,5 +250,5 @@ function sample() {
   return new TextEncoder().encode(JSON.stringify(nb, null, 1)).buffer;
 }
 
-R.ipynb = { parse, ansi, cleanHtml, tidyMd, open, render, sample };
+R.ipynb = { parse, ansi, cleanHtml, tidyMd, outputs, open, render, sample };
 })();

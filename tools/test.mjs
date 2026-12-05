@@ -1808,6 +1808,12 @@ for (const f of ['oxml.js', 'invoice.js', 'bank.js', 'ipynb.js', 'slides.js']) v
     const a = N.ansi('\x1b[0;31mKeyError\x1b[0m: <x> \x1b[1;32mok\x1b[0m');
     ok(a.includes('<span class="a-r">KeyError</span>') && a.includes('&lt;x&gt;') && /a-g a-bold/.test(a), a);
   });
+  await test('notebook: writes to one stream one after another are one text (a progress bar keeps its last state)', () => {
+    const outs = [...Array.from({ length: 2000 }, (_, i) => ({ output_type: 'stream', name: 'stdout', text: `\r${i}%` })), { output_type: 'stream', name: 'stdout', text: '\rdone\n' }, { output_type: 'stream', name: 'stderr', text: ['warn', 'ing\n'] }, { output_type: 'stream', name: 'stdout', text: 'after' }];
+    const h = N.outputs({ outputs: outs, count: 1 }, {});
+    ok((h.match(/<pre/g) || []).length === 3, `boxes: ${(h.match(/<pre/g) || []).length}`);
+    ok(/>done\n<\/pre>/.test(h) && !/1999%/.test(h) && /err">warning/.test(h) && />after<\/pre>$/.test(h), h.slice(0, 300));
+  });
   await test('notebook: not JSON, not a notebook', () => {
     let err = ''; try { N.parse('{bad'); } catch (e) { err = e.message; } ok(/isn't valid JSON/.test(err), err);
     err = ''; try { N.parse('{"a":1}'); } catch (e) { err = e.message; } ok(/isn't a Jupyter notebook/.test(err), err);
