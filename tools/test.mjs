@@ -976,7 +976,8 @@ await test('markdown leaves a mermaid block to js/diagram.js, as escaped text', 
     const rs = readFileSync(join(root, 'src-tauri/src/media.rs'), 'utf8');
     const served = new Map([...rs.matchAll(/\("([a-z0-9]+)", "([a-z]+)\/[^"]*"\)/g)].map(m => [m[1], m[2]]));
     for (const [id, type] of [['audio', 'audio'], ['video', 'video']]) {
-      const exts = mod(id).ext, mine = [...served].filter(([, t]) => t === type).map(([e]) => e);
+      /* (playlists are in the Music viewer too, but read as text, not served: js/audiokit.js) */
+      const exts = mod(id).ext.filter(e => !/^(m3u|m3u8|pls|xspf|wpl|cue)$/.test(e)), mine = [...served].filter(([, t]) => t === type).map(([e]) => e);
       ok(same(exts, mine), `media.rs ${type}: ${mine} vs data.js: ${exts}`);
     }
     for (const e of ['srt', 'vtt', 'ass', 'lrc', 'jpg', 'png']) ok(served.has(e), `media.rs does not serve .${e}`);
@@ -2274,6 +2275,131 @@ for (const f of ['oxml.js', 'invoice.js', 'bank.js', 'ipynb.js', 'slides.js']) v
   await test('model: a model none of whose coordinates is a number is refused', () => {
     let err = ''; try { R.model.open(new TextEncoder().encode('v nan nan nan\nv nan nan nan\nv nan nan nan\nf 1 2 3\n').buffer, 'x.obj'); } catch (e) { err = e.message; }
     ok(err === 'bad_model', `error: ${err}`);
+  });
+}
+// ---------- archives, pictures, sound, 3D and shortcuts (js/archive.js, raster.js, mesh.js, audiokit.js, midi.js, shortcut.js, torrent.js): made here, read back; junk never throws past a message ----------
+ctx.URL ??= URL; ctx.crypto ??= globalThis.crypto; ctx.CompressionStream ??= CompressionStream;
+for (const f of ['archive.js', 'raster.js', 'mesh.js', 'audiokit.js', 'midi.js', 'shortcut.js', 'torrent.js']) vm.runInContext(readFileSync(join(root, 'src/js', f), 'utf8'), ctx, { filename: f });
+{
+  const te = new TextEncoder(), enc = s => te.encode(s), cat = (...p) => { const o = new Uint8Array(p.reduce((s, x) => s + x.length, 0)); let i = 0; for (const x of p) { o.set(x, i); i += x.length; } return o; };
+  const throwsMsg = async (fn, re) => { let m = ''; try { await fn(); } catch (e) { m = e.message; } ok(re.test(m), `message: ${m || 'none'}`); };
+  /* a TAR made here: ustar headers with their checksums */
+  const tarOf = files => {
+    const parts = [];
+    for (const [name, data] of files) {
+      const h = new Uint8Array(512), put = (s, at) => h.set(enc(s), at);
+      put(name, 0); put('0000644\0', 100); put('0000000\0', 108); put('0000000\0', 116); put(`${data.length.toString(8).padStart(11, '0')}\0`, 124); put(`${(1764806400).toString(8).padStart(11, '0')}\0`, 136);
+      put('        ', 148); h[156] = 48; put('ustar\0', 257); put('00', 263);
+      put(`${h.reduce((s, x) => s + x, 0).toString(8).padStart(6, '0')}\0 `, 148);
+      parts.push(h, data, new Uint8Array((512 - data.length % 512) % 512));
+    }
+    return cat(...parts, new Uint8Array(1024));
+  };
+  const gzip = async b => new Uint8Array(await new Response(new Blob([b]).stream().pipeThrough(new CompressionStream('gzip'))).arrayBuffer());
+  const tar = tarOf([['Read me.txt', enc('hello archive\n')], ['photos/beach.txt', enc('sand')], ['empty/', new Uint8Array(0)]]);
+  await test('archive: a TAR, a .tar.gz and a lone .gz are listed and read; a cut one keeps what it had; the names lose their extensions', async () => {
+    const A = R.archive;
+    ok(A.sniff(tar) === 'tar' && A.sniff(enc('7z\xBC\xAF\x27\x1C')) !== 'tar' && A.sniff(new Uint8Array([0x37, 0x7A, 0xBC, 0xAF, 0x27, 0x1C])) === '7z' && A.sniff(enc('Rar!\x1A\x07\x00')) === 'rar', 'sniff');
+    const z = await A.open(tar, 'a.tar'), names = z.all.map(e => e.name);
+    ok(names.includes('Read me.txt') && names.includes('photos/beach.txt'), `names: ${names}`);
+    ok(new TextDecoder().decode(await z.read(z.all.find(e => e.name === 'photos/beach.txt'))) === 'sand', 'read');
+    const g = await A.open(await gzip(tar), 'a.tar.gz'); ok(g.all.some(e => e.name === 'Read me.txt'), 'tar.gz');
+    const one = await A.open(await gzip(enc('one file\n')), 'notes.txt.gz'); ok(one.all.length === 1 && one.all[0].name === 'notes.txt' && new TextDecoder().decode(await one.read(one.all[0])) === 'one file\n', 'a lone .gz');
+    const cut = await A.open(tar.slice(0, 1100), 'cut.tar'); ok(cut.all.length >= 1 && cut.all[0].name === 'Read me.txt', 'a cut TAR');
+    ok(['a.tar.gz', 'x.tgz', 'y.7z', 'z.tar.xz', 'plain'].map(A.stem).join() === 'a,x,y,z,plain', 'stems');
+    await throwsMsg(() => A.open(enc('not an archive at all, just words'), 'x.tar'), /archive/);
+  });
+  /* a grey TIFF of two pages, uncompressed (little-endian, one strip each) */
+  const tiffGrey = pages => {
+    let at = 8;
+    const ifds = pages.map(p => { const pix = at; at += p.px.length; at += at & 1; return { p, pix }; });
+    const out = new Uint8Array(at + pages.length * (2 + 9 * 12 + 4)); const dv = new DataView(out.buffer);
+    out.set([0x49, 0x49, 42, 0]); dv.setUint32(4, at, true);
+    ifds.forEach(({ p, pix }, k) => {
+      out.set(p.px, pix);
+      const tags = [[256, 3, p.w], [257, 3, p.h], [258, 3, 8], [259, 3, 1], [262, 3, 1], [273, 4, pix], [277, 3, 1], [278, 3, p.h], [279, 4, p.px.length]];
+      dv.setUint16(at, tags.length, true);
+      tags.forEach(([tag, type, v], i) => { const e = at + 2 + i * 12; dv.setUint16(e, tag, true); dv.setUint16(e + 2, type, true); dv.setUint32(e + 4, 1, true); if (type === 3) dv.setUint16(e + 8, v, true); else dv.setUint32(e + 8, v, true); });
+      const next = at + 2 + tags.length * 12; at = next + 4; dv.setUint32(next, k < pages.length - 1 ? at : 0, true);
+    });
+    return out;
+  };
+  await test('raster: TIFF pages, TGA (RLE), Netpbm and junk', async () => {
+    const X = R.raster, px = (r, i) => [...r.rgba.subarray(i * 4, i * 4 + 4)].join();
+    const tf = tiffGrey([{ w: 2, h: 1, px: new Uint8Array([0, 255]) }, { w: 1, h: 2, px: new Uint8Array([128, 64]) }]);
+    const p0 = await X.decode(tf, 'a.tif', 0), p1 = await X.decode(tf, 'a.tif', 1);
+    ok(p0.w === 2 && p0.h === 1 && p0.pages === 2 && px(p0, 0) === '0,0,0,255' && px(p0, 1) === '255,255,255,255', `page 1: ${p0.w}x${p0.h} ${p0.pages}`);
+    ok(p1.w === 1 && p1.h === 2 && px(p1, 1) === '64,64,64,255', 'page 2');
+    const tga = cat(new Uint8Array([0, 0, 10, 0, 0, 0, 0, 0, 0, 0, 0, 0, 2, 0, 1, 0, 24, 0x20]), new Uint8Array([0x81, 30, 20, 10]));
+    const g = await X.decode(tga, 'a.tga'); ok(g.w === 2 && px(g, 0) === '10,20,30,255' && px(g, 1) === '10,20,30,255', 'TGA RLE');
+    const ppm = await X.decode(cat(enc('P6\n# c\n2 1\n255\n'), new Uint8Array([1, 2, 3, 4, 5, 6])), 'a.ppm'); ok(px(ppm, 1) === '4,5,6,255', 'P6');
+    const pbm = await X.decode(enc('P1\n2 1\n1 0\n'), 'a.pbm'); ok(px(pbm, 0) === '0,0,0,255' && px(pbm, 1) === '255,255,255,255', 'P1');
+    ok(X.wants('x.TIFF') && X.wants('x.psd') && !X.wants('x.png'), 'wants');
+    for (const [b, n] of [[enc('II*\0garbage'), 'x.tif'], [enc('8BPS'), 'x.psd'], [new Uint8Array(10), 'x.tga'], [enc('P6\n99999 99999\n255\n'), 'x.ppm']]) await throwsMsg(() => X.decode(b, n), /StellarVisor|damaged|large/);
+  });
+  await test('mesh: glTF (data URI, nodes), its files only beside it, PLY and OFF', async () => {
+    const pos = new Float32Array([0, 0, 0, 1, 0, 0, 0, 1, 0]), idx = new Uint16Array([0, 1, 2, 0]);
+    const bin = new Uint8Array(44); bin.set(new Uint8Array(pos.buffer), 0); bin.set(new Uint8Array(idx.buffer), 36);
+    const G = buf => ({ asset: { version: '2.0' }, buffers: [{ byteLength: 44, uri: buf }], bufferViews: [{ buffer: 0, byteOffset: 0, byteLength: 36 }, { buffer: 0, byteOffset: 36, byteLength: 6 }],
+      accessors: [{ bufferView: 0, componentType: 5126, count: 3, type: 'VEC3' }, { bufferView: 1, componentType: 5123, count: 3, type: 'SCALAR' }], meshes: [{ primitives: [{ attributes: { POSITION: 0 }, indices: 1 }] }],
+      nodes: [{ mesh: 0, translation: [10, 0, 0], scale: [2, 2, 2] }], scenes: [{ nodes: [0] }] });
+    const tri = await R.mesh.gltf(enc(JSON.stringify(G(`data:application/octet-stream;base64,${btoa(String.fromCharCode(...bin))}`))), 'a.gltf');
+    ok([...tri].join() === '10,0,0,12,0,0,10,2,0', `placed: ${[...tri]}`);
+    for (const uri of ['../x.bin', 'C:/x.bin', '/etc/x.bin', 'https://example.org/x.bin', 'file:///x.bin']) await throwsMsg(() => R.mesh.gltf(enc(JSON.stringify(G(uri))), 'a.gltf', { readBeside: async () => bin }), /outside its folder/);
+    let asked = ''; await R.mesh.gltf(enc(JSON.stringify(G('sub/a%20b.bin'))), 'a.gltf', { readBeside: async rel => { asked = rel.join('/'); return bin; } }); ok(asked === 'sub/a b.bin', `asked ${asked}`);
+    ok((await R.model.open(enc('ply\nformat ascii 1.0\nelement vertex 4\nproperty float x\nproperty float y\nproperty float z\nelement face 1\nproperty list uchar int vertex_indices\nend_header\n0 0 0\n1 0 0\n1 1 0\n0 1 0\n4 0 1 2 3\n').buffer, 'q.ply')).tris === 2, 'PLY');
+    ok((await R.model.open(enc('OFF\n4 1 0\n0 0 0\n1 0 0\n1 1 0\n0 1 0\n4 0 1 2 3\n').buffer, 'q.off')).tris === 2, 'OFF');
+    await throwsMsg(() => R.model.open(enc('{"asset":{"version":"2.0"}}').buffer, 'x.gltf'), /glTF/);
+    await throwsMsg(() => R.model.open(enc('ply\nformat ascii 1.0\nelement vertex 1\nproperty float x\nproperty float y\nproperty float z\nend_header\n0 0 0\n').buffer, 'p.ply'), /point cloud/);
+  });
+  await test('shortcut: a .lnk made here, .url, .desktop and .webloc; a hidden command is pointed out; junk', async () => {
+    const S = R.shortcut, L = S.lnk(S.sample('x.lnk'));
+    ok(/stellarvisor\.exe$/i.test(L.target) && L.args === '--focus "Welcome.md"' && L.workdir && S.hotkeyText(L.hotkey) === 'Ctrl + Alt + S', `lnk: ${L.target} ${L.args}`);
+    ok(S.read(enc('[InternetShortcut]\r\nURL=https://example.org/\r\n'), 'a.url').url === 'https://example.org/', 'url');
+    ok(S.read(enc('<plist><dict><key>URL</key><string>https://example.org/?a=1&amp;b=2</string></dict></plist>'), 'a.webloc').url === 'https://example.org/?a=1&b=2', 'webloc');
+    ok(S.read(enc('[Desktop Entry]\nType=Application\nName=Editor\nExec=gedit %U\n'), 'a.desktop').exec === 'gedit %U', 'desktop');
+    ok(S.risky({ kind: 'lnk', target: 'C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe', args: '-enc AAAA' }) && !S.risky({ kind: 'lnk', target: 'C:\\Program Files\\App\\app.exe', args: '--x' }), 'risky');
+    await throwsMsg(() => S.lnk(new Uint8Array(100)), /shortcut/);
+  });
+  await test('torrent: files, trackers, info hash and magnet; padding files left out; deep or cut junk refused', async () => {
+    const T = await R.torrent.open(R.torrent.sample());
+    ok(T.name === 'Harbor timelapse' && T.files.length === 5 && T.trackers.length === 2 && T.seeds.length === 1 && /^[0-9a-f]{40}$/.test(T.hash.v1 || '') && T.magnet.startsWith(`magnet:?xt=urn:btih:${T.hash.v1}`), 'the sample');
+    const pad = R.torrent.bencode({ info: { name: 'x', 'piece length': 16384, pieces: new Uint8Array(20), files: [{ length: 5, path: ['a.txt'] }, { length: 16379, path: ['.pad', '16379'], attr: 'p' }, { length: 7, path: ['b.txt'] }] } });
+    ok(R.torrent.parse(pad).files.length === 2, 'padding files');
+    for (const b of [enc('l'.repeat(100) + 'e'.repeat(100)), enc('d4:spam'), enc('d4:infoi1ee'), new Uint8Array(0)]) await throwsMsg(() => R.torrent.parse(b), /torrent/);
+  });
+  await test('midi: the sample tune is read back; a cut file keeps its notes; junk is refused', async () => {
+    const m = R.midi.parse(R.midi.sample());
+    ok(m.notes.length > 30 && m.tracks.length === 3 && m.bpm === 120 && m.dur > 5 && m.tracks.some(t => t.family === 'Drums'), `notes ${m.notes.length}, tracks ${m.tracks.length}`);
+    ok(R.midi.parse(new Uint8Array(R.midi.sample()).slice(0, 200)).notes.length > 0, 'cut');
+    ok(R.midi.noteName(60) === 'C4', `C4: ${R.midi.noteName(60)}`);
+    await throwsMsg(() => R.midi.parse(enc('MThd hello')), /MIDI/);
+  });
+  await test('playlist: M3U, PLS, XSPF and cue sheets; paths beside the list, folded, never on the web', () => {
+    const P = R.playlist;
+    const m3u = P.parse('#EXTM3U\n#EXTINF:123,Artist - Song\nmusic/a.mp3\n\nhttp://radio.example/stream\n', 'x.m3u');
+    ok(m3u.length === 2 && m3u[0].title === 'Artist - Song' && m3u[0].dur === 123, 'm3u');
+    ok(P.parse('[playlist]\nFile1=a.mp3\nTitle1=A\nFile2=b.ogg\n', 'x.pls').length === 2, 'pls');
+    ok(P.parse('<playlist><trackList><track><location>file:///C:/M/a%20b.mp3</location><title>A &amp; B</title></track></trackList></playlist>', 'x.xspf')[0].title === 'A & B', 'xspf');
+    const cue = P.parse('FILE "album.flac" WAVE\n  TRACK 01 AUDIO\n    TITLE "One"\n    INDEX 01 00:00:00\n  TRACK 02 AUDIO\n    TITLE "Two"\n    INDEX 01 03:10:00\n', 'x.cue');
+    ok(cue.length === 2 && cue[1].start === 190 && cue[0].ref === 'album.flac', 'cue');
+    ok(P.resolve('music/a.mp3', 'C:\\L') === 'C:\\L\\music\\a.mp3' && P.resolve('..\\x.mp3', 'C:\\L\\M') === 'C:\\L\\x.mp3' && P.resolve('file:///C:/M/a%20b.mp3', 'D:\\L') === 'C:\\M\\a b.mp3' && P.resolve('http://x/y.mp3', 'C:\\L') === null && P.resolve('a/../b.mp3', '/home/me') === '/home/me/b.mp3', 'resolve');
+    ok(P.isList('a.M3U8') && !P.isList('a.mp3'), 'isList');
+  });
+  await test('aiff: big-endian samples copied into a WAV', () => {
+    const ssnd = new Uint8Array(8 + 8), sv = new DataView(ssnd.buffer); [100, -100, 30000, -30000].forEach((v, i) => sv.setInt16(8 + i * 2, v, false));
+    const comm = new Uint8Array(18), cv = new DataView(comm.buffer); cv.setUint16(0, 2); cv.setUint32(2, 2); cv.setUint16(6, 16); comm.set([0x40, 0x0E, 0xAC, 0x44], 8);
+    const ch = (id, d) => { const o = new Uint8Array(8 + d.length); o.set(enc(id)); new DataView(o.buffer).setUint32(4, d.length, false); o.set(d, 8); return o; };
+    const body = cat(enc('AIFF'), ch('COMM', comm), ch('SSND', ssnd)), f = cat(enc('FORM'), new Uint8Array(4), body); new DataView(f.buffer).setUint32(4, body.length, false);
+    const w = R.aiff.toWav(f), dv = new DataView(w.buffer, w.byteOffset);
+    ok(new TextDecoder().decode(w.subarray(0, 4)) === 'RIFF' && dv.getUint32(24, true) === 44100 && dv.getUint16(22, true) === 2 && [0, 1, 2, 3].map(i => dv.getInt16(44 + i * 2, true)).join() === '100,-100,30000,-30000', 'the WAV');
+  });
+  await test('catalog: the new kinds open with their viewers', () => {
+    const dctx = { console, Math, Date, Map, Set }; dctx.window = dctx;
+    dctx.R = { t: ctx.R.t, num: ctx.R.num, esc: ctx.R.esc, i18n: ctx.R.i18n, ext: n => { const s = String(n).toLowerCase(), i = s.lastIndexOf('.'); return i > 0 ? s.slice(i + 1) : ''; } };
+    vm.createContext(dctx); vm.runInContext(readFileSync(join(root, 'src/js', 'data.js'), 'utf8'), dctx, { filename: 'data.js' });
+    const k = dctx.R.kindFor;
+    ok(k('a.7z') === 'zip' && k('a.tar.gz') === 'zip' && k('a.mid') === 'midi' && k('a.lnk') === 'shortcut' && k('a.torrent') === 'torrent' && k('a.glb') === 'model' && k('a.ply') === 'model' && k('a.m3u') === 'audio' && k('a.aiff') === 'audio', 'kinds');
   });
 }
 if (fails.length) { console.error(`✗ ${fails.length} failed, ${passed} passed\n  ${fails.join('\n  ')}`); process.exit(1); }

@@ -48,6 +48,9 @@ const EXT: &[(&str, &str)] = &[
     ("oga", "audio/ogg"),
     ("opus", "audio/ogg"),
     ("weba", "audio/webm"),
+    ("aiff", "audio/aiff"),
+    ("aif", "audio/aiff"),
+    ("aifc", "audio/aiff"),
     // video
     ("mp4", "video/mp4"),
     ("m4v", "video/mp4"),

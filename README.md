@@ -5,7 +5,7 @@
 **A very light reader and editor for your files.**
 Markdown on a real sheet, Word documents and PDFs you can edit, presentations, notebooks, books, e-mails, archives, databases, code,
 logs, invoices, bank statements, certificates, fonts, subtitles, calendars, contacts, diagrams, 3D models and prints, your photos, your
-music and your videos: thirty-one viewers for more than 160 kinds of file, in one calm window.
+music and your videos: thirty-four viewers for more than 160 kinds of file, in one calm window.
 
 [![License: GPL v3](https://img.shields.io/badge/license-GPLv3-FF7A66.svg)](LICENSE)
 ![Windows | Linux](https://img.shields.io/badge/Windows%20%7C%20Linux-9ED6FF.svg)
@@ -23,7 +23,7 @@ music and your videos: thirty-one viewers for more than 160 kinds of file, in on
 </tr>
 <tr>
 <td align="center"><sub>Home: where you left off, a place to drop files, your recent files</sub></td>
-<td align="center"><sub>The Viewer store: the thirty-one viewers, all included</sub></td>
+<td align="center"><sub>The Viewer store: the thirty-four viewers, all included</sub></td>
 </tr>
 <tr>
 <td colspan="2"><img src="docs/img/light.png" alt="Light mode: editing a Word document over StellarHub's daylight sky" width="100%"></td>
@@ -73,17 +73,17 @@ moment.
 | **Word** | `.docx` | A4 pages with headings, lists, tables, images and the outline; edit the basics and save a copy |
 | **Books** | `.epub` `.mobi` `.azw3` `.azw` `.fb2` `.fbz`, comics `.cbz` `.cbr` `.cb7` `.cbt` | A book's type on one sheet, its table of contents, and it opens where you left it (Kindle books without DRM). Comics page by page: one page or two side by side (the cover alone), fit to the width or the height, manga order, thumbnails and a page slider, ComicInfo.xml's title, series and bookmarks |
 | **E-mails** | `.eml` | The message without trackers, and its attachments opened or saved |
-| **3D models** | `.stl` `.obj` `.3mf` | Turn it, come closer, see its wire, its size, and save a picture; a 3MF from a slicer with its parts where the build plate puts them |
+| **3D models** | `.stl` `.obj` `.3mf` `.gltf` `.glb` `.ply` `.off` | Turn it, come closer, see its wire, its size, and save a picture; a 3MF from a slicer with its parts where the build plate puts them; a glTF's meshes where its nodes put them (its buffers read only from the file itself or its own folder, never from the internet) |
 | **Fonts** | `.ttf` `.otf` `.ttc` `.woff` `.woff2` | Your text at several sizes, the characters, the weights and what the font says about itself |
 | **Logs** | `.log` | Each line in its level's colour, filters by level and text |
 | **Subtitles** | `.srt` `.vtt` `.ass` `.ssa` `.sbv` `.lrc` | Every cue with its times, a timeline of the whole film and search, in UTF-8, UTF-16 or Windows-1252. Edit: the text and the times, shift every cue, two-point sync ("cue N should start at X"), fix cues that run over the next; saved as a new SRT or VTT copy, never over the original |
 | **Calendars** | `.ics` | A month or an agenda in your time zone (TZID, UTC and floating times; repeating events with their exceptions), an event's time, place, organizer, guests and description; one event saved as its own `.ics`, the list as CSV |
 | **Contacts** | `.vcf` | vCard 2.1, 3.0 and 4.0 as cards with their photo or initials, search, a contact's phones, e-mails, addresses, birthday and notes, a QR code to scan with a phone; all of them as CSV, or one `.vcf` per contact in a folder you pick |
 | **SQLite** | `.sqlite` `.sqlite3` `.db` `.db3` | Its tables and rows, sortable, read only |
-| **Archives** | `.zip` | Walk through it like a folder, open what is inside, save one file or extract everything |
-| **Music** | `.mp3` `.m4a` `.aac` `.wav` `.flac` `.ogg` `.oga` `.opus` `.weba` | Streamed from the disk, never read whole. The waveform (click to go there), speed, an A-B loop, the song's tags and cover art, synced lyrics from a `.lrc` beside it, the rest of the folder as a playlist. Edit: the tags, and a trimmed piece saved as a WAV copy, never over the original |
+| **Archives** | `.zip` `.7z` `.rar` `.tar` `.tar.gz` `.tgz` `.tar.bz2` `.tar.xz` `.gz` `.cab` `.iso` and more | Walk through it like a folder, open what is inside, save one file or extract everything; a password-protected archive is said clearly |
+| **Music** | `.mp3` `.m4a` `.aac` `.wav` `.flac` `.ogg` `.oga` `.opus` `.weba` `.aiff`, playlists `.m3u` `.m3u8` `.pls` `.xspf` `.wpl` `.cue` | Streamed from the disk, never read whole. A playlist's songs as the list (paths beside the list resolved; a song that isn't on this PC or is on the internet is marked and skipped; a cue sheet's tracks inside one file). The waveform (click to go there), speed, an A-B loop, the song's tags and cover art, synced lyrics from a `.lrc` beside it, the rest of the folder as a playlist. Edit: the tags, and a trimmed piece saved as a WAV copy, never over the original |
 | **Videos** | `.mp4` `.m4v` `.mov` `.webm` `.mkv` `.ogv` | Streamed from the disk (a film of several GB starts at once), with controls of its own: speed, frame by frame, an A-B loop, subtitles from a `.srt`, `.vtt` or `.ass` beside it, the frame you see saved as PNG, picture in picture, and it picks up where you left off. What WebView2 plays: H.264, VP8, VP9 and AV1, and HEVC where Windows has its codec (on Linux, what GStreamer's installed plugins play); a format it can't play is said clearly |
-| **Images** | `.png` `.jpg` `.webp` `.gif` `.svg` `.avif` `.bmp` `.ico` `.heic` and camera RAW | Fit, zoom, the next and previous picture in the folder. Edit: pencil, pen, marker, highlighter, shapes, arrows and text that stay movable; light, colour and effects (exposure, contrast, highlights, shadows, saturation, vibrance, warmth, tint, hue, sharpen, blur, vignette, grain, fade) live on the GPU; 12 filters; crop with ratios, straighten, rotate and flip; undo, redo and hold-to-compare; saved as a new copy ("name (edited).png", PNG, JPEG or WebP at the size you choose), never over the original. Privacy: what a photo reveals (where it was taken, as coordinates and the nearest city with no map and nothing online; when; the camera, lens and their serial numbers; the author, owner, people tagged and contacts; the hidden thumbnail), read from EXIF, XMP and IPTC; *Save a clean copy* writes "name (clean).jpg" with all of it removed and the picture's bytes untouched (JPEG, PNG, WebP). iPhone photos (`.heic` `.heif` `.hif`) are decoded by Windows itself (Microsoft's free HEIF and HEVC extensions, a link to them if they are missing); camera RAW (`.cr2` `.cr3` `.nef` `.nrw` `.arw` `.srf` `.sr2` `.dng` `.orf` `.rw2` `.raf` `.pef` `.srw` `.x3f`) shows the largest JPEG the camera saved inside, with its EXIF, marked as the camera's preview |
+| **Images** | `.png` `.jpg` `.webp` `.gif` `.svg` `.avif` `.bmp` `.ico` `.heic`, camera RAW, `.tif` `.tiff` `.psd` `.tga` `.pcx` `.pbm` `.pgm` `.ppm` `.pnm` `.hdr` `.qoi` | Fit, zoom, the next and previous picture in the folder. Edit: pencil, pen, marker, highlighter, shapes, arrows and text that stay movable; light, colour and effects (exposure, contrast, highlights, shadows, saturation, vibrance, warmth, tint, hue, sharpen, blur, vignette, grain, fade) live on the GPU; 12 filters; crop with ratios, straighten, rotate and flip; undo, redo and hold-to-compare; saved as a new copy ("name (edited).png", PNG, JPEG or WebP at the size you choose), never over the original. Privacy: what a photo reveals (where it was taken, as coordinates and the nearest city with no map and nothing online; when; the camera, lens and their serial numbers; the author, owner, people tagged and contacts; the hidden thumbnail), read from EXIF, XMP and IPTC; *Save a clean copy* writes "name (clean).jpg" with all of it removed and the picture's bytes untouched (JPEG, PNG, WebP). iPhone photos (`.heic` `.heif` `.hif`) are decoded by Windows itself (Microsoft's free HEIF and HEVC extensions, a link to them if they are missing); camera RAW (`.cr2` `.cr3` `.nef` `.nrw` `.arw` `.srf` `.sr2` `.dng` `.orf` `.rw2` `.raf` `.pef` `.srw` `.x3f`) shows the largest JPEG the camera saved inside, with its EXIF, marked as the camera's preview |
 | **Diffs and patches** | `.diff` `.patch` | Every file a patch changes, side by side or unified, in the colours of its language, the changed words marked inside a line; the commit's author, date and message; fold a file, jump between files from the outline. Read only |
 | **Certificates** | `.cer` `.crt` `.der` `.pem` `.p7b` `.p7c` `.csr` `.pub` `.key` | Who it belongs to and who issued it, valid / expired / not yet valid at a glance, its key, names (SANs), usages, extensions, SHA-1 and SHA-256 fingerprints and the chain in order; signing requests and public keys too. A private key is never shown: only that it is one, and its type |
 | **Programs** | `.exe` `.dll` `.sys` `.ocx` `.scr` `.cpl` | Looked into, never run: version, company and icon, 32 or 64 bits, when it was built, who signed it and whether it changed since, imports, exports, sections with their entropy, the manifest. Not a trust check: Windows still decides that |
@@ -95,9 +95,12 @@ moment.
 | **Jupyter notebooks** | `.ipynb` | Text cells through the Markdown reader, code in its language's colours with its run number, and what it printed: text, tables, PNG, JPEG and SVG charts, errors in their ANSI colours; the headings as the outline, *Outputs only* to hide the code. Nothing runs, nothing loads from the internet |
 | **Bank statements** | `.ofx` `.qfx` `.qif` | Every transaction with its running balance, per account; money in and out each month, where it went by category or payee, search, and the list saved as CSV. OFX 1 (SGML) and 2 (XML), Quicken QIF with its splits and either date order. The statement itself is never changed |
 | **Electronic invoices** | `.xml` `.xsig` | An e-invoice shown as the invoice: parties, lines, allowances, taxes, totals and payment, with every sum checked and a clear warning when one doesn't add up; the lines as CSV and a switch back to the XML. UBL 2.1 (XRechnung, Peppol; invoices and credit notes), CII (ZUGFeRD, Factur-X), Facturae 3.x (signed `.xsig` too) and CFDI 3.3 / 4.0 |
+| **MIDI** | `.mid` `.midi` `.rmi` `.kar` | A piano roll of every note by pitch and time, coloured by track, with each track's instrument, the tempo, the key and karaoke lyrics; played by a small built-in synthesizer (mute any track, click to jump), saved as a WAV copy |
+| **Shortcuts** | `.lnk` `.url` `.website` `.webloc` `.desktop` | Where a shortcut leads, never followed: its target, arguments, start folder, icon, key, window and whether it asks for administrator rights, the drive and PC it was made on; a script host started with a command (PowerShell, `cmd`, `mshta`...) is pointed out |
+| **Torrents** | `.torrent` | What it would download, without downloading or contacting anything: every file and its size, trackers and web seeds, pieces, private or not, who made it and when, its info hash and magnet link to copy (v1, v2 and hybrid) |
 
-The **Viewer store** shows all thirty-one, each with what it does today and what comes next for it (7z and RAR, Outlook
-`.msg`, SQL queries, glTF, logs of several GB). Official viewers come with the app; *Viewers > Community* lists viewers
+The **Viewer store** shows all thirty-four, each with what it does today and what comes next for it (Outlook
+`.msg`, SQL queries, logs of several GB). Official viewers come with the app; *Viewers > Community* lists viewers
 other people make, from a public catalog on GitHub: each download is checked against the catalog and runs in a
 sandbox of its own.
 
@@ -233,7 +236,7 @@ chose to extract into); the recent files list and your settings stay on your PC.
 - **Readers**: each format is read in the app, with no library: Markdown (`js/markdown.js`), Word (`js/docx.js`, and
   `js/docxw.js` to write it), books (`js/epub.js`, and `js/ebook.js` for FictionBook), e-mails (`js/mail.js`), SQLite
   (`js/sqlite.js`), fonts (`js/font.js`), 3D models and 3MF (`js/model.js`), G-code (`js/gcode.js`), camera RAW previews and HEIF (`js/photo.js`;
-  iPhone photos are decoded by Windows' WIC in `src-tauri/src/photo.rs`, no codec bundled), charts (`js/chart.js`); ZIP is read and written in `js/docx.js`. PDF
+  iPhone photos are decoded by Windows' WIC in `src-tauri/src/photo.rs`, no codec bundled), charts (`js/chart.js`), TIFF, Photoshop, TGA, PCX, Netpbm, HDR and QOI (`js/raster.js`), glTF, PLY and OFF (`js/mesh.js`), MIDI and its synthesizer (`js/midi.js`), playlists and AIFF (`js/audiokit.js`), shortcuts (`js/shortcut.js`) and torrents (`js/torrent.js`); ZIP is read and written in `js/docx.js`, TAR and GZ read in `js/archive.js`, which hands 7z, RAR, CAB, ISO and the others to libarchive.js. PDF
   (`js/pdf.js`) is drawn by [pdf.js](https://mozilla.github.io/pdf.js/) and its marks are written by
   [pdf-lib](https://pdf-lib.js.org); Kindle books are read by [foliate-js](https://github.com/johnfactotum/foliate-js)'s
   `mobi.js`, and comics in RAR, 7-Zip and TAR (`js/comic.js`) by [libarchive.js](https://github.com/nika-begiashvili/libarchivejs)
@@ -273,17 +276,18 @@ The design rules are in [DESIGN.md](DESIGN.md) and the product's in [PRODUCT.md]
 - [x] Word documents: read `.docx`
 - [x] Word documents: edit the basics (saved as a copy), new documents
 - [ ] Word documents: `.doc`, `.odt`, `.rtf`; saving in place
-- [x] Archives: `.zip`
+- [x] Archives: `.zip`, 7z, RAR, TAR (`.tar.gz`, `.tar.bz2`, `.tar.xz`), GZ, CAB, ISO
 - [x] Books: `.epub`, Kindle `.mobi` `.azw3` (without DRM), FictionBook `.fb2` `.fbz`
 - [x] Comics: `.cbz`, `.cbr`, `.cb7`, `.cbt`
 - [x] Fonts: preview
 - [x] E-mails: `.eml`
-- [x] 3D models: `.stl`, `.obj`, `.3mf`
+- [x] 3D models: `.stl`, `.obj`, `.3mf`, glTF, PLY, OFF
+- [x] MIDI, Windows shortcuts and torrents, read without running or downloading anything
 - [x] SQLite: read
 - [x] Photos: iPhone `.heic`, camera RAW previews
 - [x] 3D printing: G-code layer by layer
 - [x] Tables: charts
-- [ ] Archives: 7z, RAR, TAR; Outlook `.msg`, SQL queries, glTF; installing fonts
+- [ ] Outlook `.msg`, SQL queries; installing fonts
 - [ ] Conversion between formats (Markdown to PDF and HTML)
 - [ ] macOS build
 

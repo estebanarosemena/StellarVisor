@@ -1,0 +1,78 @@
+/* StellarVisor · archives, pictures, sound, 3D and shortcuts (js/kinds.js): the sheets of the shortcut, torrent and
+   MIDI viewers, a TIFF's pages bar and a Photoshop file's layers over the picture, a playlist's missing songs, and the
+   store's screenshots. Tokens only. */
+.pg.kx-pg{width:min(var(--avail,980px),980px);padding:30px 34px 36px}
+.kx-head{display:flex;align-items:center;gap:14px;margin-bottom:18px}
+.kx-head h1{margin:0;font:500 26px/1.2 var(--display);letter-spacing:-.02em;color:var(--ink);overflow-wrap:anywhere}
+.kx-ic{flex:none;width:44px;height:44px;display:grid;place-items:center;border-radius:var(--r-m);color:var(--accent2);background:color-mix(in oklab,var(--accent2) 14%,transparent)}
+.kx-ic svg{width:22px;height:22px}
+.kx-sub{margin:4px 0 0;font-size:13px;color:var(--mute)}
+.kx-note{display:flex;align-items:flex-start;gap:8px;margin:0 0 14px;padding:10px 12px;border-radius:var(--r-m);font-size:13px;line-height:1.5;color:var(--ink);background:var(--raise);box-shadow:inset 0 0 0 1px var(--line)}
+.kx-note.bad{background:color-mix(in oklab,var(--warn) 12%,transparent);box-shadow:inset 0 0 0 1px color-mix(in oklab,var(--warn) 34%,transparent)}
+.kx-note svg{flex:none;width:15px;height:15px;margin-top:2px;color:var(--warn)}
+.kx-main{margin:0 0 12px}
+.kx-main code{display:block;padding:12px 14px;border-radius:var(--r-m);font:13px/1.5 var(--mono,monospace);color:var(--ink);background:var(--raise);box-shadow:inset 0 0 0 1px var(--line);overflow-wrap:anywhere;white-space:pre-wrap}
+.kx-main code b{color:var(--accent);font-weight:600}
+.kx-acts{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 18px}
+.kx-acts:empty{display:none}
+.kx-facts{display:grid;grid-template-columns:minmax(140px,auto) 1fr;gap:0;margin:0 0 20px;border-top:1px solid var(--line)}
+.kx-facts>div{display:contents}
+.kx-facts dt,.kx-facts dd{margin:0;padding:9px 6px;border-bottom:1px solid var(--line);font-size:13.5px;line-height:1.45}
+.kx-facts dt{color:var(--mute)}
+.kx-facts dd{color:var(--ink);overflow-wrap:anywhere;min-width:0}
+.kx-mono{font-family:var(--mono,monospace);font-size:12.5px}
+.md-body .kx-h,.kx-h{margin:22px 0 10px;font:500 17px/1.25 var(--display);color:var(--ink)}
+.kx-h small{margin-left:6px;font:500 12px var(--text);color:var(--faint)}
+.kx-ul{margin:0 0 12px;padding:0;list-style:none}
+.kx-ul li{padding:6px 0;border-bottom:1px solid var(--line);color:var(--ink);overflow-wrap:anywhere}
+.kx-tbl{width:100%;border-collapse:collapse;font-size:13px}
+.kx-tbl th{text-align:left;font-weight:600;color:var(--mute);padding:7px 6px;border-bottom:1px solid var(--line2)}
+.kx-tbl td{padding:6px;border-bottom:1px solid var(--line);color:var(--ink);overflow-wrap:anywhere}
+.kx-tbl .num{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+.kx-foot{margin:14px 0 0;font-size:12.5px;color:var(--faint)}
+/* MIDI */
+.mi-bar{display:flex;align-items:center;flex-wrap:wrap;gap:8px;margin:0 0 10px}
+.mi-play{min-width:84px}
+.mi-time{font:500 13px var(--mono,monospace);color:var(--mute);font-variant-numeric:tabular-nums}
+.mi-time b{color:var(--ink);font-weight:600}
+.mi-sp{flex:1}
+.mi-roll{position:relative;height:min(440px,calc(100vh - 340px));min-height:220px;border-radius:var(--r-m);background:var(--raise);box-shadow:inset 0 0 0 1px var(--line);overflow:hidden;cursor:crosshair}
+.mi-roll:focus-visible{outline:2px solid color-mix(in oklab,var(--accent) 70%,transparent);outline-offset:2px}
+.mi-roll canvas{position:absolute;inset:0;width:100%;height:100%}
+.mi-pos{width:100%;margin:10px 0 0;accent-color:var(--accent)}
+.mi-lyr{min-height:1.4em;margin:8px 0 0;font:500 16px var(--display);color:var(--ink);text-align:center}
+.mi-tracks{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:6px;margin:0;padding:0;list-style:none}
+.mi-tracks label{display:flex;align-items:center;gap:8px;padding:8px 10px;border-radius:var(--r-m);background:var(--raise);box-shadow:inset 0 0 0 1px var(--line);cursor:pointer;min-width:0}
+.mi-tracks input{accent-color:var(--accent);flex:none}
+.mi-tracks i{flex:none;width:10px;height:10px;border-radius:3px}
+.mi-tracks b{font-size:13px;color:var(--ink);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.mi-tracks small{margin-left:auto;font-size:11.5px;color:var(--faint);white-space:nowrap}
+/* a TIFF's pages and a Photoshop file's layers, over the picture */
+.rs-pages{position:absolute;left:50%;bottom:12px;z-index:3;transform:translateX(-50%);display:flex;align-items:center;gap:4px;height:34px;padding:0 4px;border-radius:var(--r-pill);
+  font-size:var(--fs-sm);color:var(--ink);background:color-mix(in oklab,var(--sheet-bg) 80%,transparent);border:1px solid var(--line2);box-shadow:var(--rim);backdrop-filter:blur(14px) saturate(1.3);-webkit-backdrop-filter:blur(14px) saturate(1.3)}
+.rs-pages span{padding:0 6px;white-space:nowrap;font-variant-numeric:tabular-nums}
+.rs-pages .tb{width:28px;height:28px}
+.rs-prev{display:inline-flex;transform:scaleX(-1)}
+.rs-layers{position:absolute;right:12px;top:12px;z-index:3;width:min(300px,calc(100% - 24px));max-height:calc(100% - 24px);display:flex;flex-direction:column;border-radius:var(--r-m);
+  color:var(--ink);background:color-mix(in oklab,var(--sheet-bg) 86%,transparent);border:1px solid var(--line2);box-shadow:var(--rim);backdrop-filter:blur(14px) saturate(1.3);-webkit-backdrop-filter:blur(14px) saturate(1.3);overflow:hidden}
+html[data-lite="1"] .rs-layers,html[data-lite="1"] .rs-pages{backdrop-filter:none;-webkit-backdrop-filter:none;background:var(--sheet-bg)}
+.rs-layers summary{display:flex;align-items:center;gap:8px;padding:9px 12px;cursor:pointer;font-size:13px;list-style:none}
+.rs-layers summary::-webkit-details-marker{display:none}
+.rs-layers summary svg{width:15px;height:15px;color:var(--accent2)}
+.rs-layers ol{margin:0;padding:0 0 6px;list-style:none;overflow:auto}
+.rs-layers li{display:flex;align-items:center;gap:7px;padding:5px 12px 5px calc(12px + var(--dp,0) * 14px);font-size:12.5px;min-width:0}
+.rs-layers li i{flex:none;width:12px;font-style:normal;font-size:10px;color:var(--accent2);text-align:center}
+.rs-layers li span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.rs-layers li small{margin-left:auto;flex:none;font-size:11px;color:var(--faint)}
+.rs-layers li.off span{color:var(--faint)}
+.rs-layers li.dir span{font-weight:600}
+.rs-note{margin:0 12px 8px;font-size:12px;line-height:1.45;color:var(--mute)}
+/* a playlist's songs that aren't on this PC */
+.au-song.miss .nm{color:var(--faint);text-decoration:line-through;text-decoration-color:color-mix(in oklab,var(--faint) 60%,transparent)}
+.au-song.miss .sz{color:var(--faint)}
+/* the store's screenshots */
+.mk-roll{position:relative;height:110px;margin-top:8px;border-radius:8px;background:var(--raise2);overflow:hidden}
+.mk-roll i{position:absolute;height:6%;min-height:4px;border-radius:2px}
+.mk-roll i.c0{background:var(--accent)}
+.mk-roll i.c1{background:var(--accent2)}
+.mk-roll b{position:absolute;top:0;bottom:0;width:2px;background:var(--ink)}

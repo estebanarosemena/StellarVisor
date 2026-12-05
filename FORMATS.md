@@ -2,7 +2,7 @@
 
 # 📂 Everything StellarVisor opens
 
-StellarVisor has **31 viewers** for **166 kinds of file**, all included and offline.
+StellarVisor has **34 viewers** for **225 kinds of file**, all included and offline.
 Open a file from Windows (double click or *Open with*), drop it on the window, or find it in the explorer on the left.
 
 ## Documents
@@ -21,13 +21,14 @@ Open a file from Windows (double click or *Open with*), drop it on the window, o
 
 | Viewer | What it does | Extensions |
 |---|---|---|
-| **Images** | View your photos and edit them: draw, adjust, filter and crop.<br>PNG, JPG, WebP, AVIF, GIF and SVG<br>Pen, marker, shapes, arrows and text<br>Light, color and 12 filters, live | `.png` `.jpg` `.jpeg` `.webp` `.gif` `.svg` `.avif` `.bmp` `.ico` `.heic` `.heif` `.hif` `.cr2` `.cr3` `.nef` `.nrw` `.arw` `.srf` `.sr2` `.dng` `.orf` `.rw2` `.raf` `.pef` `.srw` `.x3f` |
-| **Music** | Play a song with its waveform, its cover and its lyrics.<br>MP3, M4A, WAV, FLAC and Ogg<br>Waveform, speed and A-B loop<br>Tags, cover art and synced lyrics | `.mp3` `.m4a` `.aac` `.wav` `.flac` `.ogg` `.oga` `.opus` `.weba` |
+| **Images** | View your photos and edit them: draw, adjust, filter and crop.<br>PNG, JPG, WebP, AVIF, GIF and SVG<br>Pen, marker, shapes, arrows and text<br>Light, color and 12 filters, live | `.png` `.jpg` `.jpeg` `.webp` `.gif` `.svg` `.avif` `.bmp` `.ico` `.heic` `.heif` `.hif` `.cr2` `.cr3` `.nef` `.nrw` `.arw` `.srf` `.sr2` `.dng` `.orf` `.rw2` `.raf` `.pef` `.srw` `.x3f` `.tif` `.tiff` `.psd` `.psb` `.tga` `.pcx` `.pbm` `.pgm` `.ppm` `.pnm` `.pam` `.hdr` `.qoi` |
+| **Music** | Play a song with its waveform, its cover and its lyrics.<br>MP3, M4A, WAV, FLAC and Ogg<br>Waveform, speed and A-B loop<br>Tags, cover art and synced lyrics | `.mp3` `.m4a` `.aac` `.wav` `.flac` `.ogg` `.oga` `.opus` `.weba` `.aiff` `.aif` `.aifc` `.m3u` `.m3u8` `.pls` `.xspf` `.wpl` `.cue` |
 | **Videos** | Watch a video with its subtitles, frame by frame if you like.<br>MP4, MOV, WebM, MKV and Ogg<br>Speed, frame by frame and A-B loop<br>Subtitles from a file beside it | `.mp4` `.m4v` `.mov` `.webm` `.mkv` `.ogv` |
-| **3D models** | Rotate and measure models for printing.<br>STL and OBJ<br>Rotate and zoom<br>Wireframe mode | `.stl` `.obj` `.3mf` |
+| **3D models** | Rotate and measure models for printing.<br>STL, OBJ, glTF, PLY and OFF<br>Rotate and zoom<br>Wireframe mode | `.stl` `.obj` `.glb` `.gltf` `.ply` `.off` `.3mf` |
 | **Fonts** | See it with your text, without installing it.<br>Preview with your text<br>Several sizes at a glance<br>Characters and weights | `.ttf` `.otf` `.woff` `.woff2` `.ttc` |
 | **Subtitles** | Read, fix and sync any subtitle file.<br>SRT, VTT, ASS/SSA, SBV and LRC<br>Shift and two-point sync<br>Fixes overlapping cues | `.srt` `.vtt` `.ass` `.ssa` `.sbv` `.lrc` |
 | **3D printing** | See a print layer by layer before it starts.<br>Layer by layer, from above<br>Colors by line type<br>Print time and filament | `.gcode` `.gco` `.g` |
+| **MIDI** | See the notes of a MIDI file and hear them.<br>A piano roll of every note<br>Played by a built-in synthesizer<br>Tracks you can mute | `.mid` `.midi` `.rmi` `.kar` |
 
 ## Data
 
@@ -35,12 +36,14 @@ Open a file from Windows (double click or *Open with*), drop it on the window, o
 |---|---|---|
 | **Tables** | CSV and TSV as a real table.<br>Header stays put as you scroll<br>Sort by any column<br>Comma, semicolon or tab | `.csv` `.tsv` |
 | **JSON and data** | JSON as a collapsible tree.<br>JSON as a collapsible tree<br>Tells you if the JSON isn't valid<br>YAML, TOML and XML in color | `.json` `.jsonc` `.yaml` `.yml` `.toml` `.xml` |
-| **Archives** | Look inside without extracting.<br>Browse without extracting<br>Open what's inside with the other viewers<br>Save just what you choose | `.zip` |
+| **Archives** | Look inside without extracting.<br>ZIP, 7z, RAR, TAR, GZ, CAB and ISO<br>Browse without extracting<br>Open what's inside with the other viewers | `.zip` `.7z` `.rar` `.tar` `.gz` `.tgz` `.bz2` `.tbz2` `.tbz` `.xz` `.txz` `.cab` `.iso` `.cpio` `.deb` `.xar` `.lzh` `.lha` `.jar` `.apk` `.xpi` `.vsix` `.nupkg` `.whl` |
 | **Databases** | See what's inside a SQLite database.<br>All its tables<br>Rows sortable by column<br>How each table is built | `.sqlite` `.sqlite3` `.db` `.db3` |
 | **Calendars** | An invitation or a whole calendar, in your time zone.<br>Month and agenda<br>In your time zone<br>Repeating events | `.ics` `.ical` `.icalendar` |
 | **Contacts** | Your contacts as cards, with a QR code for each.<br>vCard 2.1, 3.0 and 4.0<br>Photos, phones and addresses<br>A QR code for each contact | `.vcf` `.vcard` |
 | **Bank statements** | Where your money went, from your bank’s own file.<br>Every transaction and the balance<br>In and out per month<br>Where the money went | `.ofx` `.qfx` `.qif` |
 | **Electronic invoices** | An e-invoice as an invoice, with its sums checked.<br>UBL, CII, Facturae and CFDI<br>Every sum checked<br>Lines as CSV | `.xsig` |
+| **Shortcuts** | Where a shortcut leads, without following it.<br>Target, arguments and folder<br>Icon, key and window<br>Hidden commands pointed out | `.lnk` `.url` `.website` `.webloc` `.desktop` |
+| **Torrents** | What a torrent holds, without downloading anything.<br>Every file and its size<br>Trackers and web seeds<br>Info hash and magnet link | `.torrent` |
 
 ## Code
 

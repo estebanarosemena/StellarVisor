@@ -10,7 +10,7 @@ const WV = T.webviewWindow && T.webviewWindow.getCurrentWebviewWindow ? T.webvie
 const FILTERS = [
   { name: R.t('Everything StellarVisor opens'), extensions: ['md', 'markdown', 'mdown', 'mkd', 'txt', 'json', 'yaml', 'yml', 'toml', 'xml', 'csv', 'tsv', 'png', 'jpg', 'jpeg', 'webp', 'gif', 'svg', 'avif', 'bmp', 'ico', 'pdf', 'docx', 'zip', 'jsonc', 'epub', 'mobi', 'azw3', 'azw', 'fb2', 'fbz', 'cbz', 'cbr', 'cb7', 'cbt', 'ttf', 'otf', 'woff', 'woff2', 'ttc', 'eml', 'stl', 'obj', 'sqlite', 'sqlite3', 'db', 'db3',
     'rs', 'py', 'js', 'ts', 'c', 'cpp', 'h', 'cs', 'java', 'go', 'html', 'css', 'sql', 'sh', 'ps1', 'lua', 'php', 'kt', 'swift', 'rb', 'log', 'ini', 'cfg', 'conf', 'mmd', 'mermaid', 'srt', 'vtt', 'ass', 'ssa', 'sbv', 'lrc', 'ics', 'ical', 'icalendar', 'vcf', 'vcard',
-    'mp3', 'm4a', 'aac', 'wav', 'flac', 'ogg', 'oga', 'opus', 'weba', 'mp4', 'm4v', 'mov', 'webm', 'mkv', 'ogv'] },
+    'mp3', 'm4a', 'aac', 'wav', 'flac', 'ogg', 'oga', 'opus', 'weba', 'aiff', 'aif', 'aifc', 'm3u', 'm3u8', 'pls', 'xspf', 'wpl', 'cue', 'mp4', 'm4v', 'mov', 'webm', 'mkv', 'ogv'] },
   { name: R.t('All files'), extensions: ['*'] },
 ];
 /* every extension a built-in viewer opens (js/data.js, loaded after this file): the list above had fallen behind

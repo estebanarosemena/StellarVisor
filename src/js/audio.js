@@ -569,7 +569,8 @@ function reader(url, size, signal) {
 
 /* ================= the view ================= */
 const AUDIO = /^(mp3|mp2|m4a|m4b|aac|adts|flac|ogg|oga|opus|spx|wav|wave|weba|wma|aif|aiff|aifc|mka|amr|ac3|alac|caf)$/;
-const isAudio = name => { const k = R.kindFor && R.kindFor(name); return k ? k === 'audio' : AUDIO.test(extOf(name)); };
+/* (a playlist is in the Music viewer too, js/audiokit.js, but it is not a song of the folder) */
+const isAudio = name => { if (R.playlist && R.playlist.isList(name)) return false; const k = R.kindFor && R.kindFor(name); return k ? k === 'audio' : AUDIO.test(extOf(name)); };
 const byName = (a, b) => nameOrder().compare(a.name, b.name);
 const ENCS = [encodeURIComponent, p => p.split(/[\\/]/).map(encodeURIComponent).join('/'), p => encodeURI(p.replace(/\\/g, '/')), p => encodeURI(p), p => p];
 /* the URL of another song in the folder: the app's own way if it lends one, else the first song's URL with its path
@@ -585,6 +586,11 @@ async function load(V, T) {
   T.rd = reader(T.src, T.size);
   T.I = await probe(T.rd.read, () => T.size || T.rd.size);
   if (!T.size) T.size = T.rd.size;
+  /* AIFF, which the webview doesn't play: its samples copied into a WAV it plays (js/audiokit.js), up to 512 MB */
+  if (T.I && T.I.fmt === 'AIFF' && R.aiff && !T.play && (T.size || 0) <= 512 * 1048576 && !(typeof Audio === 'function' && new Audio().canPlayType('audio/aiff'))) {
+    try { T.play = URL.createObjectURL(new Blob([R.aiff.toWav(await T.rd.all())], { type: 'audio/wav' })); } catch { T.play = null; }
+    T.rd.drop();
+  }
   let lrc = '';
   const N = R.native;
   if (N && T.path && V.dirList) {
@@ -596,7 +602,7 @@ async function load(V, T) {
 }
 async function siblings(V) {
   const N = R.native, dir = V.info && V.info.dir;
-  if (!N || !dir) return;
+  if (!N || !dir || V.playlist) return;
   try {
     const list = await N.list(dir);
     V.dirList = Array.isArray(list) ? list : [];
@@ -606,7 +612,42 @@ async function siblings(V) {
     V.idx = Math.max(0, V.list.findIndex(s => s.path === V.first.path));
   } catch { V.dirList = []; }
 }
+/* a playlist (.m3u, .pls, .xspf, .wpl, .cue; js/audiokit.js): its songs are the list, each looked for on the disk;
+   one not found, on the internet or not a song stays in the list, marked, and is skipped */
+async function openList(src, name, info) {
+  const N = R.native, PL = R.playlist;
+  let text = '';
+  if (N && info.path) { const r = await N.read(info.path); text = r && (r.text ?? r); }
+  else { const r = await fetch(src); text = await r.text(); }
+  const dir = info.dir || (info.path ? String(info.path).replace(/[\\/][^\\/]*$/, '') : '');
+  const items = PL.parse(text, name);
+  if (!items.length) throw new Error(t('This playlist is empty.'));
+  const list = items.map(x => {
+    const path = dir || /^([a-z]:|[\\/]|file:)/i.test(x.ref) ? PL.resolve(x.ref, dir) : null, base = String(path || x.ref).split(/[\\/]/).pop().split('?')[0] || x.ref;
+    const why = !path ? (/^[a-z][a-z0-9+.-]+:\/\//i.test(x.ref) ? 'web' : 'gone') : !isAudio(base) ? 'kind' : '';
+    return { name: base, path: path || '', size: 0, label: x.title || '', start: x.start, dur: x.dur || 0, missing: why };
+  });
+  /* each file looked for (the first 3000), sixteen at a time */
+  if (N && N.stat) {
+    const todo = list.filter(s => !s.missing).slice(0, 3000), seen = new Map();
+    for (let i = 0; i < todo.length; i += 16) await Promise.all(todo.slice(i, i + 16).map(async s => {
+      if (!seen.has(s.path)) seen.set(s.path, N.stat(s.path).then(st => (st && st.dir ? null : st), () => null));
+      const st = await seen.get(s.path); if (!st) s.missing = 'gone'; else s.size = st.size || 0;
+    }));
+  } else for (const s of list) if (!s.missing) s.missing = 'gone';
+  const i0 = list.findIndex(s => !s.missing);
+  if (i0 < 0) throw new Error(t('None of the songs in this playlist were found on this PC.'));
+  const s0 = list[i0], url = p => (info.url ? info.url(p) : N && N.mediaUrl ? N.mediaUrl(p) : '');
+  const T = track(s0.name, url(s0.path), s0.path, s0.size);
+  const V = { info: Object.assign({}, info, { url }), first: T, track: T, list, idx: i0, loop: 'off', ab: null, rate: 1, pos: 0, playlist: name };
+  await load(V, T);
+  const rec = placeOf(T);
+  V.pos = rec ? rec.pos : s0.start || 0;
+  V.playing = info.resume ? !!(rec && rec.playing && Date.now() - (rec.at || 0) < RESUME_MS) : true;
+  return V;
+}
 async function open(src, name, info = {}) {
+  if (R.playlist && R.playlist.isList(name)) return openList(src, name, info);
   const T = track(name, src, info.path, info.size);
   const V = { info: info || {}, first: T, track: T, list: [], idx: 0, loop: 'off', ab: null, rate: 1, pos: 0 };
   await siblings(V);
@@ -718,8 +759,8 @@ function setSrc(T, auto, at = 0) {
   const a = P.a; T.err = '';
   const f = T.I && T.I.fmt;
   if (!T.src) { T.err = cantPlay(T, { code: 2 }); a.removeAttribute('src'); a.load(); return; }   /* no URL for it (urlFor) */
-  if (/^(WMA|AMR)$/.test(f || '') || (f === 'AIFF' && !a.canPlayType('audio/aiff'))) { T.err = cantPlay(T); a.removeAttribute('src'); a.load(); return; }
-  if (a.getAttribute('src') !== T.src) { a.src = T.src; }
+  if (/^(WMA|AMR)$/.test(f || '') || (f === 'AIFF' && !T.play && !a.canPlayType('audio/aiff'))) { T.err = cantPlay(T); a.removeAttribute('src'); a.load(); return; }
+  if (a.getAttribute('src') !== (T.play || T.src)) { a.src = T.play || T.src; }
   a.playbackRate = P.d.view.rate || 1; a.defaultPlaybackRate = a.playbackRate;
   a.loop = P.d.view.loop === 'one';
   if (at) { const go = () => { try { a.currentTime = at; } catch { /* not seekable yet */ } }; if (a.readyState >= 1) go(); else a.addEventListener('loadedmetadata', go, { once: true }); }
@@ -746,7 +787,9 @@ function seek(s, rel) {
 /* another song from the folder */
 async function step(dir, auto) {
   const V = P.d.view; if (V.list.length < 2) { if (!auto) toast(t('No other songs in this folder'), { sound: 'unavailable' }); return; }
-  const i = (V.idx + dir + V.list.length) % V.list.length;
+  /* (a playlist's songs that aren't on this PC are skipped) */
+  let i = V.idx; for (let k = 0; k < V.list.length; k++) { i = (i + dir + V.list.length) % V.list.length; if (!V.list[i].missing) break; }
+  if (V.list[i].missing || i === V.idx || (auto && V.playlist && V.loop !== 'all' && (dir > 0 ? i < V.idx : i > V.idx))) return;
   /* N pressed again while the next song is still being read: it was playing, so this one plays too */
   goTo(i, auto || playing() || !!P.wantPlay);
 }
@@ -758,7 +801,11 @@ async function goTo(i, play) {
     return;
   }
   const s = V.list[i]; if (!s) return;
+  if (s.missing) { toast(s.missing === 'web' ? t('StellarVisor plays songs on this PC only, not from the internet') : s.missing === 'kind' ? t("This isn't a song StellarVisor plays") : t("This song isn't on this PC"), { sub: s.path || s.name, sound: 'unavailable' }); return; }
+  /* a track of a cue sheet in the file already playing: a jump */
+  if (s.start != null && V.track && s.path === V.track.path) { V.idx = i; seek(s.start); if (play && p.a.paused) toggle(); build(); return; }
   stopJob(V.track); V.track.buf = null; if (V.track.rd) V.track.rd.drop();
+  if (V.track.play) { URL.revokeObjectURL(V.track.play); V.track.play = null; }
   const T = track(s.name, s.path === V.first.path ? V.first.src : urlFor(V, s.path), s.path, s.size);
   V.idx = i; V.track = T; V.ab = null; p.wantPlay = !!play;
   p.a.pause(); p.a.removeAttribute('src'); p.a.load();
@@ -766,7 +813,7 @@ async function goTo(i, play) {
   try { if (T.src) await load(V, T); } catch { /* shown without tags */ }
   if (P !== p || V.track !== T) return;
   p.wantPlay = false;
-  setSrc(T, play);
+  setSrc(T, play, s.start || 0);
   build();
 }
 
@@ -797,6 +844,8 @@ function startWave(T) {
    copy, and nothing else can be holding them (saving the tags reads the file through T.rd); a file T.rd already holds
    whole (a server that ignored the ranges) is copied, as other readings may share it */
 async function decodeAll(T) {
+  /* an AIFF: the WAV made of it (js/audiokit.js) */
+  if (T.play) return decode((await (await fetch(T.play)).arrayBuffer()), T.I && T.I.rate);
   const held = T.rd.held(), bytes = held || await reader(T.src, T.size).all();
   T.rd.drop();
   const own = !held && bytes.byteOffset === 0 && bytes.byteLength === bytes.buffer.byteLength;
@@ -956,8 +1005,8 @@ function build() {
     ${lyr || many || ed ? `<div class="au-cols${lyr && many ? ' two' : ''}">
       ${lyr ? `<section class="au-pane au-lyr"><header>${IC.lyr}<b>${t('Lyrics')}</b><span class="sp"></span><small>${lyr.src === 'lrc' ? esc(lyr.file || '.lrc') : t('From the tags')}</small></header>
         <div class="au-lines${lyr.cues ? '' : ' plain'}">${lyr.cues ? lyr.cues.map((c, i) => `<p class="au-ln" data-ln="${i}">${esc(c.text)}</p>`).join('') : `<p>${esc(lyr.plain).replace(/\n/g, '<br>')}</p>`}</div></section>` : ''}
-      ${many ? `<section class="au-pane au-list"><header>${IC.list}<b>${t('In this folder')}</b><span class="sp"></span><small>${V.list.length === 1 ? t('{n} song', { n: 1 }) : t('{n} songs', { n: num(V.list.length) })}</small></header>
-        <ol class="au-songs">${V.list.map((s, i) => `<li><button class="au-song${i === V.idx ? ' on' : ''}" data-song="${i}"${i === V.idx ? ' aria-current="true"' : ''}><span class="n">${i === V.idx ? '<i class="eq"><b></b><b></b><b></b></i>' : i + 1}</span><span class="nm">${esc(stemOf(s.name))}</span><span class="sz">${s.size ? R.bytes(s.size) : ''}</span></button></li>`).join('')}</ol></section>` : ''}
+      ${many ? `<section class="au-pane au-list"><header>${IC.list}<b>${V.playlist ? t('In the playlist') : t('In this folder')}</b><span class="sp"></span><small>${V.list.length === 1 ? t('{n} song', { n: 1 }) : t('{n} songs', { n: num(V.list.length) })}</small></header>
+        <ol class="au-songs">${V.list.map((s, i) => `<li><button class="au-song${i === V.idx ? ' on' : ''}${s.missing ? ' miss' : ''}" data-song="${i}"${i === V.idx ? ' aria-current="true"' : ''}${s.missing ? ` title="${esc(s.missing === 'web' ? t('On the internet') : s.missing === 'kind' ? t('Not a song') : t('Not found on this PC'))}"` : ''}><span class="n">${i === V.idx ? '<i class="eq"><b></b><b></b><b></b></i>' : i + 1}</span><span class="nm">${esc(s.label || stemOf(s.name))}</span><span class="sz">${s.missing ? esc(s.missing === 'web' ? t('On the internet') : s.missing === 'kind' ? t('Not a song') : t('Not found')) : s.size ? R.bytes(s.size) : s.dur ? clock(s.dur) : ''}</span></button></li>`).join('')}</ol></section>` : ''}
       ${ed ? tagForm(T) : ''}
     </div>` : ''}
   </div>`;
@@ -1383,6 +1432,7 @@ function free(d) {
   if (P && P.d === d) teardown();
   const V = d && d.view; if (!V || !V.track) return;
   V.playing = false; stopJob(V.track); V.track.buf = null; if (V.track.rd) V.track.rd.drop();
+  if (V.track.play) { URL.revokeObjectURL(V.track.play); V.track.play = null; }
 }
 function teardown() {
   const p = P; if (!p) return;
