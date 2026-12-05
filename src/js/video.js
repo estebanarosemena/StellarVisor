@@ -490,7 +490,7 @@ function render(d, ctx) {
   /* clicks: the picture plays and pauses, a double click is full screen */
   on(v, 'click', () => { if (p.justClosed) { p.justClosed = false; return; } toggle(p); });
   on(v, 'dblclick', () => full(p));
-  on($('.vp-big'), 'click', () => { if (root.classList.contains('ended')) v.currentTime = 0; playNow(p); });
+  on($('.vp-big'), 'click', e => { if (e.detail) e.currentTarget.blur(); if (root.classList.contains('ended')) v.currentTime = 0; playNow(p); });
   on(root, 'click', e => {
     const b = e.target.closest('[data-v]'); if (!b || !root.contains(b)) return;
     const a = b.dataset.v;
@@ -818,6 +818,9 @@ function paintMenu(p) {
 function menuClick(p, e) {
   const b = e.target.closest('[data-m]'); if (!b || b.disabled) return;
   const S = p.S, k = b.dataset.m, x = b.dataset.x;
+  /* a choice that closes the menu, made with the mouse: the focus isn't handed back to the menu's button (Space would
+     open the menu again instead of playing or pausing) */
+  if (e.detail && (k === 'rate' || k === 'track' || k === 'load')) b.blur();
   if (k === 'rate') { p.v.playbackRate = +x; closeMenu(p); return; }
   if (k === 'track') { S.track = +x; p.lastSub = null; paint(p); paintCC(p); closeMenu(p); return; }
   if (k === 'load') { closeMenu(p); p.$('.vp-file').click(); return; }
@@ -855,8 +858,9 @@ function onKey(e) {
       e.preventDefault(); e.stopPropagation(); wake(p); return;
     }
   }
-  /* Space and Enter press the button that has the focus: its own menus and cards, or one outside the player */
-  if ((k === 'Enter' || k === ' ') && (at('.vp-menu, .vp-card') || (at('button, a, [role=button]') && !p.root.contains(e.target)))) return;
+  /* Space and Enter press the button that has the focus: the player's own (reached with Tab: a click lets go of the
+     focus), its menus and cards, or one outside the player */
+  if ((k === 'Enter' || k === ' ') && at('.vp-menu, .vp-card, button, a, [role=button]')) return;
   let ok = true;
   if (low === ' ' || low === 'k') toggle(p);
   else if (k === 'ArrowLeft') skip(p, -5);
