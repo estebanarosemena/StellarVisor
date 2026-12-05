@@ -65,7 +65,7 @@ function sheet(hooks) {
       if (SKIP.has(tag)) continue;
       const own = n.getAttribute('id');
       const aid = own ? `${cid}-${safeId(own)}` : '', anchor = own ? `<span id="${aid}"></span>` : '';
-      if (own) sh.ids.add(aid);
+      if (own && tag !== 'svg') sh.ids.add(aid);  /* (the anchors the sheet will have: an svg shows only its pictures) */
       if (tag === 'img' || tag === 'image') {
         const url = pic ? pic.get(n) : hooks.image(n, from);
         const alt = n.getAttribute('alt') || '';
