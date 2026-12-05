@@ -6,7 +6,6 @@
 //! as many at a time as the interface asks for (they are mixed). No output device: the commands say so and the
 //! interface plays the sounds itself, as before.
 
-use rodio::buffer::SamplesBuffer;
 use rodio::{Decoder, OutputStream, Source};
 use std::collections::HashMap;
 use std::io::Cursor;
@@ -19,6 +18,42 @@ struct Clip {
     channels: u16,
     rate: u32,
     samples: Arc<Vec<f32>>,
+}
+
+/// one playing of a clip: its samples read in place from the decoded clip (a copy of them at every click was ~100 KB)
+struct Playing {
+    clip: Arc<Clip>,
+    pos: usize,
+}
+
+impl Iterator for Playing {
+    type Item = f32;
+    fn next(&mut self) -> Option<f32> {
+        let v = self.clip.samples.get(self.pos).copied();
+        if v.is_some() {
+            self.pos += 1;
+        }
+        v
+    }
+    fn size_hint(&self) -> (usize, Option<usize>) {
+        let n = self.clip.samples.len().saturating_sub(self.pos);
+        (n, Some(n))
+    }
+}
+
+impl Source for Playing {
+    fn current_frame_len(&self) -> Option<usize> {
+        None  // one format from start to end
+    }
+    fn channels(&self) -> u16 {
+        self.clip.channels
+    }
+    fn sample_rate(&self) -> u32 {
+        self.clip.rate
+    }
+    fn total_duration(&self) -> Option<Duration> {
+        None
+    }
 }
 
 enum Msg {
@@ -54,7 +89,7 @@ impl Sounds {
             for msg in rx {
                 match msg {
                     Msg::Play(clip, gain, delay) => {
-                        let src = SamplesBuffer::new(clip.channels, clip.rate, clip.samples.as_ref().clone())
+                        let src = Playing { clip, pos: 0 }
                             .amplify(gain.clamp(0.0, 2.0))
                             .delay(Duration::from_secs_f32(delay.clamp(0.0, 1.0)));
                         let _ = handle.play_raw(src);
