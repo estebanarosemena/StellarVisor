@@ -8,8 +8,17 @@ const { $, $$, esc, ic, fic, anim, assemble, EASE, sound, toast, t } = R;
 const N = R.native, NATIVE = !!N;
 const norm = s => String(s).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
 const safeDecode = s => { try { return decodeURIComponent(s); } catch { return s; } };
-const ERRS = { not_allowed: t('StellarVisor only saves where you choose or in what you opened.'), read_only: t('The file is read-only.'), too_big: t('The file is too large.'), bad_path: t('The path is not valid.') };
-const errText = e => { const m = (typeof e === 'string' ? e : e && e.message) || t('Unknown error'); return ERRS[m] || m; };
+/* the engine's error codes, said in words (bad_id, incomplete, bad_file: a Community viewer it won't install,
+   src-tauri/src/community.rs; they reached the toast as the bare code) */
+const ERRS = { not_allowed: t('StellarVisor only saves where you choose or in what you opened.'), read_only: t('The file is read-only.'), too_big: t('The file is too large.'), bad_path: t('The path is not valid.'),
+  bad_id: t("The viewer's ID in the catalog isn't valid."), incomplete: t('The viewer is missing some of its files.'), bad_file: t('One of the viewer\'s files isn\'t allowed or is too large.') };
+const errText = e => { const m = (typeof e === 'string' ? e : e && e.message) || t('Unknown error'); return Object.hasOwn(ERRS, m) ? ERRS[m] : m; };
+/* a part of the page an optional script draws (the PDF's tools, the photo's privacy button...): a script that did not
+   load (a request lost on a busy PC) leaves its part out, and the app still starts (its whole page stopped at the first
+   missing one, files no longer opened and the window stayed on the start screen) */
+const part = (mod, fn, ...a) => { const M = R[mod]; if (!M || typeof M[fn] !== 'function') return ''; try { return M[fn](...a); } catch (e) { console.error(e); return ''; } };
+/* the sky's warp (js/stars.js), pushed at each change of view: without the sky, a stand-in nothing reads */
+if (!R.warp) R.warp = { t: 0 };
 
 /* the modules that come with this version (the rest of the store is coming) */
 const inst = R.BUILTIN;
@@ -197,7 +206,8 @@ function setSide(p, instant) {
   $('#sideHint').hidden = p !== 'tree';
   if (p === sidePane) return;
   const hide = $(PANES[sidePane]), show = $(PANES[p]); sidePane = p;
-  const done = () => { if (p === 'store') { markSnav(true); placeInd($('#stOrigin'), true); } if (p === 'tree') paintTree(); };
+  /* the tree drawn while its pane was still hidden could not bring the document's row into view: it does now */
+  const done = () => { if (p === 'store') { markSnav(true); placeInd($('#stOrigin'), true); } if (p === 'tree') { paintTree(); const el = $('.tr.on', tree); if (el) el.scrollIntoView({ block: 'nearest' }); } };
   if (instant) { Object.values(PANES).forEach(k => { $(k).hidden = k !== PANES[p]; }); done(); return; }
   /* the pane shown is always the one asked for last, even when its fade was cut short by another change */
   const swap = () => {
@@ -630,13 +640,15 @@ function paintOpen() {
      list is drawn again at every change, and the focus fell out of it onto the page) */
   const a = document.activeElement, row = box.contains(a) && a.closest('.op'), fk = row ? row.dataset.k : null, onX = !!(row && a.closest('.op-x')), fi = row ? $$('.op', box).indexOf(row) : -1;
   $('#openN').textContent = opened.length || '';
+  /* a row holds two buttons side by side, the document's name (shows it) and its × (closes it): the row itself was a
+     button with the × inside it, one control within another, which screen readers announce badly */
   box.innerHTML = opened.length ? opened.map(e => {
     const on = cur != null && sameKey(e.key, cur), dirty = (on && md.dirty) || drafts.has(e.key);
-    return `<div class="si op${on ? ' on' : ''}" data-k="${esc(e.key)}" role="button" tabindex="0"${on ? ' aria-current="page"' : ''} title="${esc(e.node && e.node.real ? e.node.path : e.name)}">${fic(R.fileIcon(e.name))}<span class="si-t"><b>${esc(e.name)}</b></span>${dirty ? `<i class="op-dot" title="${t('Unsaved changes')}"></i>` : ''}<button class="op-x" data-close="${esc(e.key)}" aria-label="${t('Close {name}', { name: esc(e.name) })}" title="${t('Close')}">${ic('x')}</button></div>`;
+    return `<div class="si op${on ? ' on' : ''}" data-k="${esc(e.key)}"><button class="op-b"${on ? ' aria-current="page"' : ''} title="${esc(e.node && e.node.real ? e.node.path : e.name)}">${fic(R.fileIcon(e.name))}<span class="si-t"><b>${esc(e.name)}</b></span>${dirty ? `<i class="op-dot" title="${t('Unsaved changes')}"></i>` : ''}</button><button class="op-x" data-close="${esc(e.key)}" aria-label="${t('Close {name}', { name: esc(e.name) })}" title="${t('Close')}">${ic('x')}</button></div>`;
   }).join('') : `<p class="sp-empty">${t('What you open will show up here.')}</p>`;
   if (row) {
     const rows = $$('.op', box), same = rows.find(x => x.dataset.k === fk), to = same || rows[Math.min(fi, rows.length - 1)];
-    if (to) (same && onX ? $('.op-x', to) : to).focus({ preventScroll: true });
+    if (to) $(same && onX ? '.op-x' : '.op-b', to).focus({ preventScroll: true });
   }
 }
 function switchOpen(k) {
@@ -674,7 +686,7 @@ function closeDocView() {
     if (md.doc) return;
     if (view3d) { view3d.destroy(); view3d = null; }
     if (R.pdf && R.pdf.close) R.pdf.close();  /* the PDF's document, observers and work go with it */
-    R.imgedit.unmount();
+    part('imgedit', 'unmount');
     mdBody.innerHTML = ''; freeDoc(d); paintToc(); syncTools();
   }, 500);
   document.title = 'StellarVisor'; if (NATIVE) N.win.title('StellarVisor');
@@ -684,12 +696,10 @@ $('#openList').addEventListener('click', e => {
   const x = e.target.closest('[data-close]'); if (x) { e.stopPropagation(); return closeOpen(x.dataset.close); }
   const r = e.target.closest('.op'); if (r) switchOpen(r.dataset.k);
 });
-/* Enter or Space on a row shows it, Delete closes it; on its × button Enter and Space are the button's own (they
-   showed the document instead of closing it) */
+/* Enter or Space on a row's name shows it, on its × closes it (each button's own click); Delete on either closes it */
 $('#openList').addEventListener('keydown', e => {
   const r = e.target.closest('.op'); if (!r) return;
-  if ((e.key === 'Enter' || e.key === ' ') && !e.target.closest('.op-x')) { e.preventDefault(); switchOpen(r.dataset.k); }
-  else if (e.key === 'Delete') { e.preventDefault(); closeOpen(r.dataset.k); }
+  if (e.key === 'Delete') { e.preventDefault(); closeOpen(r.dataset.k); }
 });
 
 /* ================= Home: the explorer ================= */
@@ -949,12 +959,16 @@ $('#stQ').addEventListener('keydown', e => { if (e.key !== 'Escape' || !e.target
 /* the button: Abrir for what is included, Pronto for what is coming (nothing pretends to download) */
 const getBtn = (m, size = '') => inst.has(m.id) ? `<button class="get open ${size}" data-openmod="${m.id}">${R.tc('action', 'Open')}</button>` : `<button class="get soon ${size}" data-soon="${m.id}">${t('Soon')}</button>`;
 const gb = (m, size = '') => `<span class="gb" data-m="${m.id}">${getBtn(m, size)}</span>`;
-const winMock = kind => `<div class="sh-win"><div class="sh-bar"><i></i><i></i><i></i></div><div class="sh-body">${R.mock(kind)}</div></div>`;
+const winMock = kind => `<div class="sh-win"><div class="sh-bar"><i></i><i></i><i></i></div><div class="sh-body">${R.mock ? R.mock(kind) : ''}</div></div>`;
 const badge = m => inst.has(m.id) ? `<span class="mbadge ok">${t('Included')}</span>` : `<span class="mbadge">${t('Soon')}</span>`;
-const appCard = m => `<div class="acard" data-detail="${m.id}" role="button" tabindex="0">${appIcon(m, 'lg')}<b>${m.name}</b><small>${R.CAT[m.cat].t}</small>${gb(m)}</div>`;
+/* a viewer's card, row or tile opens its page wherever it is clicked; for the keyboard and screen readers its name is the
+   button that does it, beside the card's own Open or Soon button (the card itself was a button holding that one, a
+   control within a control) */
+const cardName = (m, inner) => `<button class="cd-n" data-detail="${m.id}">${inner}</button>`;
+const appCard = m => `<div class="acard" data-detail="${m.id}">${appIcon(m, 'lg')}${cardName(m, `<b>${m.name}</b>`)}<small>${R.CAT[m.cat].t}</small>${gb(m)}</div>`;
 /* a module as a card: icon, name, what it does, and its button */
-const modCard = m => `<div class="mcard" data-asm data-detail="${m.id}" role="button" tabindex="0">${appIcon(m, 'md')}<span class="mc-t"><b>${m.name}</b><small>${m.blurb}</small><span class="mc-f">${badge(m)}${gb(m)}</span></span></div>`;
-const appRow = (m, extra = '') => `<div class="arow" data-asm data-detail="${m.id}" role="button" tabindex="0">${appIcon(m, 'md')}<span class="ar-t"><b>${m.name}${badge(m)}</b><small>${m.blurb}</small><span class="ar-ext">${m.ext.slice(0, 6).map(e => '.' + e).join('  ')}${m.ext.length > 6 ? '  …' : ''}</span></span>${extra}${gb(m)}</div>`;
+const modCard = m => `<div class="mcard" data-asm data-detail="${m.id}">${appIcon(m, 'md')}<span class="mc-t">${cardName(m, `<b>${m.name}</b>`)}<small>${m.blurb}</small><span class="mc-f">${badge(m)}${gb(m)}</span></span></div>`;
+const appRow = (m, extra = '') => `<div class="arow" data-asm data-detail="${m.id}">${appIcon(m, 'md')}<span class="ar-t">${cardName(m, `<b>${m.name}${badge(m)}</b>`)}<small>${m.blurb}</small><span class="ar-ext">${m.ext.slice(0, 6).map(e => '.' + e).join('  ')}${m.ext.length > 6 ? '  …' : ''}</span></span>${extra}${gb(m)}</div>`;
 function shelf(s) {
   return `<section data-asm><div class="s-head"><div><h2>${s.t}</h2><p>${s.p}</p></div><div class="s-nav"><button class="nb" data-shelf="-1" aria-label="${t('Show previous')}">${ic('back')}</button><button class="nb" data-shelf="1" aria-label="${t('Show next')}">${ic('fwd')}</button></div></div>
     <div class="shelf">${s.ids.map(id => appCard(R.modById(id))).join('')}</div></section>`;
@@ -1190,7 +1204,7 @@ function storeShow(page, o = {}) {
     const a = document.activeElement, was = stPage.contains(a) && a.matches(':focus-visible') ? a : null, d = was ? was.dataset : {};
     const id = d.cinstall || d.cremove || d.crate;
     const same = !was ? null : was.matches('[data-ssort]') ? '[data-ssort]' : id ? `[data-cinstall="${CSS.escape(id)}"],[data-cremove="${CSS.escape(id)}"]`
-      : d.openmod || d.soon ? `[data-openmod="${CSS.escape(d.openmod || d.soon)}"],[data-soon="${CSS.escape(d.openmod || d.soon)}"]` : 'back' in d && st.mod ? `[data-detail="${CSS.escape(st.mod.id)}"]` : null;
+      : d.openmod || d.soon ? `[data-openmod="${CSS.escape(d.openmod || d.soon)}"],[data-soon="${CSS.escape(d.openmod || d.soon)}"]` : 'back' in d && st.mod ? `button[data-detail="${CSS.escape(st.mod.id)}"],[role=button][data-detail="${CSS.escape(st.mod.id)}"]` : null;
     stPage.innerHTML = html; if (!o.keepScroll) stScroll.scrollTop = 0; requestAnimationFrame(shelfArrows);
     if (was) { const to = (same && $(same, stPage)) || $('.st-back', stPage); if (to) to.focus({ preventScroll: !!o.keepScroll || !('back' in d) }); }
   };
@@ -1276,8 +1290,8 @@ dtools.innerHTML = `<div class="seg" id="modeSeg" data-k="md code json table doc
   <span class="zoom" data-k="md code json table image docx epub comic font mail db log pdf diagram subs ical vcard"><button class="tb" data-t="zout" title="${t('Zoom out (Ctrl −)')}" aria-label="${t('Zoom out')}">${ic('minus')}</button><button class="tb zv" data-t="zreset" title="${t('Actual size (Ctrl 0)')}" id="zv">100 %</button><button class="tb" data-t="zin" title="${t('Zoom in (Ctrl +)')}" aria-label="${t('Zoom in')}">${ic('plus')}</button></span>
   <button class="tb" data-t="zipall" data-k="zip" title="${t('Extract all to a folder')}" aria-label="${t('Extract all')}">${ic('down')}<span class="tb-l">${t('Extract all')}</span></button>
   <button class="tb" data-t="wire" data-k="model" id="tbWire" title="${t('Wireframe')}" aria-label="${t('Show as wireframe')}">${ic('grid')}</button><button class="tb" data-t="view0" data-k="model" title="${t('Reset view (double-click)')}" aria-label="${t('Reset view')}">${ic('refresh')}</button><button class="tb" data-t="png" data-k="model" title="${t('Save an image')}" aria-label="${t('Save an image')}">${ic('img')}</button>
-  <span class="dt-sep" data-k="pdf"></span>${R.pdf.bar()}
-  <button class="tb" data-t="fit" data-k="image" id="tbFit" title="${t('Fit to window')}" aria-label="${t('Fit to window')}">${ic('expand')}</button>${R.privacy.button()}${R.imgedit.bar()}${R.comic.bar()}
+  <span class="dt-sep" data-k="pdf"></span>${part('pdf', 'bar')}
+  <button class="tb" data-t="fit" data-k="image" id="tbFit" title="${t('Fit to window')}" aria-label="${t('Fit to window')}">${ic('expand')}</button>${part('privacy', 'button')}${part('imgedit', 'bar')}${part('comic', 'bar')}
   <span class="dt-sep" data-k="md code json table docx epub font mail db log pdf diagram subs ical vcard"></span>
   <span class="papers" data-k="md code json table docx epub font mail db log pdf diagram subs ical vcard">${[['night', t('Night (Light in light mode)')], ['paper', t('Paper')], ['sepia', t('Sepia')]].map(([k, name]) => `<button class="pp ${k}" data-paper="${k}" title="${t('Sheet: {name}', { name })}" aria-label="${t('Sheet {name}', { name })}"></button>`).join('')}</span>
   <button class="tb" data-t="pages" data-k="md" id="tbPages"></button>
@@ -3445,9 +3459,16 @@ async function boot() {
        stays quiet) */
     let heard = null; try { heard = localStorage.getItem('sr.startSound'); } catch { heard = null; }
     if (heard !== R.VERSION) { sound('app_start'); try { localStorage.setItem('sr.startSound', R.VERSION); } catch { /* next time */ } }
-    if (R.update) R.update.boot();  /* its own updates: the first check 3.5 s from now, then every 6 hours */
+    part('update', 'boot');  /* its own updates: the first check 3.5 s from now, then every 6 hours */
     requestAnimationFrame(() => R.sound.preload(['click', 'hover', 'hover_soft', 'navigate', 'navigate_swoosh_1', 'tab_switch', 'panel_open', 'panel_close', 'toast', 'success', 'toggle_on', 'toggle_off', 'palette_open', 'key_type', 'focus_move', 'dropdown']));
   }, Math.max(0, 500 - (performance.now() - t0)));
 }
-boot();
+/* the start runs once the whole page has been read, every script before it run (or failed to load: the parts that need
+   one are left out, above). Whatever stops it, the start screen goes and the window shows: it stayed over everything */
+const start = () => boot().catch(e => {
+  console.error(e);
+  const b = $('#boot'); if (b) b.remove();
+  if (NATIVE) { try { N.win.show(); } catch { /* shown by the system */ } }
+});
+if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start, { once: true }); else start();
 })();

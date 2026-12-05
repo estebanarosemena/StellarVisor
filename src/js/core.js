@@ -294,9 +294,10 @@ R.sound.volume = sndVolume;
    pressed says it is unavailable. Hover sounds only for a real mouse movement: never while dragging, nor when the page
    scrolls under a still pointer */
 const ROWS = '.tr[data-i]:not(.ld), .tv tbody tr, .md-body tbody tr, .zp-row, .ft-grid span, .mcard.cmv, .edit-card, .ml-file, .db-t, .lg-f, .jt > summary, input[type=range], input[type=color]';
-const HOVER = '.dk, .btn, .get, .acard, .mcard[role=button], .rc, .hm-drop, .lang, .swatch';
-const SOFT = `button, a[href], [role=button], [role=tab], [role=option], [role=menuitem], [role=switch], [role=checkbox], .toggle, .check, summary, select, label[for], .toc a, #brand, .search, .tv th[data-col], .lnk, ${ROWS}`;
-const CLICKABLE = 'button, a[href], [role=button], [role=tab], [role=option], [role=menuitem], [role=checkbox], summary, label[for], .fi, .toc a, .check';
+const HOVER = '.dk, .btn, .get, .acard, .mcard:not(.cmv), .rc, .hm-drop, .lang, .swatch';
+/* (.arow, .acard, .mcard: a viewer's row, tile or card in the store, clickable all over; its name is its button) */
+const SOFT = `button, a[href], [role=button], [role=tab], [role=option], [role=menuitem], [role=switch], [role=checkbox], .toggle, .check, summary, select, label[for], .toc a, #brand, .search, .tv th[data-col], .lnk, .arow, ${ROWS}`;
+const CLICKABLE = 'button, a[href], [role=button], [role=tab], [role=option], [role=menuitem], [role=checkbox], summary, label[for], .fi, .toc a, .check, .arow, .acard, .mcard:not(.cmv)';
 const CHOICE = '.seg button, [role=tab]', TOGGLE = '.toggle, [role=switch]';
 const pre = new WeakMap();
 let deadAt = -1e9;
