@@ -2,7 +2,7 @@
 
 # 📂 Everything StellarVisor opens
 
-StellarVisor has **31 viewers** for **252 kinds of file**, all included and offline.
+StellarVisor has **38 viewers** for **271 kinds of file**, all included and offline.
 Open a file from Windows (double click or *Open with*), drop it on the window, or find it in the explorer on the left.
 
 ## Documents
@@ -28,6 +28,7 @@ Open a file from Windows (double click or *Open with*), drop it on the window, o
 | **Fonts** | See it with your text, without installing it.<br>Preview with your text<br>Several sizes at a glance<br>Characters and weights | `.ttf` `.otf` `.woff` `.woff2` `.ttc` |
 | **Subtitles** | Read, fix and sync any subtitle file.<br>SRT, VTT, ASS/SSA, SBV and LRC<br>Shift and two-point sync<br>Fixes overlapping cues | `.srt` `.vtt` `.ass` `.ssa` `.sbv` `.lrc` |
 | **3D printing** | See a print layer by layer before it starts.<br>Layer by layer, from above<br>Colors by line type<br>Print time and filament | `.gcode` `.gco` `.g` |
+| **Chess games** | Replay chess games move by move.<br>A board to step through<br>Comments and marks<br>Every game in the file | `.pgn` |
 
 ## Data
 
@@ -41,6 +42,9 @@ Open a file from Windows (double click or *Open with*), drop it on the window, o
 | **Contacts** | Your contacts as cards, with a QR code for each.<br>vCard 2.1, 3.0 and 4.0<br>Photos, phones and addresses<br>A QR code for each contact | `.vcf` `.vcard` |
 | **Bank statements** | Where your money went, from your bank’s own file.<br>Every transaction and the balance<br>In and out per month<br>Where the money went | `.ofx` `.qfx` `.qif` |
 | **Electronic invoices** | An e-invoice as an invoice, with its sums checked.<br>UBL, CII, Facturae and CFDI<br>Every sum checked<br>Lines as CSV | `.xsig` |
+| **JSON Lines** | Logs and exports with one JSON record per line, as a table.<br>A table of every record<br>Search and sort<br>Each record as a tree | `.jsonl` `.ndjson` `.ldjson` `.jsonlines` |
+| **Property lists** | Apple settings and app files, binary or XML.<br>Binary and XML<br>Every key as a tree<br>Configuration profiles | `.plist` `.mobileconfig` `.entitlements` `.xcprivacy` `.webloc` |
+| **Maps** | Routes, tracks and places on a map, offline.<br>GPX, KML, KMZ and GeoJSON<br>Distance, climb and time<br>Elevation profile | `.geojson` `.topojson` `.gpx` `.kml` `.kmz` |
 
 ## Code
 
@@ -55,6 +59,9 @@ Open a file from Windows (double click or *Open with*), drop it on the window, o
 | **Event logs** | Windows' event logs, in plain words.<br>Time, level, source and ID<br>Filters and search<br>What common events mean | `.evtx` |
 | **Profiles** | Where a program spends its time, as a flame graph.<br>Chrome, Edge and Node.js profiles<br>speedscope files<br>Zoom and search | `.cpuprofile` |
 | **Jupyter notebooks** | Read a notebook with its charts, without running it.<br>Text, code and outputs<br>Tables, charts and errors<br>Nothing runs | `.ipynb` |
+| **Web traffic** | A browser’s saved network traffic, request by request.<br>Every request on a waterfall<br>Headers, cookies and bodies<br>Where the time went | `.har` |
+| **Registry files** | See what a .reg file would change before you import it.<br>Every key and value<br>What deserves a second look<br>Deletions marked | `.reg` |
+| **Network captures** | Wireshark and tcpdump captures, packet by packet.<br>Every packet in a table<br>DNS, TLS and HTTP in words<br>Who talked to whom | `.pcap` `.pcapng` |
 
 ## Code languages with colours
 

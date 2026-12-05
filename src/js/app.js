@@ -1338,6 +1338,13 @@ Object.defineProperties(VIEWS, Object.fromEntries([['slides', 'slides'], ['noteb
   const add = (sel, kinds) => $$(sel, dtools).forEach(el => { el.dataset.k += ` ${kinds}`; });
   add('.zoom, .papers, .dt-sep[data-k~="vcard"]', 'slides notebook bank invoice'); add('#tbToc', 'slides notebook bank invoice');
 }
+/* data, maps, network and games (js/jsonl.js, har.js, plist.js, reg.js, geo.js, pcap.js, pgn.js, with js/datadev.js):
+   viewers in their own files (VIEWS), read as bytes, with the sheet's tools */
+Object.defineProperties(VIEWS, Object.fromEntries([['jsonl', 'jsonl'], ['har', 'har'], ['plist', 'plist'], ['reg', 'reg'], ['geo', 'geo'], ['pcap', 'pcap'], ['pgn', 'pgn']].map(([k, m]) => [k, { get: () => R[m], enumerable: true }])));
+{
+  const add = (sel, kinds) => $$(sel, dtools).forEach(el => { el.dataset.k += ` ${kinds}`; });
+  add('.zoom, .papers, .dt-sep[data-k~="vcard"]', 'jsonl har plist reg geo pcap pgn'); add('#tbToc', 'plist reg pcap');
+}
 function officeXml(d, k) {
   if (k !== 'code' || !R.invoice || !R.invoice.isInvoice(d)) return false;
   if (!d.invXml) { const r = R.invoice.render(d, viewCtx(d)) || {}; md.stats = r.stats || []; md.toc = r.toc || []; return true; }
