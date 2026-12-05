@@ -12,8 +12,9 @@ on:
   pull_request:
   workflow_dispatch:
 
+# read-only by default: only the build job, which publishes a tag's release, may write (the checks never need to)
 permissions:
-  contents: write
+  contents: read
 
 concurrency:
   group: build-${{ github.ref }}
@@ -40,6 +41,9 @@ jobs:
 
   build:
     needs: check
+    # (softprops/action-gh-release creates the release and uploads its files)
+    permissions:
+      contents: write
     strategy:
       fail-fast: false
       matrix:
