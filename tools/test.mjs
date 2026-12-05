@@ -203,10 +203,18 @@ await test('word writer: a centred block centres its paragraphs, in Word\'s orde
     c = parseCsv('one\ntwo'); ok(c.sep === ',' && j(c.head) === '["one"]' && j(c.rows) === '[["two"]]', `one column: ${j(c)}`);
     c = parseCsv(''); ok(c.sep === ',' && !c.head.length && !c.rows.length, `empty: ${j(c)}`);
     ok(parseCsv('a,b;c', 'x.tsv').sep === '\t', 'a .tsv file is separated by tabs whatever its first line has');
+    c = parseCsv('a,b\r\n"x\r\ny",z"q"\r\n"a""b",c\r\n'); ok(j(c.rows) === '[["x\\r\\ny","z\\"q\\""],["a\\"b","c"]]', `quotes over lines, a quote inside a cell: ${j(c.rows)}`);
+    c = parseCsv('a,b\n1,\r2\n3'); ok(j(c.rows) === '[["1","2"],["3"]]', `a lone carriage return: ${j(c.rows)}`);
+    c = parseCsv('a,"b'); ok(j(c.head) === '["a","b"]', `a quote never closed: ${j(c)}`);
   });
   await test('json: comments and trailing commas are taken out, strings are left alone', () => {
     const v = JSON.parse(stripJsonComments('{\n  // a comment\n  "url": "http://x/*y*/",\n  /* block */ "list": [1, 2,],\n}'));
     ok(v.url === 'http://x/*y*/' && v.list.length === 2, JSON.stringify(v));
+    const s = '{"a\\"//b": [1 , ] /* x\ny */, "c": "\\\\"} // end';
+    const out = stripJsonComments(s);
+    ok(out.length === s.length && out.split('\n').length === 2, 'a comment changed where the text is');
+    ok(JSON.stringify(JSON.parse(out)) === '{"a\\"//b":[1],"c":"\\\\"}', `an escaped quote or backslash in a string: ${out}`);
+    ok(stripJsonComments('{"a": 1}') === '{"a": 1}', 'plain JSON changed');
   });
 }
 

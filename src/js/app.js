@@ -1474,6 +1474,7 @@ function renderDoc(animate) {
   R.imgedit.unmount();  /* the image editor is drawn again by Edit */
   stopMedia();  /* a player draws itself again (render), from where it was */
   if (md.iv) { md.iv.destroy(); md.iv = null; }
+  jsonLazy = null;  /* the folded branches of the last JSON tree (and the values they hold) */
   md.toc = []; md.stats = [];
   if (k === 'md') {
     const r = R.md.render(d.src); md.toc = r.toc; md.words = r.words;
@@ -1631,48 +1632,70 @@ function renderCode(src, lang, note = '') {
 }
 /* JSON: a tree that folds (two levels open), each type in its colour; not valid, the text with where it fails */
 const JSON_MAX = 400;
-/* comments and trailing commas (JSONC, VS Code's settings) are taken out, strings left alone */
+/* comments and trailing commas (JSONC, VS Code's settings) are taken out, strings left alone; each one becomes as many
+   spaces (a comment's line breaks stay), so a mistake is found at the same place. What lies between them is copied in
+   one piece, never character by character */
 function stripJsonComments(s) {
-  let out = '', i = 0, inStr = false;
-  const blank = t => t.replace(/[^\n]/g, ' ');
-  while (i < s.length) {
-    const c = s[i], n = s[i + 1];
-    if (inStr) { out += c; if (c === '\\') { out += n || ''; i += 2; continue; } if (c === '"') inStr = false; i++; continue; }
-    if (c === '"') { inStr = true; out += c; i++; continue; }
-    if (c === '/' && n === '/') { const e = s.indexOf('\n', i); const end = e < 0 ? s.length : e; out += blank(s.slice(i, end)); i = end; continue; }
-    if (c === '/' && n === '*') { const e = s.indexOf('*/', i + 2); const end = e < 0 ? s.length : e + 2; out += blank(s.slice(i, end)); i = end; continue; }
-    if (c === ',') { let k = i + 1; while (k < s.length && /\s/.test(s[k])) k++; if (s[k] === '}' || s[k] === ']') { out += ' '; i++; continue; } }
-    out += c; i++;
+  const n = s.length, blank = t => t.replace(/[^\n]/g, ' '), ws = /\s*/y;
+  let out = '', from = 0, i = 0;
+  while (i < n) {
+    const c = s.charCodeAt(i);
+    if (c === 34) { i++; while (i < n) { const d = s.charCodeAt(i); i += d === 92 ? 2 : 1; if (d === 34) break; } continue; }  /* a string */
+    if (c === 47 && (s.charCodeAt(i + 1) === 47 || s.charCodeAt(i + 1) === 42)) {
+      const line = s.charCodeAt(i + 1) === 47, e = line ? s.indexOf('\n', i) : s.indexOf('*/', i + 2), end = e < 0 ? n : line ? e : e + 2;
+      out += s.slice(from, i) + blank(s.slice(i, end)); i = from = end; continue;
+    }
+    if (c === 44) { ws.lastIndex = i + 1; ws.test(s); const k = ws.lastIndex; if (s[k] === '}' || s[k] === ']') { out += `${s.slice(from, i)} `; from = ++i; continue; } }
+    i++;
   }
-  return out;
+  return from ? out + s.slice(from) : s;
 }
+/* past this many values drawn, a folded branch is drawn when it is opened (a big file's tree stays light) */
+const JSON_EAGER = 20000;
+let jsonLazy = null;
 function renderJson(src) {
   let v;
-  try { v = JSON.parse(stripJsonComments(src.replace(/^\uFEFF/, ''))); }
+  /* plain JSON as it is; only what doesn't read is looked at for comments and trailing commas */
+  const raw = src.replace(/^\uFEFF/, '');
+  try { v = JSON.parse(raw); } catch { v = undefined; }
+  if (v === undefined) try { v = JSON.parse(stripJsonComments(raw)); }
   catch (e) {
     const m = /position (\d+)/.exec(e.message), pos = m ? +m[1] : -1, line = pos >= 0 ? src.slice(0, pos).split('\n').length : 0;
     renderCode(src, 'json', `<div class="jv-err">${ic('x')}<span><b>${t('This JSON is not valid')}</b><small>${esc(e.message)}${line ? ` · ${t('line {n}', { n: line })}` : ''}</small></span></div>`);
     md.stats[1] = [t('Not valid'), 'JSON', t('Invalid JSON')];
     return;
   }
-  let count = 0;
+  let count = 0, budget = JSON_EAGER;
+  const lazy = [];
+  /* the values a branch holds (as many as the tree would draw), without drawing them */
+  const tally = x => { if (x === null || typeof x !== 'object') return 1; const arr = Array.isArray(x), ks = arr ? null : Object.keys(x), len = arr ? x.length : ks.length; let c = 1; for (let i = 0; i < len && i < JSON_MAX; i++) c += tally(arr ? x[i] : x[ks[i]]); return c; };
   const val = x => x === null ? '<span class="tk-k">null</span>' : typeof x === 'string' ? `<span class="tk-s">"${esc(x.length > 2000 ? x.slice(0, 2000) + '…' : x)}"</span>`
     : typeof x === 'number' ? `<span class="tk-n">${x}</span>` : `<span class="tk-k">${x}</span>`;
+  /* an array's indexes are never listed (a million items would make a million numbers to show 400) */
+  const kidsOf = (x, depth) => {
+    const arr = Array.isArray(x), ks = arr ? null : Object.keys(x), len = arr ? x.length : ks.length, out = [];
+    for (let i = 0; i < len && i < JSON_MAX; i++) out.push(node(arr ? x[i] : x[ks[i]], arr ? null : ks[i], depth + 1, depth === 0 ? `jk-${i}` : null));
+    return out.join('') + (len > JSON_MAX ? `<div class="jt-more">${t('and {n} more', { n: R.num(len - JSON_MAX) })}</div>` : '');
+  };
   const node = (x, key, depth, id) => {
-    count++;
     const k = key == null ? '' : `<span class="tk-f">${esc(key)}</span><span class="jt-p">:</span> `;
-    if (x === null || typeof x !== 'object') return `<div class="jt-l"${id ? ` id="${id}"` : ''}>${k}${val(x)}</div>`;
-    const arr = Array.isArray(x), keys = arr ? x.map((_, i) => i) : Object.keys(x);
-    const kids = keys.slice(0, JSON_MAX).map((kk, i) => node(x[kk], arr ? null : kk, depth + 1, depth === 0 ? `jk-${i}` : null)).join('')
-      + (keys.length > JSON_MAX ? `<div class="jt-more">${t('and {n} more', { n: R.num(keys.length - JSON_MAX) })}</div>` : '');
-    return `<details class="jt"${depth < 2 ? ' open' : ''}${id ? ` id="${id}"` : ''}><summary>${k}<span class="jt-b">${arr ? `[${keys.length}]` : `{${keys.length}}`}</span></summary><div class="jt-c">${kids}</div></details>`;
+    if (x === null || typeof x !== 'object') { count++; budget--; return `<div class="jt-l"${id ? ` id="${id}"` : ''}>${k}${val(x)}</div>`; }
+    const arr = Array.isArray(x), len = arr ? x.length : Object.keys(x).length, open = depth < 2;
+    const head = `<summary>${k}<span class="jt-b">${arr ? `[${len}]` : `{${len}}`}</span></summary>`;
+    if (!open && budget <= 0) { count += tally(x); return `<details class="jt" data-lz="${lazy.push([x, depth]) - 1}"${id ? ` id="${id}"` : ''}>${head}<div class="jt-c"></div></details>`; }
+    count++; budget--;
+    return `<details class="jt"${open ? ' open' : ''}${id ? ` id="${id}"` : ''}>${head}<div class="jt-c">${kidsOf(x, depth)}</div></details>`;
   };
   mdBody.className = 'pages';
   mdBody.innerHTML = `<div class="pg md-body wide json-pg"><div class="jt-root">${node(v, null, 0)}</div></div>`;
+  /* a branch left folded is drawn when it opens, with a budget of its own */
+  jsonLazy = lazy.length ? { box: $('.jt-root', mdBody), fill: el => { const i = +el.dataset.lz, it = lazy[i]; el.removeAttribute('data-lz'); if (!it) return; lazy[i] = null; budget = JSON_EAGER; el.lastElementChild.innerHTML = kidsOf(it[0], it[1]); refind(); } } : null;
   if (v && typeof v === 'object') md.toc = (Array.isArray(v) ? v.slice(0, JSON_MAX).map((_, i) => `[${i}]`) : Object.keys(v).slice(0, JSON_MAX)).map((t, i) => ({ lv: 1, text: String(t), id: `jk-${i}` }));
   const top = v && typeof v === 'object' ? (Array.isArray(v) ? v.length : Object.keys(v).length) : 1;
   md.stats = [[R.num(top), Array.isArray(v) ? (top === 1 ? t('item') : t('items')) : (top === 1 ? t('key') : t('keys'))], [R.num(count), count === 1 ? t('value') : t('values')], [t('Valid'), 'JSON', t('Valid JSON')]];
 }
+/* (a details' toggle doesn't bubble: caught on the way down) */
+mdBody.addEventListener('toggle', e => { const el = e.target; if (jsonLazy && el.open && el.dataset && el.dataset.lz != null && jsonLazy.box.contains(el)) jsonLazy.fill(el); }, true);
 /* tables: CSV or TSV (comma, semicolon or tab, found from the first line), the header fixed, sorted by any column */
 const TABLE_MAX = 5000;
 function parseCsv(src, name = '') {
@@ -1680,15 +1703,18 @@ function parseCsv(src, name = '') {
   /* a first line with none of them (one column, or an empty file) is a CSV: comma */
   const best = [['\t', cnt('\t')], [';', cnt(';')], [',', cnt(',')]].sort((a, b) => b[1] - a[1])[0];
   const sep = R.ext(name) === 'tsv' ? '\t' : best[1] > 1 ? best[0] : ',';
-  const rows = []; let row = [], cell = '', q = false;
-  for (let i = 0; i < src.length; i++) {
-    const c = src[i];
-    if (q) { if (c === '"') { if (src[i + 1] === '"') { cell += '"'; i++; } else q = false; } else cell += c; continue; }
-    if (c === '"' && cell === '') q = true;
-    else if (c === sep) { row.push(cell); cell = ''; }
-    else if (c === '\n') { row.push(cell); rows.push(row); row = []; cell = ''; }
-    else if (c !== '\r') cell += c;
+  /* a cell's text is taken in pieces (from `from` up to the next quote, separator or line end), never a character at a
+     time; a quote opens only at the start of a cell, "" inside quotes is one quote, a lone \r outside them goes */
+  const rows = [], S = sep.charCodeAt(0), n = src.length; let row = [], cell = '', q = false, from = 0;
+  for (let i = 0; i < n; i++) {
+    const c = src.charCodeAt(i);
+    if (q) { if (c === 34) { cell += src.slice(from, i); if (src.charCodeAt(i + 1) === 34) { cell += '"'; i++; } else q = false; from = i + 1; } continue; }
+    if (c === 34) { if (cell === '' && from === i) { q = true; from = i + 1; } }
+    else if (c === S) { row.push(cell + src.slice(from, i)); cell = ''; from = i + 1; }
+    else if (c === 10) { row.push(cell + src.slice(from, i)); rows.push(row); row = []; cell = ''; from = i + 1; }
+    else if (c === 13) { cell += src.slice(from, i); from = i + 1; }
   }
+  cell += src.slice(from);
   if (cell !== '' || row.length) { row.push(cell); rows.push(row); }
   return { sep, head: rows.shift() || [], rows };
 }
@@ -1711,11 +1737,11 @@ const numOf = s => +String(s).replace(/\s/g, '').replace(',', '.');
 function paintRows() {
   const tb = md.table; let rows = tb.rows;
   if (tb.col >= 0) {
+    /* each row's key is read once (not twice per comparison), and the words are compared by one collator */
     const c = tb.col, num = rows.every(r => r[c] === undefined || r[c] === '' || !isNaN(numOf(r[c])));
-    rows = [...rows].sort((a, b) => {
-      const x = a[c] ?? '', y = b[c] ?? '';
-      return tb.dir * (num ? (numOf(x) || 0) - (numOf(y) || 0) : String(x).localeCompare(String(y), R.i18n.locale, { numeric: true, sensitivity: 'base' }));
-    });
+    const keys = rows.map(r => num ? numOf(r[c] ?? '') || 0 : String(r[c] ?? '')), cmp = num ? null : new Intl.Collator(R.i18n.locale, { numeric: true, sensitivity: 'base' }).compare;
+    const order = keys.map((_, i) => i).sort((a, b) => tb.dir * (num ? keys[a] - keys[b] : cmp(keys[a], keys[b])));
+    rows = order.map(i => rows[i]);
   }
   const shown = rows.slice(0, TABLE_MAX);
   $('tbody', mdBody).innerHTML = shown.map((r, i) => `<tr><td class="rn">${i + 1}</td>${tb.head.map((_, j) => `<td>${esc(r[j] ?? '')}</td>`).join('')}</tr>`).join('')
