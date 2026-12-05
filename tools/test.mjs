@@ -1575,6 +1575,14 @@ await test('catalog: each extension opens with the first viewer that lists it', 
     const big = jpeg(1600, 1200), cut = tiffOf([[[0x0201, 4, 1, 0], [0x0202, 4, 1, big.length]]]);
     const b = cat(cut.bytes, big.subarray(0, 40)); new DataView(b.buffer).setUint32(8 + 2 + 8, cut.bytes.length, true);
     ok(fails(b, 'no_preview'), 'a preview cut short');
+    /* starts whose scans never end (each walked to the end of the file once was quadratic), and a long chain of tiny
+       segments each holding a new start: the scan for markers stays bounded */
+    const open = cat(jpeg(1600, 1200).subarray(0, -302), new Uint8Array(100).map((_, i) => (i & 1 ? 0 : 0xFF))), many = new Uint8Array(2 * 1048576), chain = new Uint8Array(2 * 1048576);
+    for (let o = 0; o + open.length <= many.length; o += open.length) many.set(open, o);
+    for (let o = 0; o + 6 <= chain.length; o += 6) chain.set([0xFF, 0xE0, 0, 4, 0xFF, 0xD8], o);
+    const t0 = performance.now(); P.scanJpegs(many); P.scanJpegs(chain); const ms = performance.now() - t0;
+    ok(ms < 1500, `the marker scan took ${ms.toFixed(0)} ms`);
+    ok(P.scanJpegs(cat(new Uint8Array(3000).map((_, i) => (i * 2654435761) >>> 24), jpeg(1620, 1080), new Uint8Array(70))).length === 1, 'a preview in noise is still found');
     ok(P.wants('a.NEF') === 'raw' && P.wants('b.heic') === 'heic' && P.wants('c.hif') === 'heic' && P.wants('d.jpg') === null, 'wants');
   });
   await test('HEIF: its size, rotation, mirroring and EXIF item; one EXIF orientation for the turn and the flip', async () => {
