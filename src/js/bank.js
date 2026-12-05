@@ -13,6 +13,8 @@ const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': 
 /* an amount rounded to a number of decimals (the nudge keeps 1.005 from becoming 1.00) */
 const round = (n, dp = 2) => { const k = 10 ** dp; return Math.round((n + Math.sign(n) * 1e-9) * k) / k; };
 const r2 = n => round(n, 2);
+/* ISO dates (2024-01-31) and months (2024-01) sort as plain text: no language's rules needed */
+const byIso = (a, b) => (a < b ? -1 : a > b ? 1 : 0);
 /* the decimals a currency's amounts have (yen 0, euro 2, Kuwaiti dinar 3), from the system's own currency data and
    kept; a missing or unknown code: 2. Sums and balances are rounded to them, so mills are not lost to cents */
 const DIGITS = new Map();
@@ -183,7 +185,7 @@ function finish(S) {
   for (const a of S.accounts) {
     const txs = a.txs;
     /* by date, the file's own order inside a day */
-    const chrono = txs.slice().sort((x, y) => (x.date || '9999').localeCompare(y.date || '9999') || x.i - y.i), dp = digitsOf(a.currency);
+    const chrono = txs.slice().sort((x, y) => byIso(x.date || '9999', y.date || '9999') || x.i - y.i), dp = digitsOf(a.currency);
     const anchor = a.ledger && (!a.ledger.date || !chrono.length || a.ledger.date >= chrono[chrono.length - 1].date);
     const opening = !anchor && chrono.length && /opening balance|saldo inicial|solde initial|saldo iniziale|anfangssaldo/i.test(chrono[0].payee);
     if (anchor) { let b = a.ledger.amount; for (let i = chrono.length - 1; i >= 0; i--) { chrono[i].bal = round(b, dp); b -= chrono[i].amount; } a.open = round(b, dp); }
@@ -228,7 +230,7 @@ function months(txs, dp = 2) {
     if (x.amount >= 0) o.in += x.amount; else o.out -= x.amount;
     o.n++; m.set(k, o);
   }
-  return [...m.values()].sort((a, b) => a.key.localeCompare(b.key)).map(o => ({ ...o, in: round(o.in, dp), out: round(o.out, dp), net: round(o.in - o.out, dp) }));
+  return [...m.values()].sort((a, b) => byIso(a.key, b.key)).map(o => ({ ...o, in: round(o.in, dp), out: round(o.out, dp), net: round(o.in - o.out, dp) }));
 }
 /* where the money went and came from: by category when the file has them (QIF), by payee otherwise; splits count apart */
 function breakdown(txs, by, dp = 2) {
@@ -267,6 +269,8 @@ function money(n, cur) {
   return f(n);
 }
 /* dates the same way (toLocaleDateString makes a formatter on every call too) */
+/* payees sorted with one collator per language (localeCompare with options makes one at every comparison) */
+const payees = () => { const k = `${loc()}|#coll`; let c = fmts.get(k); if (!c) { c = new Intl.Collator(loc(), { sensitivity: 'base' }); fmts.set(k, c); } return c; };
 const dateFmt = (key, o) => { const k = `${loc()}|${key}`; let f = fmts.get(k); if (!f) { f = new Intl.DateTimeFormat(loc(), o); fmts.set(k, f); } return f; };
 const dayText = iso => { const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(iso || ''); return m ? dateFmt('D|day', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' }).format(new Date(Date.UTC(+m[1], +m[2] - 1, +m[3], 12))) : iso || '—'; };
 const monthText = k => { const m = /^(\d{4})-(\d{2})$/.exec(k); return m ? dateFmt('D|month', { month: 'long', year: 'numeric', timeZone: 'UTC' }).format(new Date(Date.UTC(+m[1], +m[2] - 1, 15))) : k; };
@@ -362,7 +366,7 @@ function paint(d, ctx, root) {
     toc = [{ lv: 1, text: t('Where the money went'), id: 'bk-out' }, { lv: 1, text: t('Where it came from'), id: 'bk-in' }];
   } else {
     const k = ui.sort, dir = ui.dir;
-    const sorted = rows.slice().sort((a, b) => dir * (k === 'amount' ? a.x.amount - b.x.amount : k === 'payee' ? String(a.x.payee).localeCompare(String(b.x.payee), loc(), { sensitivity: 'base' }) : (a.x.date || '').localeCompare(b.x.date || '') || a.x.i - b.x.i));
+    const sorted = rows.slice().sort((a, b) => dir * (k === 'amount' ? a.x.amount - b.x.amount : k === 'payee' ? payees().compare(String(a.x.payee), String(b.x.payee)) : byIso(a.x.date || '', b.x.date || '') || a.x.i - b.x.i));
     const shown = sorted.slice(0, ROWS * (ui.more + 1)), multi = accts.length > 1, cats = rows.some(r => r.x.cat || (r.x.splits && r.x.splits.length));
     const balHead = one ? (one.balKind === 'balance' ? t('Balance') : t('Running total')) : '';
     const th = (key, label, cls = '') => `<th scope="col" class="${cls}" aria-sort="${k === key ? (dir > 0 ? 'ascending' : 'descending') : 'none'}"><button class="bk-sort${k === key ? (dir > 0 ? ' asc' : ' desc') : ''}" data-bksort="${key}">${label}</button></th>`;
@@ -396,7 +400,7 @@ function sampleTxs() {
       out.push({ date: `${y}-${pad(m)}-${pad(d)}`, amount: amt, payee, cat, memo: i === 0 ? `Payroll ${y}/${pad(m)}` : i === 1 ? 'Monthly rent' : '' });
     });
   }
-  return out.sort((a, b) => a.date.localeCompare(b.date));
+  return out.sort((a, b) => byIso(a.date, b.date));
 }
 function sample(name = '') {
   const txs = sampleTxs(), qif = /\.qif$/i.test(name);
