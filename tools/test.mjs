@@ -1296,6 +1296,29 @@ B8KZO4nFs9Czzn+c7GlL9OOS5S17pEMr
     const p2 = P.parse(img.slice()); ok(p2.imports.length === 3 && !p2.sig, 'intact, unsigned copy');
     for (let i = 0; i < 300; i++) { const b = img.slice(); const k = 0x80 + ((i * 7919) % 0x1200); b[k] ^= 0xff; b[k + 1] ^= 0x5a; try { P.parse(b); } catch (e) { ok(e && (e.name === 'RangeError' || /MZ|PE header/.test(e.message)), `odd error ${e}`); } }
   });
+  await test('cert: hundreds of certificates are put in order at once; many BEGINs without their END are skipped quickly', () => {
+    const spki = C.fakeEc(), day = n => new Date(Date.UTC(2026, 0, 1) + n * 864e5), N = 600, certs = [];
+    for (let i = 0; i < N; i++) certs.push(C.makeCert({ serial: new Uint8Array([1, i >> 8, i & 255]), issuer: [['2.5.4.3', `Cert ${Math.min(N - 1, i + 1)}`]], subject: [['2.5.4.3', `Cert ${i}`]], from: day(-1), to: day(100), spki, ca: i > 0 }));
+    const p7 = W.seq(W.oid('1.2.840.113549.1.7.2'), W.ctx(0, W.seq(W.int(1), W.set(), W.seq(W.oid('1.2.840.113549.1.7.1')), W.ctx(0, ...certs), W.set())));
+    let t0 = Date.now(); const o = C.order(C.read(p7).items), ms = Date.now() - t0;
+    ok(o.chain.length + o.rest.length === N && /Cert 0/.test(o.chain[0].title) && ms < 2000, `chain ${o.chain.length} + ${o.rest.length}, ${ms} ms`);
+    t0 = Date.now(); const v = C.read(enc('-----BEGIN X509 CRL-----\nAAAA\n'.repeat(20000) + REAL)), ms2 = Date.now() - t0;
+    ok(v.items.length === 1 && ms2 < 2000, `${v.items.length} items, ${ms2} ms`);
+  });
+  await test('pe: resource directories that point at each other many times over are walked within a budget', () => {
+    const { img } = P.sampleImage(), blob = new Uint8Array(100000), dv = new DataView(blob.buffer);
+    /* the root: one entry to a directory of 4000 entries, each to its own directory inside a run of [name, data] pairs */
+    dv.setUint16(12, 1, true); dv.setUint32(16, 3, true); dv.setUint32(20, (0x80000000 | 64) >>> 0, true);
+    dv.setUint16(76, 4000, true);
+    for (let j = 0; j < 4000; j++) { dv.setUint32(80 + j * 8, 1, true); dv.setUint32(84 + j * 8, (0x80000000 | (32768 + 8 * j)) >>> 0, true); }
+    for (let p = 32768; p + 8 <= blob.length; p += 8) { dv.setUint32(p, 1, true); dv.setUint32(p + 4, 0xFA0, true); }
+    const b = new Uint8Array(img.length + blob.length); b.set(img); b.set(blob, img.length);
+    const o = new DataView(b.buffer), h = 0x188 + 2 * 40;
+    o.setUint32(h + 8, blob.length, true); o.setUint32(h + 16, blob.length, true); o.setUint32(h + 20, img.length, true);
+    o.setUint32(0x98 + 128, 0x3000, true); o.setUint32(0x98 + 132, blob.length, true); o.setUint32(0x98 + 56, 0x4000 + blob.length, true);
+    const t0 = Date.now(); let p = null; try { p = P.parse(b); } catch (e) { ok(e.name === 'RangeError', `odd error ${e}`); }
+    ok(Date.now() - t0 < 4000 && (!p || p.res.length <= 300000), `${Date.now() - t0} ms, ${p && p.res.length} entries`);
+  });
 }
 
 // ---------- js/core.js's formatting helpers: sizes and times at the edge of a unit ----------
@@ -1577,6 +1600,86 @@ for (const f of ['oxml.js', 'invoice.js', 'bank.js', 'ipynb.js', 'slides.js']) v
     ok(/old PowerPoint/.test(await msg(new Uint8Array([0xD0, 0xCF, 0x11, 0xE0, 0xA1, 0xB1, 0x1A, 0xE1, 0, 0, 0, 0]).buffer, 'x.ppt')), 'an old .ppt');
     ok(/valid presentation|no slides/.test(await msg(await R.zip.make([['readme.txt', 'hi']]))), 'a zip of something else');
   });
+}
+
+// ---------- hostile files for the developer and data viewers: a few KB that once grew to billions of steps (or bytes)
+// now stop at a budget, quickly ----------
+{
+  const quick = async (fn, ms = 3000) => { const t0 = Date.now(); const r = await fn(); const dt = Date.now() - t0; ok(dt < ms, `took ${dt} ms`); return r; };
+  await test('chart: the ticks of a range far from zero (where a step is lost when added) end', () => {
+    const v = R.chart.ticks(1.7e18, 1.7e18 + 600).list;
+    ok(Array.isArray(v) && v.length > 0 && v.length <= 1001, `${v.length} ticks`);
+    const w = R.chart.ticks(0, 10).list; ok(w.length >= 3 && w[0] === 0 && w[w.length - 1] === 10, `0..10: ${w}`);
+  });
+  await test('evtx: a template holding another template many times over, six deep, stops at a budget', () => quick(() => {
+    const b = new Uint8Array(65536), dv = new DataView(b.buffer), K = 6, defAt = k => 0x2000 + k * 0x400;
+    b.set([...'ElfChnk\0'].map(c => c.charCodeAt(0)), 0);
+    let p = 0; const put = (...xs) => { for (const x of xs) b[p++] = x; }, u32 = v => { dv.setUint32(p, v, true); p += 4; };
+    /* template k: an element holding 30 copies of template k-1; template 0: one value */
+    for (let k = 0; k <= K; k++) {
+      const off = defAt(k); p = off + 24; put(0x0f, 1, 1, 0);
+      if (k === 0) put(0x05, 0x01, 1, 0, 0x78, 0);
+      else { put(0x01, 0xff, 0xff, 0, 0, 0, 0); u32(p + 4); put(0, 0, 0, 0, 0, 0, 1, 0, 0x61, 0, 0, 0, 0x02); for (let i = 0; i < 30; i++) { put(0x0c, 0); u32(k); u32(defAt(k - 1)); u32(0); } put(0x04); }
+      put(0x00); dv.setUint32(off + 20, p - (off + 24), true);
+    }
+    const r = 0x200; p = r + 24; dv.setUint32(r, 0x2a2a, true);
+    put(0x0f, 1, 1, 0, 0x0c, 0); u32(99); u32(defAt(K)); u32(0); put(0x00);
+    while ((p - r + 4) % 8) p++;
+    const size = p - r + 4; dv.setUint32(p, size, true); dv.setUint32(r + 4, size, true); dv.setUint32(48, r + size, true);
+    const v = R.evtx.parse(b); ok(v.events.length === 0 && v.bad === 1, `events ${v.events.length}, bad ${v.bad}`);
+  }));
+  await test('sqlite: rows that share one long overflow chain are not copied again for each row; BLOBs are sized, not copied', async () => {
+    const vint = n => { const o = []; do { o.unshift(n % 128); n = Math.floor(n / 128); } while (n); for (let i = 0; i < o.length - 1; i++) o[i] |= 128; return o; };
+    const db = (rows, chain, blob) => {
+      const PS = 4096, leaves = Math.ceil(rows / 8), first = 3, chainAt = first + leaves, b = new Uint8Array(PS * (chainAt + chain)), dv = new DataView(b.buffer), te = s => [...new TextEncoder().encode(s)];
+      const vals = ['table', 't', 't', 2, 'CREATE TABLE t (a)'], th = [], body = [];
+      for (const v of vals) if (typeof v === 'number') { th.push(1); body.push(v); } else { const x = te(v); th.push(...vint(13 + x.length * 2)); body.push(...x); }
+      const mrec = [...vint(th.length + 1), ...th, ...body], mcell = [...vint(mrec.length), 1, ...mrec];
+      b.set(te('SQLite format 3\0')); dv.setUint16(16, PS); dv.setUint32(56, 1);
+      b[100] = 0x0d; dv.setUint16(103, 1); dv.setUint16(105, PS - mcell.length); dv.setUint16(108, PS - mcell.length); b.set(mcell, PS - mcell.length);
+      b[PS] = 0x05; dv.setUint16(PS + 3, leaves - 1); dv.setUint32(PS + 8, first + leaves - 1);
+      let end = PS;
+      for (let i = 0; i < leaves - 1; i++) { const c = [0, 0, 0, 0, ...vint(i * 8 + 8)]; end -= c.length; b.set(c, PS + end); dv.setUint32(PS + end, first + i); dv.setUint16(PS + 12 + i * 2, end); }
+      const S = chain * (PS - 4) + 103, M = Math.floor((PS - 12) * 32 / 255) - 23, K = M + (S - M) % (PS - 4), local = K <= PS - 35 ? K : M;
+      let len = S - 2; for (let g = 0; g < 4; g++) len = S - 1 - vint(len * 2 + 13).length;
+      const head = [...vint(vint(len * 2 + 13).length + 1), ...vint(len * 2 + (blob ? 12 : 13))];
+      for (let l = 0; l < leaves; l++) {
+        const o = (first + l - 1) * PS, n = Math.min(8, rows - l * 8); let e = PS; b[o] = 0x0d; dv.setUint16(o + 3, n);
+        for (let c = 0; c < n; c++) { const loc = new Uint8Array(local).fill(0x61); loc.set(head); const cell = [...vint(S), ...vint(l * 8 + c + 1), ...loc, 0, 0, 0, 0]; e -= cell.length; b.set(cell, o + e); dv.setUint32(o + e + cell.length - 4, chainAt); dv.setUint16(o + 8 + c * 2, e); }
+      }
+      for (let k = 0; k < chain; k++) { const o = (chainAt + k - 1) * PS; dv.setUint32(o, k + 1 < chain ? chainAt + k + 1 : 0); b.fill(0x62, o + 4, o + PS); }
+      return b.buffer;
+    };
+    const text = await quick(() => { const d = R.sqlite.open(db(800, 200)); return d.read(d.tables[0], 5000); });
+    ok(text.rows.length === 800 && typeof text.rows[0][0] === 'string' && text.rows[0][0].length > 800000 && text.rows[1][0] === null, `rows ${text.rows.length}, ${String(text.rows[1][0]).slice(0, 20)}`);
+    const blobs = await quick(() => { const d = R.sqlite.open(db(800, 200, true)); return d.read(d.tables[0], 5000); });
+    ok(blobs.rows.length === 800 && blobs.rows.every(r => r[0] && r[0].blob > 800000), 'every row: a BLOB of its size');
+  });
+  await test('model: a 3MF object made of copies of itself is placed a bounded number of times', () => quick(async () => {
+    const xml = `<?xml version="1.0"?><model unit="millimeter" xmlns="http://schemas.microsoft.com/3dmanufacturing/core/2015/02"><resources><object id="1" type="model"><components>${'<component objectid="1"/>'.repeat(40)}</components></object></resources><build><item objectid="1"/></build></model>`;
+    let err = ''; try { await R.model.open(await R.zip.make([['3D/3dmodel.model', xml]]), 'x.3mf'); } catch (e) { err = e.message; }
+    ok(/3MF/.test(err), `error: ${err}`);
+  }));
+  await test('diff: a diff --git line of thousands of spaces; a hunk of long changed lines stops comparing words', () => quick(() => {
+    const v = R.diff.parse(`diff --git ${'x '.repeat(20000)}\n--- a/x\n+++ b/x\n@@ -1 +1 @@\n-a\n+b\n`); ok(v.files.length === 1, 'one file');
+    const s = R.diff.parse('diff --git a/my file.txt b/my file.txt\n--- a/my file.txt\n+++ b/my file.txt\n@@ -1 +1 @@\n-a\n+b\n').files[0]; ok(s.old === 'my file.txt' && s.new === 'my file.txt', `${s.old}|${s.new}`);
+    ok(R.diff.wordDiff('one two three four', 'one two six four') && R.diff.wordDiff('one two three four', 'one two six four', { cells: 3 }) === null, 'room');
+  }, 2000));
+  await test('openapi: an allOf of copies of an allOf of copies (millions of merges) stops at a budget', () => quick(() => {
+    const schemas = { S0: { type: 'object', properties: { a: { type: 'string' } } } };
+    for (let k = 1; k <= 8; k++) schemas[`S${k}`] = { allOf: Array.from({ length: 8 }, () => ({ $ref: `#/components/schemas/S${k - 1}` })) };
+    const doc = { openapi: '3.0.0', info: { title: 'x', version: '1' }, paths: {}, components: { schemas } };
+    const f = R.openapi.flat(doc, schemas.S8); ok(f.properties && f.properties.a, 'merged');
+    ok(R.openapi.schemaHtml(doc, { $ref: '#/components/schemas/S8' }).length > 0 && R.openapi.exampleOf(doc, schemas.S8).a === 'string', 'tree and example');
+  }, 2000));
+  await test('prof: a speedscope file of closes without their opens is read in one pass', () => quick(() => {
+    const N = 30000, events = [];
+    for (let i = 0; i < N; i++) events.push({ type: 'O', frame: i % 2, at: i });
+    for (let i = 0; i < N; i++) events.push({ type: 'C', frame: 2, at: N + i });
+    for (let i = N - 1; i >= 0; i--) events.push({ type: 'C', frame: i % 2, at: 3 * N - 1 - i });
+    const v = R.prof.parse(JSON.stringify({ $schema: 'https://www.speedscope.app/file-format-schema.json', shared: { frames: [{ name: 'a' }, { name: 'b' }, { name: 'c' }] }, profiles: [{ type: 'evented', name: 'p', unit: 'none', startValue: 0, endValue: 3 * N, events }] }), 'x.speedscope.json');
+    const P = v.profiles ? v.profiles[0] : v[0] || v; ok(P.samples === N && P.total === 3 * N - 1, `samples ${P.samples}, total ${P.total}`);
+  }));
 }
 if (fails.length) { console.error(`✗ ${fails.length} failed, ${passed} passed\n  ${fails.join('\n  ')}`); process.exit(1); }
 console.log(`✓ ${passed} unit tests passed`);
