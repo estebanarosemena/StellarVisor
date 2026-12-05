@@ -120,7 +120,8 @@ sandbox of its own.
 
 English, Español, Português (Brasil), Italiano, Français, 简体中文, 日本語 and Русский: the same eight as StellarHub. It
 follows the Windows language by default and can be changed in *Settings > Language*. Translations live in
-[`src/i18n/`](src/i18n/): one JSON file per language and area, with the rules and glossary in its README.
+[`src/i18n/`](src/i18n/): one JSON file per language and area (the app reads them merged into one file per language,
+made by `node tools/i18n-bundle.mjs`), with the rules and glossary in its README.
 
 ## 🚀 Getting started
 
