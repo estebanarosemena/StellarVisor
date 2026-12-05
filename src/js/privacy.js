@@ -21,19 +21,19 @@ Object.assign(R.ICONS, {
   sparkClean: '<path d="M12 3.5 19 6v5.5c0 4.3-2.9 7.6-7 9-4.1-1.4-7-4.7-7-9V6z"/><path d="m8.8 12.2 2.2 2.2 4.4-4.6"/>',
 });
 
-const cache = new WeakMap();            /* doc -> { bytes, info } */
+const cache = new WeakMap();            /* doc -> { info } (the file's bytes are read again for a clean copy, not kept) */
 let cur = null;                         /* { d, h } the image on screen */
 let panel = null;                       /* the open panel's element */
 
 /* ---------- the reading, once per document ---------- */
 const dataBytes = url => { const b = atob(url.slice(url.indexOf(',') + 1)), out = new Uint8Array(b.length); for (let i = 0; i < b.length; i++) out[i] = b.charCodeAt(i); return out; };
+/* a blob: URL (the file's bytes, js/app.js); the preview's painted samples are data: URLs, read here (no fetch) */
+const bytesOf = async d => (d.url.startsWith('data:') ? dataBytes(d.url) : new Uint8Array(await (await fetch(d.url)).arrayBuffer()));
+/* what the photo says, read once per document; its bytes are let go (a 40 MB photo would otherwise be held twice, here
+   and in its blob, for as long as the document is open) */
 async function scan(d) {
   const c = cache.get(d); if (c) return c;
-  const p = (async () => {
-    /* a blob: URL (the file's bytes, js/app.js); the preview's painted samples are data: URLs, read here (no fetch) */
-    const bytes = d.url.startsWith('data:') ? dataBytes(d.url) : new Uint8Array(await (await fetch(d.url)).arrayBuffer());
-    return { bytes, info: await R.exif.read(bytes) };
-  })();
+  const p = (async () => ({ info: await R.exif.read(await bytesOf(d)) }))();
   cache.set(d, p);
   p.catch(() => { if (cache.get(d) === p) cache.delete(d); });   /* a failed reading is tried again next time */
   return p;
@@ -192,8 +192,9 @@ async function saveClean(d) {
   try { await saveCleanNow(d); } finally { saving = false; }
 }
 async function saveCleanNow(d) {
-  let r; try { r = await scan(d); } catch (e) { R.toast(t("Couldn't read the photo"), { sub: errText(e), sound: 'error' }); return; }
-  let out; try { out = R.exif.strip(r.bytes, r.info.orientation); } catch (e) { out = null; }
+  let r, bytes; try { r = await scan(d); bytes = await bytesOf(d); } catch (e) { R.toast(t("Couldn't read the photo"), { sub: errText(e), sound: 'error' }); return; }
+  let out; try { out = R.exif.strip(bytes, r.info.orientation); } catch (e) { out = null; }
+  bytes = null;
   if (!out) { R.toast(t("Couldn't make a clean copy"), { sub: t('A clean copy can be made of JPEG, PNG and WebP pictures.'), sound: 'error' }); return; }
   /* checked before it is written: read again, nothing personal may be left */
   const check = await R.exif.read(out.bytes);
