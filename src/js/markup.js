@@ -21,6 +21,11 @@ const maxOf = (list, from) => { let m = from; for (const x of list) if (x > m) m
 const minOf = (list, from) => { let m = from; for (const x of list) if (x < m) m = x; return m; };
 const fence = (lang, body) => { const longest = maxOf((String(body).match(/`+/g) || []).map(x => x.length), 2); const f = '`'.repeat(longest + 1); return `${f}${lang || ''}\n${String(body).replace(/\n+$/, '')}\n${f}`; };
 const mdCell = s => mdText(String(s).trim()).replace(/\|/g, '\\|').replace(/\n+/g, ' ');
+/* a converter that calls itself for what is nested (a quote, a definition, a block) goes `max` levels deep at most;
+   deeper, the text is kept as plain lines. 3 000 lines each indented one more than the last made 3 000 levels of
+   quotes, and four gigabytes of them */
+const deep = (fn, max, flat) => { let d = 0; return (...a) => { if (d >= max) return flat(...a); d++; try { return fn(...a); } finally { d--; } }; };
+const flatMd = src => String(src).split('\n').map(l => mdText(l.trim())).filter(Boolean).join('\n\n');
 const mdTable = (rows, head = true) => {
   const n = Math.min(256, maxOf(rows.map(r => r.length), 1)), fill = r => Array.from({ length: n }, (_, i) => mdCell(r[i] ?? ''));
   if (!rows.length) return '';
@@ -41,7 +46,8 @@ function rstInline(s) {
   s = mdText(s).replace(/\\(.)/g, '$1');
   return s.replace(/\u0001(\d+)\u0001/g, (_, i) => keep[+i]);
 }
-function rstToMd(src) {
+const rstToMd = deep(src => rstToMdIn(src), 12, flatMd);
+function rstToMdIn(src) {
   const L = src.replace(/\r\n?/g, '\n').replace(/\t/g, '    ').split('\n'), out = [], styles = [];
   const isAdorn = l => /^([=\-~^"'`#*+:._!$%&,;?/\\|<>@])\1{2,}\s*$/.test(l);
   const indentOf = l => (/^ */.exec(l)[0].length);
@@ -135,7 +141,8 @@ function orgInline(s) {
   s = s.replace(/(^|[\s(])_([^\s_](?:[^_\n]*?[^\s_])?)_(?=$|[\s.,;:!?')])/g, '$1$2');
   return s.replace(/\u0001(\d+)\u0001/g, (_, i) => keep[+i]);
 }
-function orgToMd(src) {
+const orgToMd = deep(src => orgToMdIn(src), 12, flatMd);
+function orgToMdIn(src) {
   const L = src.replace(/\r\n?/g, '\n').split('\n'), out = [];
   const title = (/^#\+title:\s*(.+)$/im.exec(src) || [])[1], author = (/^#\+author:\s*(.+)$/im.exec(src) || [])[1], date = (/^#\+date:\s*(.+)$/im.exec(src) || [])[1];
   const shift = title ? 1 : 0;
@@ -205,7 +212,8 @@ function adocInline(s) {
   s = s.replace(/\s\+$/, '  ');
   return s.replace(/\u0001(\d+)\u0001/g, (_, i) => keep[+i]);
 }
-function adocToMd(src) {
+const adocToMd = deep(src => adocToMdIn(src), 12, flatMd);
+function adocToMdIn(src) {
   const L = src.replace(/\r\n?/g, '\n').split('\n'), out = [];
   let i = 0, attrs = '', title = '';
   const DELIM = /^(-{4,}|\.{4,}|_{4,}|={4,}|\*{4,}|\+{4,}|\/{4,}|\|===+|```.*)$/;
@@ -271,7 +279,8 @@ const ACC = { "'": { a: 'á', e: 'é', i: 'í', o: 'ó', u: 'ú', y: 'ý', A: '�
 const LIG = { ss: 'ß', o: 'ø', O: 'Ø', aa: 'å', AA: 'Å', ae: 'æ', AE: 'Æ', oe: 'œ', OE: 'Œ', l: 'ł', L: 'Ł', i: 'ı', ldots: '…', dots: '…', textellipsis: '…', LaTeX: 'LaTeX', TeX: 'TeX', LaTeXe: 'LaTeX2e', textendash: '–', textemdash: '—', S: '§', P: '¶', copyright: '©', textregistered: '®', texttrademark: '™', pounds: '£', euro: '€', textbackslash: '\\', textasciitilde: '~', textbar: '|', quad: ' ', qquad: '  ', newline: '\n', par: '\n\n', noindent: '', centering: '', clearpage: '', newpage: '', today: '', tableofcontents: '', medskip: '', bigskip: '', smallskip: '', hfill: ' ', vfill: '', item: '' };
 /* accents written as LaTeX (\'{e}, \"o, {\ss}) as the letters they are */
 const texAccents = s => s.replace(/\\([`'^"~=.]|[cvHr](?=[\s{]))\s*(?:\{\\?([A-Za-z])\}|\\?([A-Za-z]))/g, (m, a, b, c) => (ACC[a] && ACC[a][b || c]) || (b || c)).replace(/\{\\(ss|o|O|aa|AA|ae|AE|oe|OE|l|L|i)\}|\\(ss|aa|AA|ae|AE|oe|OE)\b/g, (m, a, b) => LIG[a || b]);
-function texInline(s, keep) {
+const texInline = deep((s, keep) => texInlineIn(s, keep), 24, s => mdText(texAccents(String(s)).replace(/\\[A-Za-z]+\*?|[{}]/g, ' ')));
+function texInlineIn(s, keep) {
   const put = h => `\u0001${keep.push(h) - 1}\u0001`;
   let out = '', i = 0;
   s = texAccents(s);
@@ -341,13 +350,15 @@ function texToMd(src) {
   if (!/\\maketitle/.test(body) && meta.title) title();
   /* environments and sections, in order; the text between them read as paragraphs */
   const re = /\\(begin|end)\{([\w*]+)\}|\\(part|chapter|section|subsection|subsubsection|paragraph|subparagraph)(\*?)\s*(?:\[[^\]]*\])?\s*\{|\\maketitle|\\item\b\s*(\[[^\]]*\])?|\\(?:begin)\{abstract\}/g;
+  /* the open environments; each knows how many lists it is in, its innermost list, and whether it is in a quote (asked
+     at every piece of text: looking through the whole stack each time grew with its square) */
   const stack = []; let at = 0, m, guard = 0;
-  const lists = () => stack.filter(x => /^(itemize|enumerate|description)$/.test(x.env));
+  const cur = () => stack[stack.length - 1] || { lists: 0, last: '', quote: false };
   const flushText = txt => {
-    const inQuote = stack.some(x => /^(quote|quotation|abstract|verse)$/.test(x.env)), depth = Math.max(0, lists().length - 1);
+    const c = cur(), inQuote = c.quote, depth = Math.min(8, Math.max(0, c.lists - 1));   /* (lists drawn 9 deep at most: 3 000 nested lists wrote 13 MB of spaces) */
     const md = texInline(txt, keep);
     const pieces = md.split(/\n\s*\n/).map(x => x.replace(/[ \t]*\n[ \t]*/g, ' ').trim()).filter(Boolean);
-    const inList = lists().length > 0;
+    const inList = c.lists > 0;
     pieces.forEach((p, k) => { out.push(`${inQuote ? '> ' : ''}${inList ? '   '.repeat(depth + 1) : ''}${p}`); if (!inList || k < pieces.length - 1) out.push(inQuote ? '>' : ''); });
   };
   while ((m = re.exec(body)) && guard++ < 200000) {
@@ -356,7 +367,7 @@ function texToMd(src) {
     if (m[0] === '\\maketitle') { title(); continue; }
     if (m[3]) { const g = group(body, re.lastIndex - 1); const lv = Math.min(6, Math.max(2, SECTIONS[m[3]] - top + 2)); out.push('', `${'#'.repeat(lv)} ${texInline(g[0], keep).replace(/\s*\n\s*/g, ' ').trim()}`, ''); re.lastIndex = at = g[1]; continue; }
     if (m[0].startsWith('\\item')) {
-      const L = lists(), env = L.length ? L[L.length - 1].env : 'itemize', ind = '   '.repeat(Math.max(0, L.length - 1));
+      const c = cur(), env = c.lists ? c.last : 'itemize', ind = '   '.repeat(Math.min(8, Math.max(0, c.lists - 1)));
       const label = m[5] ? texInline(m[5].slice(1, -1), keep) : '';
       /* the item's text: up to the next \item or the end of its list */
       out.push(`${ind}${env === 'enumerate' ? '1.' : '-'} ${env === 'description' && label ? `**${label}** ` : label ? `${label} ` : ''}\u0003`);
@@ -388,12 +399,13 @@ function texToMd(src) {
         re.lastIndex = at = k < 0 ? body.length : k + endTag.length; continue;
       }
       if (env === 'abstract') { out.push(`> **${t('Abstract')}**`, '>'); }
-      stack.push({ env });
-      if (/^(itemize|enumerate|description)$/.test(env)) out.push('');
+      const c = cur(), isList = /^(itemize|enumerate|description)$/.test(env);
+      stack.push({ env, lists: c.lists + (isList ? 1 : 0), last: isList ? env : c.last, quote: c.quote || /^(quote|quotation|abstract|verse)$/.test(env) });
+      if (isList) out.push('');
       continue;
     }
     /* \end{...} */
-    const k = stack.map(x => x.env).lastIndexOf(env); if (k >= 0) stack.length = k;
+    let k = stack.length - 1; while (k >= 0 && stack[k].env !== env) k--; if (k >= 0) stack.length = k;
     if (/^(itemize|enumerate|description|quote|quotation|abstract|figure|table)$/.test(env)) out.push('');
   }
   flushText(body.slice(at));
@@ -526,7 +538,9 @@ function render(d, ctx) {
   const root = ctx.body.querySelector('.mu-pg');
   requestAnimationFrame(() => R.oxml && R.oxml.seg(root.querySelector('.mu-seg'), true));
   root.querySelector('.mu-seg').addEventListener('click', e => { const b = e.target.closest('[data-muv]'); if (!b || (b.dataset.muv === 'src') === ui.src) return; ui.src = b.dataset.muv === 'src'; R.sound && R.sound('tab_switch'); ctx.redraw(); ctx.top(); });
-  const lines = (V.text.match(/\n/g) || []).length + 1;
+  /* (counted once, without a list of every line break) */
+  if (V.lines == null) { let n = 1; for (let i = V.text.indexOf('\n'); i >= 0; i = V.text.indexOf('\n', i + 1)) n++; V.lines = n; }
+  const lines = V.lines;
   return { stats: ui.src ? [[R.num(lines), lines === 1 ? t('line') : t('lines')], [NAME[V.kind], t('format')]] : [[R.num(words), t('words')], [R.num(toc.length), toc.length === 1 ? t('section') : t('sections')], [NAME[V.kind], t('format')]], toc };
 }
 function renderBib(d, ctx, V, ui) {

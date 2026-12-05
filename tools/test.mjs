@@ -2974,6 +2974,9 @@ for (const f of ['oxml.js', 'cfb.js', 'workbook.js', 'odt.js', 'msg.js', 'mbox.j
     ok(pre.sheets[0].rows[1][1].v === 4 && pre.sheets[0].rows[1][1].f === 'A1*2' && pre.sheets[0].rows[1][2].v === 'hi', `prefixed tags: ${JSON.stringify(pre.sheets[0].rows[1])}`);
     /* long lists in markup (a spread of 200 000 values ran out of stack) */
     t0 = Date.now(); ok(R.markup.rstToMd(`::\n\n${Array.from({ length: 150000 }, (_, i) => `    line ${i}`).join('\n')}`).includes('line 149999') && /printf\("%d\\n"\)/.test(R.markup.texToMd('\\begin{lstlisting}\nprintf("%d\\n") % kept\n\\end{lstlisting}\n% gone')) && !/gone/.test(R.markup.texToMd('a % gone')), 'a long block; a % in a listing is code');
+    /* nesting: 3 000 lines each indented one more (four gigabytes of quotes before), 3 000 lists in lists */
+    t0 = Date.now(); const nest = R.markup.rstToMd(Array.from({ length: 3000 }, (_, i) => `${' '.repeat(i)}term${i}`).join('\n')), lists = R.markup.texToMd('\\begin{itemize}\\item a '.repeat(3000) + '\\end{itemize}'.repeat(3000));
+    ok(nest.length < 1e6 && nest.includes('term2999') && lists.length < 2e5 && Date.now() - t0 < 6000, `deep nesting: ${nest.length} and ${lists.length} characters, ${Date.now() - t0} ms`);
     /* a compressed RTF that lies about its size takes no more than its data could make */
     const lie = new Uint8Array(40); new DataView(lie.buffer).setUint32(4, 0x0fffffff, true); lie.set([0x4c, 0x5a, 0x46, 0x75], 8); ok(R.msg.lzfu(lie).buffer.byteLength <= 24 * 8, 'a lying size');
   });

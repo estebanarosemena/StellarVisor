@@ -620,7 +620,7 @@ function openOdsXml(xml) {
         if (X.attr(x, 'visibility') === 'collapse') sh.hidden.r.add(r);
         if (cells.length) {
           /* a row repeated with content (rare): written out, at most 1000 times */
-          for (let k = 0; k < Math.min(rep, 1000); k++) {
+          for (let k = 0; k < Math.min(rep, 1000, MAX_ROW - r); k++) {
             if (sh.cells + cells.length > budget) { sh.cut = true; break; }
             const row = sh.rows[r + k] = [];
             for (const [cc, one] of cells) { row[cc] = k ? { ...one } : one; if (one.f && !k) sh.formulas++; sh.nc = Math.max(sh.nc, cc + 1); }
@@ -947,13 +947,13 @@ function render(d, ctx) {
         <span class="wb-ro">${esc(t('Read only: the values as last saved'))}</span>
         <button class="btn sec sm" data-wbcsv${sh.chart || !sh.cells ? ' disabled' : ''}>${ICON('down')}${esc(t('Save as CSV'))}</button>
       </div>
-      <div class="wb-bar"><b class="wb-ref">—</b><i class="wb-fx" aria-hidden="true">fx</i><span class="wb-val"></span></div>
+      <div class="wb-bar" aria-live="polite"><b class="wb-ref">—</b><i class="wb-fx" aria-hidden="true">fx</i><span class="wb-val"></span></div>
     </header>
     ${notes.map(n => `<p class="wb-note">${ICON('shield')}<span>${esc(n)}</span></p>`).join('')}
-    <div class="wb-grid" tabindex="0" role="grid" aria-label="${esc(sh.name)}" aria-rowcount="${sh.nr}" aria-colcount="${sh.nc}">
+    <div class="wb-grid" tabindex="0" role="region" aria-label="${esc(sh.name)}">
       ${sh.chart ? `<div class="es es-sm"><b>${esc(t('A chart sheet'))}</b><p>${esc(t('This sheet holds a chart, which StellarVisor doesn’t draw yet. Its data is on the other sheets.'))}</p></div>`
         : !sh.cells ? `<div class="es es-sm"><b>${esc(t('An empty sheet'))}</b><p>${esc(t('This sheet has no cells with values.'))}</p></div>`
-        : '<table class="wb-t"><colgroup></colgroup><thead></thead><tbody></tbody></table>'}
+        : `<table class="wb-t" aria-rowcount="${sh.nr + 1}" aria-colcount="${Math.min(sh.nc, 4096) + 1}"><colgroup></colgroup><thead></thead><tbody></tbody></table>`}
     </div>
     ${WB.sheets.length > 1 ? `<nav class="wb-tabs" role="tablist" aria-label="${esc(t('Sheets'))}">${tabs}</nav>` : ''}
   </div>`;
@@ -1007,14 +1007,14 @@ function render(d, ctx) {
     table.style.width = `${RN_W + colX[colsL.length]}px`;
     table.querySelector('colgroup').innerHTML = `<col style="width:${RN_W}px">${left ? `<col style="width:${left}px">` : ''}${Array.from(colsL.subarray(c0, c1), (c, k) => `<col style="width:${colX[c0 + k + 1] - colX[c0 + k]}px">`).join('')}${right ? `<col style="width:${right}px">` : ''}`;
     const selR = ui.sel ? ui.sel[0] : -1, selC = ui.sel ? ui.sel[1] : -1;
-    table.querySelector('thead').innerHTML = `<tr><th class="wb-rn wb-corner"></th>${left ? '<th class="wb-gap"></th>' : ''}${Array.from(colsL.subarray(c0, c1), c => `<th class="${c === selC ? 'on' : ''}" scope="col">${colName(c)}</th>`).join('')}${right ? '<th class="wb-gap"></th>' : ''}</tr>`;
+    table.querySelector('thead').innerHTML = `<tr aria-rowindex="1"><th class="wb-rn wb-corner"></th>${left ? '<th class="wb-gap"></th>' : ''}${Array.from(colsL.subarray(c0, c1), c => `<th class="${c === selC ? 'on' : ''}" scope="col">${colName(c)}</th>`).join('')}${right ? '<th class="wb-gap"></th>' : ''}</tr>`;
     const span = (c1 - c0) + 1 + (left ? 1 : 0) + (right ? 1 : 0);
     const merging = !ui.q && sh.merges.length;
     const q = ui.q ? ui.q.toLocaleLowerCase() : '';
-    let html = r0 ? `<tr class="wb-sp" style="height:${r0 * RH}px"><td colspan="${span}"></td></tr>` : '';
+    let html = r0 ? `<tr class="wb-sp" aria-hidden="true" style="height:${r0 * RH}px"><td colspan="${span}"></td></tr>` : '';
     for (let k = r0; k < r1; k++) {
       const r = rowsL[k];
-      html += `<tr data-r="${r}"><th class="wb-rn${r === selR ? ' on' : ''}" scope="row">${r + 1}</th>${left ? '<td class="wb-gap"></td>' : ''}`;
+      html += `<tr data-r="${r}" aria-rowindex="${r + 2}"><th class="wb-rn${r === selR ? ' on' : ''}" scope="row">${r + 1}</th>${left ? '<td class="wb-gap"></td>' : ''}`;
       for (let j = c0; j < c1; j++) {
         const c = colsL[j];
         let cell = cellAt(r, c), attrs = '', ar = r, ac = c;
@@ -1044,7 +1044,7 @@ function render(d, ctx) {
       }
       html += `${right ? '<td class="wb-gap"></td>' : ''}</tr>`;
     }
-    if (n - r1 > 0) html += `<tr class="wb-sp" style="height:${(n - r1) * RH}px"><td colspan="${span}"></td></tr>`;
+    if (n - r1 > 0) html += `<tr class="wb-sp" aria-hidden="true" style="height:${(n - r1) * RH}px"><td colspan="${span}"></td></tr>`;
     if (!n) html = `<tr><td colspan="${span}" class="wb-none">${esc(t('No row holds “{q}”.', { q: ui.q }))}</td></tr>`;
     table.querySelector('tbody').innerHTML = html;
   };
