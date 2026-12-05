@@ -412,10 +412,11 @@ const dateFmt = year => {
 };
 /* a cell of an exported CSV. A text that starts with = + - @ (or a tab/return) is what a spreadsheet runs as a formula
    when the file is opened ("CSV injection"): it gets a leading apostrophe, which Excel, LibreOffice and Sheets show as
-   plain text. Plain numbers (-12.50, +34 600 123 456) are left alone so amounts stay numbers. */
+   plain text. Plain numbers (-12.50, +34 600 123 456) are left alone so amounts stay numbers: a sign, digits and the
+   spaces, dots and commas that group them (a tab or a return is not one: "\t1" passed as a number) */
 R.csvCell = v => {
   let s = String(v ?? '');
-  if (/^[=+\-@\t\r]/.test(s) && !/^[+-]?[\d\s.,]+$/.test(s)) s = "'" + s;
+  if (/^[=+\-@\t\r]/.test(s) && !/^[+-]?[ .,  ]*\d[\d .,  ]*$/.test(s)) s = "'" + s;
   return /[",\n\r;]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
 };
 R.mb = v => v < .9995 ? `${Math.round(v * 1000)} KB` : `${R.num(v, 1)} MB`;  /* (.9996 is "1.0 MB", not "1000 KB") */

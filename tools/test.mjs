@@ -54,6 +54,8 @@ test('CSV export: formulas are neutralised, numbers and plain text are kept', ()
   eq(c('@SUM(A1)'), "'@SUM(A1)"); eq(c('+cmd|x'), "'+cmd|x"); eq(c('-2+3'), "'-2+3"); eq(c('\tx'), "'\tx");
   eq(c('-12.50'), '-12.50'); eq(c('+34 600 123 456'), '+34 600 123 456'); eq(c('-1.234,56'), '"-1.234,56"');
   eq(c('Ana; Luis'), '"Ana; Luis"'); eq(c(null), ''); eq(c(42), '42'); eq(c('a=b'), 'a=b');
+  /* a tab or a return before digits is no number's; a sign alone or with dots only is no number either */
+  eq(c('\t1'), "'\t1"); eq(c('\r12'), `"'\r12"`); eq(c('-'), "'-"); eq(c('- .'), "'- ."); eq(c('-1 234'), '-1 234');
 });
 const ok = (cond, msg) => { if (!cond) throw new Error(msg); };
 
