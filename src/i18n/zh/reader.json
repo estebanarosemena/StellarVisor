@@ -242,6 +242,8 @@
  "Every {n} years": "每 {n} 年",
  "last {day}": "最后一个{day}",
  "{n}. {day}": "第 {n} 个{day}",
+ "second-to-last {day}": "倒数第二个{day}",
+ "{n}. {day} from the end": "倒数第 {n} 个{day}",
  "once": "一次",
  "{n} times": "{n} 次",
  "until {date}": "直到 {date}",

@@ -404,6 +404,9 @@ await test('calendar: "last" and "2nd" are asked for with the weekday, so they c
     const r = R.ical.repeats(R.ical.rule({ value: 'FREQ=MONTHLY;BYDAY=-1MO,2SU' }));
     ok(seen.includes('mon|last {day}') && seen.includes('sun|{n}. {day}') && /Monday/.test(r), `asked: ${seen.join(', ')} → ${r}`);
   } finally { R.tc = tc; }
+  /* counted from the end: never "-2. Monday" */
+  const back = R.ical.repeats(R.ical.rule({ value: 'FREQ=MONTHLY;BYDAY=-2MO,-3FR' }));
+  ok(back.includes('second-to-last Monday') && back.includes('3. Friday from the end') && !/-\d/.test(back), `from the end: ${back}`);
 });
 
 // ---------- e-mails (js/mail.js): MIME parts and plain text ----------

@@ -298,18 +298,32 @@ function repeats(r) {
   const base = { DAILY: n === 1 ? t('Every day') : t('Every {n} days', { n }), WEEKLY: n === 1 ? t('Every week') : t('Every {n} weeks', { n }), MONTHLY: n === 1 ? t('Every month') : t('Every {n} months', { n }), YEARLY: n === 1 ? t('Every year') : t('Every {n} years', { n }) }[r.freq] || r.freq;
   /* "last" and "2nd" agree with the weekday in languages that give days a gender (Portuguese, Italian): a key per day
      (R.tc's context: sun … sat), the plain key where a language needs nothing else */
-  const days = r.byday ? r.byday.map(b => { const day = weekday(b.wd, 'long'), g = WDC[b.wd]; return b.n === -1 ? R.tc(g, 'last {day}', { day }) : b.n ? R.tc(g, '{n}. {day}', { n: b.n, day }) : day; }).join(', ') : '';
-  const end = r.count ? (r.count === 1 ? t('once') : t('{n} times', { n: r.count })) : r.untilW ? t('until {date}', { date: new Date(Date.UTC(r.untilW.y, r.untilW.m - 1, r.untilW.d, 12)).toLocaleDateString(R.i18n ? R.i18n.locale : 'en-US', { day: 'numeric', month: 'short', year: 'numeric' }) }) : '';
+  const days = r.byday ? r.byday.map(b => nthDay(b.n, b.wd)).join(', ') : '';
+  const end = r.count ? (r.count === 1 ? t('once') : t('{n} times', { n: r.count })) : r.untilW ? t('until {date}', { date: dtf('until', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' }).format(new Date(Date.UTC(r.untilW.y, r.untilW.m - 1, r.untilW.d, 12))) }) : '';
   return [base, days, end].filter(Boolean).join(' · ');
 }
+/* "Monday", "2. Monday", "last Monday", "second-to-last Monday", "3. Monday from the end" (BYDAY=MO, 2MO, -1MO,
+   -2MO, -3MO): counted from the end, the number is said as a place before the last, never as "-2." */
+function nthDay(n, wd) {
+  const day = weekday(wd, 'long'), g = WDC[wd];
+  if (!n) return day;
+  if (n > 0) return R.tc(g, '{n}. {day}', { n, day });
+  if (n === -1) return R.tc(g, 'last {day}', { day });
+  if (n === -2) return R.tc(g, 'second-to-last {day}', { day });
+  return R.tc(g, '{n}. {day} from the end', { n: -n, day });
+}
 const WDC = ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat'];
-const weekday = (wd, style = 'short') => new Date(Date.UTC(2026, 10, 1 + wd, 12)).toLocaleDateString(R.i18n ? R.i18n.locale : 'en-US', { weekday: style, timeZone: 'UTC' });
+/* date and time formatters, one per language and use, made once: toLocaleDateString / toLocaleTimeString with options
+   build a new one at every call, and a month draws a time on every event and a name on every day */
+const DTF = new Map();
+const dtf = (key, o) => { const k = `${loc()}|${key}`; let f = DTF.get(k); if (!f) DTF.set(k, f = new Intl.DateTimeFormat(loc(), o)); return f; };
+const weekday = (wd, style = 'short') => dtf(`wd|${style}`, { weekday: style, timeZone: 'UTC' }).format(new Date(Date.UTC(2026, 10, 1 + wd, 12)));
 
 /* ---------- on the sheet ---------- */
 const loc = () => (R.i18n ? R.i18n.locale : 'en-US');
 function firstDay() { try { const l = new Intl.Locale(loc()), w = (l.getWeekInfo ? l.getWeekInfo() : l.weekInfo); if (w && w.firstDay) return w.firstDay % 7; } catch { /* the default below */ } return /^en-US|^ja|^zh|^pt-BR/.test(loc()) ? 0 : 1; }
 const sameDay = (a, b) => a.getFullYear() === b.getFullYear() && a.getMonth() === b.getMonth() && a.getDate() === b.getDate();
-const hm = ms => new Date(ms).toLocaleTimeString(loc(), { hour: 'numeric', minute: '2-digit' });
+const hm = ms => dtf('hm', { hour: 'numeric', minute: '2-digit' }).format(new Date(ms));
 /* addresses found in the text as it is, then each piece escaped: "<https://…>" (as Outlook and Teams write them) or a
    quoted address keeps its link whole, without the brackets or quotes */
 const LINK = /\b(https?:\/\/[^\s<>"']+[^\s<>"'.,;:)\]])|\b(mailto:[^\s<>"']+)|([\w.+-]+@[\w-]+(?:\.[\w-]+)+)/g;
@@ -327,7 +341,7 @@ function render(d, ctx) {
   const occ = occurrences(cal, gs.getTime(), ge.getTime()), inMonth = occ.filter(o => o.end > from.getTime() && o.start < to.getTime() || o.start === o.end && o.start >= from.getTime() && o.start < to.getTime());
   occ.forEach((o, i) => { o.i = i; });
   ui.occ = occ;
-  const today = new Date(), title = from.toLocaleDateString(loc(), { month: 'long', year: 'numeric' });
+  const today = new Date(), title = dtf('month', { month: 'long', year: 'numeric' }).format(from);
   const ids = new Set(), chip = o => `<button${ids.has(o.i) ? '' : (ids.add(o.i), ` id="ic-o-${o.i}"`)} class="ic-ev${o.allDay ? ' all' : ''}${ui.sel === o.i ? ' on' : ''}${o.ev.status === 'CANCELLED' ? ' off' : ''}" data-oc="${o.i}" title="${esc(o.ev.title || t('(No title)'))}">${o.allDay ? '' : `<time>${hm(o.start)}</time>`}<span>${esc(o.ev.title || t('(No title)'))}</span></button>`;
   let grid = '';
   if (ui.view === 'month') {
@@ -345,7 +359,7 @@ function render(d, ctx) {
       const s = Math.max(o.start, from.getTime()), d0 = new Date(s), key = new Date(d0.getFullYear(), d0.getMonth(), d0.getDate()).getTime();
       if (!days.has(key)) days.set(key, []); days.get(key).push(o);
     }
-    grid = days.size ? `<div class="ic-agenda">${[...days].map(([k, list]) => { const day = new Date(k); return `<section class="ic-ag-day${sameDay(day, today) ? ' today' : ''}" id="ic-d-${k}"><h3><b>${day.getDate()}</b><span>${day.toLocaleDateString(loc(), { weekday: 'long' })}${sameDay(day, today) ? `<small>${t('Today')}</small>` : ''}</span></h3>
+    grid = days.size ? `<div class="ic-agenda">${[...days].map(([k, list]) => { const day = new Date(k); return `<section class="ic-ag-day${sameDay(day, today) ? ' today' : ''}" id="ic-d-${k}"><h3><b>${day.getDate()}</b><span>${dtf('wdl', { weekday: 'long' }).format(day)}${sameDay(day, today) ? `<small>${t('Today')}</small>` : ''}</span></h3>
       <div>${list.map(o => `<button class="ic-row${ui.sel === o.i ? ' on' : ''}${o.ev.status === 'CANCELLED' ? ' off' : ''}" data-oc="${o.i}" id="ic-o-${o.i}"><time>${o.allDay ? t('All day') : `${hm(o.start)}${o.end > o.start ? ` – ${hm(o.end)}` : ''}`}</time><span><b>${esc(o.ev.title || t('(No title)'))}</b>${o.ev.place ? `<small>${esc(o.ev.place)}</small>` : ''}</span>${o.ev.rule ? `<i class="ic-rep" title="${esc(repeats(o.ev.rule))}">${R.ic ? R.ic('refresh') : ''}</i>` : ''}</button>`).join('')}</div></section>`; }).join('')}</div>`
       : `<div class="es es-sm"><b>${t('Nothing this month')}</b><p>${t('Move to another month with the arrows.')}</p></div>`;
   }
@@ -384,11 +398,11 @@ function render(d, ctx) {
 }
 function detail(cal, o) {
   const ev = o.ev, sd = new Date(o.start), ed = new Date(o.allDay ? o.end - DAY : o.end);
-  const dl = x => x.toLocaleDateString(loc(), { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
+  const dl = x => dtf('long', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }).format(x);
   const when = o.allDay ? (sameDay(sd, ed) ? dl(sd) : `${dl(sd)} – ${dl(ed)}`) : sameDay(sd, ed) ? `${dl(sd)}<br>${hm(o.start)}${o.end > o.start ? ` – ${hm(o.end)}` : ''}` : `${dl(sd)}, ${hm(o.start)} –<br>${dl(ed)}, ${hm(o.end)}`;
   /* the time where it was written, when that zone is not yours */
   const z = ev.start.zone, mine = -new Date(o.start).getTimezoneOffset();
-  const there = !o.allDay && z && z !== 'local' && z.offset(o.start) !== mine ? t('{time} in {zone}', { time: new Date(o.start + z.offset(o.start) * 60000).toLocaleTimeString(loc(), { hour: '2-digit', minute: '2-digit', timeZone: 'UTC' }), zone: esc(ev.start.tzid || z.name) }) : '';
+  const there = !o.allDay && z && z !== 'local' && z.offset(o.start) !== mine ? t('{time} in {zone}', { time: dtf('hmz', { hour: '2-digit', minute: '2-digit', timeZone: 'UTC' }).format(new Date(o.start + z.offset(o.start) * 60000)), zone: esc(ev.start.tzid || z.name) }) : '';
   const STATE = { ACCEPTED: t('Accepted'), DECLINED: t('Declined'), TENTATIVE: t('Maybe'), 'NEEDS-ACTION': t('No answer yet'), DELEGATED: t('Delegated') };
   const mail = m => (m ? `<a href="mailto:${esc(m)}" target="_blank" rel="noopener">${esc(m)}</a>` : '');
   const person = p => (p.name ? `<span class="ic-p"><b>${esc(p.name)}</b>${mail(p.mail)}</span>` : `<span class="ic-p">${mail(p.mail)}</span>`);

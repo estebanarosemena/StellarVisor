@@ -250,6 +250,8 @@
  "Every {n} years": "Каждые {n} г.",
  "last {day}": "последний {day}",
  "{n}. {day}": "{n}-й {day}",
+ "second-to-last {day}": "предпоследний {day}",
+ "{n}. {day} from the end": "{n}-й с конца {day}",
  "once": "один раз",
  "{n} times": "повторов: {n}",
  "until {date}": "до {date}",

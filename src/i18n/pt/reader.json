@@ -250,6 +250,8 @@
  "Every {n} years": "A cada {n} anos",
  "last {day}": "{day} (último)",
  "{n}. {day}": "{n}º {day}",
+ "second-to-last {day}": "{day} (penúltimo)",
+ "{n}. {day} from the end": "{n}º {day} a partir do fim",
  "once": "uma vez",
  "{n} times": "{n} vezes",
  "until {date}": "até {date}",
