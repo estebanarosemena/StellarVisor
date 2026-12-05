@@ -160,5 +160,7 @@
   "Preparing the sample video…": "Готовим пример видео…",
   "Preparing the sample song…": "Готовим пример песни…",
   "Only the first time: it is made right here.": "Только в первый раз: он создаётся прямо здесь.",
-  "speed|Normal": "Обычная"
+  "speed|Normal": "Обычная",
+  "This song is too big to save with new tags": "Эта песня слишком большая, чтобы сохранить её с новыми тегами",
+  "Tags can be saved on songs of up to {size}.": "Теги можно сохранить в песнях размером до {size}."
 }

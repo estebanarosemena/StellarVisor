@@ -15,7 +15,20 @@ const LISTS = new Set(['m3u', 'm3u8', 'pls', 'xspf', 'wpl', 'cue']);
 const isList = name => LISTS.has(extOf(name));
 
 /* ---------- playlists ---------- */
-const decodeXml = s => s.replace(/&(lt|gt|quot|apos|amp|#\d+|#x[0-9a-f]+);/gi, (_, e) => ({ lt: '<', gt: '>', quot: '"', apos: "'", amp: '&' })[e.toLowerCase()] ?? String.fromCodePoint(/^#x/i.test(e) ? parseInt(e.slice(2), 16) : +e.slice(1)));
+/* (a number past Unicode's last, &#99999999;, is a replacement character: String.fromCodePoint threw on it) */
+const charOf = c => (c <= 0x10FFFF ? String.fromCodePoint(c) : '�');
+const decodeXml = s => s.replace(/&(lt|gt|quot|apos|amp|#\d+|#x[0-9a-f]+);/gi, (_, e) => ({ lt: '<', gt: '>', quot: '"', apos: "'", amp: '&' })[e.toLowerCase()] ?? charOf(/^#x/i.test(e) ? parseInt(e.slice(2), 16) : +e.slice(1)));
+/* what lies between each <tag ...> and the next </tag>, in one pass: a lazy [\s\S]*? scanned to the end of the text
+   from every opening left unclosed (30 000 "<track>" took 10 s) */
+function blocks(src, tag, max) {
+  const open = new RegExp(`<${tag}\\b[^<>]*>`, 'gi'), close = new RegExp(`</${tag}>`, 'gi'), out = [];
+  for (let m; out.length < max && (m = open.exec(src));) {
+    close.lastIndex = open.lastIndex; const c = close.exec(src); if (!c) break;
+    out.push(src.slice(open.lastIndex, c.index)); open.lastIndex = close.lastIndex;
+  }
+  return out;
+}
+const inner = (src, tag) => { const b = blocks(src, tag, 1); return b.length ? b[0] : null; };
 /* each entry: { ref (a path or an address as written), title, dur (s), start (s, a cue track) } */
 function parse(text, name) {
   const e = extOf(name), src = String(text || '').replace(/^\uFEFF/, ''), out = [];
@@ -24,13 +37,17 @@ function parse(text, name) {
     for (const l of src.split(/\r?\n/)) { const m = /^\s*(File|Title|Length)(\d+)\s*=\s*(.*)$/i.exec(l); if (!m) continue; const k = m[1].toLowerCase(), i = +m[2]; (k === 'file' ? files : k === 'title' ? titles : lens)[i] = m[3].trim(); }
     for (const i of Object.keys(files).map(Number).sort((a, b) => a - b).slice(0, MAX)) out.push({ ref: files[i], title: titles[i] || '', dur: +lens[i] > 0 ? +lens[i] : 0 });
   } else if (e === 'xspf') {
-    for (const m of src.matchAll(/<track\b[^>]*>([\s\S]*?)<\/track>/gi)) {
-      if (out.length >= MAX) break;
-      const loc = /<location>([\s\S]*?)<\/location>/i.exec(m[1]), tt = /<title>([\s\S]*?)<\/title>/i.exec(m[1]), du = /<duration>(\d+)<\/duration>/i.exec(m[1]);
-      if (loc) out.push({ ref: decodeXml(loc[1].trim()), title: tt ? decodeXml(tt[1].trim()) : '', dur: du ? +du[1] / 1000 : 0 });
+    for (const tr of blocks(src, 'track', MAX)) {
+      const loc = inner(tr, 'location'), tt = inner(tr, 'title'), du = /<duration>(\d+)<\/duration>/i.exec(tr);
+      if (loc == null) continue;
+      /* a location is a URI: a relative one is percent-encoded too (My%20Song.mp3) */
+      let ref = decodeXml(loc.trim());
+      if (!/^[a-z][a-z0-9+.-]*:/i.test(ref)) { try { ref = decodeURIComponent(ref); } catch { /* kept as written */ } }
+      out.push({ ref, title: tt != null ? decodeXml(tt.trim()) : '', dur: du ? +du[1] / 1000 : 0 });
     }
   } else if (e === 'wpl') {
-    for (const m of src.matchAll(/<media\b[^>]*\bsrc\s*=\s*"([^"]*)"/gi)) { if (out.length >= MAX) break; out.push({ ref: decodeXml(m[1]), title: '', dur: 0 }); }
+    /* (no "<" in the value, as in XML: an unclosed quote ran to the end of the text from every <media, 30 000 took 31 s) */
+    for (const m of src.matchAll(/<media\b[^<>]*?\bsrc\s*=\s*"([^"<]*)"/gi)) { if (out.length >= MAX) break; out.push({ ref: decodeXml(m[1]), title: '', dur: 0 }); }
   } else if (e === 'cue') {
     let file = '', cur = null, perf = '';
     const unq = s => { s = s.trim(); const m = /^"(.*)"/.exec(s); return m ? m[1] : s.split(/\s+/)[0] || ''; };
@@ -58,18 +75,33 @@ function parse(text, name) {
   return out.filter(x => x.ref);
 }
 /* a reference made a path on this PC (null for an address on the internet): relative to the playlist's folder,
-   absolute (C:\..., \\server\share, /home/...) or a file:// URL */
+   absolute (C:\..., /home/...), drive-relative (C:music\a.mp3, \Music\a.mp3) or a file: URL. On Windows a network
+   share (\\server\share, file://server/share) or a device (\\.\..., \\?\...) is null too: the engine's media scheme
+   never serves one, and only looking at it (a stat) would send the person's credentials to that server */
 function resolve(ref, dir) {
   let s = String(ref).trim();
-  if (/^file:/i.test(s)) { try { s = decodeURIComponent(s.replace(/^file:\/\/(localhost)?/i, '')); } catch { return null; } s = s.replace(/^\/([A-Za-z]:)/, '$1'); }
-  else if (/^[a-z][a-z0-9+.-]+:\/\//i.test(s)) return null;
-  const win = /\\/.test(dir || '') || /^[A-Za-z]:/.test(dir || ''), sep = win ? '\\' : '/';
+  const d = String(dir || '');
+  if (/^file:/i.test(s)) {
+    /* file:///C:/a, file://localhost/C:/a, file:/C:/a: a path on this PC; file://server/share/a: a share. What follows
+       a ? or a # is the URL's own (a # in a name is written %23) */
+    s = s.slice(5).replace(/[?#].*$/, '').replace(/^\/\/(localhost)?(?=\/)/i, '');
+    try { s = decodeURIComponent(s); } catch { return null; }
+    s = s.replace(/^\/([A-Za-z][:|])/, '$1').replace(/^([A-Za-z])\|/, '$1:');
+  } else if (/^[a-z][a-z0-9+.-]+:\/\//i.test(s)) return null;
+  const win = /\\/.test(d) || /^[A-Za-z]:/.test(d) || (!d && /^([A-Za-z]:|\\)/.test(s)), sep = win ? '\\' : '/';
+  if (win) {
+    s = s.replace(/^[\\/]{2}[?.][\\/](?=[A-Za-z]:[\\/])/, '');   /* \\?\C:\a and \\.\C:\a are C:\a */
+    if (/^[\\/]{2}/.test(s)) return null;
+    /* C:music\a.mp3: on the playlist's own drive, from its folder; on another drive, from that drive's top */
+    if (/^[A-Za-z]:(?![\\/])/.test(s)) s = s.slice(0, 2).toLowerCase() === d.slice(0, 2).toLowerCase() ? s.slice(2) : `${s.slice(0, 2)}\\${s.slice(2)}`;
+  }
   const abs = /^[A-Za-z]:[\\/]/.test(s) || /^[\\/]{2}/.test(s) || (!win && s.startsWith('/'));
-  let p = abs ? s : `${String(dir || '').replace(/[\\/]+$/, '')}${sep}${s.replace(/^[\\/]+/, win ? '' : '')}`;
-  if (win && /^[\\/][^\\/]/.test(s)) p = `${String(dir || '').slice(0, 2)}${s}`;   /* \Music\a.mp3: on the playlist's drive */
+  let p = abs ? s : `${d.replace(/[\\/]+$/, '')}${sep}${s.replace(/^[\\/]+/, '')}`;
+  if (win && /^[\\/][^\\/]/.test(s)) p = `${d.slice(0, 2)}${s}`;   /* \Music\a.mp3: on the playlist's drive */
   p = win ? p.replace(/\//g, '\\') : p.replace(/\\/g, '/');
+  if (win && /^\\\\/.test(p)) return null;   /* (the playlist itself on a share) */
   /* "." and ".." folded */
-  const lead = win && p.startsWith('\\\\') ? '\\\\' : win ? '' : p.startsWith('/') ? '/' : '';
+  const lead = win ? '' : p.startsWith('/') ? '/' : '';
   const parts = [];
   for (const x of p.slice(lead.length).split(sep)) { if (!x || x === '.') continue; if (x === '..') { if (parts.length > 1 || (parts.length && !/^[A-Za-z]:$/.test(parts[0]))) parts.pop(); continue; } parts.push(x); }
   return lead + parts.join(sep);
@@ -103,10 +135,14 @@ function toWav(buf) {
   w(0, 'RIFF'); o.setUint32(4, 36 + size, true); w(8, 'WAVE'); w(12, 'fmt '); o.setUint32(16, 16, true); o.setUint16(20, float ? 3 : 1, true); o.setUint16(22, ch, true);
   o.setUint32(24, Math.round(rate), true); o.setUint32(28, Math.round(rate) * ch * outB, true); o.setUint16(32, ch * outB, true); o.setUint16(34, float ? 32 : outB * 8, true); w(36, 'data'); o.setUint32(40, size, true);
   const src = new DataView(data.buffer, data.byteOffset, data.byteLength);
+  /* 16 and 32-bit samples (and 32-bit floats: the same bytes) copied, then turned round in place a whole word at a time
+     (44 is a multiple of 4): byte by byte, a 64 MB song took 1.2 s of the page's time, a 512 MB one ten */
   if (c === 'fl64') for (let i = 0; i < n; i++) o.setFloat32(44 + i * 4, src.getFloat64(i * 8, false), true);
-  else if (float) for (let i = 0; i < n; i++) o.setFloat32(44 + i * 4, src.getFloat32(i * 4, false), true);
   else if (bytes === 1) for (let i = 0; i < n; i++) out[44 + i] = (data[i] + 128) & 255;   /* WAV's 8 bits are unsigned */
   else if (little) out.set(data.subarray(0, size), 44);
+  else if (bytes === 2) { out.set(data.subarray(0, size), 44); const u = new Uint16Array(out.buffer, 44, n); for (let i = 0; i < n; i++) { const v = u[i]; u[i] = (v << 8) | (v >> 8); } }
+  else if (bytes === 4) { out.set(data.subarray(0, size), 44); const u = new Uint32Array(out.buffer, 44, n); for (let i = 0; i < n; i++) { const v = u[i]; u[i] = (v << 24) | ((v & 0xFF00) << 8) | ((v >>> 8) & 0xFF00) | (v >>> 24); } }
+  else if (bytes === 3) for (let i = 0, s = 0, d = 44; i < n; i++, s += 3, d += 3) { out[d] = data[s + 2]; out[d + 1] = data[s + 1]; out[d + 2] = data[s]; }
   else for (let i = 0; i < n; i++) { const s = i * bytes, d = 44 + s; for (let k = 0; k < bytes; k++) out[d + k] = data[s + bytes - 1 - k]; }
   return out;
 }

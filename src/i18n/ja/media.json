@@ -160,5 +160,7 @@
   "Preparing the sample video…": "サンプル動画を準備しています…",
   "Preparing the sample song…": "サンプル曲を準備しています…",
   "Only the first time: it is made right here.": "初回のみ: この場で作成されます。",
-  "speed|Normal": "標準"
+  "speed|Normal": "標準",
+  "This song is too big to save with new tags": "この曲は大きすぎるため、新しいタグで保存できません",
+  "Tags can be saved on songs of up to {size}.": "タグを保存できるのは {size} までの曲です。"
 }

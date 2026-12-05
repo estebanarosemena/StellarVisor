@@ -31,6 +31,8 @@ const nameOrder = perLoc(l => new Intl.Collator(l, { numeric: true, sensitivity:
 const clockT = s => { s = Math.max(0, +s || 0); const w = Math.floor(s), d = Math.floor((s - w) * 10); return `${clock(w)}${decimalSep()}${d}`; };
 const rateTxt = r => rateFmt().format(+r || 1);
 const LIMIT_WHOLE = 60 * 1048576, CHUNK = 1048576, NP = 2000;
+/* the biggest song saved with new tags: it is read whole, rewritten and handed whole to the engine */
+const LIMIT_TAGS = 1024 * 1048576;
 /* a lossy song decodes to some twenty times its size (50 minutes of MP3 at 128 kbps: 48 MB on disk, 1 GB of samples
    and 3.5 GB while the engine decodes it whole; in pieces it stays near 1 GB):
    past 16 MB its peaks are read in pieces too */
@@ -577,14 +579,19 @@ function reader(url, size, signal) {
     if (len <= 0) return new Uint8Array(0);
     if (whole) return whole.subarray(start, start + len);
     if (total && start >= total) return new Uint8Array(0);
-    const parts = []; let got = 0;
+    /* a long read whose end is known goes straight into one buffer: its pieces and then their copy held a song saved
+       with new tags, or an AIFF made a WAV, twice over */
+    const parts = []; let got = 0, into = total && len > MAX_RANGE ? new Uint8Array(Math.min(len, total - start)) : null;
     for (let guard = 0; got < len && guard < 64; guard++) {
       const b = await one(start + got, Math.min(MAX_RANGE, len - got));
       if (b === null) return whole.subarray(start, start + len);
       if (!b.length) break;
-      parts.push(b); got += b.length;
+      if (into && got + b.length <= into.length) into.set(b, got);
+      else { if (into) { parts.push(into.subarray(0, got)); into = null; } parts.push(b); }   /* (a file that grew meanwhile) */
+      got += b.length;
       if (total && start + got >= total) break;
     }
+    if (into) return got === into.length ? into : into.subarray(0, got);
     return parts.length === 1 ? parts[0] : concat(parts);
   };
   return {
@@ -617,7 +624,8 @@ async function load(V, T) {
   if (!T.size) T.size = T.rd.size;
   /* AIFF, which the webview doesn't play: its samples copied into a WAV it plays (js/audiokit.js), up to 512 MB */
   if (T.I && T.I.fmt === 'AIFF' && R.aiff && !T.play && (T.size || 0) <= 512 * 1048576 && !(typeof Audio === 'function' && new Audio().canPlayType('audio/aiff'))) {
-    try { T.play = URL.createObjectURL(new Blob([R.aiff.toWav(await T.rd.all())], { type: 'audio/wav' })); } catch { T.play = null; }
+    /* (the AIFF's bytes let go before the WAV is copied into its Blob: two copies of a big song at a time, not three) */
+    try { const w = R.aiff.toWav(await T.rd.all()); T.rd.drop(); T.play = URL.createObjectURL(new Blob([w], { type: 'audio/wav' })); } catch { T.play = null; }
     T.rd.drop();
   }
   let lrc = '';
@@ -646,14 +654,21 @@ async function siblings(V) {
 async function openList(src, name, info) {
   const N = R.native, PL = R.playlist;
   let text = '';
-  if (N && info.path) { const r = await N.read(info.path); text = r && (r.text ?? r); }
-  else { const r = await fetch(src); text = await r.text(); }
+  if (N && info.path) {
+    const r = await N.read(info.path); text = r && (r.text ?? r);
+    /* not UTF-8 (a .m3u or .pls of Winamp's or Windows Media Player's days is in the system's code page): read as
+       Windows-1252, or every accented name would be a "?" and not found */
+    if (r && r.lossy && N.bytes && !/\.m3u8$/i.test(name)) {
+      try { const b = new Uint8Array(await N.bytes(info.path)); if (!(b[0] === 0xFF && b[1] === 0xFE) && !(b[0] === 0xFE && b[1] === 0xFF) && !(b[0] === 0xEF && b[1] === 0xBB)) text = new TextDecoder('windows-1252').decode(b); } catch { /* kept as read */ }
+    }
+  } else { const r = await fetch(src); text = await r.text(); }
   const dir = info.dir || (info.path ? String(info.path).replace(/[\\/][^\\/]*$/, '') : '');
   const items = PL.parse(text, name);
   if (!items.length) throw new Error(t('This playlist is empty.'));
   const list = items.map(x => {
     const path = dir || /^([a-z]:|[\\/]|file:)/i.test(x.ref) ? PL.resolve(x.ref, dir) : null, base = String(path || x.ref).split(/[\\/]/).pop().split('?')[0] || x.ref;
-    const why = !path ? (/^[a-z][a-z0-9+.-]+:\/\//i.test(x.ref) ? 'web' : 'gone') : !isAudio(base) ? 'kind' : '';
+    /* (no path: an address on the internet, or a network share, a device or a broken file: URL, never looked at) */
+    const why = !path ? (/^(?!file:)[a-z][a-z0-9+.-]+:\/\//i.test(x.ref) ? 'web' : 'gone') : !isAudio(base) ? 'kind' : '';
     return { name: base, path: path || '', size: 0, label: x.title || '', start: x.start, dur: x.dur || 0, missing: why };
   });
   /* each file looked for (the first 3000), sixteen at a time */
@@ -899,14 +914,19 @@ async function peaksOf(buf, pk, from, to, alive) {
 /* a big file: pieces read by range and decoded one at a time (at most 320 of them, spread over the file); a WAV's
    samples read as they are. FLAC and Ogg pieces get the stream's headers in front so the decoder knows them. */
 async function chunked(T, alive) {
-  const I = T.I || {}, size = T.size || T.rd.size, f = I.fmt || '';
+  let I = T.I || {}, size = T.size || T.rd.size, f = I.fmt || '', rd = T.rd;
+  /* an AIFF (most songs are over 60 MB in it): the WAV made of it, a Blob, read by ranges as a WAV is */
+  if (f === 'AIFF' && T.play) {
+    rd = reader(T.play, 0); const h = await rd.read(0, 44); if (h.length < 44 || str(h, 36, 4) !== 'data') throw new Error('too big');
+    I = { fmt: 'WAV', wfmt: le16(h, 20), ch: le16(h, 22), rate: le32(h, 24), bits: le16(h, 34), dataAt: 44, dataLen: le32(h, 40) }; f = 'WAV'; size = rd.size || 44 + I.dataLen;
+  }
   const start = I.dataAt || I.headEnd || I.audioAt || 0, end = I.dataAt ? I.dataAt + I.dataLen : size - (I.v1 ? 128 : 0), len = end - start;
   if (!(len > 0)) throw new Error('no audio');
   const isWav = f === 'WAV' && (I.wfmt === 1 || I.wfmt === 3) && I.bits, mpeg = /^(MP[123]|AAC)$/.test(f);
   if (!isWav && !mpeg && f !== 'FLAC' && !/^Ogg|^Opus/.test(f)) throw new Error('too big');
   let prefix = null;
   if (f === 'FLAC' && I.info) { prefix = concat([ascii('fLaC'), I.info]); prefix[4] |= 0x80; for (let k = 4 + 4 + 13; k < 4 + 4 + 34; k++) prefix[k] = k < 4 + 4 + 18 ? prefix[k] & (k === 4 + 4 + 13 ? 0xF0 : 0) : 0; }
-  else if (/^Ogg|^Opus/.test(f)) prefix = await T.rd.read(0, I.headEnd || 0);
+  else if (/^Ogg|^Opus/.test(f)) prefix = await rd.read(0, I.headEnd || 0);
   const N = Math.min(320, Math.ceil(len / CHUNK)), piece = Math.min(CHUNK, Math.floor(len / N));
   /* a WAV's piece starts on a whole frame, or its samples would be read from the middle of one (noise) */
   const frame = isWav ? Math.max(1, (I.ch || 1) * I.bits / 8) : 1;
@@ -914,7 +934,7 @@ async function chunked(T, alive) {
   for (let k = 0; k < N; k++) {
     if (!alive()) return;
     const off = start + Math.floor(Math.floor(k * len / N) / frame) * frame, from = Math.floor(k * NP / N), to = Math.max(from + 1, Math.floor((k + 1) * NP / N));
-    let b = await T.rd.read(off, piece); if (!alive()) return;
+    let b = await rd.read(off, piece); if (!alive()) return;
     if (isWav) { wavPeaks(b, I, T.pk, from, to); if (k % 4 === 3) { paintWave(); await idle(); } continue; }
     try {
       const ab = (prefix ? concat([prefix, b]) : b.slice()).buffer; b = null;
@@ -1176,10 +1196,23 @@ function tick(force) {
   if (p.wave && (force || (p.lastAria | 0) !== (cur | 0))) { p.lastAria = cur; p.wave.setAttribute('aria-valuenow', String(Math.round(cur))); p.wave.setAttribute('aria-valuetext', `${clock(cur)} / ${clock(dur)}`); }
   draw(force);
   lyrics(false);
+  if (V.playlist && V.list[V.idx] && V.list[V.idx].start != null) cueAt(p, V, cur);
   V.pos = cur;
   if (force) posState();
   report(false);
   const now = performance.now(); if (!a.paused && now - (p.keptAt || 0) > 4000) { p.keptAt = now; keepPlace(p); }
+}
+/* a cue sheet's tracks in one file: the one playing follows the position (it stayed on the first, so at the file's end
+   "next" jumped back to the second track's start and played the album again from there) */
+function cueAt(p, V, cur) {
+  const L = V.list, path = V.track.path; let i = V.idx;
+  while (i + 1 < L.length && L[i + 1].path === path && L[i + 1].start != null && L[i + 1].start <= cur + 0.05) i++;
+  while (i > 0 && L[i].start > cur + 0.05 && L[i - 1].path === path && L[i - 1].start != null) i--;
+  if (i === V.idx) return;
+  const box = p.root.querySelector('.au-songs'), was = box && box.querySelector(`[data-song="${V.idx}"]`), now = box && box.querySelector(`[data-song="${i}"]`);
+  if (was) { was.classList.remove('on'); was.removeAttribute('aria-current'); was.querySelector('.n').textContent = String(V.idx + 1); }
+  if (now) { now.classList.add('on'); now.setAttribute('aria-current', 'true'); now.querySelector('.n').innerHTML = '<i class="eq"><b></b><b></b><b></b></i>'; }
+  V.idx = i;
 }
 function report(now, v) {
   const p = P; if (!p || !p.ctx || !p.ctx.progress) return;
@@ -1428,6 +1461,9 @@ async function saveTrim(d, ctx) {
 async function saveTags(d, ctx) {
   const T = d.view.track, I = T.I || {};
   if (!canTag(T)) { toast(t('Tag editing for {fmt} files is coming', { fmt: I.rf64 || I.fmt || extOf(T.name).toUpperCase() }), { sub: t('You can still trim the song and save the part you keep as a WAV.'), sound: 'unavailable' }); return null; }
+  /* the copy is the whole song rewritten in memory (and handed whole to the engine): a WAV of hours, past 2 GB, read
+     every byte before it failed with the engine's "HTTP 413" */
+  if ((T.size || T.rd.size || 0) > LIMIT_TAGS) { toast(t('This song is too big to save with new tags'), { sub: t('Tags can be saved on songs of up to {size}.', { size: R.bytes(LIMIT_TAGS) }), sound: 'unavailable' }); return null; }
   const tg = Object.assign({}, tagsOf(T));
   let bytes;
   try {

@@ -160,5 +160,7 @@
   "Preparing the sample video…": "正在准备示例视频…",
   "Preparing the sample song…": "正在准备示例歌曲…",
   "Only the first time: it is made right here.": "仅第一次：它就在这里生成。",
-  "speed|Normal": "正常"
+  "speed|Normal": "正常",
+  "This song is too big to save with new tags": "这首歌太大，无法以新标签保存",
+  "Tags can be saved on songs of up to {size}.": "只能为不超过 {size} 的歌曲保存标签。"
 }
