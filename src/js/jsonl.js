@@ -99,7 +99,7 @@ async function filter(V, ui, progress) {
       i1 = i0; while (i1 + 1 < V.n && i1 - i0 < 19999 && V.E[i1 + 1] - V.S[i0] < 8e6) i1++;
       const segs = D().fold(V.dec.decode(V.b.subarray(V.S[i0], V.E[i1]))).split('\n');
       for (let i = i0; i <= i1; i++) { const s = segs[V.N[i] - V.N[i0]]; if (s && s.includes(q)) out.push(i); }
-      if (i1 < V.n - 1) { if (progress && !progress(i1 / V.n)) return null; await new Promise(r => setTimeout(r, 0)); }
+      if (i1 < V.n - 1) { if (progress && !progress(i1 / V.n)) return null; await new Promise(r => setTimeout(r, 0)); if (!V.b) return null; /* (closed meanwhile: free) */ }
     }
   }
   if (ui.sort != null && V.n <= SORT_MAX) {

@@ -95,7 +95,8 @@ function xml(text) {
   let depth = 0;
   const val = el => {
     if (++depth > MAX_DEPTH) { depth--; return null; }
-    const n = X.ln(el), s = X.text(el);
+    /* (a dict's or an array's text is never used, so it isn't gathered) */
+    const n = X.ln(el), s = n === 'dict' || n === 'array' ? '' : X.text(el);
     let v;
     switch (n) {
       case 'dict': { v = {}; const kids = X.kids(el); for (let i = 0; i < kids.length; i++) { if (X.ln(kids[i]) !== 'key') continue; const k = X.text(kids[i]); const next = kids[i + 1]; if (next && X.ln(next) !== 'key') { put(v, k, val(next)); i++; } else put(v, k, ''); } break; }

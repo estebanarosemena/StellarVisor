@@ -124,7 +124,7 @@ function render(d, ctx) {
     cols: [{ k: 'status', label: sorts.status, cls: 'har-s', sort: 1 }, { k: 'method', label: sorts.method, cls: 'har-m' }, { k: 'name', label: sorts.name, sort: 1 }, { k: 'type', label: sorts.type, cls: 'har-t', sort: 1 }, { k: 'size', label: sorts.size, cls: 'har-z', sort: 1 }, { k: 'time', label: sorts.time, cls: 'har-z', sort: 1 }, { k: 'start', label: sorts.start, cls: 'har-w', sort: 1 }],
     sortKey: () => ui.sort, sortDir: () => ui.dir,
     onSort: k => { if (ui.sort === k) ui.dir = -ui.dir; else { ui.sort = k; ui.dir = k === 'size' || k === 'time' ? -1 : 1; } R.sound && R.sound('tab_switch'); render(d, ctx); },
-    rows: () => filtered(V, ui),
+    rows: () => shown || filtered(V, ui),
     rowCls: i => statusCls(V.entries[i].status),
     row: i => {
       const e = V.entries[i], x = isNaN(e.start) ? 0 : (e.start - V.t0) / total * 100, w = Math.max(.4, e.time / total * 100);
@@ -135,7 +135,9 @@ function render(d, ctx) {
     wire: box => { for (const tr of ui.trees || []) tr.wire(box); },
     empty: () => `<div class="es es-sm"><b>${esc(t('Nothing found'))}</b><p>${esc(t('No request matches the filters.'))}</p></div>`,
   });
-  const paint = keep => { const n = filtered(V, ui).length; count.textContent = n === V.entries.length ? '' : (n === 1 ? t('{n} request', { n: 1 }) : t('{n} requests', { n: dd.num(n) })); L.paint(keep); ctx.refind(); };
+  /* the requests shown, worked out once for the count and the list */
+  let shown = null;
+  const paint = keep => { shown = filtered(V, ui); const n = shown.length; count.textContent = n === V.entries.length ? '' : (n === 1 ? t('{n} request', { n: 1 }) : t('{n} requests', { n: dd.num(n) })); L.paint(keep); shown = null; ctx.refind(); };
   dd.typed(root.querySelector('.dd-q input'), v => { ui.q = v; paint(); }, 120);
   root.addEventListener('click', e => {
     const ty = e.target.closest('[data-hartype]'); if (ty) { ui.type = ty.dataset.hartype; R.sound && R.sound('tab_switch'); root.querySelectorAll('[data-hartype]').forEach(b => { const on = b === ty; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); }); paint(); return; }
