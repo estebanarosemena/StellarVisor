@@ -1,4 +1,13 @@
-StellarVisor 2.0.0: eleven new viewers, photos from phones and cameras, charts, and three deep review rounds. Thirty-one viewers for more than 160 kinds of file.
+StellarVisor 2.1.0: four deep review rounds over the whole app. Big files open much faster, damaged or crafted files can no longer freeze it, and the updater explains problems in your language.
+
+- Faster: long books show their first page in about 2 s (was 16), a 435-page Word document opens in 7 s (was 16), big CSV tables, archives, bank statements, invoices and contacts open many times faster, and start-up does less work.
+- Safer: crafted pictures, fonts, databases, 3D models, event logs, certificates and programs are read in bounded time and memory; CSV exports neutralise spreadsheet formulas; with automatic checks off, Settings no longer contacts GitHub.
+- Fixed: if one part of the app fails to load, StellarVisor still opens; Word copies keep footnotes and cell shading; books reopen at the exact line; music tags, frame-by-frame video, databases, calendars and e-mail names are read right.
+- Keyboard and screen readers: no buttons inside buttons, the video timeline and volume take Tab, and Ctrl shortcuts work over every viewer.
+
+Everything is listed in the CHANGELOG.
+
+From 2.0.0: eleven new viewers, photos from phones and cameras, charts, and three deep review rounds. Thirty-one viewers for more than 160 kinds of file.
 
 - Presentations with a slide show, Jupyter notebooks, bank statements and electronic invoices whose sums are checked.
 - Diffs, certificates, Windows programs (who signed them), event logs, saved web pages, API references and CPU profiles.

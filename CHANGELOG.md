@@ -3,7 +3,7 @@
 All notable changes to StellarVisor. Versions follow [Semantic Versioning](https://semver.org): small fixes are
 patches (1.0.x), new things and medium changes are minor versions (1.x.0), and a big step is a major version (2.0.0).
 
-## [Unreleased]
+## [2.1.0] - 2026-12-05
 
 Four more review rounds over the whole app: big files open much faster, crafted files can no longer freeze a viewer,
 and the updater says what went wrong in your language.
