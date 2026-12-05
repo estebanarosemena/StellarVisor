@@ -212,6 +212,7 @@
   "An OpenAPI document": "Документ OpenAPI",
   "Show the API reference": "Показать справочник API",
   "Other endpoints": "Другие конечные точки",
+  "Webhooks": "Вебхуки",
   "version {v}": "версия {v}",
   "Show as text": "Показать как текст",
   "Show as tree": "Показать как дерево",

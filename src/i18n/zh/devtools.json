@@ -212,6 +212,7 @@
   "An OpenAPI document": "OpenAPI 文档",
   "Show the API reference": "显示 API 参考",
   "Other endpoints": "其他端点",
+  "Webhooks": "Webhook",
   "version {v}": "版本 {v}",
   "Show as text": "显示为文本",
   "Show as tree": "显示为树",

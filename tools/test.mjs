@@ -1519,6 +1519,11 @@ vm.runInContext(readFileSync(join(root, 'src/js', 'openapi.js'), 'utf8'), ctx, {
     ok(sw.servers[0].url === 'https://api.example.com/v2' && sw.schemas.length === 1 && sw.ops.length === 2, 'Swagger servers and definitions');
     ok(post.body && post.body.content[0][0] === 'application/json' && !post.params.length && post.responses[0].content.length === 1, 'Swagger body and response schema');
   });
+  await test('openapi: an OpenAPI 3.1 document of webhooks only shows them, in a group of their own', () => {
+    const doc = O.parse('openapi: 3.1.0\ninfo: {title: Hooks, version: "1"}\nwebhooks:\n  newPet:\n    post:\n      summary: A pet was added\n      tags: [pets]\n      requestBody:\n        content:\n          application/json:\n            schema: {type: object}\n      responses:\n        "200": {description: Received}\n', 'hooks.yaml'), m = O.model(doc);
+    ok(m.ops.length === 1 && m.ops[0].path === 'newPet' && m.ops[0].method === 'post' && m.ops[0].body, `the webhook: ${J(m.ops.map(o => o.path))}`);
+    ok(m.tags.length === 1 && m.tags[0].name === 'Webhooks' && m.tags[0].ops.length === 1, `its group: ${J(m.tags.map(x => x.name))}`);
+  });
 }
 
 // ---------- Windows event logs (js/evtx.js): the binary XML read whole, damaged chunks and records skipped and counted ----------

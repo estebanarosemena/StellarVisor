@@ -212,6 +212,7 @@
   "An OpenAPI document": "Un document OpenAPI",
   "Show the API reference": "Afficher la référence de l'API",
   "Other endpoints": "Autres endpoints",
+  "Webhooks": "Webhooks",
   "version {v}": "version {v}",
   "Show as text": "Afficher en texte",
   "Show as tree": "Afficher en arbre",
