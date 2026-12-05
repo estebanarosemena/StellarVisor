@@ -20,7 +20,10 @@ const extOf = p => { const m = /\.([^./]+)$/.exec(p); return m ? m[1].toLowerCas
 const baseOf = p => p.split('/').pop();
 /* a page: a picture, not in __MACOSX, not hidden (".x", AppleDouble "._x") */
 const isPage = p => !!IMG[extOf(p)] && !p.split('/').some(s => s === '__MACOSX' || s.startsWith('.'));
-const natural = (a, b) => a.localeCompare(b, undefined, { numeric: true, sensitivity: 'base' });
+/* one collator for every comparison (localeCompare with options builds a new one per call: a comic of a thousand pages
+   sorts with some ten thousand of them) */
+const NATURAL = new Intl.Collator(undefined, { numeric: true, sensitivity: 'base' });
+const natural = (a, b) => NATURAL.compare(a, b);
 const DEF_AR = .68;   /* a page not decoded yet is taken for a portrait one */
 const KEEP_AROUND = [2, 3];   /* slots kept decoded before and after the one shown */
 
