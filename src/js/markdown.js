@@ -117,6 +117,9 @@ const plainText = s => s.replace(/!\[([^\]]*)\]\([^)]*\)/g, '$1').replace(/\[([^
 function render(src, off = 0, ids = {}, depth = 0) {
   const lines = src.replace(/\r\n?/g, '\n').split('\n').map(l => l.replace(/^\t+/, t => '    '.repeat(t.length)));
   const out = [], toc = [], refs = ids.__refs || (ids.__refs = {});
+  /* the notes are each document's own: a notebook draws its cells with one ids (js/ipynb.js), and each cell listed the
+     notes of the cells before it again. Their ids stay apart (__fnIds) */
+  if (depth === 0) { delete refs.__fn; refs.__fnN = 0; }
   /* reference definitions anywhere in the document are known before the text is drawn */
   let inFence = null;
   if (depth === 0) for (const l of lines) {
@@ -202,8 +205,12 @@ function render(src, off = 0, ids = {}, depth = 0) {
     if (buf.length) out.push(`<p>${inline(buf.join('\n').replace(/^ +/gm, ''), refs)}</p>`);
   }
   if (depth === 0 && refs.__fn) {
-    const used = Object.values(refs.__fn).filter(f => f.n).sort((a, b) => a.n - b.n);
-    if (used.length) out.push(`<ol class="footnotes">${used.map(f => `<li id="fn-${f.id}">${inline(f.text, refs)} <a class="fn-back" href="#fnref-${f.id}" aria-label="${esc(R.t('Back to the text'))}">↩</a></li>`).join('')}</ol>`);
+    /* a note cited only inside another note is numbered while that one is drawn: the notes are drawn until no new one
+       is cited, then listed (it was cited with a number that led nowhere) */
+    const all = Object.values(refs.__fn);
+    for (let more = true; more;) { more = false; for (const f of all) if (f.n && f.html == null) { f.html = inline(f.text, refs); more = true; } }
+    const used = all.filter(f => f.n).sort((a, b) => a.n - b.n);
+    if (used.length) out.push(`<ol class="footnotes">${used.map(f => `<li id="fn-${f.id}">${f.html} < class="fn-back" href="#fnref-${f.id}" aria-label="${esc(R.t('Back to the text'))}">↩</a></li>`).join('')}</ol>`);
   }
   const words = depth ? 0 : (src.match(/[\p{L}\p{N}]+/gu) || []).length;
   return { html: out.join('\n'), toc, words, blocks: out };

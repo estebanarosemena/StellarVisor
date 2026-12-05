@@ -130,6 +130,11 @@ await test('markdown renders as GitHub does', () => {
   ok((h('[ver https://a.com/x](https://b.com)').match(/<a /g) || []).length === 1, 'a link inside a link');
   const fn = h('Uno[^a] dos[^b].\n\n[^b]: Segunda.\n[^a]: Primera.');
   ok(/href="#fn-a">1</.test(fn) && /href="#fn-b">2</.test(fn) && fn.includes('class="footnotes"'), 'footnotes numbered by first use');
+  /* a note cited only inside another note is listed too; a notebook's cells (one ids) list only their own notes */
+  const inner = h('Text[^a].\n\n[^a]: See[^b].\n[^b]: Inner.');
+  ok(/<li id="fn-b">Inner\./.test(inner) && /href="#fn-b">2</.test(inner), `a note inside a note: ${inner}`);
+  const nb = {}, c1 = R.md.render('One[^1].\n\n[^1]: First.', 0, nb).html, c2 = R.md.render('No notes here.', 0, nb).html, c3 = R.md.render('Three[^1].\n\n[^1]: Third.', 0, nb).html;
+  ok(c1.includes('First.') && !c2.includes('footnotes') && !c3.includes('First.') && /href="#fn-1-2">1</.test(c3) && c3.includes('<li id="fn-1-2">Third.'), `cells: ${c2} | ${c3}`);
   ok(h('***both*** and ***x***').includes('<strong><em>both</em></strong> and <strong><em>x</em></strong>'), `bold italic nests its tags: ${h('***both***')}`);
   /* headings in any script have anchors of their own, as on GitHub (not one "section" anchor for all of them) */
   const ids = R.md.render('# Установка\n## 使い方\n## Cómo funciona').toc.map(x => x.id);
