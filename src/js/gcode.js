@@ -227,7 +227,8 @@ function view(d, ctx) {
     if (!W || !H) return;
     if (cv.width !== Math.round(W * dpr) || cv.height !== Math.round(H * dpr)) { cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr); }
     const dark = darkSheet(root), P = dark ? PAL.dark : PAL.light;
-    for (const k of TYPES.slice(1)) root.style.setProperty(`--gc-${k}`, P[k]);
+    /* the legend's colours, set again only when the sheet turns dark or light (not on every frame of a drag) */
+    if (me.dark !== dark) { me.dark = dark; for (const k of TYPES.slice(1)) root.style.setProperty(`--gc-${k}`, P[k]); }
     const ink = getComputedStyle(root).color, b = box(), fit = Math.min(W / (b[2] - b[0]), H / (b[3] - b[1]));
     const s = fit * ui.zoom, cx = (b[0] + b[2]) / 2, cy = (b[1] + b[3]) / 2;
     const X = v => (W / 2 + (v - cx) * s + ui.pan[0]) * dpr, Y = v => (H / 2 - (v - cy) * s + ui.pan[1]) * dpr;
@@ -337,8 +338,10 @@ function facts(G) {
 }
 function render(d, ctx) {
   const G = d.view, ui = d.ui || (d.ui = { layer: Math.max(0, Math.min(G.layers.length - 1, Math.floor(G.layers.length / 2))), moves: 1, travel: false, below: true, zoom: 1, pan: [0, 0], off: {} });
-  const L = LABEL(), present = new Set(G.ty);
-  const legend = G.typed ? TYPES.map((k, i) => i && present.has(i) ? `<button class="gc-key${ui.off[i] ? ' off' : ''}" data-gca="type" data-t="${i}" aria-pressed="${!ui.off[i]}"><i class="gc-sw" style="--c:var(--gc-${k})"></i>${esc(L[i])}</button>` : '').join('')
+  /* the kinds of line the print has, found once (a big print has millions of segments) */
+  if (!G.present) { const p = new Uint8Array(TYPES.length), ty = G.ty; for (let i = 0; i < ty.length; i++) p[ty[i]] = 1; G.present = p; }
+  const L = LABEL(), present = G.present;
+  const legend = G.typed ? TYPES.map((k, i) => i && present[i] ? `<button class="gc-key${ui.off[i] ? ' off' : ''}" data-gca="type" data-t="${i}" aria-pressed="${!ui.off[i]}"><i class="gc-sw" style="--c:var(--gc-${k})"></i>${esc(L[i])}</button>` : '').join('')
     : `<span class="gc-key static"><i class="gc-sw" style="--c:var(--gc-outer)"></i>${esc(t('Extrusion'))}</span>`;
   const tb = (a, ic, label, extra = '') => `<button class="tb" data-gca="${a}" title="${esc(label)}" aria-label="${esc(label)}"${extra}>${ICON(ic)}</button>`;
   ctx.body.className = 'pages';
