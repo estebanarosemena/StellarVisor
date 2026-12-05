@@ -5,15 +5,39 @@ patches (1.0.x), new things and medium changes are minor versions (1.x.0), and a
 
 ## [Unreleased]
 
-A fifth review round, from new angles: real-world files from other programs, flows that cross viewers, slow PCs; and
-a sixth and last one over it and over the new kinds of file.
+Twelve new viewers and almost two hundred more kinds of file (43 viewers, more than 350 kinds): Excel and LibreOffice
+workbooks, Outlook messages and mailboxes, OpenDocument, RTF and old Word files, 7z, RAR and TAR archives, TIFF and
+Photoshop pictures, MIDI, maps, network captures, chess games and fifty code languages. And two more review rounds,
+from new angles: real-world files from other programs, flows that cross viewers, slow PCs, and the new viewers.
 
-<!-- Rounds 5 and 6: each section adds its lines under the four headings below (user-facing, one line each where
-possible). The merger adds the new kinds of file (groups A, B and C) in a section of their own. -->
+### New kinds of file
+- **Workbooks:** Excel `.xlsx` `.xlsm` `.xls` (and their templates) and LibreOffice `.ods` `.fods`: sheet tabs, values
+  with their formulas, number and date formats, merged cells, big sheets drawn as you scroll, find, save as CSV.
+- **Word reader:** OpenDocument `.odt` `.fodt`, `.rtf`, and the text of old Word `.doc` files.
+- **Mail:** Outlook `.msg` and `.oft`, Apple Mail `.emlx`, and mailboxes (`.mbox`) as a list beside a reading pane.
+- **Markup documents:** reStructuredText, Org, AsciiDoc and LaTeX read as documents; BibTeX as a list of references;
+  gettext `.po` translations as a table with how much is translated.
+- **Archives:** 7z, RAR, TAR (`.tar.gz`, `.tar.bz2`, `.tar.xz`), GZ, CAB, ISO, DEB, JAR, APK and more, browsed and
+  opened like ZIP files.
+- **Pictures:** TIFF with its pages, Photoshop `.psd` with its layers, TGA, PCX, Netpbm, HDR and QOI, with the editor.
+- **Sound:** AIFF, playlists (M3U, PLS, XSPF, WPL, cue sheets), and MIDI as a piano roll you can hear and save as WAV.
+- **3D models:** glTF and GLB (only their own files, nothing from the internet), PLY and OFF.
+- **Read without running anything:** Windows shortcuts (`.lnk`, `.url`) with hidden commands pointed out, `.torrent`
+  files, registry files (`.reg`) before you import them.
+- **Data:** JSON Lines as a table, HTTP archives (`.har`) on a waterfall, Apple property lists, network captures
+  (`.pcap`, `.pcapng`) packet by packet.
+- **Maps, offline:** GPX tracks, KML/KMZ and GeoJSON drawn with a grid and a scale, with distance, climb and an
+  elevation profile.
+- **Chess games** (`.pgn`) on a board you step through; **code** coloured in 50 languages, plus Dockerfile, Makefile,
+  CMake, Terraform, Protocol Buffers and GraphQL.
 
 ### Faster
 - For contributors: `node tools/check.mjs` parses the scripts in its own process instead of starting Node 48 times
   (about 51 s down to 6 s on a busy PC), and also catches a stray top-level `return` the webview would refuse.
+- Long EPUB books open about 2.4 times faster; their first page shows sooner.
+- An e-mail of 34 MB with big attachments opens in half a second instead of 7; big bank statements faster too.
+- Huge diffs colour only the lines coming into view; a MIDI file with many instrument changes opens in a second
+  (100,000 notes: 41 s before); big torrents, certificates and signed programs read much faster and with less memory.
 
 ### Fixed
 - Updates: Cancel answers at once ("Stopping the download…") and can't be pressed twice; a connection that hung and
@@ -29,15 +53,33 @@ possible). The merger adds the new kinds of file (groups A, B and C) in a sectio
   off in every language.
 - Translations: Photoshop's own names for the Screen (French) and Dissolve (Russian) blend modes, Windows' Chinese
   term for an advertised shortcut, and a torrent's pieces said as pieces in Spanish, Portuguese, Italian and French.
+- Calendars and contacts: accents split across folded lines, Google's HTML descriptions, Outlook's all-day events,
+  iPhone birthdays without a year (they showed the year 1604) and anniversaries.
+- E-mails: Thunderbird's flowed text, text parts beside an HTML body, Apple Mail's inline pictures, old mail with no
+  character set, and plain and HTML copies sent side by side shown once.
+- Music: broadcast WAVs over 4 GB, giant covers, hi-res ALAC and FLAC in MP4, ID3 genres and lists, AIFF's sample rate,
+  cue sheets that follow the playing track; video frame steps check that the picture really changed.
+- Books: EPUBs in old encodings, FictionBook files with stray entities; notes inside notes in Markdown.
+- Files and folders that are gone (a recent file, a pin, the last document, a file renamed while open) no longer give
+  wrong screens; saving a file that was moved offers Save as instead of writing a second copy.
+- Databases with comments in CREATE TABLE and computed columns; charts read money signs from bank exports and AM/PM
+  dates; G-code from Bambu Studio and Simplify3D; OpenAPI 3.1 webhooks; text renamed `.stl` is refused.
 
 ### Safer
 - Release signing: `tools/release-sign.mjs sign` and `pubkey` find the key where `keygen` put it
   (`~/.stellarvisor-release/release-key.pem`) when no `--key` is given, and never print it; README and the workflow say
   exactly who signs (the maintainer, on his PC; CI only if a `STELLARVISOR_RELEASE_KEY` secret existed, and none does).
+- Files that name their own keys (`__proto__`, `constructor`) in Markdown notes, Word lists, EPUBs, shortcuts, property
+  lists and JSON Lines can no longer change the page's own objects.
+- Playlists never reach network shares; glTF models read only files beside them; gzip, TIFF, PSD, PLY, OFF, torrent,
+  MIDI and registry files are read in bounded time and memory.
+- An HTTP archive or map with hundreds of thousands of entries no longer overflows the stack.
 
 ### Accessibility
 - The update window's Cancel keeps the keyboard once pressed (it is marked unavailable, not disabled), and screen
   readers hear "Stopping the download…".
+- The video timeline and volume take the keyboard; the chess board has rows for screen readers; store rows are real
+  buttons.
 
 ## [2.1.0] - 2026-12-05
 
