@@ -15,10 +15,14 @@ const KIND = { rst: 'rst', rest: 'rst', org: 'org', adoc: 'adoc', asciidoc: 'ado
 const NAME = { rst: 'reStructuredText', org: 'Org', adoc: 'AsciiDoc', tex: 'LaTeX', bib: 'BibTeX', po: 'gettext' };
 /* text kept as text by the Markdown renderer: its own markup characters and HTML escaped */
 const mdText = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
-const fence = (lang, body) => { const longest = Math.max(2, ...(String(body).match(/`+/g) || ['']).map(x => x.length)); const f = '`'.repeat(longest + 1); return `${f}${lang || ''}\n${String(body).replace(/\n+$/, '')}\n${f}`; };
+/* the largest and smallest of a list, by a loop (Math.max(...list) runs out of stack past about 100 000 values: a
+   table or a code block that long is not rare) */
+const maxOf = (list, from) => { let m = from; for (const x of list) if (x > m) m = x; return m; };
+const minOf = (list, from) => { let m = from; for (const x of list) if (x < m) m = x; return m; };
+const fence = (lang, body) => { const longest = maxOf((String(body).match(/`+/g) || []).map(x => x.length), 2); const f = '`'.repeat(longest + 1); return `${f}${lang || ''}\n${String(body).replace(/\n+$/, '')}\n${f}`; };
 const mdCell = s => mdText(String(s).trim()).replace(/\|/g, '\\|').replace(/\n+/g, ' ');
 const mdTable = (rows, head = true) => {
-  const n = Math.max(1, ...rows.map(r => r.length)), fill = r => Array.from({ length: n }, (_, i) => mdCell(r[i] ?? ''));
+  const n = Math.min(256, maxOf(rows.map(r => r.length), 1)), fill = r => Array.from({ length: n }, (_, i) => mdCell(r[i] ?? ''));
   if (!rows.length) return '';
   const top = head ? rows[0] : Array(n).fill(''), rest = head ? rows.slice(1) : rows;
   return [`| ${fill(top).join(' | ')} |`, `| ${Array(n).fill('---').join(' | ')} |`, ...rest.map(r => `| ${fill(r).join(' | ')} |`)].join('\n');
@@ -42,7 +46,7 @@ function rstToMd(src) {
   const isAdorn = l => /^([=\-~^"'`#*+:._!$%&,;?/\\|<>@])\1{2,}\s*$/.test(l);
   const indentOf = l => (/^ */.exec(l)[0].length);
   /* an indented block after line i: its lines, de-indented */
-  const block = (i, min = 1) => { const lines = []; let j = i; while (j < L.length && (!L[j].trim() || indentOf(L[j]) >= min)) { lines.push(L[j]); j++; } while (lines.length && !lines[lines.length - 1].trim()) { lines.pop(); } const cut = Math.min(...lines.filter(x => x.trim()).map(indentOf), 99); return { lines: lines.map(x => x.slice(Math.min(cut, x.length))), next: i + lines.length }; };
+  const block = (i, min = 1) => { const lines = []; let j = i; while (j < L.length && (!L[j].trim() || indentOf(L[j]) >= min)) { lines.push(L[j]); j++; } while (lines.length && !lines[lines.length - 1].trim()) { lines.pop(); } const cut = minOf(lines.filter(x => x.trim()).map(indentOf), 99); return { lines: lines.map(x => x.slice(Math.min(cut, x.length))), next: i + lines.length }; };
   const level = key => { let k = styles.indexOf(key); if (k < 0) { styles.push(key); k = styles.length - 1; } return Math.min(6, k + 1); };
   let i = 0;
   while (i < L.length) {
@@ -324,7 +328,13 @@ function texToMd(src) {
   const meta = {}; for (const k of ['title', 'author', 'date']) { const i = src.search(new RegExp(`\\\\${k}\\s*(\\[[^\\]]*\\])?\\s*\\{`)); if (i >= 0) { const g = group(src, src.indexOf('{', i)); if (g) meta[k] = g[0]; } }
   const b = src.indexOf('\\begin{document}'), e = src.indexOf('\\end{document}');
   let body = b >= 0 ? src.slice(b + 16, e > b ? e : undefined) : src;
-  body = body.replace(/(^|[^\\])%.*$/gm, '$1');
+  /* comments let go, but not inside code: printf("%d") in a listing is code, not a comment */
+  {
+    const strip = s => s.replace(/(^|[^\\])%.*$/gm, '$1');
+    let o = '', from = 0;
+    for (const v of body.matchAll(/\\begin\{(verbatim\*?|lstlisting|minted|Verbatim|code)\}[\s\S]*?\\end\{\1\}/g)) { o += strip(body.slice(from, v.index)) + v[0]; from = v.index + v[0].length; }
+    body = o + strip(body.slice(from));
+  }
   const used = Object.keys(SECTIONS).filter(k => new RegExp(`\\\\${k}\\*?\\s*[[{]`).test(body)).map(k => SECTIONS[k]), top = used.length ? Math.min(...used) : 2;
   const keep = [], out = [];
   const title = () => { if (meta.title) out.push(`# ${texInline(meta.title, keep).replace(/\s*\n\s*/g, ' ')}`, ''); const by = [meta.author, meta.date].filter(x => x && x.trim() && !/\\today/.test(x)).map(x => texInline(x.replace(/\s*\\and\s*/g, ', '), keep).replace(/\s*\n\s*/g, ' ').trim()); if (by.length) out.push(`*${by.join(' · ')}*`, ''); };
@@ -394,9 +404,11 @@ function texToMd(src) {
 }
 
 /* ================= BibTeX ================= */
-const bibClean = s => texAccents(String(s)).replace(/\\(textit|emph|textbf|mkbibquote|url|texttt)\s*\{([^{}]*)\}/g, '$2').replace(/\\&/g, '&').replace(/\\%/g, '%').replace(/\\_/g, '_').replace(/--/g, '–').replace(/~/g, ' ').replace(/\\([A-Za-z]+)\s*/g, (m, c) => LIG[c] ?? '').replace(/[{}]/g, '').replace(/\s+/g, ' ').trim();
+const bibClean = s => texAccents(String(s)).replace(/\\(textit|emph|textbf|mkbibquote|url|texttt)\s*\{([^{}]*)\}/g, '$2').replace(/\\&/g, '&').replace(/\\%/g, '%').replace(/\\_/g, '_').replace(/--/g, '–').replace(/~/g, ' ').replace(/\\([A-Za-z]+)\s*/g, (m, c) => (Object.hasOwn(LIG, c) ? LIG[c] : '')).replace(/[{}]/g, '').replace(/\s+/g, ' ').trim();
 function parseBib(src) {
-  const out = [], strings = { jan: 'January', feb: 'February', mar: 'March', apr: 'April', may: 'May', jun: 'June', jul: 'July', aug: 'August', sep: 'September', oct: 'October', nov: 'November', dec: 'December' };
+  /* (the @string names and the field names are the file's own: kept in objects with no prototype, so "constructor"
+     is a name like any other) */
+  const out = [], strings = { __proto__: null, jan: 'January', feb: 'February', mar: 'March', apr: 'April', may: 'May', jun: 'June', jul: 'July', aug: 'August', sep: 'September', oct: 'October', nov: 'November', dec: 'December' };
   let i = 0; const n = src.length;
   while (i < n && out.length < 50000) {
     const at = src.indexOf('@', i); if (at < 0) break;
@@ -406,7 +418,7 @@ function parseBib(src) {
     let d = 0, j = open; for (; j < n; j++) { const c = src[j]; if (c === '\\') { j++; continue; } if (c === '{' || c === '(' && close === ')') d++; else if (c === '}' || c === ')' && close === ')') { d--; if (d === 0) break; } }
     const body = src.slice(open + 1, j); i = j + 1;
     if (type === 'comment' || type === 'preamble') continue;
-    const fields = {}; let p = 0, key = '';
+    const fields = Object.create(null); let p = 0, key = '';
     if (type !== 'string') { const k = /^\s*([^,\s]*)\s*,/.exec(body); if (k) { key = k[1]; p = k[0].length; } }
     while (p < body.length) {
       const f = /^\s*([\w:.+-]+)\s*=\s*/.exec(body.slice(p)); if (!f) break;
@@ -461,7 +473,8 @@ function parsePo(src) {
       if (m[1] === 'msgctxt') { x.ctx = v; last = 'ctx'; }
       else if (m[1] === 'msgid') { x.id = v; last = 'id'; }
       else if (m[1] === 'msgid_plural') { x.plural = v; last = 'plural'; }
-      else { const k = m[2] != null ? +m[2] : 0; x.strs[k] = v; last = `str${k}`; }
+      /* (a plural form's number is at most a few: a msgstr[99999999] would make a list of a hundred million) */
+      else { const k = m[2] != null ? +m[2] : 0; if (k > 31) { last = null; continue; } x.strs[k] = v; last = `str${k}`; }
       continue;
     }
     const c = /^"(.*)"\s*$/.exec(l);
@@ -472,15 +485,17 @@ function parsePo(src) {
   }
   flush();
   /* the header: the entry with an empty text */
-  const hi = entries.findIndex(x => x.id === '' && !x.ctx), head = {};
+  const hi = entries.findIndex(x => x.id === '' && !x.ctx), head = Object.create(null);
   if (hi >= 0) { for (const line of (entries[hi].strs[0] || '').split('\n')) { const k = line.indexOf(':'); if (k > 0) head[line.slice(0, k).trim().toLowerCase()] = line.slice(k + 1).trim(); } entries.splice(hi, 1); }
   for (const x of entries) { x.fuzzy = x.flags.includes('fuzzy'); x.done = x.strs.length > 0 && x.strs.every(s => s) && !x.fuzzy; x.empty = !x.strs.some(s => s); }
   return { entries, head };
 }
 
 /* ================= opening and drawing ================= */
+/* (by the name's extension, looked up as the table's own: "x.constructor" is reStructuredText like any unknown one) */
+const kindOf = name => { const e = (String(name).split('.').pop() || '').toLowerCase(); return Object.hasOwn(KIND, e) ? KIND[e] : 'rst'; };
 function open(buf, name = '') {
-  const e = (String(name).split('.').pop() || '').toLowerCase(), kind = KIND[e] || 'rst';
+  const e = (String(name).split('.').pop() || '').toLowerCase(), kind = kindOf(name);
   const text = R.oxml ? R.oxml.decode(buf) : new TextDecoder().decode(buf);
   const V = { kind, text: text.replace(/^\uFEFF/, ''), name, template: e === 'pot' };
   if (kind === 'bib') V.bib = parseBib(V.text);
@@ -554,7 +569,7 @@ function renderPo(d, ctx, V, ui) {
       ${head['project-id-version'] ? `<span class="mu-faint">${esc(head['project-id-version'])}</span>` : ''}<span class="sb-sp"></span>
       ${V.template ? '' : `<span class="po-bar" title="${esc(t('{pct} % translated', { pct }))}"><i style="width:${pct}%"></i></span><b class="po-pct">${pct} %</b>`}
     </header>
-    <div class="po-tools"><div class="po-fs" role="tablist">${filters.map(([k, l, n]) => `<button class="lg-f${ui.f === k ? ' on' : ''}" data-pof="${k}" aria-pressed="${ui.f === k}">${esc(l)}<em>${R.num(n)}</em></button>`).join('')}</div>
+    <div class="po-tools"><div class="po-fs">${filters.map(([k, l, n]) => `<button class="lg-f${ui.f === k ? ' on' : ''}" data-pof="${k}" aria-pressed="${ui.f === k}">${esc(l)}<em>${R.num(n)}</em></button>`).join('')}</div>
       <label class="lg-q po-q">${ICON('search')}<input type="search" placeholder="${esc(t('Find a text'))}" value="${esc(ui.q)}" spellcheck="false" aria-label="${esc(t('Find a text'))}"></label></div>
     <div class="po-tw"><table class="po-t"><thead><tr><th>${esc(t('Source text'))}</th><th>${esc(V.template ? t('Where it is used') : t('Translation'))}</th></tr></thead><tbody></tbody></table></div><div class="po-more"></div></div>`;
   const root = ctx.body.querySelector('.po-pg'), tbody = root.querySelector('tbody'), more = root.querySelector('.po-more');
@@ -590,7 +605,7 @@ const SAMPLES = {
   bib: `@string{tug = "TUGboat"}\n@article{knuth84,\n  author = {Knuth, Donald E.},\n  title = {Literate Programming},\n  journal = {The Computer Journal},\n  volume = 27, number = 2, pages = {97--111},\n  year = 1984,\n  doi = {10.1093/comjnl/27.2.97}\n}\n@book{lamport94,\n  author = "Leslie Lamport",\n  title = "{\\LaTeX}: A Document Preparation System",\n  publisher = {Addison-Wesley}, year = {1994}, edition = {2nd}\n}\n@inproceedings{garcia2020,\n  author = {Garc{\\'\\i}a, Ana and M{\\"u}ller, Jonas and others},\n  title = {Reading on Screens},\n  booktitle = {Proceedings of the Readers' Conference},\n  year = {2020}, pages = {12--19}, url = {https://example.com/reading}\n}\n`,
   po: `# Spanish translation of StellarVisor\nmsgid ""\nmsgstr ""\n"Project-Id-Version: StellarVisor 2.1\\n"\n"Language: es\\n"\n"Plural-Forms: nplurals=2; plural=(n != 1);\\n"\n\n#: js/app.js:120\nmsgid "Open a file"\nmsgstr "Abrir un archivo"\n\n#: js/app.js:244\n#, fuzzy\nmsgid "Save a copy"\nmsgstr "Guardar"\n\n#: js/app.js:301\nmsgid "One file"\nmsgid_plural "{n} files"\nmsgstr[0] "Un archivo"\nmsgstr[1] "{n} archivos"\n\n#. The button under the reader\n#: js/reader.js:12\nmsgid "Night, Paper or Sepia"\nmsgstr ""\n\n#~ msgid "Old text"\n#~ msgstr "Texto antiguo"\n`,
 };
-const sample = name => new TextEncoder().encode(SAMPLES[KIND[(String(name).split('.').pop() || '').toLowerCase()] || 'rst']).buffer;
+const sample = name => new TextEncoder().encode(SAMPLES[kindOf(name)]).buffer;
 
 R.markup = { open, render, sample, rstToMd, orgToMd, adocToMd, texToMd, parseBib, parsePo, authors, bibClean, KIND };
 })();

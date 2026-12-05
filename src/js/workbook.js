@@ -100,7 +100,7 @@ function section(s) {
       if (c) { sec.cond = [c[1], +c[2]]; continue; }
       if (/^(h+|m+|s+)$/i.test(inner)) { toks.push({ t: 'el', k: inner[0].toLowerCase(), n: inner.length }); sec.date = sec.elapsed = true; continue; }
       if (inner[0] === '$') { const sym = inner.slice(1).split('-')[0]; if (sym) toks.push({ t: 'lit', s: sym }); continue; }
-      const col = COLORS[inner.toLowerCase()]; if (col) sec.color = col;
+      const cn = inner.toLowerCase(); if (Object.hasOwn(COLORS, cn)) sec.color = COLORS[cn];   /* ([constructor] is no colour) */
       continue;
     }
     if (/^general/i.test(s.slice(i, i + 7))) { toks.push({ t: 'gen' }); sec.general = true; i += 6; continue; }
@@ -148,6 +148,18 @@ const group = (digits, sep) => digits.replace(/\B(?=(\d{3})+(?!\d))/g, sep);
 /* the best fraction under a denominator of `max` (or exactly `den`) */
 function frac(x, max, den) {
   if (den) return [Math.round(x * den), den];
+  /* past four digits ("# ???????/???????"), by continued fractions: trying every denominator took seconds a cell */
+  if (max > 9999) {
+    let h0 = 0, k0 = 1, h1 = 1, k1 = 0, v = x;
+    for (let i = 0; i < 64; i++) {
+      const a = Math.floor(v), k2 = a * k1 + k0;
+      if (k2 > max) { const s = Math.floor((max - k0) / k1), hs = s * h1 + h0, ks = s * k1 + k0; return ks && Math.abs(x - hs / ks) < Math.abs(x - h1 / k1) ? [hs, ks] : [h1, k1]; }
+      const h2 = a * h1 + h0; h0 = h1; k0 = k1; h1 = h2; k1 = k2;
+      if (Math.abs(x - h1 / k1) < 1e-12 || v === a) break;
+      v = 1 / (v - a);
+    }
+    return [h1, k1];
+  }
   let best = [0, 1], err = Infinity;
   for (let d = 1; d <= max; d++) { const n = Math.round(x * d), e = Math.abs(x - n / d); if (e < err - 1e-12) { err = e; best = [n, d]; if (!e) break; } }
   return best;
@@ -417,19 +429,30 @@ function readSheetXml(xml, sst, S, budget) {
   for (const m of tail.matchAll(/<(?:\w+:)?mergeCell\b([^>]*)\/?>/g)) { const g = parseRange(attrsOf(m[1]).ref || ''); if (g && sh.merges.length < 100000) sh.merges.push(g); }
   for (const m of tail.matchAll(/<(?:\w+:)?hyperlink\b([^>]*)\/?>/g)) { const a = attrsOf(m[1]); if (sh.links.length < 20000) sh.links.push(a); }
   if (sd < 0) return sh;
-  const body = xml.slice(sd, sdEnd >= 0 ? sdEnd : xml.length);
-  const shared = new Map();
-  const re = /<(?:\w+:)?row\b([^>]*?)(\/?)>|<(?:\w+:)?c\b([^>]*?)(?:\/>|>([\s\S]*?)<\/(?:\w+:)?c>)/g;
+  /* the opening tags found by the expression, a cell's end by a search: an expression that looks for the end itself
+     tries again to the end of the text from every cell that has none, which took minutes on a damaged sheet. The text
+     stops at its last ">", so every tag the expression starts on is found */
+  let body = xml.slice(sd, sdEnd >= 0 ? sdEnd : xml.length);
+  body = body.slice(0, body.lastIndexOf('>') + 1);
+  const shared = new Map(), closeAt = new Map();
+  const re = /<(?:(\w+):)?(row|c)\b([^>]*?)(\/?)>/g;
   let m, r = -1, c = -1, row = null;
   while ((m = re.exec(body))) {
-    if (m[1] !== undefined) {
-      const a = fastAttrs(m[1] || ''); r = a.r ? +a.r - 1 : r + 1; c = -1;
+    if (m[2] === 'row') {
+      const a = fastAttrs(m[3] || ''); r = a.r ? +a.r - 1 : r + 1; c = -1;
       if (!(r >= 0 && r < MAX_ROW)) { r = Math.max(0, Math.min(MAX_ROW - 1, r || 0)); }
       row = null;
       if (a.hidden === '1' || a.hidden === 'true') sh.hidden.r.add(r);
       continue;
     }
-    const a = fastAttrs(m[3] || ''), inner = m[4] || '';
+    let inner = '';
+    if (!m[4]) {
+      /* where the next "</c>" is, kept: a cell with none (or a text without any) is not searched again */
+      const tag = m[1] ? `</${m[1]}:c>` : '</c>'; let at = closeAt.get(tag);
+      if (at === undefined || (at >= 0 && at < re.lastIndex)) { at = body.indexOf(tag, re.lastIndex); closeAt.set(tag, at); }
+      if (at >= 0) { inner = body.slice(re.lastIndex, at); re.lastIndex = at + tag.length; }
+    }
+    const a = fastAttrs(m[3] || '');
     const p = a.r ? parseRef(a.r) : null;
     if (p) { if (p[0] !== r) { r = p[0]; row = null; } c = p[1]; } else { c++; if (r < 0) r = 0; }
     if (c >= MAX_COL) continue;
@@ -637,7 +660,8 @@ function openXls(buf) {
   if (!ent) { if (C.find('EncryptedPackage')) throw new Error('locked'); throw new Error('bad_xls'); }
   const W = C.read(ent), dv = new DataView(W.buffer, W.byteOffset, W.byteLength);
   let dec = new TextDecoder('windows-1252');
-  const recAt = p => (p + 4 <= W.length ? { type: dv.getUint16(p, true), len: dv.getUint16(p + 2, true), at: p + 4 } : null);
+  /* (a record that says it runs past the stream's end is cut there: the cells before it are still read) */
+  const recAt = p => (p + 4 <= W.length ? { type: dv.getUint16(p, true), len: Math.min(dv.getUint16(p + 2, true), W.length - p - 4), at: p + 4 } : null);
   /* the BOF record says which BIFF: 0x0600 is BIFF8 */
   const bof = recAt(0);
   if (!bof || (bof.type & 0xFF) !== 0x09) throw new Error('bad_xls');
@@ -772,7 +796,7 @@ function openXls(buf) {
           put(r, c, cell); break;
         }
         case 0x0207: if (pendingStr) { pendingStr.v = biff8 ? ustr(at, 2).s : b8s(at + 2, dv.getUint16(at, true)); pendingStr = null; } break;
-        case 0x00E5: { const n = dv.getUint16(at, true); for (let j = 0; j < n && at + 2 + j * 8 + 8 <= at + len; j++) { const p = at + 2 + j * 8; sh.merges.push([dv.getUint16(p, true), dv.getUint16(p + 4, true), dv.getUint16(p + 2, true), dv.getUint16(p + 6, true)]); } break; }
+        case 0x00E5: { const n = dv.getUint16(at, true); for (let j = 0; j < n && at + 2 + j * 8 + 8 <= at + len && sh.merges.length < 100000; j++) { const p = at + 2 + j * 8; sh.merges.push([dv.getUint16(p, true), dv.getUint16(p + 4, true), dv.getUint16(p + 2, true), dv.getUint16(p + 6, true)]); } break; }
         case 0x007D: if (len >= 10) { const lo = r, hi = Math.min(MAX_COL - 1, c), w = x, hid = dv.getUint16(at + 8, true) & 1; if (hi - lo < 4096) for (let cc = lo; cc <= hi; cc++) { sh.colW[cc] = Math.round(w / 256 * 8 + 5); if (hid) sh.hidden.c.add(cc); } } break;
         case 0x0208: if (len >= 16 && (dv.getUint16(at + 12, true) & 0x20)) sh.hidden.r.add(r); break;
         case 0x0055: if (len >= 2) sh.defW = Math.round(dv.getUint16(at, true) * 8 + 5); break;
@@ -836,13 +860,13 @@ function openSpreadsheetMl(xml) {
         else if (type === 'DateTime') { const ms = Date.parse(txt.endsWith('Z') ? txt : `${txt}Z`); if (!isNaN(ms)) { v = (ms - Date.UTC(1899, 11, 30)) / DAY; tp = 'd'; } }
         else if (type === 'Error') tp = 'e';
         const across = +X.attr(ce, 'MergeAcross') || 0, down = +X.attr(ce, 'MergeDown') || 0;
-        if (across || down) sh.merges.push([r, c, r + down, c + across]);
+        if ((across > 0 || down > 0) && sh.merges.length < 100000) sh.merges.push([r, c, Math.min(MAX_ROW - 1, r + Math.max(0, down)), Math.min(MAX_COL - 1, c + Math.max(0, across))]);
         if (data || f) {
           if (sh.cells >= budget) { sh.cut = true; break; }
           const cell = { v, t: tp, s: 0 }; if (f) { cell.f = f.replace(/^=/, '='); sh.formulas++; }
           (sh.rows[r] || (sh.rows[r] = []))[c] = cell; sh.cells++; sh.nr = Math.max(sh.nr, r + 1); sh.nc = Math.max(sh.nc, c + 1);
         }
-        c += across;
+        c += Math.max(0, across);
       }
       if (sh.cut) break;
     }

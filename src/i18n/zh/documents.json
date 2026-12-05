@@ -104,5 +104,6 @@
   "formulas": "个公式",
   "No row holds “{q}”.": "没有行包含“{q}”。",
   "Calculated by a formula": "由公式计算",
-  "1 row": "1 行"
+  "1 row": "1 行",
+  "Message": "邮件"
 }

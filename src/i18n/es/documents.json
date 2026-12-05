@@ -104,5 +104,6 @@
   "formulas": "fórmulas",
   "No row holds “{q}”.": "Ninguna fila contiene «{q}».",
   "Calculated by a formula": "Calculado con una fórmula",
-  "1 row": "1 fila"
+  "1 row": "1 fila",
+  "Message": "Mensaje"
 }

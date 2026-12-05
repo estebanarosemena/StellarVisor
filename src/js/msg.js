@@ -16,7 +16,9 @@ const MAX_RTF = 64 * 1048576;
 const PRE = '{\\rtf1\\ansi\\mac\\deff0\\deftab720{\\fonttbl;}{\\f0\\fnil \\froman \\fswiss \\fmodern \\fscript \\fdecor MS Sans SerifSymbolArialTimes New RomanCourier{\\colortbl\\red0\\green0\\blue0\r\n\\par \\pard\\plain\\f0\\fs20\\b\\i\\u\\tab\\tx';
 function lzfu(b) {
   if (!b || b.length < 16) return null;
-  const dv = new DataView(b.buffer, b.byteOffset, b.byteLength), raw = Math.min(dv.getUint32(4, true), MAX_RTF), type = dv.getUint32(8, true);
+  /* the size the header gives, never more than the data could make: a control byte and 8 references of 2 bytes give
+     8 × 17 bytes at most, so 8 times the input (a lying header would otherwise take 64 MB for a few bytes) */
+  const dv = new DataView(b.buffer, b.byteOffset, b.byteLength), raw = Math.min(dv.getUint32(4, true), MAX_RTF, (b.length - 16) * 8), type = dv.getUint32(8, true);
   if (type === 0x414C454D) return b.subarray(16, 16 + raw);   /* MELA: stored as it is */
   if (type !== 0x75465A4C) return null;
   const dict = new Uint8Array(4096); for (let i = 0; i < PRE.length; i++) dict[i] = PRE.charCodeAt(i);
@@ -90,7 +92,7 @@ function propsOf(C, dir, headLen) {
     const m = /^__substg1\.0_([0-9A-Fa-f]{4})([0-9A-Fa-f]{4})$/.exec(e.name); if (!m) continue;
     const id = parseInt(m[1], 16), type = parseInt(m[2], 16);
     if (e.dir) { P.set(id, { type, dir: e.path }); continue; }
-    P.set(id, { type, data: () => C.read(`${base}${e.name}`) });
+    P.set(id, { type, data: () => C.read(e) });
   }
   /* fixed-size values: in the properties stream, 16 bytes each */
   const ps = C.read(`${base}__properties_version1.0`);
@@ -167,7 +169,12 @@ function readMessage(C, dir, depth) {
     if (rtf && rtf.length) {
       const head = new TextDecoder('latin1').decode(rtf.subarray(0, 1024));
       if (/\\fromhtml1/.test(head)) htmlSrc = deHtml(rtf);
-      else if (!textSrc || /\\fromtext/.test(head) === false) { try { rtfHtml = R.odt ? R.odt.rtfToHtml(rtf) : null; } catch { rtfHtml = null; } }
+      else if (!textSrc || /\\fromtext/.test(head) === false) {
+        /* in an attached message the RTF's pictures become parts of its .eml, found by their content id (a blob address
+           would be refused there as a picture from elsewhere, and never let go) */
+        const pic = depth ? (data, type) => { const cid = `rtf-${files.length}@sv`; files.push({ name: `image-${files.length + 1}.${type === 'image/png' ? 'png' : 'jpg'}`, type, data, cid, hidden: true }); return `cid:${cid}`; } : undefined;
+        try { rtfHtml = R.odt ? R.odt.rtfToHtml(rtf, pic) : null; } catch { rtfHtml = null; }
+      }
     }
   }
   return { subject: s(0x0037) || words(hdr('Subject')), from, to: to.join(', ') || s(0x0E04), cc: cc.join(', ') || s(0x0E03), date, htmlSrc, textSrc, rtfHtml, files, headers };
@@ -181,7 +188,11 @@ function toEml(m) {
   const lines = [`From: ${enc(m.from || '')}`, `To: ${enc(m.to || '')}`, ...(m.cc ? [`Cc: ${enc(m.cc)}`] : []), `Subject: ${enc(m.subject || '')}`, ...(m.date ? [`Date: ${m.date.toUTCString()}`] : []), 'MIME-Version: 1.0', `Content-Type: multipart/mixed; boundary="${B}"`, ''];
   const body = m.htmlSrc ? ['text/html', m.htmlSrc] : m.rtfHtml ? ['text/html', m.rtfHtml.html] : ['text/plain', m.textSrc || ''];
   lines.push(`--${B}`, `Content-Type: ${body[0]}; charset=utf-8`, 'Content-Transfer-Encoding: base64', '', wrap(b64(new TextEncoder().encode(body[1]))));
-  for (const f of m.files) lines.push(`--${B}`, `Content-Type: ${f.type}; name="${f.name.replace(/"/g, '')}"`, `Content-Disposition: ${f.cid ? 'inline' : 'attachment'}; filename="${f.name.replace(/"/g, '')}"`, ...(f.cid ? [`Content-ID: <${f.cid}>`] : []), 'Content-Transfer-Encoding: base64', '', wrap(b64(f.data)));
+  /* the type and the content id come from the file: kept to their own characters, so neither can end its header line */
+  for (const f of m.files) {
+    const type = /^[\w.+-]+\/[\w.+-]+$/.test(f.type) ? f.type : 'application/octet-stream', cid = String(f.cid || '').replace(/[^\x21-\x7e]|[<>]/g, '');
+    lines.push(`--${B}`, `Content-Type: ${type}; name="${f.name.replace(/"/g, '')}"`, `Content-Disposition: ${cid ? 'inline' : 'attachment'}; filename="${f.name.replace(/"/g, '')}"`, ...(cid ? [`Content-ID: <${cid}>`] : []), 'Content-Transfer-Encoding: base64', '', wrap(b64(f.data)));
+  }
   lines.push(`--${B}--`, '');
   return new TextEncoder().encode(lines.join('\r\n'));
 }

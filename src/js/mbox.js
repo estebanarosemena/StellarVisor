@@ -79,7 +79,7 @@ function render(d, ctx) {
     ${V.cut ? `<p class="mb-note">${ICON('shield')}<span>${esc(t('This mailbox is very large: only its first {n} messages are listed.', { n: R.num(MAX_MSGS) }))}</span></p>` : ''}
     <div class="mb-main">
       <div class="mb-list" role="listbox" aria-label="${esc(t('Messages'))}" tabindex="0"></div>
-      <article class="mb-read" aria-live="polite"></article>
+      <article class="mb-read" aria-label="${esc(t('Message'))}"></article>
     </div>
   </div>`;
   const root = ctx.body.querySelector('.mb-pg'), list = root.querySelector('.mb-list'), read = root.querySelector('.mb-read'), count = root.querySelector('.mb-count');
@@ -138,8 +138,10 @@ function render(d, ctx) {
   paintList();
   if (ui.sel == null && rows.length) ui.sel = rows[0].i;
   if (ui.sel != null) { list.querySelector(`[data-mb="${ui.sel}"]`)?.classList.add('on'); show(ui.sel); } else show(-1);
-  const dated = V.msgs.filter(m => m.date).map(m => +m.date);
-  const span = dated.length ? [new Date(Math.min(...dated.slice(0, 50000))), new Date(Math.max(...dated.slice(0, 50000)))] : null;
+  /* the newest message of the whole mailbox (a loop: a spread of 200 000 dates runs out of stack, and the first 50 000
+     alone missed the newest of a long one) */
+  let newest = -Infinity; for (const m of V.msgs) if (m.date && +m.date > newest) newest = +m.date;
+  const span = newest > -Infinity ? [null, new Date(newest)] : null;
   return {
     stats: [[R.num(V.msgs.length), V.msgs.length === 1 ? t('message') : t('messages')], [R.num(V.msgs.filter(m => m.att).length), t('with attachments')], ...(span ? [[shortWhen(span[1]), t('newest'), fmt('dmy', { day: 'numeric', month: 'short', year: 'numeric' }).format(span[1])]] : [])],
     toc: [],

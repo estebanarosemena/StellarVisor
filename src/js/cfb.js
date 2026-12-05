@@ -58,7 +58,7 @@ function open(buf) {
   let mini = null;
   const miniStream = () => mini || (mini = readChain(root.start, Math.min(root.size, b.length)));
   /* the tree: every storage's children (a red-black tree by its left and right siblings), walked once each */
-  const entries = [], seen = new Set();
+  const entries = [], seen = new Set(), kids = new Map();   /* each storage's path (lower case) -> its entries */
   const walk = (idx, path, depth) => {
     const stack = [idx];
     while (stack.length) {
@@ -67,6 +67,7 @@ function open(buf) {
       const full = path ? `${path}/${e.name}` : e.name;
       const ent = { name: e.name, path: full, dir: e.type === 1, size: e.type === 2 ? e.size : 0, start: e.start };
       entries.push(ent);
+      const pk = path.toLowerCase(); (kids.get(pk) || kids.set(pk, []).get(pk)).push(ent);
       if (e.type === 1 && depth < 32) walk(e.child, full, depth + 1);
       stack.push(e.left, e.right);
     }
@@ -85,8 +86,9 @@ function open(buf) {
     }
     return readChain(e.start, size);
   };
-  /* the streams and storages right inside a storage ('' for the root) */
-  const children = path => { const p = path ? `${path.toLowerCase()}/` : ''; return entries.filter(e => e.path.toLowerCase().startsWith(p) && !e.path.slice(p.length).includes('/')); };
+  /* the streams and storages right inside a storage ('' for the root): from the index made while walking (an Outlook
+     message asks once per recipient and attachment, so a filter of every entry each time grew with their square) */
+  const children = path => (kids.get(String(path || '').toLowerCase()) || []).slice();
   return { entries, read, children, has: p => byPath.has(String(p).toLowerCase()), find: p => byPath.get(String(p).toLowerCase()) || null };
 }
 

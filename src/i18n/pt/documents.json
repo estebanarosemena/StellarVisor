@@ -104,5 +104,6 @@
   "formulas": "fórmulas",
   "No row holds “{q}”.": "Nenhuma linha contém “{q}”.",
   "Calculated by a formula": "Calculado por uma fórmula",
-  "1 row": "1 linha"
+  "1 row": "1 linha",
+  "Message": "Mensagem"
 }

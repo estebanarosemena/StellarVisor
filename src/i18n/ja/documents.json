@@ -104,5 +104,6 @@
   "formulas": "数式",
   "No row holds “{q}”.": "「{q}」を含む行はありません。",
   "Calculated by a formula": "数式で計算",
-  "1 row": "1 行"
+  "1 row": "1 行",
+  "Message": "メッセージ"
 }
