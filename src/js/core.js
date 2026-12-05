@@ -311,10 +311,10 @@ addEventListener('click', e => {
 addEventListener('pointerdown', e => {
   if (e.button !== 0 || !e.isTrusted) return;
   /* under the pointer and on top: a menu, a dialog's backdrop or a toast over it takes the press, not the button */
+  /* the element under the pointer and its ancestors only (every disabled button of the page was measured at each press) */
   const top = document.elementFromPoint(e.clientX, e.clientY);
-  const hit = el => { const r = el.getBoundingClientRect(); return r.width && e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom && top && (top === el || el.contains(top)); };
-  const b = R.$$('button[disabled], button[aria-disabled="true"], [role=button][aria-disabled="true"]').find(el => !el.closest('.view:not(.is-on), [hidden]') && hit(el));
-  if (b) { deadAt = performance.now(); R.sound('unavailable'); }
+  const b = top && top.closest('button[disabled], button[aria-disabled="true"], [role=button][aria-disabled="true"]');
+  if (b && !b.closest('.view:not(.is-on), [hidden]') && b.getBoundingClientRect().width) { deadAt = performance.now(); R.sound('unavailable'); }
 }, { capture: true, passive: true });
 const SOFT_GAP = 90;
 let movedAt = -1e9, scrolledAt = -1e9, hoverAt = -1e9;
@@ -379,7 +379,9 @@ addEventListener('resize', R.placeToasts);
 R.bytes = b => {
   b = +b || 0; if (b < 1024) return `${b} B`;
   const kb = Math.round(b / 1024); if (kb < 1024) return `${kb} KB`;
-  return b / 1048576 < 1023.95 ? `${R.num(b / 1048576, 1)} MB` : `${R.num(b / 1073741824, 1)} GB`;
+  if (b / 1048576 < 1023.95) return `${R.num(b / 1048576, 1)} MB`;
+  /* a disk of 2 TB was "1862.6 GB" free of... in Home's drives (the preview's sample said TB) */
+  return b / 1073741824 < 1023.95 ? `${R.num(b / 1073741824, 1)} GB` : `${R.num(b / 1099511627776, 1)} TB`;
 };
 R.ago = ms => {
   if (!ms) return '';
@@ -391,7 +393,15 @@ R.ago = ms => {
   const d = Math.round(s / 86400);
   if (d === 1) return R.t('yesterday');
   if (d < 7) return R.t('{n} days ago', { n: d });
-  return new Date(ms).toLocaleDateString(R.i18n.locale, { day: 'numeric', month: 'short', year: d > 300 ? 'numeric' : undefined });
+  return dateFmt(d > 300).format(new Date(ms));
+};
+/* the date of an older file: two formatters made once (toLocaleDateString built one per file, ~0.4 ms each: a
+   Downloads folder of 2000 old files took most of a second to list) */
+const DATEF = new Map();
+const dateFmt = year => {
+  let f = DATEF.get(year);
+  if (!f) DATEF.set(year, f = new Intl.DateTimeFormat(R.i18n.locale, { day: 'numeric', month: 'short', year: year ? 'numeric' : undefined }));
+  return f;
 };
 R.mb = v => v < .9995 ? `${Math.round(v * 1000)} KB` : `${R.num(v, 1)} MB`;  /* (.9996 is "1.0 MB", not "1000 KB") */
 R.ext = name => { const m = /\.([^.]+)$/.exec(name || ''); return m ? m[1].toLowerCase() : ''; };

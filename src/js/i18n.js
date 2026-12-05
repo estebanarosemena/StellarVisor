@@ -90,6 +90,12 @@ R.i18n = {
   /* remember the choice for the next start (synchronously readable) */
   remember(p) { try { localStorage.setItem('sr.lang', p || 'auto'); } catch {} },
 };
-/* numbers in the language's own way (1.234,5 in Spanish) */
-R.num = (n, d = 0) => (+n || 0).toLocaleString(locale, { minimumFractionDigits: d, maximumFractionDigits: d });
+/* numbers in the language's own way (1.234,5 in Spanish). One formatter per number of decimals, made once:
+   toLocaleString builds a new one at every call (~0.15 ms), and every file of a listed folder writes its size with it */
+const NUMF = new Map();
+R.num = (n, d = 0) => {
+  let f = NUMF.get(d);
+  if (!f) NUMF.set(d, f = new Intl.NumberFormat(locale, { minimumFractionDigits: d, maximumFractionDigits: d }));
+  return f.format(+n || 0);
+};
 })();
