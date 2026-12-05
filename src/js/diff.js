@@ -230,13 +230,17 @@ function overlay(html, ranges) {
 
 /* ---------- a hunk's rows, highlighted ---------- */
 const HL_MAX = 4000;   /* lines per hunk side coloured; past it, plain text */
+const HL_PIECE = 200;  /* lines of a side coloured at a time, as the rows come to them (R.md.lineHighlighter) */
 function prepare(f, h) {
   if (h.html) return;
   const lang = R.md && R.md.langOf ? R.md.langOf(f.new || f.old) : '';
   const side = keep => { const idx = [], txt = []; h.lines.forEach((l, k) => { if (l.t === keep || l.t === ' ') { idx.push(k); txt.push(l.s); } }); return { idx, txt }; };
-  const html = new Array(h.lines.length);
+  const html = new Array(h.lines.length), hl = [];
   for (const keep of ['-', '+']) {
     const { idx, txt } = side(keep);
+    /* each side coloured a piece at a time as the rows come to it (upTo): a hunk of thousands of lines coloured whole
+       before its first row was most of the time its first piece took; the colours are the same */
+    if (lang && txt.length < HL_MAX && R.md.lineHighlighter) { hl.push({ keep, idx, j: 0, next: R.md.lineHighlighter(txt.join('\n'), lang) }); continue; }
     const lines = lang && txt.length < HL_MAX && R.md.highlightLines ? R.md.highlightLines(txt.join('\n'), lang) : txt.map(esc);
     idx.forEach((k, j) => { if (h.lines[k].t === keep || keep === '+') html[k] = lines[j] ?? esc(h.lines[k].s); });
   }
@@ -252,13 +256,29 @@ function prepare(f, h) {
     k = a;
   }
   h.html = html;
+  h.hl = hl.length ? hl : null;
   h.wd = pairs.length ? { pairs, of, next: 0, room: { cells: 8e6 } } : null;
+}
+/* the coloured lines of hunk h up to line k (the rows are drawn in order, and so are they) */
+function upTo(h, k) {
+  if (!h.hl) return;
+  for (const s of h.hl) {
+    while (s.j < s.idx.length && s.idx[s.j] <= k) {
+      const got = s.next(HL_PIECE);
+      for (const x of got) { const i = s.idx[s.j++]; if (h.lines[i].t === s.keep || s.keep === '+') h.html[i] = x; if (s.j >= s.idx.length) break; }
+      /* (never fewer lines than the side has; if it were, the rest plain) */
+      if (!got.length) for (; s.j < s.idx.length; s.j++) { const i = s.idx[s.j]; if (h.lines[i].t === s.keep || s.keep === '+') h.html[i] = esc(h.lines[i].s); }
+    }
+  }
+  if (h.hl.every(s => s.j >= s.idx.length)) h.hl = null;
 }
 /* line k of hunk h with its changed words marked (and those of every pair before it) */
 function marks(h, k) {
   const w = h.wd; if (!w || w.of[k] < w.next) return;
   for (const end = w.of[k]; w.next <= end; w.next++) {
-    const x = w.pairs[2 * w.next], y = w.pairs[2 * w.next + 1], r = wordDiff(h.lines[x].s, h.lines[y].s, w.room);
+    const x = w.pairs[2 * w.next], y = w.pairs[2 * w.next + 1];
+    upTo(h, y);
+    const r = wordDiff(h.lines[x].s, h.lines[y].s, w.room);
     if (r) { h.html[x] = overlay(h.html[x], r[0]); h.html[y] = overlay(h.html[y], r[1]); }
   }
   if (w.next * 2 >= w.pairs.length) h.wd = null;
@@ -286,17 +306,17 @@ function rows(f, split, c = { h: 0, k: 0, p: 0, s: false, n: 0 }, max = Infinity
     }
     const L = h.lines, H = h.html;
     if (!split) {
-      for (; c.k < L.length && n < max; c.k++, n++) { const l = L[c.k]; marks(h, c.k); out += `<tr class="${l.t === '+' ? 'add' : l.t === '-' ? 'del' : 'df-eq'}"><td class="ln"${num(l.o)}></td><td class="ln"${num(l.n)}></td><td class="sg" data-s="${SIGN[l.t]}"></td><td class="cd">${H[c.k] || '<br>'}${l.noeol ? eol() : ''}</td></tr>`; }
+      for (; c.k < L.length && n < max; c.k++, n++) { const l = L[c.k]; upTo(h, c.k); marks(h, c.k); out += `<tr class="${l.t === '+' ? 'add' : l.t === '-' ? 'del' : 'df-eq'}"><td class="ln"${num(l.o)}></td><td class="ln"${num(l.n)}></td><td class="sg" data-s="${SIGN[l.t]}"></td><td class="cd">${H[c.k] || '<br>'}${l.noeol ? eol() : ''}</td></tr>`; }
     } else {
       while (c.k < L.length && n < max) {
         const k = c.k, l = L[k];
-        if (l.t === ' ') { out += `<tr class="df-eq">${cell(l, H[k], l.o)}${cell(l, H[k], l.n)}</tr>`; c.k++; n++; continue; }
+        if (l.t === ' ') { upTo(h, k); out += `<tr class="df-eq">${cell(l, H[k], l.o)}${cell(l, H[k], l.n)}</tr>`; c.k++; n++; continue; }
         let d = k; while (d < L.length && L[d].t === '-') d++;
         let a = d; while (a < L.length && L[a].t === '+') a++;
         const nd = d - k, na = a - d, run = Math.max(nd, na);
         for (; c.p < run && n < max; c.p++, n++) {
           const p = c.p, x = p < nd ? k + p : -1, y = p < na ? d + p : -1;
-          if (x >= 0) marks(h, x); if (y >= 0) marks(h, y);
+          upTo(h, Math.max(x, y)); if (x >= 0) marks(h, x); if (y >= 0) marks(h, y);
           out += `<tr class="chg">${x >= 0 ? cell(L[x], H[x], L[x].o, 'del') : blank}${y >= 0 ? cell(L[y], H[y], L[y].n, 'add') : blank}</tr>`;
         }
         if (c.p >= run) { c.k = a === k ? k + 1 : a; c.p = 0; }

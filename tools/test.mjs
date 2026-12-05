@@ -135,6 +135,12 @@ await test('markdown renders as GitHub does', () => {
   const inner = h('Text[^a].\n\n[^a]: See[^b].\n[^b]: Inner.');
   ok(/<li id="fn-b">Inner\. <a class="fn-back" href="#fnref-b"/.test(inner) && /href="#fn-b">2</.test(inner), `a note inside a note: ${inner}`);
   ok(h('See [constructor] and [toString][] here.') === '<p>See [constructor] and [toString][] here.</p>' && h('[__fn]: https://x.example\n\nT[^a] [__fn]\n\n[^a]: n').includes('href="https://x.example"'), 'a label that is a property of every object, or a note\'s own key');
+  /* a note named like a property every object has: plain text when it is not defined, its own note when it is, and
+     never a number given to every object (all the notes of the next document were numbered alike) */
+  const polluted = h('A[^a] [^constructor] [^__proto__] [^toString].\n\n[^a]: n'), own = h('B[^__proto__] C[^constructor].\n\n[^__proto__]: p\n[^constructor]: c');
+  ok(!polluted.includes('undefined') && polluted.includes('[^constructor]') && vm.runInContext('({}).n === undefined && ({}).cites === undefined && Object.n === undefined', ctx), `a note named after a property: ${polluted}`);
+  ok(/href="#fn-__proto__">1</.test(own) && /href="#fn-constructor">2</.test(own) && own.includes('<li id="fn-constructor">c'), `notes named after properties, defined: ${own}`);
+  ok(/href="#fn-x">1</.test(h('Z[^x].\n\n[^x]: x')), 'the next document numbers its notes from 1');
   const nb = {}, c1 = R.md.render('One[^1].\n\n[^1]: First.', 0, nb).html, c2 = R.md.render('No notes here.', 0, nb).html, c3 = R.md.render('Three[^1].\n\n[^1]: Third.', 0, nb).html;
   ok(c1.includes('First.') && !c2.includes('footnotes') && !c3.includes('First.') && /href="#fn-1-2">1</.test(c3) && c3.includes('<li id="fn-1-2">Third.'), `cells: ${c2} | ${c3}`);
   ok(h('***both*** and ***x***').includes('<strong><em>both</em></strong> and <strong><em>x</em></strong>'), `bold italic nests its tags: ${h('***both***')}`);
@@ -216,6 +222,14 @@ await test('word: the main part is found from the package however its address is
     const x = await wordHtml(R.zip.make([['_rels/.rels', pkg(target)], [name, body('Found')]]));
     ok(x.html.includes('Found'), `${target}: ${x.html}`);
   }
+});
+await test('word: lists, styles and links whose ids are __proto__ or constructor are lists like the others, and change no other object', async () => {
+  const num = id => `<w:p><w:pPr><w:numPr><w:ilvl w:val="0"/><w:numId w:val="${id}"/></w:numPr></w:pPr><w:r><w:t>item ${id}</w:t></w:r></w:p>`;
+  const numbering = ['__proto__', 'constructor'].map((id, k) => `<w:abstractNum w:abstractNumId="${id}"><w:lvl w:ilvl="0"><w:start w:val="${k * 5 + 1}"/><w:numFmt w:val="decimal"/></w:lvl></w:abstractNum><w:num w:numId="${id}"><w:abstractNumId w:val="${id}"/></w:num>`).join('');
+  const x = await wordHtml(docxOf(num('__proto__') + num('__proto__') + '<w:p><w:pPr><w:pStyle w:val="constructor"/></w:pPr><w:r><w:t>plain</w:t></w:r></w:p>' + num('constructor') + num('toString'), numbering));
+  const clean = vm.runInContext('[({})[0], ({})["1"], Object[0], ({}).fmt].every(v => v === undefined)', ctx);
+  ok(clean, 'an object of the page was given a list counter');
+  ok(/<ol[^>]*><li value="1">item __proto__<\/li><li value="2">/.test(x.html) && x.html.includes('<li value="6">item constructor') && x.html.includes('item toString') && x.html.includes('plain'), `the lists: ${x.html}`);
 });
 await test('word: spaces in a row show as many as Word shows', async () => {
   const x = await wordHtml(docxOf('<w:p><w:r><w:t xml:space="preserve">a  b   c d</w:t></w:r></w:p>'));
@@ -2520,6 +2534,22 @@ for (const f of ['oxml.js', 'invoice.js', 'bank.js', 'ipynb.js', 'slides.js']) v
     const cc = R.diff.parse('diff --cc m.txt\n@@@ -1,2 -1,2 +1,3 @@@\n  one\n+ two\n -three\n').files[0];
     ok(/<tr class="df-eq"><td class="ln"><\/td>.*<td class="ln" data-n="1"><\/td>/.test(R.diff.rows(cc, true)), 'the new number on the right');
   });
+  await test('diff: a hunk coloured a piece at a time as its rows come is coloured as when it was coloured whole', () => {
+    /* a JavaScript hunk of 900 lines with comments and template strings over several lines, and changed words */
+    const body = []; for (let i = 0; i < 900; i++) body.push(i % 97 === 0 ? ' /* a comment' : i % 97 === 3 ? ' still */ let a = 1;' : i % 61 === 0 ? ' const s = `one' : i % 61 === 2 ? ' two` + x;' : i % 5 === 1 ? `-  const v${i} = f("old ${i}", ${i}); // n` : i % 5 === 2 ? `+  const v${i} = f("new ${i}", ${i + 1}); // n` : `   call(Thing${i}, 'q');`);
+    const adds = body.filter(l => l[0] !== '-').length, dels = body.filter(l => l[0] !== '+').length;
+    const p = ['diff --git a/a.js b/a.js', '--- a/a.js', '+++ b/a.js', `@@ -1,${dels} +1,${adds} @@`, ...body].join('\n') + '\n';
+    const lh = R.md.lineHighlighter;
+    for (const split of [false, true]) {
+      R.md.lineHighlighter = null; const whole = R.diff.rows(R.diff.parse(p).files[0], split); R.md.lineHighlighter = lh;
+      ok(whole.includes('tk-c') && whole.includes('class="dw"'), 'coloured, with changed words');
+      for (const max of [1, 7, 333, Infinity]) { const f = R.diff.parse(p).files[0], c = { h: 0, k: 0, p: 0, s: false, n: 0 }; let out = '', g = 0; while (c.h < f.hunks.length && g++ < 5000) out += R.diff.rows(f, split, c, max); ok(out === whole, `split ${split}, ${max} at a time`); }
+    }
+    /* the pieces the highlighter gives are the lines it gives whole */
+    const code = 'a /* b\nc */ d\n`e\nf` "g"\n# h\n', all = R.md.highlightLines(code, 'js'), next = R.md.lineHighlighter(code, 'js'), got = [];
+    for (let k = 0; k < 10; k++) got.push(...next(2));
+    ok(JSON.stringify(got) === JSON.stringify(all) && all.length === 6, JSON.stringify(got));
+  });
   await test('diff: changed words are found piece by piece, and the room shared by a hunk runs out at the same line', () => {
     const J = x => JSON.stringify(x);
     ok(J(R.diff.wordDiff('a b c d e', 'a b x d e')) === '[[[4,5]],[[4,5]]]', 'the middle of shared ends');
@@ -2574,6 +2604,18 @@ for (const f of ['archive.js', 'raster.js', 'mesh.js', 'audiokit.js', 'midi.js',
     ok(['a.tar.gz', 'x.tgz', 'y.7z', 'z.tar.xz', 'plain'].map(A.stem).join() === 'a,x,y,z,plain', 'stems');
     await throwsMsg(() => A.open(enc('not an archive at all, just words'), 'x.tar'), /archive/);
   });
+  await test('archive: the .gz of an empty file is one empty file; a big one is read whole; a pax header of no length stops the list', async () => {
+    const A = R.archive;
+    const empty = await A.open(await gzip(new Uint8Array(0)), 'empty.txt.gz'); ok(empty.all.length === 1 && (await empty.read(empty.all[0])).length === 0, 'the .gz of an empty file');
+    await throwsMsg(() => A.open(new Uint8Array([0x1F, 0x8B, 8, 0, 0, 0, 0, 0, 0, 3, 1, 2, 3, 4, 5, 6, 7, 8, 9]), 'junk.gz'), /damaged/);
+    const big = new Uint8Array(3 * 1048576 + 7); for (let i = 0; i < big.length; i += 1000) big[i] = i % 251;
+    const one = await A.open(await gzip(big), 'big.bin.gz'), back = await one.read(one.all[0]);
+    ok(back.length === big.length && back.every((x, i) => x === big[i]), `read back ${back.length}`);
+    /* a pax header of megabytes without a space: its length is not read as one number of megabytes of digits */
+    const h = new Uint8Array(512); h.set(enc('PaxHeaders/x')); h.set(enc('0000644\0'), 100); const n = 2 * 1048576; h.set(enc(`${n.toString(8).padStart(11, '0')}\0`), 124); h[156] = 120; h.set(enc('ustar\0'), 257); h.set(enc('        '), 148); h.set(enc(`${h.reduce((s, x) => s + x, 0).toString(8).padStart(6, '0')}\0 `), 148);
+    const junk = new Uint8Array(n).fill(0x31), t0 = process.cpuUsage(), l = A.tarList(cat(h, junk, tar)), cpu = process.cpuUsage(t0);
+    ok((cpu.user + cpu.system) / 1000 < 1500 && Array.isArray(l.files), `${Math.round((cpu.user + cpu.system) / 1000)} ms of CPU`);
+  });
   /* a grey TIFF of two pages, uncompressed (little-endian, one strip each) */
   const tiffGrey = pages => {
     let at = 8;
@@ -2600,6 +2642,22 @@ for (const f of ['archive.js', 'raster.js', 'mesh.js', 'audiokit.js', 'midi.js',
     const ppm = await X.decode(cat(enc('P6\n# c\n2 1\n255\n'), new Uint8Array([1, 2, 3, 4, 5, 6])), 'a.ppm'); ok(px(ppm, 1) === '4,5,6,255', 'P6');
     const pbm = await X.decode(enc('P1\n2 1\n1 0\n'), 'a.pbm'); ok(px(pbm, 0) === '0,0,0,255' && px(pbm, 1) === '255,255,255,255', 'P1');
     ok(X.wants('x.TIFF') && X.wants('x.psd') && !X.wants('x.png'), 'wants');
+    /* cut or lying files end in the viewer's own words, never the engine's (Offset is outside the bounds of the DataView) */
+    const psdHead = (w, h, ch, comp) => { const b = new Uint8Array(26 + 12 + 2), dv = new DataView(b.buffer); b.set(enc('8BPS')); dv.setUint16(4, 1); dv.setUint16(12, ch); dv.setUint32(14, h); dv.setUint32(18, w); dv.setUint16(22, 8); dv.setUint16(24, 3); dv.setUint16(38, comp); return b; };
+    await throwsMsg(() => X.decode(cat(psdHead(4000, 4000, 3, 1), new Uint8Array(100)), 'cut.psd'), /damaged/);
+    const pcx = new Uint8Array(200); pcx[0] = 10; pcx[1] = 5; pcx[3] = 8; pcx[65] = 4; new DataView(pcx.buffer).setUint16(8, 99, true); new DataView(pcx.buffer).setUint16(10, 99, true); new DataView(pcx.buffer).setUint16(66, 65535, true);
+    await throwsMsg(() => X.decode(pcx, 'lying.pcx'), /damaged/);
+    /* a Photoshop file saying it has 56 channels: drawn from its first ones (the colours) */
+    const counts = new Uint8Array(56 * 2); for (let c = 0; c < 56; c++) counts[c * 2 + 1] = 2;
+    const p56 = await X.decode(cat(psdHead(2, 1, 56, 1), counts, new Uint8Array([255, 200, 255, 100, 255, 50])), 'many.psd'); ok(px(p56, 1) === '200,100,50,255', `56 channels: ${px(p56, 1)}`);
+    /* a TIFF of many pages that all point at one long list of numbers: the numbers of a page are read when it is drawn */
+    { const n = 200000, pages = 300, data = 8, list = data + 4, at = list + n * 4, out = new Uint8Array(at + pages * (2 + 10 * 12 + 4)), dv = new DataView(out.buffer);
+      out.set([0x49, 0x49, 42, 0]); dv.setUint32(4, at, true); out[data] = 77;
+      for (let k = 0; k < pages; k++) { const o = at + k * (2 + 10 * 12 + 4), tags = [[256, 3, 1, 1], [257, 3, 1, 1], [258, 3, 1, 8], [259, 3, 1, 1], [262, 3, 1, 1], [273, 4, 1, data], [277, 3, 1, 1], [278, 3, 1, 1], [279, 4, 1, 1], [700, 4, n, list]];
+        dv.setUint16(o, tags.length, true); tags.forEach(([tag, type, c, v], i) => { const e = o + 2 + i * 12; dv.setUint16(e, tag, true); dv.setUint16(e + 2, type, true); dv.setUint32(e + 4, c, true); if (type === 3 && c === 1) dv.setUint16(e + 8, v, true); else dv.setUint32(e + 8, v, true); });
+        dv.setUint32(o + 2 + tags.length * 12, k < pages - 1 ? o + 2 + 10 * 12 + 4 : 0, true); }
+      const t0 = process.cpuUsage(), r = await X.decode(out, 'many.tif', 5), cpu = process.cpuUsage(t0);
+      ok(r.pages === pages && px(r, 0) === '77,77,77,255' && (cpu.user + cpu.system) / 1000 < 1500, `pages ${r.pages}, ${Math.round((cpu.user + cpu.system) / 1000)} ms of CPU`); }
     for (const [b, n] of [[enc('II*\0garbage'), 'x.tif'], [enc('8BPS'), 'x.psd'], [new Uint8Array(10), 'x.tga'], [enc('P6\n99999 99999\n255\n'), 'x.ppm']]) await throwsMsg(() => X.decode(b, n), /StellarVisor|damaged|large/);
   });
   await test('mesh: glTF (data URI, nodes), its files only beside it, PLY and OFF', async () => {

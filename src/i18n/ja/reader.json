@@ -630,5 +630,7 @@
  "Write the rows in Edit, with their values separated by commas.": "[編集] で行を入力し、値をコンマで区切ってください。",
  "This log has no lines yet.": "このログにはまだ行がありません。",
  "1 row in “{name}”": "「{name}」の 1 行",
- "It isn't a file: it may be a folder, a device or a pipe.": "ファイルではありません。フォルダー、デバイス、またはパイプの可能性があります。"
+ "It isn't a file: it may be a folder, a device or a pipe.": "ファイルではありません。フォルダー、デバイス、またはパイプの可能性があります。",
+ "This file has moved or was deleted": "このファイルは移動または削除されました",
+ "It isn't where you opened it any more. Choose where to save it.": "開いたときの場所にはもうありません。保存先を選んでください。"
 }

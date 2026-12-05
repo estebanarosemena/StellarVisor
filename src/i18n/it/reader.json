@@ -630,5 +630,7 @@
  "Write the rows in Edit, with their values separated by commas.": "Scrivi le righe in Modifica, con i valori separati da virgole.",
  "This log has no lines yet.": "Questo log non ha ancora righe.",
  "1 row in “{name}”": "1 riga in «{name}»",
- "It isn't a file: it may be a folder, a device or a pipe.": "Non è un file: potrebbe essere una cartella, un dispositivo o una pipe."
+ "It isn't a file: it may be a folder, a device or a pipe.": "Non è un file: potrebbe essere una cartella, un dispositivo o una pipe.",
+ "This file has moved or was deleted": "Questo file è stato spostato o eliminato",
+ "It isn't where you opened it any more. Choose where to save it.": "Non è più dove l'hai aperto. Scegli dove salvarlo."
 }

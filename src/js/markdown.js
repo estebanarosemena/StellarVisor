@@ -71,7 +71,7 @@ function inline(s, refs = {}) {
   const href = u => safeUrl(flat(u).replace(/^&lt;|&gt;$/g, '').replace(/&(?!amp;|lt;|gt;|quot;|#39;)/g, '&amp;'));
   if (s.includes('](')) s = s.replace(IMG_RE, (_, a, u) => put(`<img alt="${flat(a)}" data-src="${href(u)}">`));
   if (s.includes('](')) s = s.replace(LINK_RE, (_, t, u) => `${put(`<a href="${href(u)}" target="_blank" rel="noopener">`)}${t}${put('</a>')}`);
-  const fns = refs.__fn || {};
+  const fns = refs.__fn || Object.create(null);
   if (refs.__fn && s.includes('[^')) s = s.replace(/\[\^([^\]\s]{1,100})\]/g, (all, k) => { const f = fns[k.toLowerCase()]; if (!f) return all; if (!f.n) { refs.__fnN = (refs.__fnN || 0) + 1; f.n = refs.__fnN; } f.cites = (f.cites || 0) + 1; return put(`<sup class="fn" id="fnref-${f.id}${f.cites > 1 ? `-${f.cites}` : ''}"><a href="#fn-${f.id}">${f.n}</a></sup>`); });
   const ref = k => refs['l:' + k.toLowerCase().replace(/\s+/g, ' ').trim()];
   if (s.includes('][')) s = s.replace(/!\[([^\[\]]{0,1000})\]\[([^\[\]]{0,300})\]/g, (all, a, k) => { const u = ref(k || a); return u ? put(`<img alt="${flat(a)}" data-src="${safeUrl(esc(u))}">`) : all; });
@@ -128,7 +128,9 @@ function render(src, off = 0, ids = {}, depth = 0) {
     const fm = FENCE.exec(l); if (fm) { if (!inFence) { inFence = fm[2][0]; continue; } if (l.trim()[0] === inFence) { inFence = null; continue; } }
     if (inFence) continue;
     const f = /^ {0,3}\[\^([^\]\s]{1,100})\]:\s*(.*)$/.exec(l);
-    if (f) { const fn = refs.__fn || (refs.__fn = {}), used = refs.__fnIds || (refs.__fnIds = {}); let id = slug(f[1]), n = 1; while (used[id]) id = `${slug(f[1])}-${++n}`; used[id] = 1; fn[f[1].toLowerCase()] = { id, text: f[2] }; continue; }
+    /* (the notes and their ids in maps of their own, with no properties of their own: a note named [^__proto__] or
+       [^constructor] gave its number to every object of the page, and every note after it was numbered the same) */
+    if (f) { const fn = refs.__fn || (refs.__fn = Object.create(null)), used = refs.__fnIds || (refs.__fnIds = Object.create(null)); let id = slug(f[1]), n = 1; while (used[id]) id = `${slug(f[1])}-${++n}`; used[id] = 1; fn[f[1].toLowerCase()] = { id, text: f[2] }; continue; }
     const d = /^ {0,3}\[([^\]]{1,300})\]:\s*<?([^\s>]+)>?(?:\s+["'(].*["')])?\s*$/.exec(l); if (d) refs['l:' + d[1].toLowerCase().replace(/\s+/g, ' ').trim()] = d[2];
   }
   const DEF = /^ {0,3}\[([^\]]{1,300})\]:\s*\S/;
@@ -355,57 +357,69 @@ const COMMENT = { slash: '\\/\\/.*|\\/\\*[\\s\\S]*?\\*\\/', hash: '#.*', dash: '
 const RE_CACHE = {}, KW_CACHE = {};
 /* the text between two tokens (spaces, brackets, operators) is most often nothing to escape */
 const gap = s => /[&<>"']/.test(s) ? esc(s) : s;
-function markup(code) {
-  const re = /(<!--[\s\S]*?-->)|(<\/?[\w:.-]+)|([\w:.-]+)(?=\s*=)|("[^"]*"|'[^']*')|(\/?>)/g;
-  let out = '', last = 0, m;
-  while ((m = re.exec(code))) {
-    out += gap(code.slice(last, m.index)); last = re.lastIndex;
-    const [t, c, tag, attr, s, end] = m;
-    out += c ? `<span class="tk-c">${esc(c)}</span>` : tag ? `<span class="tk-k">${esc(tag)}</span>` : attr ? `<span class="tk-f">${esc(attr)}</span>` : s ? `<span class="tk-s">${esc(s)}</span>` : `<span class="tk-k">${esc(end || t)}</span>`;
-  }
-  return out + gap(code.slice(last));
-}
-function highlight(code, lang) {
+/* the highlighter goes one token at a time: tokens() gives a function that returns the HTML of the text up to the next
+   token and of the token, then null at the end. highlight() takes them all; lineHighlighter() as many as the lines asked
+   for need (js/diff.js colours a long hunk a piece at a time, as its rows come near the screen). Each step starts its
+   pattern where the last one stopped, so two highlighters never disturb each other */
+const step = (code, re, tok) => {
+  let last = 0, done = false;
+  return () => {
+    if (done) return null;
+    re.lastIndex = last; const m = re.exec(code);
+    if (!m) { done = true; return gap(code.slice(last)); }
+    const out = gap(code.slice(last, m.index)) + tok(m); last = re.lastIndex; return out;
+  };
+};
+const MARKUP = /(<!--[\s\S]*?-->)|(<\/?[\w:.-]+)|([\w:.-]+)(?=\s*=)|("[^"]*"|'[^']*')|(\/?>)/g;
+const markupTok = ([t, c, tag, attr, s, end]) => c ? `<span class="tk-c">${esc(c)}</span>` : tag ? `<span class="tk-k">${esc(tag)}</span>` : attr ? `<span class="tk-f">${esc(attr)}</span>` : s ? `<span class="tk-s">${esc(s)}</span>` : `<span class="tk-k">${esc(end || t)}</span>`;
+function tokens(code, lang) {
   /* .m: Objective-C when it imports or declares like it, otherwise MATLAB (or Octave) */
   if (lang === 'm') lang = /^[ \t]*(?:#import|#include|@interface|@implementation|@protocol)\b/m.test(code.slice(0, 20000)) ? 'objc' : 'matlab';
   lang = ALIAS[lang] || lang;
-  if (lang === 'html') return markup(code);
-  const L = LANGS[lang]; if (!L) return esc(code);
+  if (lang === 'html') return step(code, MARKUP, markupTok);
+  const L = LANGS[lang]; if (!L) { let done = false; return () => (done ? null : (done = true, esc(code))); }
   const o = L[2] || {}, ci = lang === 'sql' || !!o.ci;
   const kw = KW_CACHE[lang] || (KW_CACHE[lang] = new Set((o.ci ? L[1].toLowerCase() : L[1]).split(' ')));
   const re = RE_CACHE[lang] || (RE_CACHE[lang] = new RegExp([
     `(${COMMENT[L[0]] || L[0]})`,
     o.str ? `(${o.str})` : '("(?:\\\\.|[^"\\\\\\n]){0,2000}"|\'(?:\\\\.|[^\'\\\\\\n]){0,2000}\'|`(?:\\\\.|[^`\\\\]){0,8000}`)',
     '(\\b\\d[\\d_.]*\\b)', '([A-Za-z_]\\w*)(?=\\s*!?\\()', '([A-Za-z_$][\\w$]*)'].join('|'), 'g'));
-  re.lastIndex = 0;
   const isKw = w => kw.has(ci ? w.toLowerCase() : w);
-  let out = '', last = 0, m;
-  while ((m = re.exec(code))) {
-    out += gap(code.slice(last, m.index)); last = re.lastIndex;
-    const [, c, s, n, f, w] = m;
-    if (c) out += `<span class="tk-c">${esc(c)}</span>`;
-    else if (s) out += `<span class="tk-s">${esc(s)}</span>`;
-    else if (n) out += `<span class="tk-n">${n}</span>`;
-    else if (f) out += isKw(f) ? `<span class="tk-k">${f}</span>` : `<span class="tk-f">${f}</span>`;
-    else if (w) out += isKw(w) ? `<span class="tk-k">${w}</span>` : /^[A-Z]/.test(w) && !ci ? `<span class="tk-t">${w}</span>` : w;
-  }
-  return out + gap(code.slice(last));
+  return step(code, re, ([, c, s, n, f, w]) => c ? `<span class="tk-c">${esc(c)}</span>` : s ? `<span class="tk-s">${esc(s)}</span>` : n ? `<span class="tk-n">${n}</span>`
+    : f ? (isKw(f) ? `<span class="tk-k">${f}</span>` : `<span class="tk-f">${f}</span>`) : w ? (isKw(w) ? `<span class="tk-k">${w}</span>` : /^[A-Z]/.test(w) && !ci ? `<span class="tk-t">${w}</span>` : w) : '');
 }
-/* one highlighted line per entry: a span cut by a line break is closed at the end of the line and opened again at the
-   start of the next one (comments and strings over several lines) */
-function highlightLines(code, lang) {
-  const lines = highlight(code, lang).split('\n'), out = new Array(lines.length);
-  let carry = '';
-  /* the highlighter never puts a span inside another: a line is left inside one when its last span opens after the
-     last one closes */
-  for (let k = 0; k < lines.length; k++) {
-    const l = carry + lines[k], o = l.lastIndexOf('<span class="');
-    carry = '';
-    if (o >= 0 && o > l.lastIndexOf('</span>')) { carry = l.slice(o, l.indexOf('>', o) + 1); out[k] = `${l}</span>`; }
-    else out[k] = l;
-  }
+function highlight(code, lang) {
+  const next = tokens(code, lang); let out = '';
+  for (let s = next(); s !== null; s = next()) out += s;
   return out;
 }
+/* one highlighted line per entry: a span cut by a line break is closed at the end of the line and opened again at the
+   start of the next one (comments and strings over several lines). lineHighlighter(code, lang) gives a function that
+   returns the next n lines each time it is called (what highlightLines gives, a piece at a time) */
+function lineHighlighter(code, lang) {
+  const next = tokens(code, lang), ready = [];
+  let pend = '', carry = '', fin = false;
+  /* the highlighter never puts a span inside another: a line is left inside one when its last span opens after the
+     last one closes */
+  const line = x => {
+    const l = carry + x, o = l.lastIndexOf('<span class="');
+    carry = '';
+    if (o >= 0 && o > l.lastIndexOf('</span>')) { carry = l.slice(o, l.indexOf('>', o) + 1); return `${l}</span>`; }
+    return l;
+  };
+  return n => {
+    while (ready.length < n && !fin) {
+      const s = next();
+      if (s === null) { ready.push(line(pend)); pend = ''; fin = true; break; }
+      if (!s.includes('\n')) { pend += s; continue; }
+      const parts = s.split('\n'); ready.push(line(pend + parts[0]));
+      for (let i = 1; i < parts.length - 1; i++) ready.push(line(parts[i]));
+      pend = parts[parts.length - 1];
+    }
+    return ready.length <= n ? ready.splice(0) : ready.splice(0, n);
+  };
+}
+const highlightLines = (code, lang) => lineHighlighter(code, lang)(Infinity);
 /* the file's own language (highlight() finds the one it is coloured as) */
 const langOf = name => {
   const e = R.ext(name), b = String(name).toLowerCase().replace(/^.*[\\/]/, '');
@@ -415,5 +429,5 @@ const langOf = name => {
 };
 const langName = l => (Object.hasOwn(LANG_NAME, l) ? LANG_NAME[l] : LANG_NAME[ALIAS[l]]) || '';
 
-R.md = { render, highlight, highlightLines, langOf, langName, slug };
+R.md = { render, highlight, highlightLines, lineHighlighter, langOf, langName, slug };
 })();
