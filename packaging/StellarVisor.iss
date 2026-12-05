@@ -1081,7 +1081,7 @@ Root: HKA; Subkey: "Software\Classes\StellarVisor.{#Kind}\shell\open\command"; V
 #expr Type("vcf", "Contacts", "contacts", 2, "vcf")
 #expr KindLines
 ; developer and system files (never programs or libraries: .exe, .dll and the like keep opening as Windows runs them)
-#expr Type("mht", "WebArchive", "webarchive", 0, "mht mhtml")
+#expr Type("mht", "WebArchive", "webarchive", 2, "mht mhtml")
 #expr KindLines
 #expr Type("diff", "Patch", "patch", 1, "diff patch")
 #expr KindLines
@@ -1652,9 +1652,10 @@ begin
   for G := 0 to 2 do
     Heading := AddText(CustomMessage('Group' + Item(GroupNames, ' ', G)), ColLeft(G), Top, ColWidth(G) - ScaleX(8), True);
   Top := Top + Heading.Height + ScaleY(2);
-  { rows of 21 px, closer together (down to 15: the box's glyph and a little air) as the room runs out. 33 kinds, 11 a
-    column, under a hint of three lines (French, Portuguese, Japanese, Russian; lines of 16 px) end at about 306 px of
-    the page's 309 at 100 % (the modern wizard at 120 %), and the same at any scale }
+  { rows of 21 px, closer together (down to 15: the box's glyph and a little air) as the room runs out. 38 kinds, 13 at
+    most a column (13, 13 and 12), under a hint of three lines (French, Portuguese, Japanese, Russian; lines of 16 px)
+    get rows of about 16 px and end at about 306 px of the page's 309 at 100 % (the modern wizard at 120 %), and the
+    same at any scale; with 14 in one column the rows would be at the 15 px floor }
   MaxRows := 0;
   for G := 0 to 2 do
     Rows[G] := 0;

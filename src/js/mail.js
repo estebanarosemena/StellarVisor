@@ -58,7 +58,7 @@ const words = s => raw8(String(s || '')).replace(/\?=\s+=\?/g, '?==?').replace(/
 /* headers (a header can go on over several lines) and the body, of a whole message or of one part */
 function split(raw) {
   const m = /\r?\n\r?\n/.exec(raw), head = m ? raw.slice(0, m.index) : raw, body = m ? raw.slice(m.index + m[0].length) : '';
-  const h = {};
+  const h = Object.create(null);  /* header names come from the message: "constructor" or "__proto__" are just headers */
   for (const line of head.replace(/\r?\n[ \t]+/g, ' ').split(/\r?\n/)) { const i = line.indexOf(':'); if (i > 0) { const k = line.slice(0, i).trim().toLowerCase(); if (!(k in h)) h[k] = line.slice(i + 1).trim(); } }
   return { h, body };
 }
