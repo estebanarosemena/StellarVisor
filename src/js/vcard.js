@@ -82,8 +82,9 @@ const label = (p, labels) => {
   const fax = kinds.includes('Fax'), first = kinds.find(k => k !== 'Fax');
   return fax ? (first ? `${first} fax` : 'Fax') : first || '';
 };
-/* "_$!<Mobile>!$_" (Apple's own labels) -> "Mobile" */
-const abLabel = s => s.replace(/^_\$!<(.*)>!\$_$/, '$1');
+/* "_$!<Mobile>!$_" (Apple's own labels) -> "Mobile"; its fax numbers' as the ones vCard's types give ("Home fax") */
+const AB = { HomeFAX: 'Home fax', WorkFAX: 'Work fax', OtherFAX: 'Fax' };
+const abLabel = s => s.replace(/^_\$!<(.*)>!\$_$/, (m, k) => AB[k] || k);
 function photoOf(p) {
   const v = p.value.trim(), enc = (p.params.ENCODING || '').toUpperCase();
   let type = (p.types.find(x => /^(image\/)?(jpe?g|png|gif|webp|bmp|svg(\+xml)?)$/.test(x)) || (p.params.MEDIATYPE || '') || 'jpeg').replace(/^image\//, '').replace(/^jpg$/, 'jpeg').replace(/^svg$/, 'svg+xml');
@@ -113,6 +114,11 @@ function contact(c) {
   const n = one('N') ? parts(valueOf(one('N'))).map(x => x.trim()) : [];
   const org = one('ORG') ? parts(valueOf(one('ORG'))).map(x => x.trim()).filter(Boolean) : [];
   const fn = txt('FN') || [n[3], n[1], n[2], n[0], n[4]].filter(Boolean).join(' ');
+  /* a date as written; an iPhone writes one without a year as the year 1604 and says so (X-APPLE-OMIT-YEAR=1604):
+     it is read as vCard 4 writes it, "--04-12", not as a birthday four centuries ago */
+  const dateTxt = p => { if (!p) return ''; const v = unesc(valueOf(p)).trim(), y = String(p.params['X-APPLE-OMIT-YEAR'] || '').trim(); return /^\d{4}$/.test(y) && v.startsWith(y) ? `--${v.slice(4).replace(/^-/, '')}` : v; };
+  /* an iPhone keeps an anniversary as a date with Apple's label for it */
+  const abDate = () => P.find(p => p.name === 'X-ABDATE' && p.group && /^anniversary$/i.test(labels[p.group] || '')) || null;
   const list = name => P.filter(p => p.name === name);
   const ph = list('PHOTO'), photo = ph.map(photoOf).find(Boolean) || null;
   const o = {
@@ -121,7 +127,7 @@ function contact(c) {
     emails: list('EMAIL').map(p => ({ v: unesc(valueOf(p)).trim(), label: label(p, labels) })).filter(x => x.v),
     adrs: list('ADR').map(p => ({ parts: parts(valueOf(p)).map(x => x.trim()), label: label(p, labels) })).filter(x => x.parts.some(Boolean)),
     urls: list('URL').map(p => unesc(valueOf(p)).trim()).filter(Boolean),
-    bday: txt('BDAY'), anniversary: txt('ANNIVERSARY') || txt('X-ANNIVERSARY'), note: txt('NOTE'), cats: txt('CATEGORIES'),
+    bday: dateTxt(one('BDAY')), anniversary: dateTxt(one('ANNIVERSARY') || one('X-ANNIVERSARY') || abDate()), note: txt('NOTE'), cats: txt('CATEGORIES'),
     photo, photoRemote: !photo && ph.some(remote), raw: c.raw.join('\r\n') + '\r\n',
   };
   o.name = o.fn || o.org || (o.emails[0] && o.emails[0].v) || (o.tels[0] && o.tels[0].v) || '';
@@ -300,7 +306,7 @@ async function splitAll(d, ctx, list) {
   for (const [name, text] of files) { try { await N.writeBytes(root + sep + name, new TextEncoder().encode(text)); } catch { fail++; } }
   R.toast(fail ? t('{n} of {total} saved', { n: files.length - fail, total: files.length }) : (files.length === 1 ? t('{n} contact saved', { n: 1 }) : t('{n} contacts saved', { n: R.num(files.length) })), { sub: root, sound: fail ? 'warning' : 'success', action: t('Show in folder'), onAction: () => N.reveal(root).catch(() => {}) });
 }
-function open(buf) { const dec = R.decodeText ? R.decodeText(buf) : { text: new TextDecoder().decode(buf) }; const v = parse(dec.text); v.enc = dec.enc; return v; }
+function open(buf) { const dec = R.decodeText ? R.decodeText(buf, true) : { text: new TextDecoder().decode(buf) }; const v = parse(dec.text); v.enc = dec.enc; return v; }
 
 /* ---------- the preview's sample ---------- */
 function sample() {
