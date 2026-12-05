@@ -370,7 +370,9 @@ const lastNote = () => { const l = R.load(LAST, null); return l && l.at ? t('Las
 let setEl = null;
 function paintSettings(el) {
   if (el) setEl = el; const b = setEl; if (!b || !b.isConnected) return;
-  if (el && !last && !asking && invoke) check(false);
+  /* opening Settings > Updates asks GitHub once, unless the automatic check is off: then only Check now does
+     (PRIVACY.md promises it) */
+  if (el && !last && !asking && invoke && S().autoUpdate !== false) check(false);
   const lt = $('#updLast'); if (lt) lt.textContent = lastNote();
   const cp = $('#updCopy'); if (cp) cp.textContent = copyNote() ? ` · ${copyNote()}` : '';
   /* painted again while its button has the keyboard (Skip this version, a check that ends): the keyboard stays here
