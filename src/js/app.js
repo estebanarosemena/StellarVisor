@@ -125,15 +125,22 @@ function recents() {
      size and date; a path that is a folder now was made a file again) */
   return recentList().map(r => { const k = FS.map.get(r.path); return { n: k && (k.mtime || k.dir) ? k : fsNode({ path: r.path, name: r.name, size: r.size, modified: r.mtime }), when: R.ago(r.at) }; });
 }
-/* what is saved, as far as it can be read (a list that is not one, or an entry without its path, stopped the start) */
-const recentList = () => { const l = R.load('sr.recent', []); return Array.isArray(l) ? l.filter(r => r && typeof r.path === 'string' && r.path) : []; };
+/* a path as the system compares it: Windows' (a drive letter, a network share) ignore letter case, so a file renamed
+   only in its case is one file (it was listed twice in the recent list, and pinned twice) */
+const pathKey = p => /^([A-Za-z]:|\\)/.test(p) ? p.toLowerCase() : p;
+/* what is saved, as far as it can be read (a list that is not one, or an entry without its path, stopped the start),
+   each file once (a list saved before the case was ignored may name one twice) */
+const recentList = () => {
+  const l = R.load('sr.recent', []), seen = new Set();
+  return Array.isArray(l) ? l.filter(r => { if (!r || typeof r.path !== 'string' || !r.path) return false; const k = pathKey(r.path); if (seen.has(k)) return false; seen.add(k); return true; }) : [];
+};
 function addRecent(n) {
   if (!NATIVE || !n || !n.real) return;
-  const list = recentList().filter(r => r.path !== n.path);
+  const k = pathKey(n.path), list = recentList().filter(r => pathKey(r.path) !== k);
   list.unshift({ path: n.path, name: n.name, at: Date.now(), size: n.bytes || 0, mtime: n.mtime || 0 });
   R.save('sr.recent', list.slice(0, 16)); paintRecents();
 }
-function dropRecent(path) { if (!NATIVE) return; R.save('sr.recent', recentList().filter(r => r.path !== path)); paintRecents(); }
+function dropRecent(path) { if (!NATIVE) return; const k = pathKey(path); R.save('sr.recent', recentList().filter(r => pathKey(r.path) !== k)); paintRecents(); }
 
 /* ---------- places and drives ---------- */
 let PLACES = [], DRIVES = [];
@@ -470,7 +477,7 @@ function pinsList() {
   return (saved || []).filter(p => p && typeof p.path === 'string' && p.path).map(p => fsNode({ path: p.path, name: p.name, dir: !!p.dir }));
 }
 /* in the app by path: a file listed again may be another node for the same file (it was pinned twice) */
-const samePin = (a, b) => a === b || (NATIVE && !!a && !!b && a.path === b.path);
+const samePin = (a, b) => a === b || (NATIVE && !!a && !!b && pathKey(a.path) === pathKey(b.path));
 const isPinned = n => pinsList().some(x => samePin(x, n));
 function setPin(n, on) {
   const list = pinsList().filter(x => !samePin(x, n)); if (on) list.push(n);
@@ -890,7 +897,13 @@ addEventListener('focus', freshen);
 /* ---------- opening things ---------- */
 async function openPath(path, o = {}) {
   let e;
-  try { e = await N.stat(path); } catch { toast(t("Can't find the file"), { sub: path, sound: 'error' }); dropRecent(path); return; }
+  /* only a file that is gone leaves the recent list: one on a network share or a drive out of reach for now, or that
+     can't be read (permissions), stays, and the message says why (every failure was "Can't find the file" and dropped it) */
+  try { e = await N.stat(path); } catch (err) {
+    const why = errText(err), gone = /os error [23]\b/.test(why);
+    toast(gone ? t("Can't find the file") : t("Couldn't open the file"), { sub: gone ? path : `${baseName(path)}: ${why}`, sound: 'error' });
+    if (gone) dropRecent(path); return;
+  }
   return openNode(fsNode(e), o);
 }
 function openNode(n, o = {}) {
@@ -941,7 +954,7 @@ document.addEventListener('change', e => {
 });
 const stPage = $('#stPage'), stScroll = $('#stScroll'), snav = $('#snav');
 const SNAV = [['mine', t('Installed'), 'apps'], ['discover', t('Discover'), 'compass'], t('Categories'), ['cat:docs', t('Documents'), 'doc'], ['cat:media', t('Images and media'), 'img'], ['cat:data', t('Data'), 'sheet'], ['cat:code', t('Code'), 'code']];
-const PAGE_NAME = { discover: t('Discover'), 'cat:docs': t('Documents'), 'cat:media': t('Images and media'), 'cat:data': t('Data'), 'cat:code': t('Code'), mine: t('Installed'), updates: t("What's new"), community: t('Community'), search: t('Results'), home: t('Home'), md: t('Document') };
+const PAGE_NAME = { discover: t('Discover'), 'cat:docs': t('Documents'), 'cat:media': t('Images and media'), 'cat:data': t('Data'), 'cat:code': t('Code'), mine: t('Installed'), community: t('Community'), search: t('Results'), home: t('Home'), md: t('Document') };
 function paintSnav() {
   snav.innerHTML = '<i class="ind"></i>' + SNAV.map(it => typeof it === 'string' ? `<span class="sn-lbl">${it}</span>`
     : `<button data-sp="${it[0]}">${ic(it[2])}<span>${it[1]}</span>${it[0] === 'mine' ? `<em class="bd">${inst.size}</em>` : ''}</button>`).join('');
@@ -1164,12 +1177,6 @@ function renderCommunity() {
 }
 addEventListener('message', e => { if (cvFrame && e.source === cvFrame.win && e.data && e.data.type === 'ready') cvFrame.send(); });
 
-function pgUpdates() {
-  const list = R.MODS.filter(m => inst.has(m.id));
-  return `<div class="st-head" data-asm><div><h1>${t("What's new")}</h1><p>${t('Viewers arrive and grow with each version of StellarVisor.')}</p></div></div>
-    <div class="upd-ok" data-asm><span class="uo-ic">${ic('check')}</span><span><b>StellarVisor ${R.VERSION}</b><small>${t('{n} viewers included, up to date.', { n: list.length })}</small></span></div>
-    <div class="s-head" data-asm><div><h2>${t('In this version')}</h2></div></div><div class="rows2 one">${list.map(m => `<div class="arow" data-asm data-detail="${m.id}">${appIcon(m, 'sm')}<span class="ar-t">${cardName(m, `<b>${m.name} ${m.ver}</b>`)}<small>${m.feats.slice(0, 3).join(' · ')}</small></span></div>`).join('')}</div>`;
-}
 function pgSearch() {
   /* the formats with their dot, so ".epub" finds the viewer as "epub" does (it found nothing) */
   const q = norm(st.q), list = sortMods(R.MODS).filter(m => norm(`${m.name} ${m.blurb} ${m.kind} ${m.ext.map(e => `.${e}`).join(' ')} ${R.CAT[m.cat].t}`).includes(q));
@@ -1214,7 +1221,7 @@ function storeShow(page, o = {}) {
   else if (page !== 'search' && page !== 'community') { st.nav = page; st.file = null; }
   st.page = page;
   const html = page === 'discover' ? pgDiscover() : page.startsWith('cat:') ? pgCat(page.slice(4)) : page === 'mine' ? pgMine()
-    : page === 'updates' ? pgUpdates() : page === 'community' ? pgCommunity() : page === 'search' ? pgSearch() : pgDetail(st.mod);
+    : page === 'community' ? pgCommunity() : page === 'search' ? pgSearch() : pgDetail(st.mod);
   /* the last page asked for wins: a page that arrives while the previous one fades out (the Community's catalog) is not
      covered by it afterwards */
   const tok = st.tok = (st.tok || 0) + 1;
@@ -1497,10 +1504,11 @@ async function openDoc(n, kind, o = {}) {
       else if (draft) { src = draft.src; enc = draft.doc.enc; }
       else { const r = await N.read(n.path); src = r.text; enc = { lossy: r.lossy, bom: r.bom, crlf: r.crlf }; }
     } catch (e) {
-      /* the engine's own word (errText makes a sentence of it): too_big, or bad_path for what isn't a regular file */
+      /* the engine's own word (errText makes a sentence of it): too_big, or bad_path for what isn't a regular file. Too
+         big says the limit of what was opened (an ISO, a big 7z or a database was told about texts and images) */
       const raw = (typeof e === 'string' ? e : e && e.message) || '', big = raw === 'too_big';
       if (/os error [23]\b/.test(raw)) dropRecent(n.path);
-      if (tok === openTok) toast(big ? t('The file is too large') : t("Couldn't open the file"), { sub: big ? t('StellarVisor opens texts up to 64 MB and images up to 256 MB.') : `${n.name}: ${raw === 'bad_path' ? t("It isn't a file: it may be a folder, a device or a pipe.") : kind === 'font' ? fontErr(e) : docxErr(e)}`, sound: 'error' });
+      if (tok === openTok) toast(big ? t('The file is too large') : t("Couldn't open the file"), { sub: big ? (BIN(kind) && kind !== 'image' ? t('StellarVisor opens files of this kind up to 256 MB.') : t('StellarVisor opens texts up to 64 MB and images up to 256 MB.')) : `${n.name}: ${raw === 'bad_path' ? t("It isn't a file: it may be a folder, a device or a pipe.") : kind === 'font' ? fontErr(e) : docxErr(e)}`, sound: 'error' });
       return;
     }
     if (tok !== openTok) { freeDoc({ kind, url, docx, book, comic, mail, font, view }); return; }

@@ -55,6 +55,7 @@
  "The file is too large": "ファイルが大きすぎます",
  "Couldn't open the file": "ファイルを開けませんでした",
  "StellarVisor opens texts up to 64 MB and images up to 256 MB.": "StellarVisor で開けるのは、最大 64 MB のテキストと最大 256 MB の画像です。",
+ "StellarVisor opens files of this kind up to 256 MB.": "StellarVisor で開けるこの種類のファイルは最大 256 MB です。",
  "Couldn't read the font": "フォントを読み取れませんでした",
  "Couldn't read the book": "書籍を読み取れませんでした",
  "Couldn't read the file": "ファイルを読み取れませんでした",
