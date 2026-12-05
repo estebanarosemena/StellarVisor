@@ -562,10 +562,11 @@ class HNode {
   constructor(tag, attrs) { this.localName = tag; this.nodeType = 1; this.attrs = attrs; this.childNodes = []; }
   getAttribute(k) { return Object.hasOwn(this.attrs, k) ? this.attrs[k] : null; }
   get textContent() { return this.childNodes.map(n => n.nodeType === 3 ? n.nodeValue : n.textContent).join(''); }
+  get firstChild() { return this.childNodes[0] || null; }
 }
 class HtmlParser {
   parseFromString(s) {
-    const conv = e => { const n = new HNode(String(e.tagName).toLowerCase(), e.attrs); n.childNodes = e.nodes.map(c => typeof c === 'string' ? { nodeType: 3, nodeValue: c } : conv(c)); return n; };
+    const conv = e => { const n = new HNode(String(e.tagName).toLowerCase(), e.attrs); n.childNodes = e.nodes.map(c => typeof c === 'string' ? { nodeType: 3, nodeValue: c } : conv(c)); n.childNodes.forEach((c, i) => { c.nextSibling = n.childNodes[i + 1] || null; }); return n; };
     const root = conv(new XmlParser().parseFromString(s));
     return { body: root, documentElement: root };
   }
@@ -598,6 +599,22 @@ await test('books: an EPUB\'s pictures are marked by their number (the first one
   const sh = R.epub.sheet({ image: el => n[el.getAttribute('src') || el.getAttribute('href')] ?? null, link: () => null });
   const html = await sh.walk(d.body, '', 'c0');
   ok(html === '<p><img data-bk="0" alt="A &quot;x&quot;" draggable="false"><img data-bk="1" alt="" draggable="false"><span class="img-off"><span>Gone</span></span></p>', html);
+  /* answered at once (hooks.now): asked during the one walk, in the same order, with the same sheet */
+  const seen = [], sh2 = R.epub.sheet({ now: true, image: el => { seen.push(el.getAttribute('src')); return n[el.getAttribute('src')] ?? null; }, link: () => null });
+  ok(await sh2.walk(d.body, '', 'c0') === html && seen.join() === 'a.png,b.png,gone.png', `walked once: ${seen}`);
+});
+await test('books: a plain XHTML chapter is made ready for the HTML parser (self-closed tags opened and closed), the TOC keeps the anchors the walk wrote', async () => {
+  const o = R.epub.openTags;
+  ok(o('<p><a id="x"/>t<br/><br class="c" /><img src="a.png" alt="a/>b"/><div/><span class=\'q/>\'/></p>') === '<p><a id="x"></a>t<br/><br class="c" /><img src="a.png" alt="a/>b"/><div></div><span class=\'q/>\'></span></p>', o('<p><a id="x"/><div/></p>'));
+  ok(o('<p title="a > b"/>x<br></br>y<hr></hr></p>') === '<p title="a > b"></p>x<br>y<hr></hr></p>', 'a > in a value; </br> is not a second break');
+  ok(o('<html><head><title/></head><body><p>x</p></body>\r\n</html>\r\n') === '<html><head><title></title></head><body><p>x</p>', 'nothing after </body>');
+  ok(o('<p>a</p></body><p>late</p></html>') === '<p>a</p></body><p>late</p></html>', 'text after </body> stays');
+  const d = new HtmlParser().parseFromString('<body><h2 id="t">T</h2><p id="p 1">a</p><h3>U</h3></body>');
+  const sh = R.epub.sheet({ now: true, image: () => null, link: () => null });
+  const html = `<section class="bk-ch" id="c0">${await sh.walk(d.body, '', 'c0')}</section>`;
+  const r = R.epub.result({ html, toc: [{ id: 'c0-t', lv: 1, text: 'T' }, { id: 'c0-p_1', lv: 2, text: 'P' }, { id: 'c0', lv: 1, text: 'Start' }, { id: 'c0-gone', lv: 1, text: 'G' }], sh });
+  ok(r.toc.map(t => t.id).join() === 'c0-t,c0-p_1,c0', JSON.stringify(r.toc));
+  ok(R.epub.result({ html, sh }).toc.map(t => t.id).join() === 'c0-t,c0-h1', 'the headings without a TOC');
 });
 
 // ---------- the video player's pure parts (js/video.js): times, sidecar subtitles, cues, frame rate, MP4 chapters, WebM length ----------
