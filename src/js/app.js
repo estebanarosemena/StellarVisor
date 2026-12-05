@@ -948,7 +948,7 @@ document.addEventListener('change', e => {
 });
 const stPage = $('#stPage'), stScroll = $('#stScroll'), snav = $('#snav');
 const SNAV = [['mine', t('Installed'), 'apps'], ['discover', t('Discover'), 'compass'], t('Categories'), ['cat:docs', t('Documents'), 'doc'], ['cat:media', t('Images and media'), 'img'], ['cat:data', t('Data'), 'sheet'], ['cat:code', t('Code'), 'code']];
-const PAGE_NAME = { discover: t('Discover'), 'cat:docs': t('Documents'), 'cat:media': t('Images and media'), 'cat:data': t('Data'), 'cat:code': t('Code'), mine: t('Installed'), updates: t("What's new"), community: t('Community'), search: t('Results'), home: t('Home'), md: t('Document') };
+const PAGE_NAME = { discover: t('Discover'), 'cat:docs': t('Documents'), 'cat:media': t('Images and media'), 'cat:data': t('Data'), 'cat:code': t('Code'), mine: t('Installed'), community: t('Community'), search: t('Results'), home: t('Home'), md: t('Document') };
 function paintSnav() {
   snav.innerHTML = '<i class="ind"></i>' + SNAV.map(it => typeof it === 'string' ? `<span class="sn-lbl">${it}</span>`
     : `<button data-sp="${it[0]}">${ic(it[2])}<span>${it[1]}</span>${it[0] === 'mine' ? `<em class="bd">${inst.size}</em>` : ''}</button>`).join('');
@@ -1171,12 +1171,6 @@ function renderCommunity() {
 }
 addEventListener('message', e => { if (cvFrame && e.source === cvFrame.win && e.data && e.data.type === 'ready') cvFrame.send(); });
 
-function pgUpdates() {
-  const list = R.MODS.filter(m => inst.has(m.id));
-  return `<div class="st-head" data-asm><div><h1>${t("What's new")}</h1><p>${t('Viewers arrive and grow with each version of StellarVisor.')}</p></div></div>
-    <div class="upd-ok" data-asm><span class="uo-ic">${ic('check')}</span><span><b>StellarVisor ${R.VERSION}</b><small>${t('{n} viewers included, up to date.', { n: list.length })}</small></span></div>
-    <div class="s-head" data-asm><div><h2>${t('In this version')}</h2></div></div><div class="rows2 one">${list.map(m => `<div class="arow" data-asm data-detail="${m.id}">${appIcon(m, 'sm')}<span class="ar-t">${cardName(m, `<b>${m.name} ${m.ver}</b>`)}<small>${m.feats.slice(0, 3).join(' · ')}</small></span></div>`).join('')}</div>`;
-}
 function pgSearch() {
   /* the formats with their dot, so ".epub" finds the viewer as "epub" does (it found nothing) */
   const q = norm(st.q), list = sortMods(R.MODS).filter(m => norm(`${m.name} ${m.blurb} ${m.kind} ${m.ext.map(e => `.${e}`).join(' ')} ${R.CAT[m.cat].t}`).includes(q));
@@ -1221,7 +1215,7 @@ function storeShow(page, o = {}) {
   else if (page !== 'search' && page !== 'community') { st.nav = page; st.file = null; }
   st.page = page;
   const html = page === 'discover' ? pgDiscover() : page.startsWith('cat:') ? pgCat(page.slice(4)) : page === 'mine' ? pgMine()
-    : page === 'updates' ? pgUpdates() : page === 'community' ? pgCommunity() : page === 'search' ? pgSearch() : pgDetail(st.mod);
+    : page === 'community' ? pgCommunity() : page === 'search' ? pgSearch() : pgDetail(st.mod);
   /* the last page asked for wins: a page that arrives while the previous one fades out (the Community's catalog) is not
      covered by it afterwards */
   const tok = st.tok = (st.tok || 0) + 1;
