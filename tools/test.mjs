@@ -489,6 +489,7 @@ await test('mail: a subject cut inside a character, and an attachment name in RF
   ok(M.words('=?iso-8859-1?Q?Caf=E9?= y =?utf-8?Q?t=C3=A9?=') === 'Café y té' && M.words('Plain') === 'Plain', M.words('=?iso-8859-1?Q?Caf=E9?= y =?utf-8?Q?t=C3=A9?='));
   ok(M.param("attachment; filename*0*=UTF-8''Informe%20a%C3%B1o; filename*1*=%202026.pdf", 'filename') === 'Informe año 2026.pdf', M.param("attachment; filename*0*=UTF-8''Informe%20a%C3%B1o; filename*1*=%202026.pdf", 'filename'));
   ok(M.param('attachment; filename*1="b.txt"; filename*0="a-"', 'filename') === 'a-b.txt' && M.param('inline; filename="x.png"', 'filename') === 'x.png' && M.param("a; filename*=utf-8''%C3%B1.pdf", 'filename') === 'ñ.pdf', 'pieces in order, the plain forms');
+  ok(M.param("text/plain; name*=iso-8859-1''r%E9sum%E9.txt", 'name') === 'résumé.txt' && M.param("a; filename*=''50%25.txt", 'filename') === '50%.txt' && M.param('a; filename="100%.txt"', 'filename') === '100%.txt', 'one piece in another character set, a bare %');
 });
 /* the browser's HTML parser, as much of it as the e-mail cleaner walks (nodes, their attributes and text), on the XML
    stub above; lent only while these tests run */
