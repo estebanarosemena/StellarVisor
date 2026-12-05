@@ -429,12 +429,15 @@ async function rgbToJpeg(px, w, h) {
   for (let i = 0, j = 0; i < px.length; i += 3, j += 4) { d[j] = px[i]; d[j + 1] = px[i + 1]; d[j + 2] = px[i + 2]; d[j + 3] = 255; }
   c.putImageData(id, 0, 0);
   const blob = await new Promise(ok => cv.toBlob(ok, 'image/jpeg', .95));
+  cv.width = cv.height = 0;   /* up to 256 MB of pixels, let go now */
+  if (!blob) throw new Error('encode');
   return new U8(await blob.arrayBuffer());
 }
 async function openRaw(b) {
   let r;
   try { r = raw(b); } catch (e) { return failed('raw', String((e && e.message) || e) === 'no_preview' ? 'no_preview' : 'bad_raw'); }
-  let jpeg = r.jpeg || await rgbToJpeg(r.rgb, r.w, r.h);
+  let jpeg = r.jpeg;
+  if (!jpeg) { try { jpeg = await rgbToJpeg(r.rgb, r.w, r.h); } catch { return failed('raw', 'draw'); } }   /* a canvas this PC can't make */
   /* the camera's own EXIF if its preview has one (Fujifilm's does), else the RAW's, with its orientation */
   if (!r.ownExif && r.exif) jpeg = withSegments(jpeg, writeSpec(r.exif));
   /* "NIKON Z 6_2" rather than "NIKON CORPORATION NIKON Z 6_2"; "SONY ILCE-7M3" when the model doesn't name the maker */

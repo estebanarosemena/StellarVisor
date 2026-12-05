@@ -577,6 +577,7 @@ async function snapshot(p) {
   let blob = null;
   try { cv.getContext('2d').drawImage(v, 0, 0); blob = await new Promise((res, rej) => { try { cv.toBlob(b => (b ? res(b) : rej(new Error('empty'))), 'image/png'); } catch (e) { rej(e); } }); }
   catch { R.toast(t("This frame can't be saved"), { sub: t("The system's video engine doesn't let StellarVisor read this video's pictures."), sound: 'error' }); return; }
+  finally { cv.width = cv.height = 0; }   /* a 4K frame is 33 MB of pixels: let go once it is a PNG */
   const base = S.name.replace(/\.[^.]+$/, '');
   await p.ctx.save(new Uint8Array(await blob.arrayBuffer()), `${base} ${fileClock(v.currentTime)}.png`, { name: 'PNG', extensions: ['png'] }, 'image/png');
 }
