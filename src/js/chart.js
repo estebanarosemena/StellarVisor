@@ -77,7 +77,9 @@ function ticks(lo, hi, n = 6, whole = false) {
   let step = [1, 2, 2.5, 5, 10].map(k => k * p).find(k => k >= raw && !(whole && (k < 1 || k % 1)));
   if (!step) step = whole ? Math.max(1, Math.ceil(raw)) : 10 * p;
   const a = Math.floor(lo / step) * step, b = Math.ceil(hi / step) * step, out = [];
-  for (let v = a; v <= b + step * 1e-9; v += step) out.push(Math.abs(v) < step * 1e-9 ? 0 : v);
+  /* counted, not added up: past 2^53 a step smaller than the gap between two numbers never moves v (1.7e18 + 100) */
+  const count = Math.min(1000, Math.round((b - a) / step));
+  for (let i = 0; i <= count; i++) { const v = a + i * step; out.push(Math.abs(v) < step * 1e-9 ? 0 : v); }
   return { lo: a, hi: b, step, list: out };
 }
 const DAY = 864e5, TSTEPS = [1e3, 5e3, 15e3, 3e4, 6e4, 3e5, 9e5, 18e5, 36e5, 108e5, 216e5, 432e5, DAY, 2 * DAY, 7 * DAY, 14 * DAY];
@@ -243,7 +245,8 @@ function build(tb, ui) {
       }
       /* a line goes from left to right, whatever the table's order */
       let x = Float64Array.from(xs), yy = Float64Array.from(vs);
-      if (ui.kind === 'line' && xkind !== 'index') { const o = [...x.keys()].sort((a, b) => x[a] - x[b]); x = Float64Array.from(o, i => xs[i]); yy = Float64Array.from(o, i => vs[i]); }
+      let inOrder = true; for (let i = 1; i < x.length; i++) if (x[i] < x[i - 1]) { inOrder = false; break; }
+      if (ui.kind === 'line' && xkind !== 'index' && !inOrder) { const o = [...x.keys()].sort((a, b) => x[a] - x[b]); x = Float64Array.from(o, i => xs[i]); yy = Float64Array.from(o, i => vs[i]); }
       for (const v of yy) { if (v < ylo) ylo = v; if (v > yhi) yhi = v; }
       for (const v of x) { if (v < xlo) xlo = v; if (v > xhi) xhi = v; }
       S.series.push({ x, y: yy });
@@ -264,10 +267,12 @@ function attach(page, tb, opts = {}) {
   page.prepend(bar);
   const panel = document.createElement('section'); panel.className = 'ch'; panel.hidden = !ui.open; panel.setAttribute('aria-label', t('Chart'));
   bar.after(panel);
-  let hit = null, cv = null, tip = null, ro = null;
+  let hit = null, cv = null, tip = null, ro = null, built = null, builtKey = '';
+  /* the series are made again only when the choices change, not at every resize (a million rows sort in a while) */
+  const series = () => { const key = `${ui.kind}|${ui.x}|${(ui.ys || []).join(',')}`; if (key !== builtKey) { built = build(tb, ui); builtKey = key; } return built; };
   const draw = () => {
     if (!cv || !cv.isConnected) { if (ro) ro.disconnect(); return; }
-    const { S } = build(tb, ui); if (!S) return;
+    const { S } = series(); if (!S) return;
     const dark = darkOf(page), P = dark ? PAL.dark : PAL.light, cs = getComputedStyle(panel.querySelector('.ch-ink')), ms = getComputedStyle(panel.querySelector('.ch-mute'));
     S.colors = S.legend.map((_, i) => P[i]); S.legend = S.legend.map((l, i) => [l[0], P[i]]);
     const w = cv.clientWidth, h = cv.clientHeight, k = Math.min(2, devicePixelRatio || 1);
@@ -319,7 +324,7 @@ function attach(page, tb, opts = {}) {
         : `<b>${esc(S.labels[b.i])}</b><span><i style="background:${S.colors[b.s]}"></i>${esc(S.legend[b.s][0])}: ${esc(fmtFull(b.v, 'num'))}</span>`;
     } else if (px >= hit.L && px <= hit.L + hit.pw) {
       const xv = hit.xlo + (px - hit.L) / hit.pw * (hit.xhi - hit.xlo);
-      const near = S.series.map(se => { let lo = 0, hi = se.x.length - 1; if (hi < 0) return -1; if (S.kind === 'line' || S.xkind === 'index') { while (lo < hi) { const m = (lo + hi) >> 1; if (se.x[m] < xv) lo = m + 1; else hi = m; } if (lo > 0 && Math.abs(se.x[lo - 1] - xv) < Math.abs(se.x[lo] - xv)) lo--; return lo; } let best = -1, bd = 14; for (let i = 0; i < se.x.length; i++) { const d = Math.hypot(hit.X(se.x[i]) / k - px, hit.Y(se.y[i]) / k - py); if (d < bd) { bd = d; best = i; } } return best; });
+      const near = S.series.map(se => { let lo = 0, hi = se.x.length - 1; if (hi < 0) return -1; if (S.kind === 'line' || S.xkind === 'index') { while (lo < hi) { const m = (lo + hi) >> 1; if (se.x[m] < xv) lo = m + 1; else hi = m; } if (lo > 0 && Math.abs(se.x[lo - 1] - xv) < Math.abs(se.x[lo] - xv)) lo--; return lo; } let best = -1, bd = 14; for (let i = 0, step = Math.max(1, Math.ceil(se.x.length / 60000)); i < se.x.length; i += step) { const d = Math.hypot(hit.X(se.x[i]) / k - px, hit.Y(se.y[i]) / k - py); if (d < bd) { bd = d; best = i; } } return best; });
       const s0 = near.findIndex(i => i >= 0);
       if (s0 >= 0) {
         const xx = S.series[s0].x[near[s0]];
@@ -343,7 +348,7 @@ function attach(page, tb, opts = {}) {
       if (R.sound) R.sound(i >= 0 ? 'toggle_off' : 'toggle_on'); fill(); const nb = panel.querySelector(`[data-chy="${j}"]`); if (nb) nb.focus(); return;
     }
     if (e.target.closest('[data-ch=png]')) {
-      const { S } = build(tb, ui); if (!S || !opts.save) return;
+      const { S } = series(); if (!S || !opts.save) return;
       const P = darkOf(page) ? PAL.dark : PAL.light, w = Math.max(640, cv.clientWidth), h = Math.max(360, cv.clientHeight + 40), c = document.createElement('canvas'); c.width = w * 2; c.height = h * 2;
       S.colors = S.legend.map((_, i) => P[i]); S.legend = S.legend.map((l, i) => [l[0], P[i]]);
       const bg = getComputedStyle(page).backgroundColor, dark = darkOf(page);
