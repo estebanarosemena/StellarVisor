@@ -126,15 +126,19 @@ function parseMoov(b) {
   const scale = u32(b, mdhd.s + (b[mdhd.s] === 1 ? 20 : 12)) || 1;
   const stts = child(b, stbl, 'stts'), stsz = child(b, stbl, 'stsz'), stsc = child(b, stbl, 'stsc'), stco = child(b, stbl, 'stco') || child(b, stbl, 'co64');
   if (!stts || !stsz || !stsc || !stco) return null;
+  /* a table's entry count, never more than its box holds (a damaged file saying four billion would hang the player) */
+  const entries = (x, per) => Math.min(u32(b, x.s + 4), Math.max(0, Math.floor((x.e - x.s - 8) / per)));
   const times = []; let at = 0;
-  for (let i = 0, n = u32(b, stts.s + 4); i < n && times.length < 1000; i++) { const c = u32(b, stts.s + 8 + i * 8), dl = u32(b, stts.s + 12 + i * 8); for (let k = 0; k < c && times.length < 1000; k++) { times.push(at / scale); at += dl; } }
+  for (let i = 0, n = entries(stts, 8); i < n && times.length < 1000; i++) { const c = u32(b, stts.s + 8 + i * 8), dl = u32(b, stts.s + 12 + i * 8); for (let k = 0; k < c && times.length < 1000; k++) { times.push(at / scale); at += dl; } }
   const fixed = u32(b, stsz.s + 4), count = Math.min(u32(b, stsz.s + 8), times.length), sizes = [];
   for (let i = 0; i < count; i++) sizes.push(fixed || u32(b, stsz.s + 12 + i * 4));
-  const big = stco.type === 'co64', chunks = []; for (let i = 0, n = u32(b, stco.s + 4); i < n; i++) chunks.push(big ? u64(b, stco.s + 8 + i * 8) : u32(b, stco.s + 8 + i * 4));
-  const runs = []; for (let i = 0, n = u32(b, stsc.s + 4); i < n; i++) runs.push([u32(b, stsc.s + 8 + i * 12), u32(b, stsc.s + 12 + i * 12)]);
-  const offsets = []; let si = 0;
+  const big = stco.type === 'co64', chunks = []; for (let i = 0, n = entries(stco, big ? 8 : 4); i < n; i++) chunks.push(big ? u64(b, stco.s + 8 + i * 8) : u32(b, stco.s + 8 + i * 4));
+  const runs = []; for (let i = 0, n = entries(stsc, 12); i < n; i++) runs.push([u32(b, stsc.s + 8 + i * 12), u32(b, stsc.s + 12 + i * 12)]);
+  /* each chunk's run: the last one starting at or before it (the runs come in order of their first chunk) */
+  const offsets = []; let si = 0, ri = -1;
   for (let c = 0; c < chunks.length && si < count; c++) {
-    const r = runs.filter(x => x[0] <= c + 1).pop(); if (!r) break;
+    while (ri + 1 < runs.length && runs[ri + 1][0] <= c + 1) ri++;
+    const r = runs[ri]; if (!r) break;
     let off = chunks[c]; for (let k = 0; k < r[1] && si < count; k++) { offsets.push(off); off += sizes[si++]; }
   }
   return { qt: { times: times.slice(0, offsets.length), offsets, sizes: sizes.slice(0, offsets.length) } };
@@ -646,6 +650,9 @@ function paintChapters(p) {
   const S = p.S, d = S.dur || p.v.duration, box = p.$('.vp-chs');
   box.innerHTML = S.chapters.map((c, i) => (i && Number.isFinite(d) && d ? `<i id="vch-${i}" style="left:${(c.start / d * 100).toFixed(3)}%"></i>` : `<i id="vch-${i}" hidden></i>`)).join('');
 }
+/* a cue's HTML, made once (paint runs every frame while the video plays) */
+const cueHtml = new WeakMap();
+const cueHtmlOf = c => { let h = cueHtml.get(c); if (h == null) { h = cueHTML(c.text); cueHtml.set(c, h); } return h; };
 const chapterAt = (S, s) => { let c = null; for (const x of S.chapters) if (x.start <= s + .01) c = x; return c; };
 /* the timeline, the time and the subtitles (every frame while it plays) */
 function paint(p) {
@@ -660,7 +667,7 @@ function paint(p) {
   /* A-B: back to A at B */
   if (S.a != null && S.b != null && now >= S.b && !v.paused) v.currentTime = S.a;
   /* subtitles */
-  const tr = S.tracks[S.track], html = tr ? cuesAt(tr.cues, now * 1000 - S.delay).map(c => `<span class="vp-cue">${cueHTML(c.text)}</span>`).join('<br>') : '';
+  const tr = S.tracks[S.track], html = tr ? cuesAt(tr.cues, now * 1000 - S.delay).map(c => `<span class="vp-cue">${cueHtmlOf(c)}</span>`).join('<br>') : '';
   if (html !== p.lastSub) { p.lastSub = html; p.$('.vp-subs').innerHTML = html; }
 }
 function loop(p) {
@@ -736,7 +743,7 @@ function thumbAt(p, s) {
   let th = p.thumb;
   if (!th) {
     th = p.thumb = { v: document.createElement('video'), busy: false, want: null };
-    th.v.crossOrigin = 'anonymous'; th.v.muted = true; th.v.preload = 'auto'; th.v.playsInline = true; th.v.disablePictureInPicture = true; th.v.src = p.S.src;
+    th.v.crossOrigin = 'anonymous'; th.v.muted = true; th.v.preload = 'metadata';  /* it loads the frames it seeks to, not the film ahead of them */ th.v.playsInline = true; th.v.disablePictureInPicture = true; th.v.src = p.S.src;
     th.v.addEventListener('seeked', () => { th.busy = false; if (th.want != null) { const w = th.want; th.want = null; seekThumb(th, w); } });
     th.v.addEventListener('loadedmetadata', () => { if (th.want != null) { const w = th.want; th.want = null; seekThumb(th, w); } });
     th.v.addEventListener('error', () => { box.hidden = true; });

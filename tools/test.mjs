@@ -411,6 +411,13 @@ await test('video: MP4 chapters (Nero chpl and a QuickTime chapter track)', () =
   const m2 = V.parseMoov(box('moov', video, text));
   ok(m2 && m2.qt && m2.qt.times.join() === '0,3,6' && m2.qt.offsets.join() === '5000,5009,8000' && m2.qt.sizes.join() === '9,9,12', `QuickTime chapters ${JSON.stringify(m2)}`);
   ok(V.parseMoov(box('moov', box('mvhd', new Uint8Array(100)))) === null && V.parseMoov(new Uint8Array([0, 0, 0, 40, 109, 111, 111, 118, 1])) === null, 'no chapters, a cut file');
+  /* tables that say they hold four billion entries: read as far as their boxes go, at once */
+  const liar = box('stbl', box('stts', new Uint8Array(4), be(0xFFFFFFFF, 4), be(2, 4), be(3000, 4)),
+    box('stsz', new Uint8Array(4), be(9, 4), be(0xFFFFFFFF, 4)),
+    box('stsc', new Uint8Array(4), be(0xFFFFFFFF, 4), be(1, 4), be(1, 4), be(1, 4)),
+    box('stco', new Uint8Array(4), be(0xFFFFFFFF, 4), be(5000, 4)));
+  const t0 = performance.now(), m3 = V.parseMoov(box('moov', video, box('trak', tkhd(2), box('mdia', mdhd, box('minf', liar))))), ms = performance.now() - t0;
+  ok(m3 && m3.qt && m3.qt.offsets.join() === '5000' && m3.qt.times.join() === '0' && ms < 500, `lying counts ${JSON.stringify(m3)} ${ms.toFixed(0)} ms`);
   ok(V.qtText(cat(be(5, 2), enc8('Hello'), enc8('encd'))) === 'Hello' && V.qtText(cat(be(6, 2), new Uint8Array([0xFE, 0xFF, 0, 0x41, 0, 0xF1]))) === 'Añ' && V.qtText(new Uint8Array([0])) === '', 'chapter titles');
 });
 await test('video: a recorded WebM gets its length', () => {
