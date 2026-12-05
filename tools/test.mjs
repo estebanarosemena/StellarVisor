@@ -372,6 +372,16 @@ await test('stl binary sample and extra bytes', () => {
   ok(R.model.open(g.buffer, 'g.stl').tris === 1152, 'triangle count');
   const more = new Uint8Array(g.length + 9); more.set(g);
   ok(R.model.open(more.buffer, 'g.stl').tris === 1152, 'extra bytes broke it');
+  /* a binary STL whose header starts with "solid" (CAD programs write their name there) is still binary */
+  const named = g.slice(); named.set(new TextEncoder().encode('solid Part1 exported by a CAD program as a binary file'));
+  ok(R.model.open(named.buffer, 'g.stl').tris === 1152, 'a "solid" header');
+  /* text of another kind renamed .stl is refused, not drawn as triangles made of its letters */
+  for (const s of ['v 0 0 0\nv 1 0 0\nv 0 1 0\nf 1 2 3\n'.repeat(40), 'A README with plenty of words, longer than a binary STL\'s smallest size. '.repeat(8)]) {
+    let err = ''; try { R.model.open(new TextEncoder().encode(s).buffer, 'x.stl'); } catch (e) { err = e.message; }
+    ok(err === 'bad_model', `text renamed .stl: ${err || 'drawn'}`);
+  }
+  const loose = 'facet normal 0 0 1\nouter loop\nvertex 0 0 0\nvertex 1 0 0\nvertex 0 1 0\nendloop\nendfacet\n'.repeat(3);
+  ok(R.model.open(new TextEncoder().encode(loose).buffer, 'l.stl').tris === 3, 'a text STL without its "solid" line');
 });
 await test('stl text and obj with negative indices', () => {
   const stl = 'solid t\nfacet normal 0 0 1\nouter loop\nvertex 0 0 0\nvertex 1 0 0\nvertex 0 1 0\nendloop\nendfacet\nendsolid t\n';
