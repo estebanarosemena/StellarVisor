@@ -20,21 +20,31 @@ function parseStl(buf) {
   const re = /vertex\s+([-+\d.eE]+)\s+([-+\d.eE]+)\s+([-+\d.eE]+)/g;
   let m; while ((m = re.exec(text))) out.push(+m[1], +m[2], +m[3]);
   if (!out.length) throw new Error('bad_model');
-  return new Float32Array(out.slice(0, out.length - out.length % 9));
+  out.length -= out.length % 9;
+  return new Float32Array(out);
 }
 function parseObj(buf) {
+  /* the vertices in one flat list (x, y, z, x, y, z…), not an array each: a model of millions stays light */
   const text = new TextDecoder().decode(buf), v = [], out = [];
   /* "v" and "f" may be indented or followed by a tab, as some exporters write them */
   for (const raw of text.split(/\r?\n/)) {
     const line = raw.trim();
-    if (/^v\s/.test(line)) { const p = line.split(/\s+/); v.push([+p[1], +p[2], +p[3]]); }
+    if (/^v\s/.test(line)) { const p = line.split(/\s+/); v.push(+p[1], +p[2], +p[3]); }
     else if (/^f\s/.test(line)) {
-      const idx = line.split(/\s+/).slice(1).map(t => { const i = parseInt(t, 10); return i < 0 ? v.length + i : i - 1; });
-      for (let k = 1; k + 1 < idx.length; k++) for (const i of [idx[0], idx[k], idx[k + 1]]) { const p = v[i]; if (!p) { out.length -= out.length % 9; break; } out.push(p[0], p[1], p[2]); }
+      const nv = v.length / 3, w = line.split(/\s+/), idx = new Array(w.length - 1);
+      for (let j = 1; j < w.length; j++) { const i = parseInt(w[j], 10); idx[j - 1] = i < 0 ? nv + i : i - 1; }
+      for (let k = 1; k + 1 < idx.length; k++) {
+        for (let c = 0; c < 3; c++) {
+          const i = c === 0 ? idx[0] : c === 1 ? idx[k] : idx[k + 1];
+          if (!(i >= 0 && i < nv)) { out.length -= out.length % 9; break; }
+          out.push(v[i * 3], v[i * 3 + 1], v[i * 3 + 2]);
+        }
+      }
     }
   }
   if (!out.length) throw new Error('bad_model');
-  return new Float32Array(out.slice(0, out.length - out.length % 9));
+  out.length -= out.length % 9;
+  return new Float32Array(out);
 }
 /* 3MF (3D printing's own format): a ZIP (R.zip, js/docx.js) whose 3D/3dmodel.model holds each object's vertices and
    triangles; the build's items place them (and components made of other objects, also in other model files of the
@@ -65,22 +75,25 @@ async function read3mf(buf) {
   const ID = [1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0];
   const mat = (s, unit) => { const m = String(s || '').trim().split(/\s+/).map(Number); return m.length === 12 && m.every(Number.isFinite) ? m.map((x, i) => (i >= 9 ? x * unit : x)) : ID; };
   const mulM = (a, b) => [0, 1, 2].flatMap(c => [0, 1, 2].map(k => a[c * 3] * b[k] + a[c * 3 + 1] * b[3 + k] + a[c * 3 + 2] * b[6 + k])).concat([0, 1, 2].map(k => a[9] * b[k] + a[10] * b[3 + k] + a[11] * b[6 + k] + b[9 + k]));
+  /* at most 100 000 placements: an object made of 40 copies of itself would otherwise be placed 40^16 times */
+  let placed = 0;
   const place = async (path, id, M, depth) => {
-    if (depth > 16 || out.length > 18e6) return;   /* two million triangles at most */
+    if (++placed > 1e5 || depth > 16 || out.length > 18e6) return;   /* two million triangles at most */
     const f = await load(path), o = f.objs.get(id); if (!o) return;
     const v = o.v, tri = o.tri;
-    for (let i = 0; i + 2 < tri.length; i += 3) for (let k = 0; k < 3; k++) {
+    for (let i = 0; i + 2 < tri.length && out.length <= 18e6; i += 3) for (let k = 0; k < 3; k++) {
       const j = tri[i + k] * 3; if (!(j >= 0 && j + 2 < v.length)) { out.length -= out.length % 9; break; }
       const x = v[j], y = v[j + 1], zz = v[j + 2];
       out.push(x * M[0] + y * M[3] + zz * M[6] + M[9], x * M[1] + y * M[4] + zz * M[7] + M[10], x * M[2] + y * M[5] + zz * M[8] + M[11]);
     }
-    for (const c of o.comps) await place(c.path || path, c.objectid, mulM(mat(c.transform, o.unit), M), depth + 1);
+    for (const c of o.comps) { if (placed > 1e5) break; await place(c.path || path, c.objectid, mulM(mat(c.transform, o.unit), M), depth + 1); }
   };
   const root = await load(main), items = root.build.length ? root.build : [...root.objs.keys()].map(objectid => ({ objectid }));
   const unit = (root.objs.values().next().value || { unit: 1 }).unit;
   for (const it of items) await place(it.path || main, it.objectid, mat(it.transform, unit), 0);
   if (!out.length) throw new Error('bad_model');
-  return new Float32Array(out.slice(0, out.length - out.length % 9));
+  out.length -= out.length % 9;
+  return new Float32Array(out);
 }
 function open(buf, name) {
   if (/\.3mf$/i.test(name)) return read3mf(buf).then(build, e => { throw /^(not_zip|bad_model|zip64)$/.test(e && e.message) ? new Error(R.t ? R.t("It isn't a valid 3MF model.") : "It isn't a valid 3MF model.") : e; });
@@ -132,7 +145,10 @@ function mount(canvas, model, color, onLost) {
   const makeWire = () => {
     if (wireBuf) return;
     const t = model.tris, e = new Float32Array(t * 18), p = model.pos;
-    for (let i = 0; i < t; i++) { const o = i * 9, w = i * 18; const v = k => [p[o + k * 3], p[o + k * 3 + 1], p[o + k * 3 + 2]]; [[0, 1], [1, 2], [2, 0]].forEach(([a, b], j) => { e.set(v(a), w + j * 6); e.set(v(b), w + j * 6 + 3); }); }
+    for (let i = 0; i < t; i++) {
+      const o = i * 9, w = i * 18;
+      for (let j = 0; j < 3; j++) { const a = o + j * 3, b = o + ((j + 1) % 3) * 3, d = w + j * 6; for (let c = 0; c < 3; c++) { e[d + c] = p[a + c]; e[d + 3 + c] = p[b + c]; } }
+    }
     wireBuf = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, wireBuf); gl.bufferData(gl.ARRAY_BUFFER, e, gl.STATIC_DRAW); wireCount = t * 6;
   };
   const U = n => gl.getUniformLocation(prog, n), uM = U('u_m'), uV = U('u_v'), uC = U('u_c'), uW = U('u_wire');

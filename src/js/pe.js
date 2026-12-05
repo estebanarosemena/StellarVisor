@@ -151,12 +151,14 @@ function parse(buf) {
   P.res = [];
   part(t('The resources are damaged.'), () => {
     const d = dir('resource'); if (!d) return;
-    const base = off(d.rva), seen = new Set(); let budget = 20000;
+    /* directories and entries both counted: overlapping directories of 4000 entries each would otherwise list
+       millions of resources from a file of a few KB */
+    const base = off(d.rva), seen = new Set(); let budget = 20000, entries = 300000;
     const resName = o => { const at = base + o, n = r.u16(at); return r.utf16(at + 2, at + 2 + Math.min(n, 256) * 2); };
     const walk = (o, level, path) => {
       if (seen.has(o) || level > 2 || --budget < 0) return; seen.add(o);
       const at = base + o, n = Math.min(r.u16(at + 12) + r.u16(at + 14), 4000);
-      for (let i = 0; i < n && budget > 0; i++) {
+      for (let i = 0; i < n && budget > 0 && --entries >= 0; i++) {
         const e = at + 16 + i * 8, nm = r.u32(e), data = r.u32(e + 4), id = nm & 0x80000000 ? resName(nm & 0x7fffffff) : nm;
         if (data & 0x80000000) walk(data & 0x7fffffff, level + 1, [...path, id]);
         else { const de = base + data; P.res.push({ type: path[0] ?? id, name: path[1] ?? id, lang: level >= 2 ? id : 0, rva: r.u32(de), size: r.u32(de + 4) }); }

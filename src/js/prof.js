@@ -177,18 +177,20 @@ function fromSpeedscope(S) {
     const fr = new Map(), frameOf = i => { let f = fr.get(i); if (!f) { const x = F[i] || {}; f = tree.frame(x.name ?? t('Frame {n}', { n: i }), x.file, typeof x.line === 'number' ? x.line : null, typeof x.col === 'number' ? x.col : null); fr.set(i, f); } return f; };
     let count = 0;
     if (P.type === 'evented') {
-      const ev = Array.isArray(P.events) ? P.events : [], stack = [tree.root];
+      /* on: how many times each frame is on the stack, so a close without its open is known at once, without looking
+         down a stack that may be thousands deep (a file of such closes took minutes) */
+      const ev = Array.isArray(P.events) ? P.events : [], stack = [tree.root], on = new Map();
       let last = +P.startValue || (ev[0] ? +ev[0].at : 0) || 0;
       for (const e of ev) {
         if (!e || typeof e.at !== 'number') continue;
         const dt = (e.at - last) * sc;
         if (dt > 0 && stack.length > 1) stack[stack.length - 1].self += dt;
         if (e.at > last) last = e.at;
-        if (e.type === 'O') { stack.push(tree.child(stack[stack.length - 1], frameOf(e.frame))); count++; }
+        if (e.type === 'O') { const n = tree.child(stack[stack.length - 1], frameOf(e.frame)); stack.push(n); on.set(n.f, (on.get(n.f) || 0) + 1); count++; }
         else if (e.type === 'C') {
           /* closed: down to the frame it names (a close without its open is left alone) */
           const f = frameOf(e.frame);
-          for (let i = stack.length - 1; i > 0; i--) if (stack[i].f === f) { stack.length = i; break; }
+          if (on.get(f)) for (;;) { const n = stack.pop(); on.set(n.f, on.get(n.f) - 1); if (n.f === f) break; }
         }
       }
       if (P.endValue != null && stack.length > 1 && +P.endValue > last) stack[stack.length - 1].self += (+P.endValue - last) * sc;

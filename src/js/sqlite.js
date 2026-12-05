@@ -17,31 +17,53 @@ function open(buf) {
   const pageAt = n => { if (n < 1 || n > pages) throw new Error('bad_db'); return (n - 1) * ps; };
   const varint = p => { let v = 0; for (let i = 0; i < 9; i++) { const c = b[p + i]; if (i === 8) return [v * 256 + c, p + 9]; v = v * 128 + (c & 127); if (!(c & 128)) return [v, p + i + 1]; } return [v, p + 9]; };
 
-  /* a cell's whole payload, following its overflow pages */
-  const payload = (p, size) => {
+  /* a record's header: its size and its values' serial types */
+  const len = t => t >= 1 && t <= 6 ? [0, 1, 2, 3, 4, 6, 8][t] : t === 7 ? 8 : t >= 12 ? Math.floor((t - 12) / 2) : 0;
+  const isBlob = t => t >= 12 && t % 2 === 0;
+  const header = rec => {
+    let hs = 0, p = 0;
+    for (; p < 9; p++) { const c = rec[p]; hs = hs * 128 + (c & 127); if (!(c & 128)) break; }
+    p++;
+    const types = [], end = Math.min(hs, rec.length);
+    while (p < end && types.length < 4096) { let v = 0, i = 0; for (; i < 9; i++) { const c = rec[p + i]; v = v * 128 + (c & 127); if (!(c & 128)) break; } types.push(v); p += i + 1; }
+    return { hs, types };
+  };
+  /* a cell's payload, following its overflow pages, as far as its last value that isn't a BLOB (a BLOB is shown by
+     its size only, so a table of photos never copies them). `used`: the overflow pages this table has read already; a
+     page that two cells claim is a damaged (or hostile) file, which would otherwise copy the same pages again and
+     again, for every row: the value that reaches one is cut there (it reads as empty) */
+  const payload = (p, size, used) => {
     const X = usable - 35;
     if (size > pages * usable) throw new Error('bad_db');
     if (size <= X) return b.subarray(p, p + size);
     const M = Math.floor((usable - 12) * 32 / 255) - 23, K = M + (size - M) % (usable - 4), local = K <= X ? K : M;
-    const out = new Uint8Array(size); out.set(b.subarray(p, p + local));
-    let got = local, next = dv.getUint32(p + local), hops = 0;
-    const most = Math.ceil((size - local) / (usable - 4)), seen = new Set();
-    while (got < size && next && hops++ < most) { if (seen.has(next)) throw new Error('bad_db'); seen.add(next); const o = pageAt(next), n = Math.min(usable - 4, size - got); out.set(b.subarray(o + 4, o + 4 + n), got); got += n; next = dv.getUint32(o); }
+    const head = b.subarray(p, p + local), h = header(head);
+    let need = size;
+    if (h.hs <= head.length) { let q = h.hs; need = h.hs; for (const t of h.types) { const n = len(t); if (n && !isBlob(t)) need = q + n; q += n; } need = Math.min(size, need); }
+    const parts = [head.subarray(0, need)];
+    let got = parts[0].length, next = dv.getUint32(p + local), hops = 0;
+    const most = Math.ceil((size - local) / (usable - 4));
+    while (got < need && next && hops++ < most) {
+      if (used.has(next)) break;
+      used.add(next);
+      const o = pageAt(next), part = b.subarray(o + 4, o + 4 + Math.min(usable - 4, need - got));
+      parts.push(part); got += part.length; next = dv.getUint32(o);
+    }
+    if (parts.length === 1) return parts[0];
+    const out = new Uint8Array(got); let at = 0;
+    for (const x of parts) { out.set(x, at); at += x.length; }
     return out;
   };
-  /* a record's values */
-  const record = rec => {
+  /* a record's values (size: the whole payload's, where only its start was read) */
+  const record = (rec, size = rec.length) => {
     const rv = new DataView(rec.buffer, rec.byteOffset, rec.byteLength);
-    let [hs, p] = (() => { let v = 0, i = 0; for (; i < 9; i++) { const c = rec[i]; v = v * 128 + (c & 127); if (!(c & 128)) break; } return [v, i + 1]; })();
-    hs = Math.min(hs, rec.length);
-    const types = [];
-    while (p < hs && types.length < 4096) { let v = 0, i = 0; for (; i < 9; i++) { const c = rec[p + i]; v = v * 128 + (c & 127); if (!(c & 128)) break; } types.push(v); p += i + 1; }
+    const { hs: hs0, types } = header(rec), hs = Math.min(hs0, rec.length);
     let q = hs; const vals = [];
-    const len = t => t >= 1 && t <= 6 ? [0, 1, 2, 3, 4, 6, 8][t] : t === 7 ? 8 : t >= 12 ? Math.floor((t - 12) / 2) : 0;
     for (const t of types) {
-      if (q + len(t) > rec.length) { vals.push(null); q = rec.length; continue; }
+      if (q + len(t) > (isBlob(t) ? size : rec.length)) { vals.push(null); q = rec.length; continue; }
       if (t === 0) vals.push(null);
-      else if (t >= 1 && t <= 6) { const n = [0, 1, 2, 3, 4, 6, 8][t]; let v = 0n; for (let i = 0; i < n; i++) v = (v << 8n) | BigInt(rec[q + i]); if (rec[q] & 128) v -= 1n << BigInt(n * 8); vals.push(v >= BigInt(Number.MIN_SAFE_INTEGER) && v <= BigInt(Number.MAX_SAFE_INTEGER) ? Number(v) : v.toString()); q += n; }
+      else if (t >= 1 && t <= 5) { const n = [0, 1, 2, 3, 4, 6][t]; let v = 0; for (let i = 0; i < n; i++) v = v * 256 + rec[q + i]; if (rec[q] & 128) v -= 2 ** (n * 8); vals.push(v); q += n; }
+      else if (t === 6) { const v = rv.getBigInt64(q); vals.push(v >= BigInt(Number.MIN_SAFE_INTEGER) && v <= BigInt(Number.MAX_SAFE_INTEGER) ? Number(v) : v.toString()); q += 8; }
       else if (t === 7) { vals.push(rv.getFloat64(q)); q += 8; }
       else if (t === 8 || t === 9) vals.push(t - 8);
       else if (t >= 12 && t % 2 === 0) { const n = (t - 12) / 2; vals.push({ blob: n }); q += n; }
@@ -53,7 +75,7 @@ function open(buf) {
   /* walks a table B-tree in order; stops after `limit` rows but keeps counting */
   const walk = (root, limit) => {
     const rows = []; let count = 0;
-    const stack = [root], seen = new Set();
+    const stack = [root], seen = new Set(), used = new Set();
     while (stack.length) {
       const n = stack.pop(); if (seen.has(n)) throw new Error('bad_db'); seen.add(n);
       const o = pageAt(n), h = n === 1 ? o + 100 : o, type = b[h], cells = dv.getUint16(h + 3);
@@ -67,7 +89,7 @@ function open(buf) {
         count += cells;
         for (let i = 0; i < cells && rows.length < limit; i++) {
           let p = o + dv.getUint16(h + 8 + i * 2); const [size, p1] = varint(p); const [rowid, p2] = varint(p1);
-          rows.push({ rowid, vals: record(payload(p2, size)) });
+          rows.push({ rowid, vals: record(payload(p2, size, used), size) });
         }
       } else throw new Error('bad_db');
     }

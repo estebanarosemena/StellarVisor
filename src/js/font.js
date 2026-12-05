@@ -17,12 +17,21 @@ async function tables(buf) {
       const p = 44 + i * 20, t = String.fromCharCode(...b.subarray(p, p + 4)), off = dv.getUint32(p + 4), comp = dv.getUint32(p + 8), orig = dv.getUint32(p + 12);
       out[t] = { off, comp, orig, woff: true };
     }
+    /* unpacked no further than the size the table says it has (16 MB at most): a few KB that inflate to gigabytes
+       never fill the memory */
     const read = async t => {
       const e = out[t]; if (!e) return null;
       const raw = b.subarray(e.off, e.off + e.comp);
       if (e.comp >= e.orig) return new DataView(raw.buffer, raw.byteOffset, raw.byteLength);
-      const u = new Uint8Array(await new Response(new Blob([raw]).stream().pipeThrough(new DecompressionStream('deflate'))).arrayBuffer());
-      return new DataView(u.buffer);
+      if (e.orig > 16 << 20) return null;
+      const rd = new Blob([raw]).stream().pipeThrough(new DecompressionStream('deflate')).getReader(), u = new Uint8Array(e.orig);
+      let n = 0;
+      for (;;) {
+        const { done, value } = await rd.read(); if (done) break;
+        const k = Math.min(value.length, u.length - n); u.set(value.subarray(0, k), n); n += k;
+        if (n >= u.length) { rd.cancel().catch(() => {}); break; }
+      }
+      return new DataView(u.buffer, 0, n);
     };
     return { kind: 'WOFF', read };
   }

@@ -505,19 +505,22 @@ function model(doc) {
 }
 
 /* ---------- schemas: merged (allOf), followed ($ref), an example made from one ---------- */
-/* allOf as one schema: properties together, required together, the rest from the first part that has it */
-function flat(doc, sc, seen = new Set(), depth = 0) {
+/* allOf as one schema: properties together, required together, the rest from the first part that has it. At most a
+   thousand schemas looked at per call (budget): an allOf of eight copies of one that is itself eight copies of another,
+   seven deep, is millions of merges from a few hundred bytes; past it a $ref is left as a reference */
+function flat(doc, sc, seen = new Set(), depth = 0, budget = { n: 0 }) {
   if (!sc || typeof sc !== 'object') return {};
+  if (++budget.n > 1000) return isRef(sc) ? { circular: sc.$ref } : sc;
   if (isRef(sc)) {
     if (seen.has(sc.$ref) || depth > 24) return { circular: sc.$ref };
     const r = resolve(doc, sc.$ref); if (r === undefined) return { external: sc.$ref };
-    return Object.assign({ refName: refName(sc.$ref) }, flat(doc, r, new Set(seen).add(sc.$ref), depth + 1));
+    return Object.assign({ refName: refName(sc.$ref) }, flat(doc, r, new Set(seen).add(sc.$ref), depth + 1, budget));
   }
   if (!Array.isArray(sc.allOf)) return sc;
   const out = Object.assign({}, sc); delete out.allOf;
   const props = Object.assign({}, obj(sc.properties)), req = new Set(arr(sc.required));
   for (const part of sc.allOf) {
-    const f = flat(doc, part, seen, depth + 1);
+    const f = flat(doc, part, seen, depth + 1, budget);
     if (f.circular || f.external) { (out.alsoRefs = out.alsoRefs || []).push(f.circular || f.external); continue; }
     Object.assign(props, obj(f.properties)); arr(f.required).forEach(x => req.add(x));
     for (const k of Object.keys(f)) if (!['properties', 'required', 'refName'].includes(k) && out[k] === undefined) out[k] = f[k];
