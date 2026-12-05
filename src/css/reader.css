@@ -117,8 +117,9 @@
 .fi .mt{font-size:var(--fs-cap);color:var(--faint);margin-top:-4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
 .fi .ty{display:none}
 /* a folder of hundreds of files: only the cards near the screen are laid out and painted (600 cards took ~590 ms to
-   their first frame, ~340 ms with this); the others hold a card's usual size until they are drawn, then keep theirs */
-.ex-grid .fi{content-visibility:auto;contain-intrinsic-size:auto 106px auto 112px}
+   their first frame, ~340 ms with this); the others hold a card's usual size until they are drawn, then keep theirs (as
+   measured: a card with a one-line name is 121 px high, 129 px in a wide window; a list row 38 px) */
+.ex-grid .fi{content-visibility:auto;contain-intrinsic-size:auto 122px auto 121px}
 .fi.none b{color:var(--mute)}
 .fi.none .fic{opacity:.6}
 .nb-dl{position:absolute;right:2px;bottom:-4px;width:20px;height:20px;border-radius:50%;display:grid;place-items:center;font-style:normal;
@@ -128,7 +129,7 @@
 .fi:hover .nb-dl{transform:scale(1.12)}
 /* list view */
 .ex-grid.list{display:flex;flex-direction:column;gap:1px;padding:8px}
-.ex-grid.list .fi{flex-direction:row;text-align:left;padding:6px 10px;gap:12px;flex-shrink:0;contain-intrinsic-size:auto 600px auto 26px}
+.ex-grid.list .fi{flex-direction:row;text-align:left;padding:6px 10px;gap:12px;flex-shrink:0;contain-intrinsic-size:auto 600px auto 38px}
 .ex-grid.list .fi:active{transform:scale(.99)}
 .ex-grid.list .fi .tw{height:26px;width:30px}
 .ex-grid.list .fi:hover .tw{transform:none}
@@ -227,6 +228,11 @@
 .acard b{font-weight:600;font-size:var(--fs-body)}
 .acard small{color:var(--faint);font-size:var(--fs-cap);margin-bottom:12px}
 .acard .gb{margin-top:auto}
+/* a viewer's name, the button of its card, tile or row (app.js cardName): it reads as the name it always was, and the
+   keyboard's ring goes round the whole card, as when the card itself was the button */
+.cd-n{display:block;max-width:100%;padding:0;text-align:left;cursor:pointer}
+.cd-n:focus-visible{outline:0}
+:is(.acard,.mcard,.arow):has(.cd-n:focus-visible){outline:2px solid var(--accent2);outline-offset:3px}
 .chart{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));grid-template-rows:repeat(3,auto);grid-auto-flow:column;column-gap:24px}
 .crow{display:flex;align-items:center;gap:12px;padding:10px 8px;border-bottom:1px solid var(--line);cursor:pointer;min-width:0;border-radius:var(--r-s);transition:background-color calc(150ms*var(--f))}
 .crow:hover{background:var(--raise)}
@@ -882,6 +888,7 @@ mark.hit.cur{background:var(--accent);color:var(--on-accent);box-shadow:0 0 0 2p
   .ex-grid:not(.list){grid-template-columns:repeat(auto-fill,minmax(136px,1fr));gap:6px}
   .ex-grid:not(.list) .fi .fic.xl{width:56px;height:56px}
   .ex-grid:not(.list) .fi .tw{width:72px;height:60px}
+  .ex-grid:not(.list) .fi{contain-intrinsic-size:auto 145px auto 129px}
   .ex-grid:not(.list) .fi .thumb{width:76px;height:56px}
 }
 @media (max-width:1180px){.ef-hint{display:none}}
@@ -1170,11 +1177,15 @@ body.side-drag{cursor:col-resize;user-select:none}
 .side-open{flex:none;display:flex;flex-direction:column;min-height:0;max-height:34%;margin-top:6px;padding-top:8px;border-top:1px solid var(--line)}
 .side-open h5{display:flex;align-items:center;justify-content:space-between;height:22px;padding:0 8px;font-size:var(--fs-cap);font-weight:600;color:var(--faint)}
 .side-open .sp-list{overflow-y:auto;min-height:0}
-#side .si.op{min-height:30px;padding:3px 4px 3px 8px;gap:9px;cursor:pointer}
+#side .si.op{min-height:30px;padding:0 4px 0 0;gap:4px;cursor:pointer}
+/* the row's two buttons: the name fills it (the row's own room, its focus ring drawn inside the row so the list's
+   scrolling edge doesn't cut it), the × at its end */
+.op-b{flex:1;min-width:0;align-self:stretch;display:flex;align-items:center;gap:9px;padding:3px 0 3px 8px;text-align:left;border-radius:var(--r-s)}
+.op-b:focus-visible,.op-x:focus-visible{outline-offset:-2px}
 #side .si.op .fic{width:16px;height:16px;filter:saturate(.72)}
 .op-x{width:22px;height:22px;flex:none;border-radius:6px;display:grid;place-items:center;color:var(--faint);opacity:0;transition:opacity calc(120ms*var(--f)),color calc(120ms*var(--f)),background-color calc(120ms*var(--f))}
 .op-x svg{width:13px;height:13px}
-.si.op:hover .op-x,.si.op.on .op-x,.si.op:focus-visible .op-x,.op-x:focus-visible{opacity:1}
+.si.op:hover .op-x,.si.op.on .op-x,.si.op:has(:focus-visible) .op-x,.op-x:focus-visible{opacity:1}
 .op-x:hover{color:var(--ink);background:var(--raise2)}
 .side-hint{flex:none;font-size:var(--fs-cap);color:var(--faint);padding:8px 8px 0}
 .side-hint[hidden]{display:none}

@@ -294,9 +294,10 @@ R.sound.volume = sndVolume;
    pressed says it is unavailable. Hover sounds only for a real mouse movement: never while dragging, nor when the page
    scrolls under a still pointer */
 const ROWS = '.tr[data-i]:not(.ld), .tv tbody tr, .md-body tbody tr, .zp-row, .ft-grid span, .mcard.cmv, .edit-card, .ml-file, .db-t, .lg-f, .jt > summary, input[type=range], input[type=color]';
-const HOVER = '.dk, .btn, .get, .acard, .mcard[role=button], .rc, .hm-drop, .lang, .swatch';
-const SOFT = `button, a[href], [role=button], [role=tab], [role=option], [role=menuitem], [role=switch], [role=checkbox], .toggle, .check, summary, select, label[for], .toc a, #brand, .search, .tv th[data-col], .lnk, ${ROWS}`;
-const CLICKABLE = 'button, a[href], [role=button], [role=tab], [role=option], [role=menuitem], [role=checkbox], summary, label[for], .fi, .toc a, .check';
+const HOVER = '.dk, .btn, .get, .acard, .mcard:not(.cmv), .rc, .hm-drop, .lang, .swatch';
+/* (.arow, .acard, .mcard: a viewer's row, tile or card in the store, clickable all over; its name is its button) */
+const SOFT = `button, a[href], [role=button], [role=tab], [role=option], [role=menuitem], [role=switch], [role=checkbox], .toggle, .check, summary, select, label[for], .toc a, #brand, .search, .tv th[data-col], .lnk, .arow, ${ROWS}`;
+const CLICKABLE = 'button, a[href], [role=button], [role=tab], [role=option], [role=menuitem], [role=checkbox], summary, label[for], .fi, .toc a, .check, .arow, .acard, .mcard:not(.cmv)';
 const CHOICE = '.seg button, [role=tab]', TOGGLE = '.toggle, [role=switch]';
 const pre = new WeakMap();
 let deadAt = -1e9;
@@ -412,10 +413,11 @@ const dateFmt = year => {
 };
 /* a cell of an exported CSV. A text that starts with = + - @ (or a tab/return) is what a spreadsheet runs as a formula
    when the file is opened ("CSV injection"): it gets a leading apostrophe, which Excel, LibreOffice and Sheets show as
-   plain text. Plain numbers (-12.50, +34 600 123 456) are left alone so amounts stay numbers. */
+   plain text. Plain numbers (-12.50, +34 600 123 456) are left alone so amounts stay numbers: a sign, digits and the
+   spaces, dots and commas that group them (a tab or a return is not one: "\t1" passed as a number) */
 R.csvCell = v => {
   let s = String(v ?? '');
-  if (/^[=+\-@\t\r]/.test(s) && !/^[+-]?[\d\s.,]+$/.test(s)) s = "'" + s;
+  if (/^[=+\-@\t\r]/.test(s) && !/^[+-]?[ .,  ]*\d[\d .,  ]*$/.test(s)) s = "'" + s;
   return /[",\n\r;]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
 };
 R.mb = v => v < .9995 ? `${Math.round(v * 1000)} KB` : `${R.num(v, 1)} MB`;  /* (.9996 is "1.0 MB", not "1000 KB") */
