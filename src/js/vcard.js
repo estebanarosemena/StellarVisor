@@ -218,7 +218,7 @@ function render(d, ctx) {
     /* the details are drawn again with the code (or without it): the button keeps the focus */
     const qb = e.target.closest('[data-vcqr]');
     if (qb) { const f = document.activeElement === qb, c = cur(); ui.qr = !ui.qr; R.sound && R.sound(ui.qr ? 'toggle_on' : 'toggle_off'); const box = root.querySelector('.vc-detail'); if (box && c) { box.innerHTML = detail(c, ui); const nb = f && box.querySelector('[data-vcqr]'); if (nb) nb.focus({ preventScroll: true }); } return; }
-    if (e.target.closest('[data-vcone]')) { const c = cur(); if (c) ctx.save(new TextEncoder().encode(c.raw), `${fileName(c.name) || R.tc('vcard', 'Contact')}.vcf`, { name: 'vCard', extensions: ['vcf'] }, 'text/vcard'); return; }
+    if (e.target.closest('[data-vcone]')) { const c = cur(); if (c) ctx.save(new TextEncoder().encode(c.raw), `${fileName(c.name) || t('Contact')}.vcf`, { name: 'vCard', extensions: ['vcf'] }, 'text/vcard'); return; }
     if (e.target.closest('[data-vccsv]')) { ctx.save(new TextEncoder().encode(toCsv(sorted)), `${d.name.replace(/\.[^.]+$/, '')}.csv`, { name: 'CSV', extensions: ['csv'] }, 'text/csv'); return; }
     if (e.target.closest('[data-vcsplit]')) splitAll(d, ctx, sorted);
   });

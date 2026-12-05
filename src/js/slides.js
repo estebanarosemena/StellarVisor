@@ -1160,7 +1160,11 @@ function present(d, from = 0) {
     const i = order[Math.min(pos, order.length - 1)];
     if (d.ui) d.ui.cur = i;
     const el = document.getElementById(`sl-${i}`); if (el) el.scrollIntoView({ block: d.ui && d.ui.mode === 'grid' ? 'center' : 'start' });
-    if (back && back.isConnected) back.focus({ preventScroll: true });
+    /* the focus goes back where it was; when nothing had it (a double click on a slide, F5, a press the window took
+       for itself), to the Present button of this presentation */
+    const own = live && live.d === d && live.root.isConnected ? live.root.querySelector('[data-slshow]') : null;
+    const to = back && back.isConnected && back !== document.body && back !== document.documentElement ? back : own;
+    if (to) to.focus({ preventScroll: true });
   }
   show = { close, d };
   addEventListener('keydown', key, true); addEventListener('resize', fit);

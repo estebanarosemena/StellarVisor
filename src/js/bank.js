@@ -345,7 +345,7 @@ function paint(d, ctx, root) {
   const S = d.view, ui = d.ui, rows = filtered(S, ui), accts = ui.acct < 0 ? S.accounts : [S.accounts[ui.acct]];
   const curs = [...new Set(accts.map(a => a.currency))], cur = curs.length === 1 ? curs[0] : '', M = n => esc(money(n, cur));
   /* sums in the currency's decimals (several currencies: the most any of them has, so nothing is cut) */
-  const dp = Math.max(...curs.map(digitsOf)), rd = n => round(n, dp);
+  const dp = Math.max(0, ...curs.map(digitsOf)), rd = n => round(n, dp);
   const inSum = rd(rows.reduce((s, r) => s + Math.max(0, r.x.amount), 0)), outSum = rd(rows.reduce((s, r) => s + Math.min(0, r.x.amount), 0));
   const dates = rows.map(r => r.x.date).filter(Boolean).sort();
   const one = accts.length === 1 ? accts[0] : null;
