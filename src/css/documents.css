@@ -1,0 +1,104 @@
+/* StellarVisor · mailboxes (js/mbox.js) and documents in a markup of their own (js/markup.js: reStructuredText, Org,
+   AsciiDoc, LaTeX, BibTeX references, gettext translations). The mail reading pane reuses the e-mail viewer's look. */
+
+/* ---------- mailbox: the list beside the message ---------- */
+.pg.mb-pg{width:min(var(--avail,1200px),1200px);min-width:0;padding:24px 26px 26px}
+.mb-head{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:14px}
+.mb-name{display:flex;align-items:center;gap:8px;font:600 15px var(--text);min-width:0}
+.mb-name svg{width:18px;height:18px;color:var(--accent);flex:none}
+.mb-name span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.mb-q{margin-left:auto;width:min(300px,100%)}
+.mb-count{font-size:12.5px;color:var(--mute);font-variant-numeric:tabular-nums}
+.mb-note{display:flex;align-items:center;gap:8px;margin:0 0 12px;font-size:13px;color:var(--mute)}
+.mb-note svg{width:16px;height:16px;color:var(--warn);flex:none}
+.mb-main{display:grid;grid-template-columns:minmax(220px,320px) minmax(0,1fr);gap:0;border:1px solid var(--line);border-radius:var(--r-m);overflow:hidden;height:max(420px,calc(100vh - 230px))}
+.mb-list{overflow:auto;border-right:1px solid var(--line);outline:none;overscroll-behavior:contain}
+.mb-it{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 10px;padding:10px 14px;border-bottom:1px solid var(--line);cursor:pointer;outline:none;transition:background-color calc(140ms*var(--f))}
+.mb-it:hover{background:var(--raise)}
+.mb-it.on{background:var(--raise2);box-shadow:inset 3px 0 0 var(--accent)}
+.mb-it:focus-visible{outline:2px solid color-mix(in oklab,var(--accent) 70%,transparent);outline-offset:-2px}
+.mb-from{font:600 13.5px var(--text);color:var(--ink);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.mb-when{font-size:12px;color:var(--faint);font-variant-numeric:tabular-nums;white-space:nowrap}
+.mb-subj{grid-column:1/-1;display:flex;align-items:center;gap:6px;font-size:13px;color:var(--mute);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.mb-subj svg{width:13px;height:13px;flex:none;color:var(--faint)}
+.mb-more{margin:10px auto;display:flex}
+.mb-read{overflow:auto;padding:24px 28px 30px;min-width:0;overscroll-behavior:contain}
+.mb-read .ml-subj{font-size:1.45em;line-height:1.25;margin:0 0 14px}
+.mb-pick{margin-top:18vh}
+@media (max-width:760px){.mb-main{grid-template-columns:1fr;grid-template-rows:240px minmax(0,1fr)}.mb-list{border-right:0;border-bottom:1px solid var(--line)}}
+
+/* ---------- markup documents ---------- */
+.mu-head{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin:0 0 26px;padding-bottom:14px;border-bottom:1px solid var(--line);font-family:var(--text)}
+.mu-fmt{display:inline-flex;align-items:center;gap:7px;font-weight:600;font-size:13px;color:var(--ink)}
+.mu-fmt svg{width:16px;height:16px;color:var(--accent)}
+.mu-faint{font-size:12.5px;color:var(--mute)}
+.mu-seg{flex:none}
+.mu-src{margin:0;white-space:pre-wrap;overflow-wrap:anywhere;font-size:13px;line-height:1.55}
+.mu-doc .nb-pic{display:inline-flex;align-items:center;gap:6px;padding:2px 8px;border-radius:var(--r-s);background:var(--raise);color:var(--mute);font-size:13px}
+.mu-doc .nb-pic svg{width:14px;height:14px}
+.mu-doc li.task button[disabled]{cursor:default}
+
+/* ---------- BibTeX ---------- */
+.bb-q{margin-left:auto;width:min(300px,100%)}
+.bb-list{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:10px}
+.bb-it{padding:12px 16px;border:1px solid var(--line);border-radius:var(--r-m);background:var(--sheet-bg)}
+.bb-top{display:flex;align-items:center;gap:10px;font-size:12px;margin-bottom:4px}
+.bb-key{font-size:12px;color:var(--accent)}
+.bb-type{color:var(--faint);text-transform:lowercase}
+.bb-year{margin-left:auto;color:var(--mute);font-variant-numeric:tabular-nums}
+.bb-ref{margin:0;line-height:1.5}
+.bb-au{font-weight:500}
+.bb-in{color:var(--mute);font-style:italic}
+.bb-links{display:flex;flex-wrap:wrap;gap:6px 14px;margin:6px 0 0;font-size:12.5px}
+.bb-links a{overflow-wrap:anywhere}
+
+/* ---------- gettext ---------- */
+.pg.po-pg{width:min(var(--avail,1100px),1100px);min-width:0}
+.po-head .mu-fmt{font-size:14px}
+.po-bar{display:inline-block;width:120px;height:6px;border-radius:var(--r-pill);background:var(--raise2);overflow:hidden}
+.po-bar i{display:block;height:100%;background:var(--ok);border-radius:inherit}
+.po-pct{font-size:13px;font-variant-numeric:tabular-nums}
+.po-tools{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:-8px 0 14px}
+.po-fs{display:flex;gap:6px;flex-wrap:wrap}
+.po-q{margin-left:auto;width:min(280px,100%)}
+.po-tw{border:1px solid var(--line);border-radius:var(--r-m);overflow:hidden}
+.po-t{width:100%;border-collapse:collapse;table-layout:fixed;margin:0;font-size:14px}
+.po-t th{position:sticky;top:var(--stick,64px);z-index:1;text-align:left;font:600 12px var(--text);color:var(--mute);background:var(--raise);padding:8px 14px;border-bottom:1px solid var(--line)}
+.po-t td{vertical-align:top;padding:10px 14px;border-bottom:1px solid var(--line);overflow-wrap:anywhere;line-height:1.5}
+.po-t tr:last-child td{border-bottom:0}
+.po-t tr.fz td:last-child{background:color-mix(in oklab,var(--warn) 9%,transparent)}
+.po-t tr.miss td:last-child{background:color-mix(in oklab,var(--bad) 7%,transparent)}
+.po-t tr.old{opacity:.6}
+.po-ctx{display:block;font-size:11.5px;color:var(--accent2);margin-bottom:2px}
+.po-note{display:block;font-size:12px;color:var(--faint);margin-top:4px}
+.po-nl{color:var(--faint);font-size:.85em}
+.po-pl{margin-top:4px}
+.po-pl small{color:var(--faint);font-variant-numeric:tabular-nums}
+.po-miss{color:var(--bad);font-size:13px}
+.po-tag{display:inline-block;margin-right:8px;padding:0 7px;border-radius:var(--r-pill);font-size:11px;background:color-mix(in oklab,var(--warn) 22%,transparent);color:var(--ink)}
+.po-refs{font:12px var(--mono,ui-monospace,monospace);color:var(--mute)}
+.po-more{display:flex;align-items:center;justify-content:center;gap:12px;margin-top:12px;font-size:12.5px;color:var(--mute)}
+
+/* ---------- the store's screenshots (js/documents.js) ---------- */
+.mk-wbbar{flex:none;display:flex;align-items:center;gap:8px;padding:5px 8px;border-radius:6px;background:var(--raise2);font:500 10px var(--text);color:var(--ink)}
+.mk-wbbar b{font-weight:600;color:var(--mute);min-width:18px}
+.mk-wbbar i{font-style:italic;color:var(--accent2)}
+.mk-wbbar code{font:10px 'Cascadia Mono',Consolas,monospace}
+.mk-wbbar span{margin-left:auto;color:var(--mute)}
+.mk-wbtabs{flex:none;display:flex;gap:4px}
+.mk-wbtabs span{padding:3px 9px;border-radius:0 0 6px 6px;background:var(--raise);font:500 9.5px var(--text);color:var(--mute)}
+.mk-wbtabs span.on{background:var(--raise3);color:var(--ink);box-shadow:inset 0 2px 0 var(--accent2)}
+.mk-mbx{flex:1;min-height:0;display:grid;grid-template-columns:.8fr 1fr;gap:8px}
+.mk-mbx>div:first-child{display:flex;flex-direction:column;gap:1px;border-radius:6px;overflow:hidden;background:var(--line)}
+.mk-mbx p{margin:0;display:flex;flex-direction:column;gap:2px;padding:6px 8px;background:var(--raise);font:500 10px var(--text);color:var(--ink)}
+.mk-mbx p small{font-size:9px;color:var(--mute);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.mk-mbx p.on{background:var(--raise3);box-shadow:inset 2px 0 0 var(--accent2)}
+.mk-bib{display:flex;flex-direction:column;gap:6px}
+.mk-bib p{margin:0;display:grid;grid-template-columns:auto 1fr auto;gap:8px;align-items:center;padding:7px 9px;border-radius:6px;background:var(--raise2);font:500 10px var(--text);color:var(--ink)}
+.mk-bib code{font:9.5px 'Cascadia Mono',Consolas,monospace;color:var(--accent2)}
+.mk-bib small{color:var(--mute)}
+.mk-po{display:flex;flex-direction:column;gap:1px;border-radius:6px;overflow:hidden;background:var(--line)}
+.mk-po p{margin:0;display:grid;grid-template-columns:1fr 1fr;gap:8px;padding:6px 9px;background:var(--raise);font:500 10px var(--text);color:var(--ink)}
+.mk-po p.h{background:var(--raise3);color:var(--mute)}
+.mk-po p.fz span:last-child{color:var(--warn)}
+.mk-po p.miss span:last-child{color:var(--bad)}
