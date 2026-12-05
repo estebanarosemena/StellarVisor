@@ -528,6 +528,7 @@
   "It isn't a PKCS #7 file.": "Это не файл PKCS #7.",
   "It also holds {n} revocation lists.": "Также содержит списков отзыва: {n}.",
   "A block StellarVisor doesn’t read: {label}": "Блок, который StellarVisor не читает: {label}",
+  "A PKCS #12 file (.p12, .pfx): a certificate with its private key, locked with a password. StellarVisor doesn’t open these.": "Файл PKCS #12 (.p12, .pfx): сертификат с закрытым ключом, защищённый паролем. StellarVisor такие файлы не открывает.",
   "No valid dates": "Нет допустимых дат",
   "Not yet valid": "Ещё не действует",
   "Valid from tomorrow": "Действует с завтрашнего дня",

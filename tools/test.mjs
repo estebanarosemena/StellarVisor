@@ -1504,6 +1504,13 @@ B8KZO4nFs9Czzn+c7GlL9OOS5S17pEMr
     const raw = await C.open(p8.slice().buffer, 'id.key'); ok(raw.items.length === 1 && raw.items[0].kind === 'private' && raw.items[0].type === 'RSA', 'raw DER PKCS#8');
     let err = null; try { await C.open(enc('hello world, nothing here').buffer, 'x.pub'); } catch (e) { err = e; } ok(err && /Publisher/.test(err.message), 'a .pub that is no key');
   });
+  await test('cert: a PKCS #12 file (even named .der) and a PEM of only unread blocks say what they are, not "damaged"', async () => {
+    const p12 = W.seq(W.int(3), W.seq(W.oid('1.2.840.113549.1.7.1'), W.ctx(0, W.octet(W.seq(W.seq(W.oid('1.2.840.113549.1.7.6')))))), W.seq(W.seq(W.seq(W.oid('2.16.840.1.101.3.4.2.1'), W.null()), W.octet(new Uint8Array(32))), W.octet(new Uint8Array(8)), W.int(2048)));
+    const why = async (b, name) => { try { await C.open(b, name); return ''; } catch (e) { return e.message; } };
+    ok(/PKCS #12/.test(await why(p12.slice().buffer, 'id.der')), 'a .der');
+    ok(/PKCS #12/.test(await why(enc(C.pemOf('PKCS12', p12)).buffer, 'id.pem')), 'a PEM of it');
+    ok(/DH PARAMETERS/.test(await why(enc('-----BEGIN DH PARAMETERS-----\nMAYCAQUCAQI=\n-----END DH PARAMETERS-----\n').buffer, 'dh.pem')), 'an unread block');
+  });
   await test('pe: the signed sample reads whole, and its digest and signature check out', async () => {
     const buf = await P.sample(), u8 = new Uint8Array(buf), p = P.parse(u8);
     for (let i = 0; i < 400; i++) { const b = u8.slice(); b[u8.length - 1 - ((i * 7919) % 1500)] ^= 0xff; try { P.parse(b); } catch (e) { ok(e.name === 'RangeError', `a damaged signature threw ${e}`); } }

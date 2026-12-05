@@ -528,6 +528,7 @@
   "It isn't a PKCS #7 file.": "Non è un file PKCS #7.",
   "It also holds {n} revocation lists.": "Contiene anche elenchi di revoche: {n}.",
   "A block StellarVisor doesn’t read: {label}": "Un blocco che StellarVisor non legge: {label}",
+  "A PKCS #12 file (.p12, .pfx): a certificate with its private key, locked with a password. StellarVisor doesn’t open these.": "Un file PKCS #12 (.p12, .pfx): un certificato con la sua chiave privata, protetto da una password. StellarVisor non apre questi file.",
   "No valid dates": "Nessuna data valida",
   "Not yet valid": "Non ancora valido",
   "Valid from tomorrow": "Valido da domani",
