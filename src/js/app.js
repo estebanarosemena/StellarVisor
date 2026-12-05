@@ -46,7 +46,7 @@ function setOn(box, btn) { $$(':scope > button', box).forEach(b => b.classList.t
 addEventListener('resize', () => { layoutInds(true); markSnav(true); });
 
 /* ================= files: the sample disk in the preview, the real one in the app ================= */
-const FS = { map: new Map(), places: null };
+const FS = { map: new Map(), places: null, after: 0 };
 const baseName = p => { const t = p.replace(/[\\/]+$/, ''); const i = Math.max(t.lastIndexOf('\\'), t.lastIndexOf('/')); return (i < 0 ? t : t.slice(i + 1)) || t || p; };
 const parentPath = p => {
   const t = p.replace(/[\\/]+$/, ''); const i = Math.max(t.lastIndexOf('\\'), t.lastIndexOf('/'));
@@ -63,7 +63,9 @@ function fsNode(e) {
   n.dir = !!e.dir;
   if (e.modified && Number.isFinite(+e.modified)) { n.mtime = +e.modified; n.ago = R.ago(n.mtime); }
   if (!n.dir && e.size != null && Number.isFinite(+e.size)) { n.bytes = +e.size; n.size = R.bytes(n.bytes); }
-  if (n.parent === undefined) { const pp = parentPath(e.path); n.parent = pp ? fsNode({ path: pp, dir: true }) : null; }
+  /* its folder, made again when the one it hung from was let go by trimFS (a file found again later went on pointing
+     at the copy let go: two nodes for one folder, the tree rooted in one the map no longer knew) */
+  if (n.parent === undefined || (n.parent && FS.map.get(n.parent.path) !== n.parent)) { const pp = parentPath(e.path); n.parent = pp ? fsNode({ path: pp, dir: true }) : null; }
   return n;
 }
 async function loadDir(n, force) {
@@ -72,19 +74,23 @@ async function loadDir(n, force) {
   const list = await N.list(n.path);
   n.children = list.map(e => { const c = fsNode(e); c.parent = n; return c; });
   n.loaded = Date.now();
-  trimFS();
+  trimFS(n);
   return n;
 }
 /* every file of every folder listed since the start stayed known (a morning of browsing big folders kept hundreds of
    thousands): past FS_MAX, the listings of the folders read longest ago are let go, down to three quarters. Never what is
    in use: the folders on screen and in the history, the tree's, the open documents, places, drives, pinned and recent
-   files, the search results, with every folder above them (a list on screen finds its files by path when clicked) */
+   files, the search results, with every folder above them (a list on screen finds its files by path when clicked).
+   Nor the folder just read (`just`): it is about to be shown, and a big one (tens of thousands of files) was let go by
+   its own listing, or the next folder read let it go, and showed as empty */
 const FS_MAX = 50000;
-function trimFS() {
-  if (FS.map.size <= FS_MAX) return;
+function trimFS(just) {
+  /* a pass that could not get under the bound (all of it in use) is not run again at every folder read (~30 ms each with
+     100 000 files held), only once the map has grown by another tenth of the bound */
+  if (FS.map.size <= Math.max(FS_MAX, FS.after + FS_MAX / 10)) return;
   const keep = new Set();
   const hold = n => { for (let x = n; x && !keep.has(x); x = x.parent) keep.add(x); };
-  [ex.cur, ...ex.back, ...ex.fwd, ...(ex.results || []), tr.root, md.doc && md.doc.node, ...opened.map(e => e.node), ...[...drafts.values()].map(d => d.doc && d.doc.node),
+  [just, ex.cur, ...ex.back, ...ex.fwd, ...(ex.results || []), tr.root, md.doc && md.doc.node, ...opened.map(e => e.node), ...[...drafts.values()].map(d => d.doc && d.doc.node),
     ...PLACES.map(p => p.n), ...DRIVES.map(d => d.n)].forEach(hold);
   for (const k of tr.open) hold(FS.map.get(k));
   for (const r of recentList()) hold(FS.map.get(r.path));
@@ -95,6 +101,7 @@ function trimFS() {
     for (const c of d.children) if (!keep.has(c) && !c.children) FS.map.delete(c.path);
     d.children = null; d.loaded = 0; d.trSorted = d.trOf = null;
   }
+  FS.after = FS.map.size;
 }
 const nodeOf = id => (NATIVE ? FS.map.get(id) : R.nodeById(id));
 const isRoot = n => n.real && !n.parent;
@@ -817,7 +824,7 @@ $('#exSort').addEventListener('click', e => {
 });
 /* the keyboard in the grid: arrows move, Enter opens, a letter jumps to the next name that starts with it */
 grid.addEventListener('keydown', e => {
-  if (e.altKey) return;
+  if (e.altKey || typeof e.key !== 'string') return;  /* (a keydown without a key: the webview's autofill) */
   const items = $$('.fi', grid), i = items.indexOf(document.activeElement); if (i < 0) return;
   let j = -1;
   if (e.key === 'ArrowRight') j = i + 1; else if (e.key === 'ArrowLeft') j = i - 1;
@@ -952,8 +959,11 @@ function shelf(s) {
   return `<section data-asm><div class="s-head"><div><h2>${s.t}</h2><p>${s.p}</p></div><div class="s-nav"><button class="nb" data-shelf="-1" aria-label="${t('Show previous')}">${ic('back')}</button><button class="nb" data-shelf="1" aria-label="${t('Show next')}">${ic('fwd')}</button></div></div>
     <div class="shelf">${s.ids.map(id => appCard(R.modById(id))).join('')}</div></section>`;
 }
+/* today's date over Discover: one formatter, made the first time (toLocaleDateString with options built one at every
+   paint, and the page is painted again at each sort, install or late star count) */
+let TODAY_F = null;
 function pgDiscover() {
-  const today = new Date().toLocaleDateString(R.i18n.locale, { weekday: 'long', day: 'numeric', month: 'long' });
+  const today = (TODAY_F || (TODAY_F = new Intl.DateTimeFormat(R.i18n.locale, { weekday: 'long', day: 'numeric', month: 'long' }))).format(new Date());
   const hero = `<div class="hero-c" data-asm>${R.HERO.map((h, i) => { const m = R.modById(h.mod);
     return `<div class="hs${i === st.slide ? ' on' : ''}" style="--tone:${R.TONE[m.tone]}"><div class="hs-t"><span class="chip ${inst.has(m.id) ? 'ok' : 'acc'}">${h.eyebrow}</span><h2>${h.title}</h2><p>${h.sub}</p>
       <div class="hs-app">${appIcon(m, 'sm')}<span><b>${m.name}</b><small>${R.CAT[m.cat].t}</small></span>${gb(m)}<button class="lnk" data-detail="${m.id}">${t('See more')}</button></div></div>
@@ -1079,7 +1089,7 @@ function pgCommunity() {
     <div class="cm-acts">${comm.catalog && comm.catalog.length > 1 ? sortCtl() : ''}<button class="btn sec" data-cweb="make">${ic('code')}${t('Make your own viewer')}</button></div></div>`;
   if (!comm.catalog) {
     const er = comm.error;
-    const [title, text] = !er ? [] : er.why === 'http' ? [t("The Community isn't available right now"), t("GitHub answered, but the Community's catalog isn't there (error {code}). It's not your connection: try again later.", { code: er.code }).replace(` ${er.code}`, ` ${er.code}`)]  /* "error 404" on one line */
+    const [title, text] = !er ? [] : er.why === 'http' ? [t("The Community isn't available right now"), t("GitHub answered, but the Community's catalog isn't there (error {code}). It's not your connection: try again later.", { code: er.code }).replace(` ${er.code}`, `\u00a0${er.code}`)]  /* "error 404" on one line (a no-break space, written as an escape) */
       : er.why === 'bad' ? [t("Couldn't load the Community"), t("The Community's catalog came in a form StellarVisor can't read. Try again later.")]
       : [t("Couldn't load the Community"), t("Couldn't reach GitHub. Check your connection and try again.")];
     return head + (er ? `<div class="empty es" data-asm role="alert"><b>${title}</b><p>${text}</p><div class="es-act"><button class="btn sec sm" data-cretry>${ic('refresh')}${t('Try again')}</button></div></div>`
@@ -1126,7 +1136,8 @@ function pgUpdates() {
     <div class="s-head" data-asm><div><h2>${t('In this version')}</h2></div></div><div class="rows2 one">${list.map(m => `<div class="arow" data-asm data-detail="${m.id}" role="button" tabindex="0">${appIcon(m, 'sm')}<span class="ar-t"><b>${m.name} ${m.ver}</b><small>${m.feats.slice(0, 3).join(' · ')}</small></span></div>`).join('')}</div>`;
 }
 function pgSearch() {
-  const q = norm(st.q), list = sortMods(R.MODS).filter(m => norm(`${m.name} ${m.blurb} ${m.kind} ${m.ext.join(' ')} ${R.CAT[m.cat].t}`).includes(q));
+  /* the formats with their dot, so ".epub" finds the viewer as "epub" does (it found nothing) */
+  const q = norm(st.q), list = sortMods(R.MODS).filter(m => norm(`${m.name} ${m.blurb} ${m.kind} ${m.ext.map(e => `.${e}`).join(' ')} ${R.CAT[m.cat].t}`).includes(q));
   return `<div class="st-head" data-asm><div><h1>“${esc(st.q)}”</h1><p>${list.length === 1 ? t('{n} viewer', { n: 1 }) : t('{n} viewers', { n: list.length })}</p></div>${list.length > 1 ? sortCtl() : ''}</div>
     ${list.length ? `<div class="rows2">${list.map(m => appRow(m)).join('')}</div>` : `<div class="empty es" data-asm><b>${t('No results')}</b><p>${t('Try a format, like pdf or csv.')}</p></div>`}`;
 }
@@ -3188,6 +3199,15 @@ function toggleSound() {
   toast(R.settings.sounds ? t('Sounds on') : t('Sounds muted'), { sound: false });
 }
 $('#sndBtn').addEventListener('click', toggleSound);
+/* another window (each file opened from Windows has its own) changed what this one shows: its pinned and recent files
+   are drawn again, and the sound button follows the settings it saved (js/settings.js takes the settings themselves).
+   They stayed as this window had read them until it was restarted (a pin removed there still showed here) */
+addEventListener('storage', e => {
+  const all = e.key === null;  /* everything cleared */
+  if (all || e.key === 'sr.pins') paintPins();
+  if ((all || e.key === 'sr.recent') && view === 'home' && hmMode === 'dash') paintRecents();
+  if (all || e.key === 'sr.settings') paintSound();
+});
 $('#gearBtn').addEventListener('click', () => R.openSettings());
 /* what Settings changes here (js/settings.js) */
 R.reader = {

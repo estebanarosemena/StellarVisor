@@ -1061,6 +1061,35 @@ await test('reading positions: a window saves its own places over what the other
   ok(Object.keys(mergePos(null, { x: { p: 1, at: 1 } }, ['x'], 80)).join() === 'x', 'nothing saved yet');
   ok(!('y' in mergePos({ y: null, z: 'bad' }, {}, [], 80)), 'a broken entry stayed');
 });
+await test('known files (app.js FS map): bounded, but never what is in use, the folder just read, or a folder twice', async () => {
+  /* the code itself, from "const FS =" to "const nodeOf", with a bound of 2000 instead of 50 000 */
+  const app = readFileSync(join(root, 'src/js/app.js'), 'utf8'), code = app.slice(app.indexOf('const FS = '), app.indexOf('const nodeOf')).replace(/const FS_MAX = \d+;/, 'const FS_MAX = 2000;');
+  ok(code.includes('FS_MAX = 2000') && code.includes('function trimFS'), 'the FS code moved in app.js');
+  const disk = new Map(), env = { ex: { cur: null, back: [], fwd: [], results: null }, tr: { root: null, open: new Set() }, md: { doc: null }, opened: [], drafts: new Map(), PLACES: [], DRIVES: [] };
+  const W = new Function('R', 'N', 'NATIVE', 'env', `let { ex, tr, md, opened, drafts, PLACES, DRIVES } = env; const recentList = () => [];\n${code}\nreturn { FS, fsNode, loadDir };`)(
+    { load: (k, d) => d, ago: () => '', bytes: () => '' }, { list: async p => disk.get(p).map(e => ({ ...e })) }, true, env);
+  const mk = (p, n, sub = []) => disk.set(p, [...Array.from({ length: n }, (_, i) => ({ path: `${p}\\f${i}`, name: `f${i}`, size: i, modified: 1 })), ...sub.map(s => ({ path: `${p}\\${s}`, name: s, dir: true }))]);
+  const dir = p => W.fsNode({ path: p, dir: true });
+  /* folders read one after the other: the map stays near its bound, the one on screen and the history keep theirs */
+  for (let i = 0; i < 12; i++) mk(`C:\\d${i}`, 400, i === 0 ? ['sub'] : []);
+  mk('C:\\d0\\sub', 2);
+  const deep = W.fsNode({ path: 'C:\\d0\\sub\\f1', name: 'f1' });  /* known (an old search result), not held */
+  let max = 0;
+  for (let i = 0; i < 12; i++) { const n = dir(`C:\\d${i}`); await W.loadDir(n); if (env.ex.cur) env.ex.back = [env.ex.cur]; env.ex.cur = n; max = Math.max(max, W.FS.map.size);
+    ok(n.children.length === 400 + (i === 0) && n.children.every(c => W.FS.map.get(c.path) === c), `d${i} lost files`); }
+  ok(max <= 2000 + 420, `the map grew to ${max}`);
+  ok(env.ex.back[0].children && env.ex.back[0].children.length === 400, 'the folder to go back to lost its listing');
+  /* the folder d0/sub was let go with d0's listing: found again, the deep file hangs from the map's folder */
+  ok(!W.FS.map.has('C:\\d0\\sub'), 'd0 was not let go (the case below needs it)');
+  const again = W.fsNode({ path: 'C:\\d0\\sub\\f1', name: 'f1' });
+  ok(again === deep && again.parent === W.FS.map.get('C:\\d0\\sub'), 'a file found again pointed at a folder the map no longer knew');
+  /* one folder bigger than the bound keeps its listing, and so does the next one read while it is on screen */
+  mk('C:\\big', 2600); mk('C:\\next', 300);
+  const big = dir('C:\\big'); await W.loadDir(big);
+  ok(big.children && big.children.length === 2600, 'a folder bigger than the bound was emptied by its own listing');
+  env.ex.cur = big; const nx = dir('C:\\next'); await W.loadDir(nx);
+  ok(big.children && nx.children && nx.children.length === 300, 'the folder just read was emptied while a big one was on screen');
+});
 // ---------- diffs and patches (js/diff.js): git, format-patch series, diff -u, quoted names, lying counts, words ----------
 vm.runInContext(readFileSync(join(root, 'src/js/diff.js'), 'utf8'), ctx, { filename: 'diff.js' });
 {
