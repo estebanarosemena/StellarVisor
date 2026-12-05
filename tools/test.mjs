@@ -1864,6 +1864,38 @@ for (const f of ['oxml.js', 'invoice.js', 'bank.js', 'ipynb.js', 'slides.js']) v
     const v = R.prof.parse(JSON.stringify({ $schema: 'https://www.speedscope.app/file-format-schema.json', shared: { frames: [{ name: 'a' }, { name: 'b' }, { name: 'c' }] }, profiles: [{ type: 'evented', name: 'p', unit: 'none', startValue: 0, endValue: 3 * N, events }] }), 'x.speedscope.json');
     const P = v.profiles ? v.profiles[0] : v[0] || v; ok(P.samples === N && P.total === 3 * N - 1, `samples ${P.samples}, total ${P.total}`);
   }));
+  await test('openapi: a schema whose hundreds of properties each merge a big schema draws and makes its example quickly', () => quick(() => {
+    const schemas = { S0: { type: 'object', properties: { a: { type: 'string' } } } };
+    for (let k = 1; k <= 7; k++) schemas[`S${k}`] = { allOf: Array.from({ length: 8 }, () => ({ $ref: `#/components/schemas/S${k - 1}` })) };
+    const props = {}; for (let i = 0; i < 300; i++) props[`p${i}`] = { allOf: [{ $ref: '#/components/schemas/S7' }] };
+    const q = {}; for (let i = 0; i < 60; i++) q[`q${i}`] = { $ref: '#/components/schemas/P' };
+    Object.assign(schemas, { P: { type: 'object', properties: props }, Q: { type: 'object', properties: q } });
+    const doc = { openapi: '3.0.0', info: { title: 'x', version: '1' }, paths: {}, components: { schemas } };
+    const h = R.openapi.schemaHtml(doc, { $ref: '#/components/schemas/P' }); ok(/too large to show/.test(h) && /api-pn">p0/.test(h), 'the tree stops with a note');
+    const x = R.openapi.exampleOf(doc, { $ref: '#/components/schemas/Q' }); ok(x && x.q0 && x.q0.p0 && x.q0.p0.a === 'string', 'the example');
+    ok(R.openapi.flat(doc, schemas.S7, undefined, 0, { n: 0, max: 5 }).alsoRefs, 'a lower budget leaves references');
+  }, 2500));
+  await test('evtx: the order of a log read in pieces is the order of all its events sorted at once', () => {
+    let seed = 3; const rnd = () => (seed = (seed * 1103515245 + 12345) >>> 0) / 4294967296;
+    const all = []; for (let i = 0; i < 5000; i++) all.push({ t: rnd() < .01 ? NaN : Math.floor(rnd() * 200) * 1000, rid: String(1 + Math.floor(rnd() * 3000)) });
+    const full = ev => ev.map((_, i) => i).sort((a, b) => (ev[b].t || 0) - (ev[a].t || 0) || (+ev[b].rid || 0) - (+ev[a].rid || 0));
+    const V = { events: [] };
+    for (let n = 0; n < all.length;) { n = Math.min(all.length, n + 1 + Math.floor(rnd() * 700)); V.events = all.slice(0, n); const a = R.evtx.sorted(V), b = full(V.events); ok(a.length === n && a.every((x, i) => x === b[i]), `at ${n}`); }
+  });
+  await test('diff: a long file is drawn a piece at a time, the pieces making the same rows; a merge\'s right side keeps its numbers', () => {
+    const p = ['diff --git a/x.txt b/x.txt', '--- a/x.txt', '+++ b/x.txt', '@@ -1,12 +1,13 @@', ' a', '-b', '-c', '-d', '+B', ' e', '+f1', '+f2', '+f3', '-g', ' h', '-i', '+I', '+J', '+K', '+L', ' z', '@@ -40,2 +41,2 @@ fn x', '-q', '+r', ' s'].join('\n') + '\n';
+    const f = R.diff.parse(p).files[0];
+    for (const split of [false, true]) {
+      const whole = R.diff.rows(f, split);
+      for (const max of [1, 2, 5, 9]) { const c = { h: 0, k: 0, p: 0, s: false, n: 0 }; let s = '', g = 0; while (c.h < f.hunks.length && g++ < 1000) s += R.diff.rows(f, split, c, max); ok(s === whole, `split ${split}, ${max} at a time`); }
+    }
+    const cc = R.diff.parse('diff --cc m.txt\n@@@ -1,2 -1,2 +1,3 @@@\n  one\n+ two\n -three\n').files[0];
+    ok(/<tr class="df-eq"><td class="ln"><\/td>.*<td class="ln" data-n="1"><\/td>/.test(R.diff.rows(cc, true)), 'the new number on the right');
+  });
+  await test('model: a model none of whose coordinates is a number is refused', () => {
+    let err = ''; try { R.model.open(new TextEncoder().encode('v nan nan nan\nv nan nan nan\nv nan nan nan\nf 1 2 3\n').buffer, 'x.obj'); } catch (e) { err = e.message; }
+    ok(err === 'bad_model', `error: ${err}`);
+  });
 }
 if (fails.length) { console.error(`✗ ${fails.length} failed, ${passed} passed\n  ${fails.join('\n  ')}`); process.exit(1); }
 console.log(`✓ ${passed} unit tests passed`);
