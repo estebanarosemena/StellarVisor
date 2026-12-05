@@ -19,16 +19,19 @@ function attach(box, img, o = {}) {
   const fitS = () => { const r = room(); return iw ? Math.min(1, r.w / iw, r.h / ih) : 1; };
   const minS = () => Math.min(fitS(), 1);
   /* a picture smaller than the room is centred; a larger one can't leave a gap at its edges */
-  const place = () => {
-    const r = room(), w = iw * s, h = ih * s;
+  const place = (r = room()) => {
+    const w = iw * s, h = ih * s;
     x = w <= r.w ? r.l + (r.w - w) / 2 : clamp(x, r.l + r.w - w, r.l);
     y = h <= r.h ? r.t + (r.h - h) / 2 : clamp(y, r.t + r.h - h, r.t);
   };
   const draw = smooth => {
-    place();
+    /* the room measured once, before anything is written (measured again after the transform it forced a new layout
+       on every wheel step and every move of a drag) */
+    const r = room();
+    place(r);
     img.style.transition = smooth && R.motion() > .1 ? `transform ${Math.round(220 * R.motion())}ms cubic-bezier(.2,.8,.2,1)` : 'none';
     img.style.transform = `translate3d(${x}px,${y}px,0) scale(${s})`;
-    const r = room(), big = iw * s > r.w + .5 || ih * s > r.h + .5;
+    const big = iw * s > r.w + .5 || ih * s > r.h + .5;
     box.classList.toggle('pan', big); box.classList.toggle('zoomed', !fitted);
     if (o.change) o.change(view);
   };

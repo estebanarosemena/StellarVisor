@@ -348,7 +348,9 @@ function heif(input) {
     const id = lv < 2 ? num(2) : num(4); let method = 0;
     if (lv >= 1) method = num(2) & 15;
     num(2); const base = num(bs), n = num(2), ext = [];
-    for (let k = 0; k < n && p < iloc.end; k++) { if (lv >= 1 && is) num(is); const off = num(os), len = num(ls); ext.push([base + off, len]); }
+    /* only the first extent is used: the others are stepped over at once (thousands of empty extents, whose fields take
+       no bytes, would otherwise keep the reader busy for minutes) */
+    if (n) { if (lv >= 1 && is) num(is); const off = num(os), len = num(ls); ext.push([base + off, len]); p += (n - 1) * ((lv >= 1 ? is : 0) + os + ls); }
     const it = items.get(id); if (!it || !ext.length || method > 1) continue;
     const start = method === 1 ? (idat ? idat.d : -1) : 0; if (start < 0) continue;
     const [off0, len] = ext[0], off = start + off0; if (off + len > b.length || len < 8) continue;
@@ -427,12 +429,15 @@ async function rgbToJpeg(px, w, h) {
   for (let i = 0, j = 0; i < px.length; i += 3, j += 4) { d[j] = px[i]; d[j + 1] = px[i + 1]; d[j + 2] = px[i + 2]; d[j + 3] = 255; }
   c.putImageData(id, 0, 0);
   const blob = await new Promise(ok => cv.toBlob(ok, 'image/jpeg', .95));
+  cv.width = cv.height = 0;   /* up to 256 MB of pixels, let go now */
+  if (!blob) throw new Error('encode');
   return new U8(await blob.arrayBuffer());
 }
 async function openRaw(b) {
   let r;
   try { r = raw(b); } catch (e) { return failed('raw', String((e && e.message) || e) === 'no_preview' ? 'no_preview' : 'bad_raw'); }
-  let jpeg = r.jpeg || await rgbToJpeg(r.rgb, r.w, r.h);
+  let jpeg = r.jpeg;
+  if (!jpeg) { try { jpeg = await rgbToJpeg(r.rgb, r.w, r.h); } catch { return failed('raw', 'draw'); } }   /* a canvas this PC can't make */
   /* the camera's own EXIF if its preview has one (Fujifilm's does), else the RAW's, with its orientation */
   if (!r.ownExif && r.exif) jpeg = withSegments(jpeg, writeSpec(r.exif));
   /* "NIKON Z 6_2" rather than "NIKON CORPORATION NIKON Z 6_2"; "SONY ILCE-7M3" when the model doesn't name the maker */

@@ -126,15 +126,19 @@ function parseMoov(b) {
   const scale = u32(b, mdhd.s + (b[mdhd.s] === 1 ? 20 : 12)) || 1;
   const stts = child(b, stbl, 'stts'), stsz = child(b, stbl, 'stsz'), stsc = child(b, stbl, 'stsc'), stco = child(b, stbl, 'stco') || child(b, stbl, 'co64');
   if (!stts || !stsz || !stsc || !stco) return null;
+  /* a table's entry count, never more than its box holds (a damaged file saying four billion would hang the player) */
+  const entries = (x, per) => Math.min(u32(b, x.s + 4), Math.max(0, Math.floor((x.e - x.s - 8) / per)));
   const times = []; let at = 0;
-  for (let i = 0, n = u32(b, stts.s + 4); i < n && times.length < 1000; i++) { const c = u32(b, stts.s + 8 + i * 8), dl = u32(b, stts.s + 12 + i * 8); for (let k = 0; k < c && times.length < 1000; k++) { times.push(at / scale); at += dl; } }
+  for (let i = 0, n = entries(stts, 8); i < n && times.length < 1000; i++) { const c = u32(b, stts.s + 8 + i * 8), dl = u32(b, stts.s + 12 + i * 8); for (let k = 0; k < c && times.length < 1000; k++) { times.push(at / scale); at += dl; } }
   const fixed = u32(b, stsz.s + 4), count = Math.min(u32(b, stsz.s + 8), times.length), sizes = [];
   for (let i = 0; i < count; i++) sizes.push(fixed || u32(b, stsz.s + 12 + i * 4));
-  const big = stco.type === 'co64', chunks = []; for (let i = 0, n = u32(b, stco.s + 4); i < n; i++) chunks.push(big ? u64(b, stco.s + 8 + i * 8) : u32(b, stco.s + 8 + i * 4));
-  const runs = []; for (let i = 0, n = u32(b, stsc.s + 4); i < n; i++) runs.push([u32(b, stsc.s + 8 + i * 12), u32(b, stsc.s + 12 + i * 12)]);
-  const offsets = []; let si = 0;
+  const big = stco.type === 'co64', chunks = []; for (let i = 0, n = entries(stco, big ? 8 : 4); i < n; i++) chunks.push(big ? u64(b, stco.s + 8 + i * 8) : u32(b, stco.s + 8 + i * 4));
+  const runs = []; for (let i = 0, n = entries(stsc, 12); i < n; i++) runs.push([u32(b, stsc.s + 8 + i * 12), u32(b, stsc.s + 12 + i * 12)]);
+  /* each chunk's run: the last one starting at or before it (the runs come in order of their first chunk) */
+  const offsets = []; let si = 0, ri = -1;
   for (let c = 0; c < chunks.length && si < count; c++) {
-    const r = runs.filter(x => x[0] <= c + 1).pop(); if (!r) break;
+    while (ri + 1 < runs.length && runs[ri + 1][0] <= c + 1) ri++;
+    const r = runs[ri]; if (!r) break;
     let off = chunks[c]; for (let k = 0; k < r[1] && si < count; k++) { offsets.push(off); off += sizes[si++]; }
   }
   return { qt: { times: times.slice(0, offsets.length), offsets, sizes: sizes.slice(0, offsets.length) } };
@@ -333,13 +337,16 @@ const posKey = S => (S.info && S.info.path) || `s:${S.name}`;
 async function open(src, name, info = {}) {
   const S = { src, name, info: info || {}, ext: extOf(name), chapters: [], tracks: [], track: -1, delay: 0, w: 0, h: 0, dur: 0, fps: 0, rate: 1, loop: false, a: null, b: null, at: null, playing: null };
   const samp = SAMPLES.get(src);
-  /* subtitles beside the file */
+  /* an MP4's chapters are read (by range) while the subtitles beside it are */
+  const chap = !samp && /^(mp4|m4v|mov)$/.test(S.ext) ? Promise.race([mp4Chapters(src), new Promise(r => setTimeout(() => r([]), 4000))]).catch(() => []) : null;
+  /* subtitles beside the file, read at the same time, kept in their order */
   if (R.native && S.info.dir) {
     try {
       const list = sidecars(name, await R.native.list(S.info.dir)).slice(0, 16);
-      for (const f of list) {
-        try { const r = await R.native.read(f.path); const p = R.subs.parse(r.text || '', f.name); if (p.cues.length) S.tracks.push({ label: f.lang ? langName(f.lang) : t('Subtitles'), lang: f.lang, flags: f.flags, file: f.name, fmt: p.fmt, cues: p.cues }); } catch { /* unreadable: left out */ }
-      }
+      const read = await Promise.all(list.map(async f => {
+        try { const r = await R.native.read(f.path), p = R.subs.parse(r.text || '', f.name); return p.cues.length ? { label: f.lang ? langName(f.lang) : t('Subtitles'), lang: f.lang, flags: f.flags, file: f.name, fmt: p.fmt, cues: p.cues } : null; } catch { return null; /* unreadable: left out */ }
+      }));
+      for (const x of read) if (x) S.tracks.push(x);
     } catch { /* the folder can't be read */ }
   }
   if (!R.native) { const p = R.subs.parse(samp ? samp.vtt : SAMPLE_VTT, 'sample.vtt'); S.tracks.push({ label: t('Sample subtitles'), lang: 'en', flags: [], file: 'sample.vtt', fmt: 'vtt', cues: p.cues, sample: true }); }
@@ -349,9 +356,7 @@ async function open(src, name, info = {}) {
   S.track = pick ? S.tracks.indexOf(pick) : samp ? 0 : -1;
   /* chapters */
   if (samp) S.chapters = samp.chapters.map(c => ({ ...c }));
-  else if (/^(mp4|m4v|mov)$/.test(S.ext)) {
-    try { S.chapters = (await Promise.race([mp4Chapters(src), new Promise(r => setTimeout(() => r([]), 4000))])).filter(c => Number.isFinite(c.start)); } catch { S.chapters = []; }
-  }
+  else if (chap) S.chapters = ((await chap) || []).filter(c => Number.isFinite(c.start));
   /* where it was: opened by you it plays (or offers its place, past the first 10 s); brought back (the open list, "where
      I left off" at the start) it goes on from there, playing only if it was when you left it, less than ten minutes ago */
   const pos = (R.load ? R.load(POS_KEY, {}) : {})[posKey(S)], at = pos && Number.isFinite(+pos.t) ? Math.max(0, +pos.t) : 0;
@@ -573,6 +578,7 @@ async function snapshot(p) {
   let blob = null;
   try { cv.getContext('2d').drawImage(v, 0, 0); blob = await new Promise((res, rej) => { try { cv.toBlob(b => (b ? res(b) : rej(new Error('empty'))), 'image/png'); } catch (e) { rej(e); } }); }
   catch { R.toast(t("This frame can't be saved"), { sub: t("The system's video engine doesn't let StellarVisor read this video's pictures."), sound: 'error' }); return; }
+  finally { cv.width = cv.height = 0; }   /* a 4K frame is 33 MB of pixels: let go once it is a PNG */
   const base = S.name.replace(/\.[^.]+$/, '');
   await p.ctx.save(new Uint8Array(await blob.arrayBuffer()), `${base} ${fileClock(v.currentTime)}.png`, { name: 'PNG', extensions: ['png'] }, 'image/png');
 }
@@ -646,6 +652,9 @@ function paintChapters(p) {
   const S = p.S, d = S.dur || p.v.duration, box = p.$('.vp-chs');
   box.innerHTML = S.chapters.map((c, i) => (i && Number.isFinite(d) && d ? `<i id="vch-${i}" style="left:${(c.start / d * 100).toFixed(3)}%"></i>` : `<i id="vch-${i}" hidden></i>`)).join('');
 }
+/* a cue's HTML, made once (paint runs every frame while the video plays) */
+const cueHtml = new WeakMap();
+const cueHtmlOf = c => { let h = cueHtml.get(c); if (h == null) { h = cueHTML(c.text); cueHtml.set(c, h); } return h; };
 const chapterAt = (S, s) => { let c = null; for (const x of S.chapters) if (x.start <= s + .01) c = x; return c; };
 /* the timeline, the time and the subtitles (every frame while it plays) */
 function paint(p) {
@@ -660,7 +669,7 @@ function paint(p) {
   /* A-B: back to A at B */
   if (S.a != null && S.b != null && now >= S.b && !v.paused) v.currentTime = S.a;
   /* subtitles */
-  const tr = S.tracks[S.track], html = tr ? cuesAt(tr.cues, now * 1000 - S.delay).map(c => `<span class="vp-cue">${cueHTML(c.text)}</span>`).join('<br>') : '';
+  const tr = S.tracks[S.track], html = tr ? cuesAt(tr.cues, now * 1000 - S.delay).map(c => `<span class="vp-cue">${cueHtmlOf(c)}</span>`).join('<br>') : '';
   if (html !== p.lastSub) { p.lastSub = html; p.$('.vp-subs').innerHTML = html; }
 }
 function loop(p) {
@@ -736,7 +745,7 @@ function thumbAt(p, s) {
   let th = p.thumb;
   if (!th) {
     th = p.thumb = { v: document.createElement('video'), busy: false, want: null };
-    th.v.crossOrigin = 'anonymous'; th.v.muted = true; th.v.preload = 'auto'; th.v.playsInline = true; th.v.disablePictureInPicture = true; th.v.src = p.S.src;
+    th.v.crossOrigin = 'anonymous'; th.v.muted = true; th.v.preload = 'metadata'; th.v.playsInline = true; th.v.disablePictureInPicture = true; th.v.src = p.S.src;  /* only the frames it seeks to are loaded */
     th.v.addEventListener('seeked', () => { th.busy = false; if (th.want != null) { const w = th.want; th.want = null; seekThumb(th, w); } });
     th.v.addEventListener('loadedmetadata', () => { if (th.want != null) { const w = th.want; th.want = null; seekThumb(th, w); } });
     th.v.addEventListener('error', () => { box.hidden = true; });
