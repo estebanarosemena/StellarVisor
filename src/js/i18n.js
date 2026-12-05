@@ -37,7 +37,9 @@ function resolve(pref) { return pref && pref !== 'auto' && CODES.includes(pref) 
 const pref = stored() || 'auto';
 const lang = resolve(pref);
 const dict = Object.create(null);
-/* one synchronous GET per area (a few small files, read before the first paint) */
+/* synchronous GETs, read before the first paint: the language's whole dictionary in one file (i18n/<lang>.json, made
+   from the area files by tools/i18n-bundle.mjs and checked by tools/check.mjs), or, without it, one file per area
+   (fourteen requests one after the other held the start ~200 to 500 ms in the preview; one takes ~20 ms) */
 function readJSON(url) {
   try {
     const x = new XMLHttpRequest();
@@ -48,7 +50,11 @@ function readJSON(url) {
   } catch { /* a missing or broken file */ }
   return null;
 }
-if (lang !== 'en') for (const area of AREAS) { const part = readJSON(`i18n/${lang}/${area}.json`); if (part) Object.assign(dict, part); }
+if (lang !== 'en') {
+  const all = readJSON(`i18n/${lang}.json`);
+  if (all && typeof all === 'object') Object.assign(dict, all);
+  else for (const area of AREAS) { const part = readJSON(`i18n/${lang}/${area}.json`); if (part) Object.assign(dict, part); }
+}
 
 const fill = (s, vars) => vars ? s.replace(/\{(\w+)\}/g, (m, k) => (k in vars && vars[k] !== undefined && vars[k] !== null) ? vars[k] : m) : s;
 /* t('Text') or t('{n} of {total}', { n, total }). Unknown text comes back in English, never empty. */
