@@ -544,6 +544,24 @@ await test('video: the frame rate from the times between frames', () => {
   ok(V.fpsFrom(at(23.976, 40, 1)) === 23.976 && V.fpsFrom(at(25, 40)) === 25 && V.fpsFrom(at(59.94, 40, 1)) === 59.94 && V.fpsFrom(at(30, 40)) === 30, 'usual rates');
   ok(V.fpsFrom(at(12.5, 40)) === 12.5 && V.fpsFrom([0.04, 0.04]) === 0, 'an unusual rate, too few frames');
 });
+await test('video: a step of a frame lands on the next or the previous frame', () => {
+  const V = R.video, f = 1 / 24, frameOf = s => Math.floor(s / f + 1e-9);
+  /* paused near the end of frame 10 (its start known): 1/fps more stayed in frame 10 or 11 by luck; now frame 11 */
+  let s = V.frameStep(10 * f + f * 0.95, 10 * f, 24, 1, 10);
+  ok(frameOf(s.to) === 11 && Math.abs(s.at - 11 * f) < 1e-9, `forward ${s.to} ${s.at}`);
+  s = V.frameStep(10 * f + f * 0.95, 10 * f, 24, -1, 10);
+  ok(frameOf(s.to) === 9 && Math.abs(s.at - 9 * f) < 1e-9, `back ${s.to}`);
+  /* a 60 fps film whose rate isn't known yet (1/30 guessed): from the frame's start the guess still moves */
+  const g = 1 / 60; s = V.frameStep(5 * g, 5 * g, 0, 1, 10);
+  ok(s.to > 5 * g + g && Math.abs(s.at - (5 * g + 1 / 30)) < 1e-9, `a guessed rate ${s.to}`);
+  /* the frame unknown, or far from the clock (sought elsewhere): from the clock, as before */
+  s = V.frameStep(3, null, 25, 1, 10); ok(Math.abs(s.to - 3.04) < 1e-9 && s.at === null, 'unknown frame');
+  s = V.frameStep(3, 1, 25, 1, 10); ok(Math.abs(s.to - 3.04) < 1e-9 && s.at === null, 'a frame far from the clock');
+  /* the ends: the first frame and the last one stay */
+  s = V.frameStep(0, 0, 25, -1, 10); ok(s.to === 0 && s.at === 0, 'before the first');
+  s = V.frameStep(9.97, 9.96, 25, 1, 10); ok(s.to === 10 && Math.abs(s.at - 9.96) < 1e-9, `past the last ${JSON.stringify(s)}`);
+  s = V.frameStep(2, null, 25, 1, NaN); ok(Math.abs(s.to - 2.04) < 1e-9, 'no length yet');
+});
 await test('video: MP4 chapters (Nero chpl and a QuickTime chapter track)', () => {
   const V = R.video, be = (n, w) => { const b = new Uint8Array(w); for (let i = w - 1; i >= 0; i--) { b[i] = n % 256; n = Math.floor(n / 256); } return b; };
   const cat = (...a) => { const o = new Uint8Array(a.reduce((s, x) => s + x.length, 0)); let p = 0; for (const x of a) { o.set(x, p); p += x.length; } return o; };
