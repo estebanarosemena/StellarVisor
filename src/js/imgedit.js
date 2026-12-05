@@ -719,17 +719,25 @@ function paintCursor() {
   E.cursorEl.classList.toggle('er', tool === 'erase');
 }
 
-/* ---------- undo ---------- */
-function commit(before) {
-  const st = E.st; if (before === snap()) return;
-  st.undo.push(before); if (st.undo.length > 120) st.undo.shift(); st.redo.length = 0;
-  changed();
+/* ---------- undo ----------
+   Each step keeps the state before it as JSON: at most 120 steps, and about 32 MB of them (a picture covered in long pen
+   strokes makes snapshots of a megabyte or more); past either, the oldest steps go first, the last one always stays. */
+const UNDO_STEPS = 120, UNDO_CHARS = 32 * 1048576;
+function trimUndo(st) {
+  let n = 0; for (const s of st.undo) n += s.length;
+  while (st.undo.length > 1 && (st.undo.length > UNDO_STEPS || n > UNDO_CHARS)) n -= st.undo.shift().length;
 }
-function changed() { if (!E) return; E.h.change(JSON.stringify(E.st.e) !== E.st.saved); paintUndo(); if (pref.tab === 'filters') thumbsSoon(); }
+function commit(before) {
+  const st = E.st, now = snap(); if (before === now) return;   /* the state written once per change, and used twice */
+  st.undo.push(before); st.redo.length = 0; trimUndo(st);
+  changed(now);
+}
+/* now: the state as JSON, when the caller has it already */
+function changed(now) { if (!E) return; E.h.change((now ?? snap()) !== E.st.saved); paintUndo(); if (pref.tab === 'filters') thumbsSoon(); }
 function restore(s) {
   const st = E.st, g0 = JSON.stringify(st.e.g); st.e = JSON.parse(s); E.sel = null;
   if (JSON.stringify(st.e.g) !== g0) { E.z = 1; E.pan = [0, 0]; }
-  layout(); paint(); paintMarks(); paintUI(); paintBar(); paintPanel(); changed();
+  layout(); paint(); paintMarks(); paintUI(); paintBar(); paintPanel(); changed(s);
 }
 const flushNudge = () => { if (E && E.nudge) { clearTimeout(E.nudgeT); const b = E.nudge; E.nudge = null; commit(b); } };  /* an arrow nudge still settling counts first */
 function undo() { finishText(); flushNudge(); const st = E.st, prev = st.undo.pop(); if (prev == null) { R.sound('unavailable'); return; } st.redo.push(snap()); restore(prev); R.sound('undo'); }
