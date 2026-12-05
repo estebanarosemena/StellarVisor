@@ -897,7 +897,13 @@ addEventListener('focus', freshen);
 /* ---------- opening things ---------- */
 async function openPath(path, o = {}) {
   let e;
-  try { e = await N.stat(path); } catch { toast(t("Can't find the file"), { sub: path, sound: 'error' }); dropRecent(path); return; }
+  /* only a file that is gone leaves the recent list: one on a network share or a drive out of reach for now, or that
+     can't be read (permissions), stays, and the message says why (every failure was "Can't find the file" and dropped it) */
+  try { e = await N.stat(path); } catch (err) {
+    const why = errText(err), gone = /os error [23]\b/.test(why);
+    toast(gone ? t("Can't find the file") : t("Couldn't open the file"), { sub: gone ? path : `${baseName(path)}: ${why}`, sound: 'error' });
+    if (gone) dropRecent(path); return;
+  }
   return openNode(fsNode(e), o);
 }
 function openNode(n, o = {}) {
