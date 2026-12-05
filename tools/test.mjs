@@ -2995,6 +2995,12 @@ for (const f of ['oxml.js', 'cfb.js', 'workbook.js', 'odt.js', 'msg.js', 'mbox.j
     ok(/<p>See <a href="https:\/\/example\.com\/a"[^>]*>the link<\/a><\/p><p>next end<\/p><p>Größe 10 €<\/p>/.test(r.html), r.html);
     dv.setUint16(32, 0xFFFF, true);
     ok(/old Word document/.test(await fails0(() => R.docx.toHtml(R.cfb.make([['WordDocument', W], ['0Table', T]])))), 'a FIB that points outside');
+    /* the codes said as sentences: a password, a damaged compound file, a compound file that is no Outlook message */
+    dv.setUint16(32, 14, true); dv.setUint16(0x0A, 0x0100, true);
+    ok(/password/.test(await fails0(() => R.docx.toHtml(R.cfb.make([['WordDocument', W], ['0Table', T]])))), 'an encrypted .doc');
+    const broken = R.cfb.make([['WordDocument', W]]); broken[30] = 7;
+    ok(/old Word document/.test(await fails0(() => R.docx.toHtml(broken))), 'a damaged compound file');
+    ok(/Outlook message can't be read/.test(await fails0(() => R.mail.open(R.cfb.make([['Other', 'x']]).buffer))), 'a compound file that is no message');
   });
   await test('Outlook: an attached message keeps its RTF pictures, and a part’s type cannot end its line', () => {
     const u16 = s => { const b = new Uint8Array(s.length * 2 + 2); for (let i = 0; i < s.length; i++) { b[i * 2] = s.charCodeAt(i) & 255; b[i * 2 + 1] = s.charCodeAt(i) >> 8; } return b; };

@@ -818,8 +818,8 @@ async function open(buf, name = '') {
   try { return await openAny(await buf, name); }
   catch (e) {
     const code = e && e.message;
-    if (SAY[code]) throw new Error(SAY[code]());
-    if (/^(bad_\w+|not_zip|not_cfb|zip64|bad_crc|zip_method)$/.test(code) || e instanceof RangeError) throw new Error(R.t("It isn't a valid spreadsheet (it may be damaged)."));
+    if (Object.hasOwn(SAY, code)) throw new Error(SAY[code]());
+    if (/^(bad_\w+|not_zip|not_cfb|zip64|bad_crc|zip_method)$/.test(code) || (e && e.name === 'RangeError')) throw new Error(R.t("It isn't a valid spreadsheet (it may be damaged)."));
     throw e;
   }
 }

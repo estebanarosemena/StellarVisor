@@ -228,7 +228,8 @@ function wrapMail() {
   const eml = R.mail.open;
   const opened = buf => {
     const b = buf instanceof Uint8Array ? buf : new Uint8Array(buf);
-    if (R.cfb && R.cfb.isCfb(b)) return open(b);
+    /* (a compound file that is no message, or a damaged one, is said in a sentence, not by the reader's code) */
+    if (R.cfb && R.cfb.isCfb(b)) { try { return open(b); } catch (e) { if (e && (/^(bad_cfb|not_cfb|not_msg)$/.test(e.message) || e.name === 'RangeError')) throw new Error(R.t("This Outlook message can't be read (it may be damaged).")); throw e; } }
     /* Apple Mail's .emlx: the message's length on the first line, then the message, then a property list */
     const m = /^(\d{1,12})[ \t]*\r?\n/.exec(new TextDecoder('latin1').decode(b.subarray(0, 16)));
     if (m) { const start = m[0].length, len = Math.min(+m[1], b.length - start); return eml(b.slice(start, start + len).buffer); }

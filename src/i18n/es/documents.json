@@ -105,5 +105,6 @@
   "No row holds “{q}”.": "Ninguna fila contiene «{q}».",
   "Calculated by a formula": "Calculado con una fórmula",
   "1 row": "1 fila",
-  "Message": "Mensaje"
+  "Message": "Mensaje",
+  "This Outlook message can't be read (it may be damaged).": "Este mensaje de Outlook no se puede leer (puede estar dañado)."
 }

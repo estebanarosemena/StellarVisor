@@ -624,7 +624,9 @@ async function toHtml(buf) {
 const word = R.docx && R.docx.toHtml;
 /* the codes the app doesn't say itself, as sentences */
 const SAY = { bad_odt: () => R.t("It isn't a valid OpenDocument text (it may be damaged)."), bad_rtf: () => R.t('The document is damaged.'), bad_doc: () => R.t("This old Word document can't be read (it may be damaged, or from a version before Word 97).") };
-async function read(buf) { buf = await buf; try { return await toHtml(buf); } catch (e) { const f = e && SAY[e.message]; if (f) throw new Error(f()); throw e; } }
+/* (a password-protected document and a damaged compound file said too: they showed "locked" and "bad_cfb") */
+SAY.locked = () => R.t("It's password protected."); SAY.bad_cfb = SAY.bad_doc;
+async function read(buf) { buf = await buf; try { return await toHtml(buf); } catch (e) { const f = e && Object.hasOwn(SAY, e.message) && SAY[e.message]; if (f) throw new Error(f()); throw e; } }
 
 /* the preview's samples of the formats read here: a small .odt and .rtf written on the spot (anything else: Word's) */
 function sample(name = '') {
