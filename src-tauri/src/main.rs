@@ -757,9 +757,13 @@ fn main() {
         .build(tauri::generate_context!())
         .expect("StellarVisor could not start")
         /* the last window closed: a sound still playing (the click that closed it; there is no closing sound) ends
-           before the process does (sound.rs wait_quiet, 1.5 s at most) */
+           before the process does (sound.rs wait_quiet, 1.5 s at most). The single-instance lock goes first: the plugin
+           would keep it until after this handler, so a file opened meanwhile (a double click in Explorer) was handed to
+           this exiting copy, whose main thread is asleep here, and was lost with it. Released, the new start becomes a
+           StellarVisor of its own and opens the file. */
         .run(|app, event| {
             if let tauri::RunEvent::Exit = event {
+                tauri_plugin_single_instance::destroy(app);
                 app.state::<sound::Sounds>().wait_quiet(Duration::from_millis(1500));
             }
         });
