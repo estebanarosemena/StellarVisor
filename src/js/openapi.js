@@ -247,34 +247,30 @@ function yaml(text) {
     }
   }
   function flowMap() {
-    const start = i; i++; const out = {}, kids = [], own = new Set();
+    const start = i; i++; const out = {}, kids = [];
     for (let guard = 0; ; guard++) {
       if (guard > 1e6) fail('A { that never closes', start);
       flowSkip();
-      if (s[i] === '}') { i++; mergeInto(out, own, kids); return weigh(out, kids); }
+      if (s[i] === '}') { i++; return weigh(out, kids); }
       if (s[i] === '?') { i++; flowSkip(); }
       const k = flowNode(); flowSkip();
       let v = null;
       if (s[i] === ':') { i++; flowSkip(); v = (s[i] === ',' || s[i] === '}') ? null : flowNode(); flowSkip(); }
       const key = k === null ? 'null' : typeof k === 'object' ? JSON.stringify(k) : String(k);
-      if (key === '<<' && v !== null) merge(out, v); else { put(out, key, v); own.add(key); }
+      if (key === '<<' && v !== null) merge(out, v, kids); else put(out, key, v);
       kids.push(v);
       if (s[i] === ',') { i++; continue; }
-      if (s[i] === '}') { i++; mergeInto(out, own, kids); return weigh(out, kids); }
+      if (s[i] === '}') { i++; return weigh(out, kids); }
       fail('A , or } is missing in a { mapping');
     }
   }
-  /* << : one mapping or a list of them; the keys written in the mapping itself win */
-  const merges = new WeakMap();
-  function merge(target, v) {
+  /* << : one mapping or a list of them, its keys put where the << is (as js-yaml does; PyYAML agrees when the << comes
+     first, as it nearly always does). A key the mapping already has is kept, and one it writes after the << is put
+     over the merged one, in that place: the keys written in the mapping itself win, and the first mapping named wins */
+  function merge(target, v, kids) {
     const list = Array.isArray(v) ? v : [v];
     for (const m of list) { if (!m || typeof m !== 'object' || Array.isArray(m)) fail('<< takes a mapping or a list of mappings'); }
-    (merges.get(target) || merges.set(target, []).get(target)).push(...list);
-  }
-  /* the merged mappings' keys that the mapping doesn't write itself (the first mapping named wins) */
-  function mergeInto(out, own, kids) {
-    const list = merges.get(out); if (!list) return;
-    for (const m of list) { for (const k of Object.keys(m)) if (!own.has(k) && !Object.prototype.hasOwnProperty.call(out, k)) put(out, k, m[k]); kids.push(m); }
+    for (const m of list) { for (const k of Object.keys(m)) if (!Object.prototype.hasOwnProperty.call(target, k)) put(target, k, m[k]); kids.push(m); }
   }
   /* ---- a key on this line? (text, then ":" and a space or the line's end) */
   function keyAhead() {
@@ -349,7 +345,7 @@ function yaml(text) {
     return weigh(out, out);
   }
   function blockMap(col) {
-    const out = {}, own = new Set(), kids = [];
+    const out = {}, kids = [];
     for (let guard = 0; ; guard++) {
       if (guard > 5e6) fail('Too many keys');
       const at = i;
@@ -364,8 +360,8 @@ function yaml(text) {
           if (c2 > col || (c2 === col && s[i] === '-' && blankAt(i + 1))) v = blockNode(col, false);
         }
       } else v = blockNode(col, true);
-      if (key === '<<' && v !== null) merge(out, v);
-      else { put(out, key, v); own.add(key); }
+      if (key === '<<' && v !== null) merge(out, v, kids);
+      else put(out, key, v);
       kids.push(v);
       if (!skip()) break;
       const c2 = colOf(i);
@@ -374,7 +370,6 @@ function yaml(text) {
       if (s[i] === '-' && blankAt(i + 1)) break;  /* the list after "key:" at the key's column has ended */
       if (i === at) fail('The reader is stuck');
     }
-    mergeInto(out, own, kids);
     return weigh(out, kids);
   }
   /* ---- the document: directives (%YAML) and a first --- are skipped; only the first document is read */

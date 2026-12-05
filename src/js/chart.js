@@ -39,14 +39,21 @@ function num(raw, comma) {
   const v = +s; return Number.isFinite(v) ? (neg ? -v : v) : NaN;
 }
 /* a date (ms since 1970, the wall clock read as UTC so a day never moves), or NaN. dmy: day first in d/m/y */
+/* the time after a date: 14:05, 14:05:09.250, and on a 12-hour clock 2:05 PM, 2:05:09 pm, 2:05 p.m., 2:05 p. m. (with
+   the narrow space Windows and the browsers write before PM); "11/29/2026, 2:05 PM" as en-US writes it */
+const AMPM = /^[\s  ]*([ap])\.?[\s  ]*m\.?$/i;
+const ISO_D = /^(\d{4})[-/.](\d{1,2})[-/.](\d{1,2})(?:,?[T\s](\d{1,2}):(\d{2})(?::(\d{2})(?:\.\d+)?)?([\s  ]*[ap]\.?[\s  ]*m\.?)?)?\s*(Z|[+-]\d{2}:?\d{2})?$/i;
+const SLASH_D = /^(\d{1,2})[/.-](\d{1,2})[/.-](\d{4})(?:,?[T\s](\d{1,2}):(\d{2})(?::(\d{2})(?:\.\d+)?)?([\s  ]*[ap]\.?[\s  ]*m\.?)?)?$/i;
 function date(raw, dmy) {
   const s = String(raw ?? '').trim(); let m;
-  if ((m = /^(\d{4})[-/.](\d{1,2})[-/.](\d{1,2})(?:[T ](\d{1,2}):(\d{2})(?::(\d{2})(?:\.\d+)?)?)?\s*(Z|[+-]\d{2}:?\d{2})?$/.exec(s))) return mk(+m[1], +m[2], +m[3], m[4], m[5], m[6], m[7]);
-  if ((m = /^(\d{1,2})[/.-](\d{1,2})[/.-](\d{4})(?:[ T](\d{1,2}):(\d{2})(?::(\d{2}))?)?$/.exec(s))) return dmy ? mk(+m[3], +m[2], +m[1], m[4], m[5], m[6]) : mk(+m[3], +m[1], +m[2], m[4], m[5], m[6]);
+  if ((m = ISO_D.exec(s))) return mk(+m[1], +m[2], +m[3], m[4], m[5], m[6], m[8], m[7]);
+  if ((m = SLASH_D.exec(s))) return dmy ? mk(+m[3], +m[2], +m[1], m[4], m[5], m[6], undefined, m[7]) : mk(+m[3], +m[1], +m[2], m[4], m[5], m[6], undefined, m[7]);
   if ((m = /^(\d{4})-(\d{2})$/.exec(s))) return mk(+m[1], +m[2], 1);
   return NaN;
 }
-function mk(y, mo, d, h = 0, mi = 0, se = 0, tz) {
+function mk(y, mo, d, h = 0, mi = 0, se = 0, tz, ap) {
+  /* 12 AM is midnight, 12 PM noon; a 12-hour clock has no 0 or 13 */
+  if (ap) { const pm = AMPM.exec(ap)[1].toLowerCase() === 'p'; if (+h < 1 || +h > 12) return NaN; h = (+h % 12) + (pm ? 12 : 0); }
   if (mo < 1 || mo > 12 || d < 1 || d > 31 || +h > 23 || +mi > 59) return NaN;
   let v = Date.UTC(y, mo - 1, d, +h || 0, +mi || 0, +se || 0);
   if (tz && tz !== 'Z') { const sg = tz[0] === '-' ? 1 : -1, z = tz.replace(':', ''); v += sg * (+z.slice(1, 3) * 60 + +z.slice(3, 5)) * 60000; }
