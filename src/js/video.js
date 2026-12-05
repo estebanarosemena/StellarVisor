@@ -337,13 +337,16 @@ const posKey = S => (S.info && S.info.path) || `s:${S.name}`;
 async function open(src, name, info = {}) {
   const S = { src, name, info: info || {}, ext: extOf(name), chapters: [], tracks: [], track: -1, delay: 0, w: 0, h: 0, dur: 0, fps: 0, rate: 1, loop: false, a: null, b: null, at: null, playing: null };
   const samp = SAMPLES.get(src);
-  /* subtitles beside the file */
+  /* an MP4's chapters are read (by range) while the subtitles beside it are */
+  const chap = !samp && /^(mp4|m4v|mov)$/.test(S.ext) ? Promise.race([mp4Chapters(src), new Promise(r => setTimeout(() => r([]), 4000))]).catch(() => []) : null;
+  /* subtitles beside the file, read at the same time, kept in their order */
   if (R.native && S.info.dir) {
     try {
       const list = sidecars(name, await R.native.list(S.info.dir)).slice(0, 16);
-      for (const f of list) {
-        try { const r = await R.native.read(f.path); const p = R.subs.parse(r.text || '', f.name); if (p.cues.length) S.tracks.push({ label: f.lang ? langName(f.lang) : t('Subtitles'), lang: f.lang, flags: f.flags, file: f.name, fmt: p.fmt, cues: p.cues }); } catch { /* unreadable: left out */ }
-      }
+      const read = await Promise.all(list.map(async f => {
+        try { const r = await R.native.read(f.path), p = R.subs.parse(r.text || '', f.name); return p.cues.length ? { label: f.lang ? langName(f.lang) : t('Subtitles'), lang: f.lang, flags: f.flags, file: f.name, fmt: p.fmt, cues: p.cues } : null; } catch { return null; /* unreadable: left out */ }
+      }));
+      for (const x of read) if (x) S.tracks.push(x);
     } catch { /* the folder can't be read */ }
   }
   if (!R.native) { const p = R.subs.parse(samp ? samp.vtt : SAMPLE_VTT, 'sample.vtt'); S.tracks.push({ label: t('Sample subtitles'), lang: 'en', flags: [], file: 'sample.vtt', fmt: 'vtt', cues: p.cues, sample: true }); }
@@ -353,9 +356,7 @@ async function open(src, name, info = {}) {
   S.track = pick ? S.tracks.indexOf(pick) : samp ? 0 : -1;
   /* chapters */
   if (samp) S.chapters = samp.chapters.map(c => ({ ...c }));
-  else if (/^(mp4|m4v|mov)$/.test(S.ext)) {
-    try { S.chapters = (await Promise.race([mp4Chapters(src), new Promise(r => setTimeout(() => r([]), 4000))])).filter(c => Number.isFinite(c.start)); } catch { S.chapters = []; }
-  }
+  else if (chap) S.chapters = ((await chap) || []).filter(c => Number.isFinite(c.start));
   /* where it was: opened by you it plays (or offers its place, past the first 10 s); brought back (the open list, "where
      I left off" at the start) it goes on from there, playing only if it was when you left it, less than ten minutes ago */
   const pos = (R.load ? R.load(POS_KEY, {}) : {})[posKey(S)], at = pos && Number.isFinite(+pos.t) ? Math.max(0, +pos.t) : 0;
