@@ -17,6 +17,7 @@ const ICON = n => (R.ic ? R.ic(n) : '');
 
 /* ---------- reading a patch ---------- */
 /* git writes a path with unusual bytes in quotes, C escapes and octal bytes: "caf\303\251.txt" */
+const enc8 = new TextEncoder();
 function unquote(s) {
   s = String(s);
   if (!s.startsWith('"')) return s;
@@ -31,7 +32,7 @@ function unquote(s) {
       continue;
     }
     const cp = s.codePointAt(i); if (cp > 0xffff) i++;
-    bytes.push(...new TextEncoder().encode(String.fromCodePoint(cp)));
+    for (const x of enc8.encode(String.fromCodePoint(cp))) bytes.push(x);
   }
   return new TextDecoder().decode(new Uint8Array(bytes));
 }
@@ -41,8 +42,13 @@ const pathOf = s => { s = String(s).replace(/^\s+/, ''); return s.startsWith('"'
 function gitPaths(rest) {
   rest = rest.trim();
   if (rest.startsWith('"')) { let e = 1; while (e < rest.length && rest[e] !== '"') e += rest[e] === '\\' ? 2 : 1; return [unquote(rest.slice(0, e + 1)), pathOf(rest.slice(e + 1))]; }
-  const sp = rest.split(' ');
-  for (let k = 1; k < sp.length; k++) { const a = sp.slice(0, k).join(' '), b = sp.slice(k).join(' '); if (a.replace(/^a\//, '') === b.replace(/^b\//, '')) return [a, b]; }
+  /* each space in turn; the halves are compared only where their lengths agree, so a line of many spaces stays quick */
+  const preA = rest.startsWith('a/') ? 2 : 0;
+  for (let sp = rest.indexOf(' '); sp >= 0; sp = rest.indexOf(' ', sp + 1)) {
+    const la = sp - (sp >= 2 ? preA : 0), lb = rest.length - sp - 1 - (rest.startsWith('b/', sp + 1) ? 2 : 0);
+    if (la !== lb) continue;
+    const a = rest.slice(0, sp), b = rest.slice(sp + 1); if (a.replace(/^a\//, '') === b.replace(/^b\//, '')) return [a, b];
+  }
   const k = rest.indexOf(' b/'); if (k > 0) return [rest.slice(0, k), rest.slice(k + 1)];
   const m = /^(\S+) (.+)$/.exec(rest); return m ? [m[1], m[2]] : [rest, rest];
 }
@@ -168,11 +174,13 @@ function parse(text) {
 /* ---------- the words that changed inside a line ---------- */
 const TOKEN = /[\p{L}\p{N}_]+|\s+|[^\p{L}\p{N}_\s]/gu;
 /* [ranges in a, ranges in b] of the characters that differ (by words), or null when the lines are too different (or
-   too long) for it to help */
-function wordDiff(a, b) {
+   too long) for it to help. room: { cells } shared by a hunk's pairs, so a hunk of thousands of long changed lines
+   stops comparing words (after under a second) instead of freezing the window */
+function wordDiff(a, b, room) {
   if (a === b || a.length > 1500 || b.length > 1500) return null;
   const A = a.match(TOKEN) || [], B = b.match(TOKEN) || [];
   if (A.length > 400 || B.length > 400 || !A.length || !B.length) return null;
+  if (room && (room.cells -= A.length * B.length) < 0) return null;
   const n = A.length, m = B.length, W = m + 1, T = new Uint16Array((n + 1) * W);
   for (let x = n - 1; x >= 0; x--) for (let y = m - 1; y >= 0; y--) T[x * W + y] = A[x] === B[y] ? T[(x + 1) * W + y + 1] + 1 : Math.max(T[(x + 1) * W + y], T[x * W + y + 1]);
   const ra = [], rb = []; let x = 0, y = 0, pa = 0, pb = 0, same = 0;
@@ -219,12 +227,13 @@ function prepare(f, h) {
     idx.forEach((k, j) => { if (h.lines[k].t === keep || keep === '+') html[k] = lines[j] ?? esc(h.lines[k].s); });
   }
   /* the changed lines in pairs (a run of removed lines, then the added ones): their changed words */
+  const room = { cells: 8e6 };
   for (let k = 0; k < h.lines.length;) {
     if (h.lines[k].t !== '-') { k++; continue; }
     let d = k; while (d < h.lines.length && h.lines[d].t === '-') d++;
     let a = d; while (a < h.lines.length && h.lines[a].t === '+') a++;
     for (let p = 0; p < Math.min(d - k, a - d); p++) {
-      const w = wordDiff(h.lines[k + p].s, h.lines[d + p].s);
+      const w = wordDiff(h.lines[k + p].s, h.lines[d + p].s, room);
       if (w) { html[k + p] = overlay(html[k + p], w[0]); html[d + p] = overlay(html[d + p], w[1]); }
     }
     k = a;
