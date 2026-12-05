@@ -8,7 +8,13 @@ const R = window.R = window.R || {};
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 const latin1 = b => { let s = ''; for (let i = 0; i < b.length; i += 8192) s += String.fromCharCode(...b.subarray(i, i + 8192)); return s; };
 const bytesOf = s => { const u = new Uint8Array(s.length); for (let i = 0; i < s.length; i++) u[i] = s.charCodeAt(i) & 255; return u; };
-const decodeText = (bytes, cs) => { try { return new TextDecoder((cs || 'utf-8').trim().toLowerCase().replace(/^(us-ascii|ascii)$/, 'utf-8')).decode(bytes); } catch { return new TextDecoder().decode(bytes); } };
+/* no character set named, or US-ASCII (which can't hold an accent) over 8-bit text: UTF-8 when it is that, otherwise
+   Windows-1252, what old mailers on Windows wrote (it came out with a "�" for each accent) */
+const decodeText = (bytes, cs) => {
+  if (!cs || /^\s*(us-ascii|ascii)\s*$/i.test(cs)) { try { return new TextDecoder('utf-8', { fatal: true }).decode(bytes); } catch { return new TextDecoder('windows-1252').decode(bytes); } }
+  return decodeNamed(bytes, cs);
+};
+const decodeNamed = (bytes, cs) => { try { return new TextDecoder((cs || 'utf-8').trim().toLowerCase().replace(/^(us-ascii|ascii)$/, 'utf-8')).decode(bytes); } catch { return new TextDecoder().decode(bytes); } };
 const b64 = s => { try { return bytesOf(atob(s.replace(/[^A-Za-z0-9+/=]/g, ''))); } catch { return new Uint8Array(0); } };
 const qp = (s, header) => bytesOf((header ? s.replace(/_/g, ' ') : s).replace(/=\r?\n/g, '').replace(/=([0-9A-Fa-f]{2})/g, (_, h) => String.fromCharCode(parseInt(h, 16))));
 

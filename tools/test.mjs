@@ -617,6 +617,9 @@ await test('mail as programs send it: format=flowed, a footer beside the HTML, a
     /* an attached picture after the text stays an attachment; an Outlook invitation's calendar version too */
     const inv = R.mail.open(crlf(['Content-Type: multipart/mixed; boundary="m"', '', '--m', 'Content-Type: multipart/alternative; boundary="a"', '', '--a', 'Content-Type: text/plain', '', 'Reunión', '--a', 'Content-Type: text/html', '', '<p>Reunión</p>', '--a', 'Content-Type: text/calendar; method=REQUEST; name="invite.ics"', '', 'BEGIN:VCALENDAR', 'END:VCALENDAR', '--a--', '--m', 'Content-Type: image/png', 'Content-Disposition: inline; filename="pie.png"', 'Content-Transfer-Encoding: base64', '', png, '--m--', '']));
     ok(inv.html.trim() === '<p>Reunión</p>' && inv.files.map(x => x.name).join() === 'invite.ics,pie.png', `invitation: ${inv.html} ${inv.files.map(x => x.name)}`);
+    /* an old mailer's 8-bit text with no character set, or one that says US-ASCII: Windows-1252 unless it is UTF-8 */
+    const old = new Uint8Array([...new TextEncoder().encode('Subject: x\r\n\r\nCaf'), 0xE9, 32, 0x41]), said = R.mail.open(enc('Content-Type: text/plain; charset=us-ascii\r\n\r\nCafé'));
+    ok(R.mail.open(old.buffer).html === '<p>Café A</p>' && said.html === '<p>Café</p>', `no character set: ${R.mail.open(old.buffer).html} ${said.html}`);
     for (const u of [...apple.urls, ...inv.urls]) URL.revokeObjectURL(u);
   } finally { delete ctx.DOMParser; delete ctx.URL; }
 });
