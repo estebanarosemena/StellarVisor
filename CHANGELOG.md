@@ -3,7 +3,45 @@
 All notable changes to StellarVisor. Versions follow [Semantic Versioning](https://semver.org): small fixes are
 patches (1.0.x), new things and medium changes are minor versions (1.x.0), and a big step is a major version (2.0.0).
 
-## [2.0.0] - 2026-12-03
+## [Unreleased]
+
+More review rounds over the whole app: big files open much faster, hostile files can no longer freeze a viewer, and
+the updater explains what went wrong in your language.
+
+### Changed
+- **Faster with big files.** JSON and CSV (open and sort), long Markdown and code, Word, ZIP, PDF, diffs of huge
+  patches (drawn in pieces), Windows event logs, OpenAPI documents, calendars (100,000+ lines now open; twice as fast),
+  contacts with photos (37 s down to a quarter of a second), folders of thousands of songs, comics, bank statements and
+  invoices. Long lists (explorer, folder tree, songs, contacts) lay out only what is on screen.
+- **Faster start:** each language's translations are read in one request instead of fourteen, with less work before
+  the first paint.
+- **Lighter on memory:** a long MP3's waveform, the image editor's undo (32 MB at most), thumbnails far out of view,
+  pictures used several times in a Word document, book or e-mail, and the sound of each click.
+- **Updates:** a failure says what happened in your language (no connection, GitHub too slow, a full disk, Windows
+  refusing the files, a download cut short), with the technical detail small underneath; an update already downloaded
+  in the background installs without going online again. The progress window speaks each step once to a screen
+  reader. With *Check for updates automatically* off, opening *Settings > Updates* no longer contacts GitHub.
+- 3D models turn, zoom and reset with the keyboard; the chart kinds and the video player's buttons work better from
+  the keyboard.
+- Calendars say "second-to-last Monday" and "3rd Friday from the end" instead of "-2. Monday", with the weekday's
+  gender in Portuguese, Italian and Russian.
+
+### Fixed
+- Crafted or damaged files (pictures' metadata, RAW previews, PNG text bombs, fonts, HEIC, diffs, OpenAPI, event logs,
+  SQLite, 3D models) are read in bounded time and memory instead of freezing the reader.
+- CSV exports (calendar, contacts, Windows events, bank statements) neutralise cells a spreadsheet would run as
+  formulas.
+- Notebooks, web archives and pictures inside them can no longer add attributes to the page.
+- Invoices and bank statements use the currency's own decimals (yen 0, dinar 3), so correct totals no longer fail
+  their check; amounts like 1.234.567 are read.
+- E-mail subjects split inside a character and attachment names sent in pieces (RFC 2231) are read right.
+- Very large Markdown outlines, long pen strokes in PDFs and huge calendars no longer fail with "Maximum call stack
+  size exceeded".
+- A file opened while StellarVisor was closing is no longer lost.
+- Times next to a clock change and Friday-the-13th rules in calendars; repeated writes in notebook outputs show as one
+  text, as in Jupyter.
+- Uninstalling also deletes a downloaded update that was never installed. Texts the app no longer shows were removed
+  from the translations.
 
 Eleven new viewers, photos from phones and cameras, charts, and three deep review rounds over the whole app.
 StellarVisor now has thirty-one viewers for more than 160 kinds of file (twenty and 114 in 1.20).
