@@ -237,6 +237,9 @@ const ERR = {
   disk: () => t("There isn't enough free space on the disk for the update. Free some space and try again."),
   access: () => t("Windows didn't let StellarVisor write the update's files. Try again in a moment, or download it from its page."),
 };
+/* the connection closed in the middle of the file: ureq's own words for it ("response body closed before all bytes were
+   read", an UnexpectedEof) or a stream cut by the server */
+const CUT = /before all bytes|unexpected ?eof|connection (?:reset|aborted|closed)/i;
 /* [the sentence, the detail]: a reason the engine names, or its error put into words with its text as the detail */
 const why = (w, e) => {
   if (w && Object.prototype.hasOwnProperty.call(WHY, w)) return [WHY[w](), ''];
@@ -279,7 +282,7 @@ async function start() {
       else if (s.st === 'cancelled') { running = false; close(); R.toast(t('Update cancelled.')); return; }
       else if (s.st === 'failed') {
         /* the connection lost or too slow once the file was coming: it is the download that stopped, not GitHub unreached */
-        const [say1, more] = why(s.why, s.error), cut = dl && s.why === 'error' && ['offline', 'timeout'].includes(errKind(s.error));
+        const [say1, more] = why(s.why, s.error), cut = dl && s.why === 'error' && (['offline', 'timeout'].includes(errKind(s.error)) || CUT.test(s.error || ''));
         failView(cut ? WHY.incomplete() : say1, more); return;
       }
     }
@@ -330,6 +333,9 @@ async function check(manual) {
   if (!invoke) { if (manual) R.toast(t('This only works inside the app.')); return null; }
   let r;
   try { r = await ask(); } catch (e) { if (manual) R.toast(t("Couldn't reach GitHub. Check your connection and try again."), { sub: errText(e), sound: 'error' }); return null; }
+  /* no answer at all (the preview's stand-in engine, an engine older than this page): as if GitHub was out of reach,
+     instead of reading .ok of nothing (Check now stayed busy and the error went to the console) */
+  if (!r || typeof r !== 'object') { if (manual) R.toast(t("Couldn't reach GitHub. Check your connection and try again."), { sound: 'error' }); return null; }
   last = r; R.save(LAST, { at: Date.now(), ok: !!r.ok }); paintSettings();
   if (!r.ok) { if (manual) R.toast(errKind(r.error) === 'timeout' ? ERR.timeout() : t("Couldn't reach GitHub. Check your connection and try again."), { sound: 'error' }); return r; }
   if (!r.newer) { if (manual) R.toast(t('You are on the latest version.'), { sound: 'success' }); return r; }
