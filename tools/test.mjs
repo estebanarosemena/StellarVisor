@@ -216,6 +216,15 @@ await test('word writer: a centred block centres its paragraphs, in Word\'s orde
     ok(JSON.stringify(JSON.parse(out)) === '{"a\\"//b":[1],"c":"\\\\"}', `an escaped quote or backslash in a string: ${out}`);
     ok(stripJsonComments('{"a": 1}') === '{"a": 1}', 'plain JSON changed');
   });
+  await test('find: text is folded (lower case, no accents) at its own length', () => {
+    const a = app.indexOf('const FOLD = '), b = app.indexOf('\n', app.indexOf('const fold1 = '));
+    const fold1 = vm.runInContext(`(() => { ${app.slice(a, b)}\nreturn fold1; })()`, ctx);
+    ok(fold1('Canción ÁRBOL Über') === 'cancion arbol uber', `accents: ${fold1('Canción ÁRBOL Über')}`);
+    /* a dotted capital I and a Greek capital sigma: each folded on its own, so a match stays where the text has it */
+    const I = String.fromCharCode(0x130), S = String.fromCharCode(0x3a3), s = `${I}stanbul ${S}OFO${S} Café`;
+    ok(fold1(s).length === s.length, 'the folded text is not as long as the text');
+    ok(fold1(s).endsWith('cafe') && fold1(s)[0] === I && fold1(s).includes(`${String.fromCharCode(0x3c3)}ofo${String.fromCharCode(0x3c3)}`), `per-character folding: ${fold1(s)}`);
+  });
 }
 
 // ---------- SQLite: the sample reads; damage never hangs ----------

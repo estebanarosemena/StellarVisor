@@ -1385,8 +1385,8 @@ async function openDoc(n, kind, o = {}) {
     done();
     if (tok !== openTok) { freeDoc({ kind, url, view }); return; }
   } else if (kind === 'mail') { mail = R.mail.open(R.mail.sample()); }
-  else if (VIEWS[kind]) { view = await VIEWS[kind].open(VIEWS[kind].sample(n.name), n.name); if (tok !== openTok) return; }
-  else if (kind === 'model') { model = R.model.open(R.model.sample(), n.name); }
+  else if (VIEWS[kind]) { try { view = await VIEWS[kind].open(VIEWS[kind].sample(n.name), n.name); } catch (e) { toast(t("Couldn't read the file"), { sub: `${n.name}: ${errText(e)}`, sound: 'error' }); return; } if (tok !== openTok) { freeDoc({ kind, view }); return; } }
+  else if (kind === 'model') { try { model = await R.model.open(R.model.sample(), n.name); } catch (e) { toast(t("Couldn't read the model"), { sub: `${n.name}: ${docxErr(e)}`, sound: 'error' }); return; } if (tok !== openTok) return; }
   else if (kind === 'db') { db = R.sqlite.open(R.sqlite.sample()); }
   else if (kind === 'font') { try { font = await R.font.open(await (await fetch('fonts/unbounded-latin.woff2')).arrayBuffer(), 'Unbounded.woff2'); } catch (e) { toast(t("Couldn't read the font"), { sub: errText(e), sound: 'error' }); return; } if (tok !== openTok) return; }
   else if (kind === 'epub') { try { book = await R.epub.open(await R.epub.sample()); } catch (e) { toast(t("Couldn't read the book"), { sub: docxErr(e), sound: 'error' }); return; } if (tok !== openTok) return; }
@@ -1962,11 +1962,12 @@ function renderLog() {
     <div class="lgv"></div></div>`;
   paintLog();
   const q = $('.lg-q input', mdBody); let qt = 0;
-  q.addEventListener('input', () => { clearTimeout(qt); qt = setTimeout(() => { L.q = q.value; paintLog(); }, 140); });
+  q.addEventListener('input', () => { clearTimeout(qt); qt = setTimeout(() => { if (md.doc !== d) return; L.q = q.value; paintLog(); }, 140); });
   md.stats = [[R.num(L.lines.length), L.lines.length === 1 ? t('line') : t('lines')], [R.num(L.counts[0]), L.counts[0] === 1 ? t('error') : t('errors')], [R.num(L.counts[1]), L.counts[1] === 1 ? t('warning') : t('warnings')]];
 }
 function paintLog() {
-  const L = md.doc.log, q = L.q.trim().toLowerCase(), box = $('.lgv', mdBody); if (!box) return;
+  const L = md.doc && md.doc.log, box = $('.lgv', mdBody); if (!L || !box) return;
+  const q = L.q.trim().toLowerCase();
   /* a search without accents: each line lower-cased and folded once, the first time a search needs it */
   const fast = t => t.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
   const fq = q && fast(q), hay = q ? (L.fold || (L.fold = L.lines.map(l => fast(l.length > 4000 ? l.slice(0, 4000) : l)))) : null;
@@ -2174,8 +2175,9 @@ function renderDocx() {
   /* the outline from the headings that are there now (edits included) */
   const hs = $$('h1, h2, h3, h4, h5, h6', mdBody).filter(h => !h.classList.contains('dx-notes-h')), seen = new Set(); let n = 0;
   x.toc = hs.map(h => { if (!h.id || seen.has(h.id)) { do h.id = `h-w${n++}`; while (document.getElementById(h.id) && document.getElementById(h.id) !== h); } seen.add(h.id); return { id: h.id, lv: +h.tagName[1], text: h.textContent.trim() }; }).filter(t => t.text);
-  const body = mdBody.cloneNode(true); $$('.pn', body).forEach(p => p.remove());
-  x.words = (body.textContent.match(/[\p{L}\p{N}]+/gu) || []).length;
+  /* the words on the pages (not their numbers), page by page: no copy of the whole document is made to count them */
+  const sheets = $$('.pg-in', mdBody);
+  x.words = (sheets.length ? sheets : $$('.pg', mdBody)).reduce((a, el) => a + (el.textContent.match(/[\p{L}\p{N}]+/gu) || []).length, 0);
   md.toc = x.toc; md.words = x.words;
   const pages = $$('.pg', mdBody).length;
   md.stats = [[R.num(x.words), t('words')], [pages, pages === 1 ? t('page') : t('pages')], [x.toc.length, x.toc.length === 1 ? t('section') : t('sections')]];
@@ -2348,7 +2350,7 @@ function paintInfo() {
   spy();
 }
 /* the outline follows the reading position; the bar at the top shows how far you are */
-let spyQ = false, spyLock = null;
+let spyQ = false, spyLock = null, spyOn = null;
 ['wheel', 'pointerdown', 'keydown', 'touchstart'].forEach(ev => mdScroll.addEventListener(ev, () => { if (spyLock) { spyLock = null; requestAnimationFrame(spy); } }, { passive: true }));
 function spy() {
   spyQ = false; if (!md.doc) return;
@@ -2358,16 +2360,25 @@ function spy() {
   if (view === 'md' && md.mode === 'read' && (max > 0 || md.doc.kind === 'comic' || md.doc.seen != null)) savePos(p);
   const pct = $('#fPct'); if (pct) { pct.textContent = `${Math.round(p * 100)} %`; $('#fBar').style.setProperty('--v', p.toFixed(3)); }
   if (md.mode !== 'read' || !md.toc.length) return;
-  const st0 = mdScroll.getBoundingClientRect().top;
-  let cur = md.toc[0].id;
-  /* headings come in page order: the first one below the line ends the search */
-  for (const t of md.toc) { const el = document.getElementById(t.id); if (!el) continue; if (el.getBoundingClientRect().top - st0 <= 120) cur = t.id; else break; }
+  const st0 = mdScroll.getBoundingClientRect().top, toc = md.toc;
+  let cur = toc[0].id, linear = true;
+  /* headings come in page order: the first one below the line ends the search. A long outline (a book, a long README)
+     is searched by halves, as long as every heading is on the sheet */
+  if (toc.length > 48) {
+    let lo = 0, hi = toc.length - 1, last = -1;
+    while (lo <= hi) {
+      const mid = (lo + hi) >> 1, el = document.getElementById(toc[mid].id); if (!el) break;
+      if (el.getBoundingClientRect().top - st0 <= 120) { last = mid; lo = mid + 1; } else hi = mid - 1;
+    }
+    if (lo > hi) { linear = false; if (last >= 0) cur = toc[last].id; }
+  }
+  if (linear) for (const t of toc) { const el = document.getElementById(t.id); if (!el) continue; if (el.getBoundingClientRect().top - st0 <= 120) cur = t.id; else break; }
   if (max > 0 && top >= max - 2) cur = md.toc[md.toc.length - 1].id;
   /* a section chosen in the outline stays chosen, even a short one near the end the page cannot scroll up to */
   if (spyLock && md.toc.some(t => t.id === spyLock)) cur = spyLock;
   if (md.doc.kind === 'comic') cur = R.comic.tocAt() || cur;  /* a comic's bookmarks follow its pages */
-  const box = $('#toc'); let on = null;
-  $$('a', box).forEach(a => { const y = a.dataset.h === cur; a.classList.toggle('on', y); if (y) on = a; });
+  const box = $('#toc'); let on = spyOn && spyOn.isConnected && spyOn.dataset.h === cur && box.contains(spyOn) ? spyOn : null;
+  if (!on) { $$('a.on', box).forEach(a => a.classList.remove('on')); on = $$('a', box).find(a => a.dataset.h === cur) || null; if (on) on.classList.add('on'); spyOn = on; }
   const ind = $('.ind', box);
   if (ind && on && on.offsetHeight) { ind.style.height = `${on.offsetHeight}px`; ind.style.transform = `translateY(${on.offsetTop}px)`; ind.style.opacity = 1; }
 }
@@ -2481,9 +2492,10 @@ mdSrc.addEventListener('input', () => {
   md.doc.src = mdSrc.value; if (md.doc.node && !md.doc.node.real) md.doc.node.src = md.doc.src; markDirty(); growSrc();
   if (md.doc.kind === 'diagram') R.mmd.live(mdBody, md.doc);
   if (md.doc.kind !== 'md') return;
-  clearTimeout(edT); edT = setTimeout(() => { const r = R.md.render(md.doc.src); md.toc = r.toc; md.words = r.words;
+  /* the outline of this document only: another one opened meanwhile keeps its own */
+  const d = md.doc; clearTimeout(edT); edT = setTimeout(() => { if (md.doc !== d || md.mode !== 'edit') return; const r = R.md.render(d.src); md.toc = r.toc; md.words = r.words;
     md.stats = [[R.num(r.words || 0), t('words')], [`${r.words ? Math.max(1, Math.round(r.words / 200)) : 0} min`, t('to read')], [r.toc.length, r.toc.length === 1 ? t('section') : t('sections')]];
-    paintToc(); paintStats(); paintInfo(); }, 220 + Math.min(1500, md.doc.src.length / 1024));  /* a big file waits longer: its outline costs more */
+    paintToc(); paintStats(); paintInfo(); }, 220 + Math.min(1500, d.src.length / 1024));  /* a big file waits longer: its outline costs more */
 });
 /* typing into the source through the browser's own editing, so Ctrl Z undoes it */
 function insertSrc(text, s = mdSrc.selectionStart, e = mdSrc.selectionEnd, selFrom, selTo) {
@@ -2618,7 +2630,11 @@ function newDoc() {
 const fb = $('#findbar'), fq = $('#findQ');
 let hits = [], hitI = -1, srcHits = [];
 const FOLD = { á: 'a', à: 'a', ä: 'a', â: 'a', ã: 'a', é: 'e', è: 'e', ë: 'e', ê: 'e', í: 'i', ì: 'i', ï: 'i', î: 'i', ó: 'o', ò: 'o', ö: 'o', ô: 'o', õ: 'o', ú: 'u', ù: 'u', ü: 'u', û: 'u', ç: 'c', ñ: 'n' };
-const fold1 = s => { let o = ''; for (const ch of s) { const l = ch.toLowerCase(); o += l.length === ch.length ? (FOLD[l] || l) : ch; } return o; };
+/* lower case and without the accents FOLD knows, at the same length (a match's place is the text's place). Folded by the
+   engine in one go, unless it has the two letters whose lower case is not their own alone (a dotted capital I grows
+   longer; a Greek capital sigma depends on where it is in its word): those texts, character by character */
+const FOLD_RE = new RegExp(`[${Object.keys(FOLD).join('')}]`, 'g');
+const fold1 = s => { if (!/[\u0130\u03a3]/.test(s)) return s.toLowerCase().replace(FOLD_RE, c => FOLD[c]); let o = ''; for (const ch of s) { const l = ch.toLowerCase(); o += l.length === ch.length ? (FOLD[l] || l) : ch; } return o; };
 function clearHits() {
   if (!hits.length) return;
   const parents = new Set();
@@ -2626,6 +2642,7 @@ function clearHits() {
   parents.forEach(p => p.normalize());
   hits = []; hitI = -1;
 }
+const FIND_SKIP = '.cb-lang, .pn, .ln, .tb, .lg-l > i, .rn, svg, style, script, template, .mmd-bar, .mmd:not(.show-src) > .mmd-code, .mmd.show-src > .mmd-view';
 /* the source is searched while text is edited; a Word document being edited is searched on its sheet */
 const srcFind = () => md.mode === 'edit' && md.doc && md.doc.kind !== 'docx' && md.doc.kind !== 'pdf' && !VIEWS[md.doc.kind];
 /* keep: the page was drawn again (a sort, a filter, typing): the same match stays the current one and nothing scrolls */
@@ -2638,7 +2655,10 @@ function runFind(keep) {
       const low = fold1(mdSrc.value); let i = low.indexOf(nq);
       while (i >= 0 && srcHits.length < 5000) { srcHits.push(i); i = low.indexOf(nq, i + nq.length); }
     } else {
-      const walker = document.createTreeWalker(mdBody, NodeFilter.SHOW_TEXT, { acceptNode: t => t.parentElement.closest('.cb-lang, .pn, .ln, .tb, .lg-l > i, .rn') ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT });
+      /* what is not the document's text is passed over a whole branch at a time: labels, page and line numbers, buttons,
+         and drawings (a diagram's or a chart's SVG: a mark inside its text or its styles would break the drawing), and
+         a diagram's hidden side (its source, or the drawing while the source shows) */
+      const walker = document.createTreeWalker(mdBody, NodeFilter.SHOW_ELEMENT | NodeFilter.SHOW_TEXT, { acceptNode: n => n.nodeType === 3 ? NodeFilter.FILTER_ACCEPT : n.matches(FIND_SKIP) ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_SKIP });
       const texts = []; while (walker.nextNode()) texts.push(walker.currentNode);
       for (const t of texts) {
         if (t.nodeValue !== t.nodeValue.normalize('NFC')) t.nodeValue = t.nodeValue.normalize('NFC');
