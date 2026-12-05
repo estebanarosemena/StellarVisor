@@ -391,7 +391,6 @@
  "Write here. Use the bar to format: bold, size, color, headings, lists and alignment.": "Écrivez ici. Utilisez la barre pour la mise en forme : gras, taille, couleur, titres, listes et alignement.",
  "The file is damaged.": "Le fichier est endommagé.",
  "It isn't an SQLite database or it's damaged.": "Ce n'est pas une base de données SQLite ou elle est endommagée.",
- "This table is WITHOUT ROWID and can't be shown yet.": "Cette table est WITHOUT ROWID et ne peut pas encore être affichée.",
  "It isn't a valid STL or OBJ model.": "Ce n'est pas un modèle STL ou OBJ valide.",
  "This PC can't draw in 3D (WebGL isn't available).": "Cet ordinateur ne peut pas afficher la 3D (WebGL n'est pas disponible).",
  "The archive is damaged (its checksum doesn't match).": "L'archive est endommagée (sa somme de contrôle ne correspond pas).",

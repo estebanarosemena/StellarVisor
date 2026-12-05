@@ -393,7 +393,6 @@
  "Write here. Use the bar to format: bold, size, color, headings, lists and alignment.": "Пишите здесь. Форматируйте с помощью панели: полужирный, размер, цвет, заголовки, списки и выравнивание.",
  "The file is damaged.": "Файл повреждён.",
  "It isn't an SQLite database or it's damaged.": "Это не база данных SQLite, или она повреждена.",
- "This table is WITHOUT ROWID and can't be shown yet.": "Эта таблица создана как WITHOUT ROWID, и её пока нельзя показать.",
  "It isn't a valid STL or OBJ model.": "Недопустимая модель STL или OBJ.",
  "This PC can't draw in 3D (WebGL isn't available).": "Этот компьютер не может показывать 3D (WebGL недоступен).",
  "The archive is damaged (its checksum doesn't match).": "Архив повреждён (контрольная сумма не совпадает).",

@@ -391,7 +391,6 @@
  "Write here. Use the bar to format: bold, size, color, headings, lists and alignment.": "在此书写。使用工具栏设置格式：加粗、字号、颜色、标题、列表和对齐。",
  "The file is damaged.": "文件已损坏。",
  "It isn't an SQLite database or it's damaged.": "不是 SQLite 数据库，或已损坏。",
- "This table is WITHOUT ROWID and can't be shown yet.": "此表为 WITHOUT ROWID 表，暂时无法显示。",
  "It isn't a valid STL or OBJ model.": "不是有效的 STL 或 OBJ 模型。",
  "This PC can't draw in 3D (WebGL isn't available).": "此电脑无法绘制 3D（WebGL 不可用）。",
  "The archive is damaged (its checksum doesn't match).": "压缩包已损坏（校验和不匹配）。",
