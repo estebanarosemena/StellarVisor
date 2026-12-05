@@ -1,4 +1,14 @@
-StellarVisor 2.1.0: four deep review rounds over the whole app. Big files open much faster, damaged or crafted files can no longer freeze it, and the updater explains problems in your language.
+StellarVisor 2.2.0: twelve new viewers and almost two hundred more kinds of file (43 viewers, more than 350 kinds), and two more review rounds over everything.
+
+- Office: Excel and LibreOffice workbooks, OpenDocument, RTF and old Word files, Outlook messages and mailboxes, LaTeX, reStructuredText, AsciiDoc, Org, BibTeX and gettext translations.
+- Archives, pictures and sound: 7z, RAR, TAR, GZ, ISO and CAB browsed like ZIP files; TIFF with its pages and Photoshop with its layers; AIFF, playlists and MIDI as a piano roll you can hear.
+- Data and more: JSON Lines, HTTP archives, property lists, network captures, offline maps (GPX, KML, GeoJSON), chess games, 3D glTF/PLY/OFF, and code coloured in 50 languages.
+- Read without running anything: Windows shortcuts with hidden commands pointed out, torrents, and registry files before you import them.
+- Safer and faster: crafted files can no longer change the app's own objects or freeze it, playlists never reach network shares, and many big files open in a fraction of the time.
+
+Everything is listed in the CHANGELOG.
+
+From 2.1.0: four deep review rounds over the whole app. Big files open much faster, damaged or crafted files can no longer freeze it, and the updater explains problems in your language.
 
 - Faster: long books show their first page in about 2 s (was 16), a 435-page Word document opens in 7 s (was 16), big CSV tables, archives, bank statements, invoices and contacts open many times faster, and start-up does less work.
 - Safer: crafted pictures, fonts, databases, 3D models, event logs, certificates and programs are read in bounded time and memory; CSV exports neutralise spreadsheet formulas; with automatic checks off, Settings no longer contacts GitHub.
