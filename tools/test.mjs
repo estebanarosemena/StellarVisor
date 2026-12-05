@@ -1159,6 +1159,25 @@ vm.runInContext(readFileSync(join(root, 'src/js/mht.js'), 'utf8'), ctx, { filena
     ok(threw === 3, `what isn't a page was taken for one (${threw} of 3 refused)`);
     ok(M.norm('https://a/b%20c.png#x') === 'https://a/b c.png' && M.norm('a.png?x=1&amp;y=2') === 'a.png?x=1&y=2', 'addresses as the archive names them');
   }));
+  await test('mht: a page made of frames shows its frames; an article\'s iframes stay out', () => withDom(() => {
+    const arch = (pages, root = 'http://x/') => enc(['Content-Type: multipart/related; boundary="b"', `Snapshot-Content-Location: ${root}`, '', ...pages.flatMap(([loc, html, id]) => ['--b', 'Content-Type: text/html; charset=utf-8', loc ? `Content-Location: ${loc}` : `Content-ID: <${id}>`, '', html]), '--b--', ''].join('\r\n'));
+    /* a frameset (Internet Explorer: frames by address, one of them a frameset itself; Chrome: by cid:) */
+    const fs = M.open(arch([['http://x/', '<html><frameset cols="20%,*"><frame src="menu.html"><frame src="http://x/main/top.html"><noframes>Your browser has no frames</noframes></frameset></html>'],
+      ['http://x/menu.html', '<h2>Menu</h2><p>Home</p>'], ['http://x/main/top.html', '<frameset rows="*,*"><frame src="inner.html"><frame src="../menu.html"></frameset>'], ['http://x/main/inner.html', '<h1>Article</h1><p>The text of the page.</p>']]));
+    ok(/Menu/.test(fs.html) && /The text of the page/.test(fs.html) && !/browser has no frames/.test(fs.html) && (fs.html.match(/Menu/g) || []).length === 1, `frameset: ${fs.html}`);
+    ok(fs.toc.map(x => x.text).join() === 'Menu,Article' && fs.kinds.frame === 0, `outline and count: ${JSON.stringify(fs.toc)} ${fs.kinds.frame}`);
+    const chrome = M.open(arch([['http://y/', '<frameset><frame src="cid:frame-1@mhtml.blink"></frameset>'], [null, '<p>From the cid frame</p>', 'frame-1@mhtml.blink']], 'http://y/'));
+    ok(/From the cid frame/.test(chrome.html), `cid frame: ${chrome.html}`);
+    /* an article with an advertising iframe: the article alone, the iframe counted */
+    const art = M.open(arch([['http://z/', '<h1>News</h1><p>Body</p><iframe src="http://z/ad.html"></iframe>'], ['http://z/ad.html', '<p>BUY NOW</p>']], 'http://z/'));
+    ok(/Body/.test(art.html) && !/BUY NOW/.test(art.html) && art.kinds.frame === 1, `iframe left out: ${art.html}`);
+    /* a page that is only an iframe: its page is shown */
+    const only = M.open(arch([['http://w/', '<body><iframe src="doc.html"></iframe></body>'], ['http://w/doc.html', '<p>Inside</p>']], 'http://w/'));
+    ok(/Inside/.test(only.html), `only an iframe: ${only.html}`);
+    /* a frame that names itself is shown once */
+    const loop = M.open(arch([['http://v/', '<frameset><frame src="a.html"></frameset>'], ['http://v/a.html', '<p>A</p><frameset><frame src="a.html"><frame src="/"></frameset>']], 'http://v/'));
+    ok((loop.html.match(/<p>A<\/p>/g) || []).length === 1, `loop: ${loop.html}`);
+  }));
 }
 
 // ---------- CPU profiles (js/prof.js): one merged call tree from a .cpuprofile (also the older head form and a

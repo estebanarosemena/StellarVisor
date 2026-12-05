@@ -53,19 +53,51 @@ function open(buf) {
     return dataUrl(p);
   };
   const cid = id => { let p = byCid.get(id); if (!p) { try { p = byCid.get(decodeURIComponent(id)); } catch { /* not encoded */ } } return dataUrl(p); };
-  const text = M.decodeText(html.data, html.charset || metaCharset(html.data) || 'utf-8');
+  const decoded = p => M.decodeText(p.data, p.charset || metaCharset(p.data) || 'utf-8');
+  const text = decoded(html);
   let body, blocked = 0, title = '';
+  /* a page made of frames (<frameset>, or one whose text is all in iframes): the archive keeps each frame's page as a
+     part of its own, named by its address or a cid:; they are shown after one another, in the page's order (frames
+     inside frames too, a few levels down; each page once) */
+  const shownFrames = new Set([html]);
+  const partOf = (src, from) => {
+    src = String(src || '').trim();
+    if (/^cid:/i.test(src)) { const id = src.slice(4); let p = byCid.get(id); if (!p) { try { p = byCid.get(decodeURIComponent(id)); } catch { /* not encoded */ } } return p || null; }
+    let p = byLoc.get(norm(src));
+    if (!p && from) { try { p = byLoc.get(norm(new URL(src, from).href)); } catch { /* not an address */ } }
+    return p || null;
+  };
+  const framesOf = (src, from, iframes, depth) => {
+    let out = '';
+    for (const m of src.matchAll(/<(i?frame)\b[^>]*?\ssrc\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+))/gi)) {
+      if (m[1].toLowerCase() === 'iframe' && !iframes) continue;
+      const p = partOf(m[2] ?? m[3] ?? m[4], from);
+      if (!p || p.type !== 'text/html' || shownFrames.has(p) || shownFrames.size > 32) continue;
+      shownFrames.add(p);
+      const ft = decoded(p), c = M.clean(ft, cid, find), at = (p.h['content-location'] || '').trim() || from;
+      blocked += c.blocked; out += c.html;
+      if (depth < 4) out += framesOf(ft, at, iframes, depth + 1);
+    }
+    return out;
+  };
   if (html.type === 'text/plain') body = `<pre>${esc(text)}</pre>`;
   else {
     const c = M.clean(text, cid, find); body = c.html; blocked = c.blocked;
     const tm = /<title[^>]*>([\s\S]*?)<\/title>/i.exec(text); if (tm) title = new DOMParser().parseFromString(tm[1], 'text/html').documentElement.textContent.trim();
+    /* the frames of a frameset always; iframes only when the page has no text of its own (an article's iframes are
+       mostly advertising and players) */
+    if (/<i?frame\b/i.test(text)) {
+      const empty = !/[\p{L}\p{N}]/u.test(body.replace(/<[^>]+>/g, ''));
+      const fr = framesOf(text, base, empty, 0);
+      if (fr) body = /<frameset\b/i.test(text) || empty ? fr : body + fr;
+    }
   }
   /* headings get ids for the outline */
   const toc = []; let k = 0;
   body = body.replace(/<h([1-3])>([\s\S]*?)<\/h\1>/g, (all0, lv, inner) => { const id = `mh-${k++}`, txt = inner.replace(/<[^>]+>/g, '').replace(/&(amp|lt|gt|quot|#39);/g, m => ({ '&amp;': '&', '&lt;': '<', '&gt;': '>', '&quot;': '"', '&#39;': "'" })[m]).trim(); if (txt) toc.push({ lv: +lv, text: txt.slice(0, 120), id }); return `<h${lv} id="${id}">${inner}</h${lv}>`; });
   const kinds = { img: 0, css: 0, js: 0, font: 0, frame: 0, other: 0 };
   for (const p of all) {
-    if (p === html) continue;
+    if (shownFrames.has(p)) continue;  /* the page, and the frames shown with it */
     const ty = p.type;
     kinds[IMG.test(ty) ? 'img' : ty === 'text/css' ? 'css' : /javascript|ecmascript/.test(ty) ? 'js' : /^font\/|woff|opentype|truetype/.test(ty) ? 'font' : ty === 'text/html' ? 'frame' : 'other']++;
   }
