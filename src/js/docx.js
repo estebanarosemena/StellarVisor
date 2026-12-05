@@ -103,12 +103,14 @@ async function toHtml(buf) {
   if (!doc || doc.getElementsByTagName('parsererror').length) throw new Error('bad_docx');
   const styles = xml(await z.text(`${dir}styles.xml`)), numbering = xml(await z.text(`${dir}numbering.xml`));
   const rels = xml(await z.text(`${dir}_rels/${main.slice(dir.length)}.rels`)), notesXml = xml(await z.text(`${dir}footnotes.xml`));
-  const urls = [], toc = [], ids = {}, notes = [], noteNo = {};
+  const urls = [], toc = [], ids = {}, notes = [], noteNo = Object.create(null);
   let words = 0;
   const resolve = target => (target.startsWith('/') ? target.slice(1) : dir + target).split('/').reduce((a, s) => (s === '..' ? a.pop() : s && s !== '.' && a.push(s), a), []).join('/');
 
-  /* styles: which paragraph style is a heading (by its name or its outline level), quotes, code, its list */
-  const style = {};
+  /* styles: which paragraph style is a heading (by its name or its outline level), quotes, code, its list. The maps
+     keyed by the document's own ids (styles, lists, relationships) have no properties of their own: a list numbered
+     "__proto__" made its counter every object's own, and "constructor" wrote onto Object */
+  const style = Object.create(null);
   if (styles) for (const s of styles.getElementsByTagName('w:style')) {
     const id = s.getAttribute('w:styleId'), name = (val(s, 'w:name') || '').toLowerCase(), ppr = kid(s, 'w:pPr');
     let lv = 0; const m = /^heading\s*(\d)/.exec(name);
@@ -119,20 +121,20 @@ async function toHtml(buf) {
   const styleOf = id => { let s = style[id], n = 0; while (s && !s.lv && s.based && n++ < 8) { const b = style[s.based]; if (!b) break; if (b.lv) return { ...s, lv: b.lv }; s = { ...s, based: b.based }; } return style[id] || {}; };
 
   /* lists: numId -> each level's format and first number (with the list's own overrides) */
-  const nums = {};
+  const nums = Object.create(null);
   if (numbering) {
-    const abs = {};
+    const abs = Object.create(null);
     for (const a of numbering.getElementsByTagName('w:abstractNum')) abs[a.getAttribute('w:abstractNumId')] = Object.fromEntries(kids(a, 'w:lvl').map(l => [l.getAttribute('w:ilvl'), { fmt: val(l, 'w:numFmt') || 'bullet', start: +(val(l, 'w:start') || 1) }]));
     for (const n of numbering.getElementsByTagName('w:num')) {
-      const lv = Object.fromEntries(Object.entries(abs[val(n, 'w:abstractNumId')] || {}).map(([k, v]) => [k, { ...v }]));
+      const lv = Object.assign(Object.create(null), Object.fromEntries(Object.entries(abs[val(n, 'w:abstractNumId')] || {}).map(([k, v]) => [k, { ...v }])));
       for (const o of kids(n, 'w:lvlOverride')) { const k = o.getAttribute('w:ilvl'), so = val(o, 'w:startOverride'); if (so != null) lv[k] = { ...(lv[k] || { fmt: 'decimal' }), start: +so }; }
       nums[n.getAttribute('w:numId')] = lv;
     }
   }
   /* where each numbered list has got to, so a list broken by a paragraph goes on counting, as in Word */
-  const counters = {};
+  const counters = Object.create(null);
   /* the relationships (pictures, links) of the part being read: the document's, then the footnotes' and endnotes' own */
-  const relsOf = x => { const m = {}; if (x) for (const r of x.getElementsByTagName('Relationship')) m[r.getAttribute('Id')] = { target: r.getAttribute('Target') || '', external: r.getAttribute('TargetMode') === 'External' }; return m; };
+  const relsOf = x => { const m = Object.create(null); if (x) for (const r of x.getElementsByTagName('Relationship')) m[r.getAttribute('Id')] = { target: r.getAttribute('Target') || '', external: r.getAttribute('TargetMode') === 'External' }; return m; };
   let relOf = relsOf(rels);
 
   /* the document is turned into HTML in one go, without waiting on anything; a picture is a mark (<img data-dxp="n">,
@@ -249,7 +251,7 @@ async function toHtml(buf) {
           /* Word's levels are 0 to 8; a damaged one (not a number, or 4000) is held to them */
           const lvl = Math.min(8, Math.max(0, +(val(numPr, 'w:ilvl') || (sn && sn.lvl) || 0) | 0)), def = (nums[numId] || {})[String(lvl)] || { fmt: 'bullet', start: 1 };
           const tag = def.fmt === 'bullet' || def.fmt === 'none' ? 'ul' : 'ol';
-          const cnt = counters[numId] || (counters[numId] = {});
+          const cnt = counters[numId] || (counters[numId] = Object.create(null));
           cnt[lvl] = cnt[lvl] == null ? def.start : cnt[lvl] + 1;
           for (const k of Object.keys(cnt)) if (+k > lvl) delete cnt[k];
           if (list.length > lvl + 1) closeLists(lvl + 1);

@@ -71,7 +71,7 @@ function inline(s, refs = {}) {
   const href = u => safeUrl(flat(u).replace(/^&lt;|&gt;$/g, '').replace(/&(?!amp;|lt;|gt;|quot;|#39;)/g, '&amp;'));
   if (s.includes('](')) s = s.replace(IMG_RE, (_, a, u) => put(`<img alt="${flat(a)}" data-src="${href(u)}">`));
   if (s.includes('](')) s = s.replace(LINK_RE, (_, t, u) => `${put(`<a href="${href(u)}" target="_blank" rel="noopener">`)}${t}${put('</a>')}`);
-  const fns = refs.__fn || {};
+  const fns = refs.__fn || Object.create(null);
   if (refs.__fn && s.includes('[^')) s = s.replace(/\[\^([^\]\s]{1,100})\]/g, (all, k) => { const f = fns[k.toLowerCase()]; if (!f) return all; if (!f.n) { refs.__fnN = (refs.__fnN || 0) + 1; f.n = refs.__fnN; } f.cites = (f.cites || 0) + 1; return put(`<sup class="fn" id="fnref-${f.id}${f.cites > 1 ? `-${f.cites}` : ''}"><a href="#fn-${f.id}">${f.n}</a></sup>`); });
   const ref = k => refs['l:' + k.toLowerCase().replace(/\s+/g, ' ').trim()];
   if (s.includes('][')) s = s.replace(/!\[([^\[\]]{0,1000})\]\[([^\[\]]{0,300})\]/g, (all, a, k) => { const u = ref(k || a); return u ? put(`<img alt="${flat(a)}" data-src="${safeUrl(esc(u))}">`) : all; });
@@ -128,7 +128,9 @@ function render(src, off = 0, ids = {}, depth = 0) {
     const fm = FENCE.exec(l); if (fm) { if (!inFence) { inFence = fm[2][0]; continue; } if (l.trim()[0] === inFence) { inFence = null; continue; } }
     if (inFence) continue;
     const f = /^ {0,3}\[\^([^\]\s]{1,100})\]:\s*(.*)$/.exec(l);
-    if (f) { const fn = refs.__fn || (refs.__fn = {}), used = refs.__fnIds || (refs.__fnIds = {}); let id = slug(f[1]), n = 1; while (used[id]) id = `${slug(f[1])}-${++n}`; used[id] = 1; fn[f[1].toLowerCase()] = { id, text: f[2] }; continue; }
+    /* (the notes and their ids in maps of their own, with no properties of their own: a note named [^__proto__] or
+       [^constructor] gave its number to every object of the page, and every note after it was numbered the same) */
+    if (f) { const fn = refs.__fn || (refs.__fn = Object.create(null)), used = refs.__fnIds || (refs.__fnIds = Object.create(null)); let id = slug(f[1]), n = 1; while (used[id]) id = `${slug(f[1])}-${++n}`; used[id] = 1; fn[f[1].toLowerCase()] = { id, text: f[2] }; continue; }
     const d = /^ {0,3}\[([^\]]{1,300})\]:\s*<?([^\s>]+)>?(?:\s+["'(].*["')])?\s*$/.exec(l); if (d) refs['l:' + d[1].toLowerCase().replace(/\s+/g, ' ').trim()] = d[2];
   }
   const DEF = /^ {0,3}\[([^\]]{1,300})\]:\s*\S/;

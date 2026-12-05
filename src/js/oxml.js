@@ -32,7 +32,7 @@ function parse(s) {
       continue;
     }
     if (++count > MAX_NODES) throw new Error('too_big');
-    const a = {};
+    const a = Object.create(null);  /* (no properties of its own: an attribute named __proto__ or constructor is an attribute) */
     if (m[4]) { ATTR.lastIndex = 0; let x; while ((x = ATTR.exec(m[4]))) a[x[1]] = unent(x[2] ?? x[3]); }
     const el = { n: m[3], a, c: [] };
     top.c.push(el);
