@@ -127,7 +127,7 @@ function instance(C, S, lim, depth) {
   const desc = [];
   for (let i = 0; i < n; i++) { desc.push([U16(C, S.p), U8(C, S.p + 2)]); S.p += 4; }
   const vals = desc.map(([size, ty]) => { const v = value(C, S.p, size, ty, depth); S.p += size; return v; });
-  return fill(def, vals);
+  return fill(def, vals, C);
 }
 function template(C, off, size, depth) {
   if (off + 24 + size > C.len) throw new RangeError('template size');
@@ -135,20 +135,24 @@ function template(C, off, size, depth) {
   C.tpls.set(off, nodes);
   return nodes;
 }
-/* the template's nodes with this record's values; an attribute made only of an empty optional value goes */
-function fill(list, vals) {
+/* the template's nodes with this record's values; an attribute made only of an empty optional value goes. Every node
+   made is counted against the chunk's budget (C.work): templates that hold other templates many times over would
+   otherwise grow to billions of nodes from a few KB */
+const WORK = 1 << 21;
+function fill(list, vals, C) {
   const out = [];
+  if ((C.work -= list.length) < 0) throw new RangeError('too many nodes');
   for (const x of list) {
     if (typeof x === 'string') out.push(x);
-    else if (x.s !== undefined) { const v = vals[x.s]; if (v == null) continue; if (Array.isArray(v)) out.push(...v); else out.push(v); }
+    else if (x.s !== undefined) { const v = vals[x.s]; if (v == null) continue; if (Array.isArray(v)) { if ((C.work -= v.length) < 0) throw new RangeError('too many nodes'); for (const y of v) out.push(y); } else out.push(v); }
     else {
       const a = [];
       for (const at of x.a) {
-        const v = fill(at.v, vals);
+        const v = fill(at.v, vals, C);
         if (!v.length && at.v.length && at.v.every(p => p && p.s !== undefined && p.o)) continue;
         a.push({ n: at.n, v });
       }
-      out.push({ n: x.n, a, c: fill(x.c, vals) });
+      out.push({ n: x.n, a, c: fill(x.c, vals, C) });
     }
   }
   return out;
@@ -268,7 +272,7 @@ function resync(C, from, end) {
 /* one chunk's events, into out (events, damaged chunks, unreadable records) */
 function chunk(u8, off, len, out) {
   if (len < 512 || !sig(u8, off, 'ElfChnk\0')) { if (!zero(u8, off, Math.min(len, 512))) out.damaged++; return; }
-  const C = { b: u8, o: off, len, dv: new DataView(u8.buffer, u8.byteOffset + off, len), names: new Map(), tpls: new Map() };
+  const C = { b: u8, o: off, len, dv: new DataView(u8.buffer, u8.byteOffset + off, len), names: new Map(), tpls: new Map(), work: 0, left: WORK };
   const free = U32(C, 48), known = free >= 0x200 && free <= CHUNK, end = known ? Math.min(free, len) : len;
   let p = 0x200;
   while (p + 28 <= end) {
@@ -278,10 +282,13 @@ function chunk(u8, off, len, out) {
       out.bad++;
       const nx = resync(C, p + 8, end); if (nx < 0) break; p = nx; continue;
     }
+    /* each record may make up to a quarter of a million nodes, and all of a chunk's records eight times that */
+    const allowed = C.work = Math.min(C.left, 1 << 18);
     try {
       const nodes = parse(C, p + 24, p + size - 4), ev = findEvent(nodes);
       if (ev) add(out, extract(ev, Number(C.dv.getBigUint64(p + 8, true)), filetime(C, p + 16))); else out.bad++;
     } catch { out.bad++; }
+    C.left -= allowed - Math.max(0, C.work);
     p += size;
   }
 }
@@ -565,8 +572,10 @@ function render(d, ctx) {
   };
   let qt = 0;
   const q = root.querySelector('.ev-q input'), idq = root.querySelector('.ev-idq input');
-  q.addEventListener('input', () => { clearTimeout(qt); qt = setTimeout(() => { ui.q = q.value; paint(); ctx.meta({ toc: ui.toc.slice(0, 200) }); ctx.top(); }, 120); });
-  idq.addEventListener('input', () => { clearTimeout(qt); qt = setTimeout(() => { ui.id = idq.value; paint(); ctx.meta({ toc: ui.toc.slice(0, 200) }); ctx.top(); }, 160); });
+  /* the two boxes share one timer: each reads both, so typing in one right after the other loses neither */
+  const typed = wait => { clearTimeout(qt); qt = setTimeout(() => { if (!root.isConnected) return; ui.q = q.value; ui.id = idq.value; paint(); ctx.meta({ toc: ui.toc.slice(0, 200) }); ctx.top(); }, wait); };
+  q.addEventListener('input', () => typed(120));
+  idq.addEventListener('input', () => typed(160));
   root.querySelector('.ev-src').addEventListener('change', e => { ui.src = e.target.value; e.target.dataset.v = ui.src; R.sound && R.sound('tab_switch'); paint(); ctx.meta({ toc: ui.toc.slice(0, 200) }); ctx.top(); });
   const sortBy = () => { ui.asc = !ui.asc; R.sound && R.sound('tab_switch'); const th = root.querySelector('[data-evsort]'); th.setAttribute('aria-sort', ui.asc ? 'ascending' : 'descending'); th.classList.toggle('asc', ui.asc); paint(); ctx.meta({ toc: ui.toc.slice(0, 200) }); };
   root.querySelector('[data-evsort]').classList.toggle('asc', ui.asc);
