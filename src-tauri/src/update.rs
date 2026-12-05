@@ -97,6 +97,13 @@ pub fn newer(a: &str, b: &str) -> bool {
     matches!((parse_version(a), parse_version(b)), (Some(x), Some(y)) if x > y)
 }
 
+/// A release's version as it may appear in a file name: digits, letters, dots, - and + only ("2.1.0", "2.1.0-rc.1").
+/// It comes from the release's tag (and back from staged.json in the temporary folder), and it names the installer
+/// in the update folder: a slash, a backslash or ".." in it must never reach a path.
+fn clean_version(v: &str) -> bool {
+    !v.is_empty() && v.len() <= 40 && !v.contains("..") && v.chars().all(|c| c.is_ascii_alphanumeric() || matches!(c, '.' | '-' | '+'))
+}
+
 fn setup_name(ver: &str) -> String {
     format!("StellarVisor_{ver}_x64-setup.exe")
 }
@@ -386,7 +393,7 @@ fn check() -> Check {
     };
     out.ok = true;
     let ver = rel.tag_name.as_deref().unwrap_or("").trim().trim_start_matches(['v', 'V']).to_string();
-    if rel.draft.unwrap_or(false) || rel.prerelease.unwrap_or(false) || !newer(&ver, VERSION) {
+    if rel.draft.unwrap_or(false) || rel.prerelease.unwrap_or(false) || !clean_version(&ver) || !newer(&ver, VERSION) {
         return out;
     }
     out.newer = true;
@@ -467,7 +474,7 @@ struct Staged {
 fn read_staged() -> Option<Staged> {
     let s: Staged = serde_json::from_slice(&fs::read(update_dir().join("staged.json")).ok()?).ok()?;
     // only ever this folder's own file, named as the release names it
-    (s.name == setup_name(&s.ver) && s.sha256.len() == 64).then_some(s)
+    (clean_version(&s.ver) && s.name == setup_name(&s.ver) && s.sha256.len() == 64).then_some(s)
 }
 
 /// a downloaded installer that is still good: newer than this copy, the same bytes, signed by a trusted key
@@ -507,7 +514,7 @@ fn download(up: &Updater, stage: bool) -> Result<(), Fail> {
     }
     let rel = latest()?;
     let ver = rel.tag_name.as_deref().unwrap_or("").trim().trim_start_matches(['v', 'V']).to_string();
-    if rel.draft.unwrap_or(false) || rel.prerelease.unwrap_or(false) || !newer(&ver, VERSION) {
+    if rel.draft.unwrap_or(false) || rel.prerelease.unwrap_or(false) || !clean_version(&ver) || !newer(&ver, VERSION) {
         up.set("uptodate", VERSION, |_| {});
         return Ok(());
     }
@@ -548,7 +555,8 @@ fn download(up: &Updater, stage: bool) -> Result<(), Fail> {
             let part = dir.join(format!("{}.part", info.name));
             up.set("download", &ver, |s| s.total = info.size);
             let resp = open(&info.url)?;
-            let total = resp.header("content-length").and_then(|v| v.parse::<u64>().ok()).unwrap_or(info.size);
+            let length = resp.header("content-length").and_then(|v| v.trim().parse::<u64>().ok());
+            let total = length.unwrap_or(info.size);
             if total > MAX_SETUP {
                 return Err(Fail::Error("download too large".into()));
             }
@@ -573,7 +581,12 @@ fn download(up: &Updater, stage: bool) -> Result<(), Fail> {
                     rm(&part);
                     return Err(Fail::Error("download too large".into()));
                 }
-                f.write_all(&buf[..n])?;
+                // a full disk: the half-written file goes too, not only at the next download
+                if let Err(e) = f.write_all(&buf[..n]) {
+                    drop(f);
+                    rm(&part);
+                    return Err(e.into());
+                }
                 h.update(&buf[..n]);
                 if last.elapsed() > Duration::from_millis(250) {
                     last = Instant::now();
@@ -586,8 +599,18 @@ fn download(up: &Updater, stage: bool) -> Result<(), Fail> {
                     up.set("download", &ver, |s| { s.got = got; s.total = total; });
                 }
             }
-            f.sync_all()?;
+            let synced = f.sync_all();
             drop(f);
+            // a connection that ended early is a failed download, said as such: its signature would not match, and
+            // the window would wrongly blame the release ("isn't signed by StellarVisor's author")
+            if let Err(e) = synced {
+                rm(&part);
+                return Err(e.into());
+            }
+            if length.is_some_and(|l| l != got) {
+                rm(&part);
+                return Err(Fail::Error(format!("the download stopped early ({got} of {total} bytes)")));
+            }
             up.set("verify", &ver, |_| {});
             let digest = hex(&h.finalize());
             if published.as_deref().is_some_and(|p| p != digest) {
@@ -731,7 +754,7 @@ fn install(app: AppHandle, route: Option<String>) -> Result<(), String> {
         rm(&np);
         return Err(e);
     }
-    // the app closes (the closing sound still plays: RunEvent::Exit waits for it); the updater waits for it
+    // the app closes (RunEvent::Exit lets a sound still playing end; there is no closing sound); the updater waits for it
     std::thread::spawn(move || {
         std::thread::sleep(Duration::from_millis(500));
         app.exit(0);
@@ -839,7 +862,7 @@ pub fn run_helper(args: &[String]) -> i32 {
     let setup = PathBuf::from(setup);
     let name = setup_name(ver);
     // only ever this folder's own installer for that version, newer than this copy
-    if setup.parent().map(norm) != Some(norm(&dir)) || setup.file_name().map(|n| n.to_string_lossy().into_owned()) != Some(name.clone()) || !newer(ver, VERSION) {
+    if setup.parent().map(norm) != Some(norm(&dir)) || setup.file_name().map(|n| n.to_string_lossy().into_owned()) != Some(name.clone()) || !clean_version(ver) || !newer(ver, VERSION) {
         reopen();
         return 3;
     }
@@ -882,6 +905,8 @@ mod tests {
         assert_eq!(parse_version("1.2.3-beta"), Some([1, 2, 3, 0]));
         assert_eq!(parse_version("x"), None);
         assert!(newer("1.16.1", "1.16.0") && newer("2.0.0", "1.99.9") && !newer("1.16.0", "1.16.0") && !newer("bad", "1.0.0"));
+        assert!(clean_version("2.1.0") && clean_version("2.1.0-rc.1") && clean_version("2.1.0+build.5"));
+        assert!(!clean_version("") && !clean_version("9.9.9/../x") && !clean_version("9.9.9\\x") && !clean_version("9.9..9") && !clean_version("9 .9"));
     }
 
     #[test]

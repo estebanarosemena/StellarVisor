@@ -174,7 +174,8 @@ const STEPS = () => [['download', 'download', t('Download')], ['verify', 'shield
 function progressView() {
   $('.su-body', box).innerHTML = `<div class="su-prog">
     <div class="su-steps">${STEPS().map(([id, i, n]) => `<div class="su-step" data-st="${id}"><span>${ic(i)}</span><b>${n}</b></div>`).join('<i class="su-link"></i>')}</div>
-    <div class="su-bar"><span id="suBar"></span></div><div class="su-now" id="suNow" role="status">${t('Getting ready…')}</div></div>`;
+    <div class="su-bar" role="progressbar" aria-label="${esc(t('Download'))}" aria-valuemin="0" aria-valuemax="100"><span id="suBar"></span></div><div class="su-now" id="suNow">${t('Getting ready…')}</div>
+    <span class="su-sr" id="suSay" role="status">${t('Getting ready…')}</span></div>`;
   $('.su-foot', box).innerHTML = `<div class="su-meta">${ic('info')}<span id="suHint">${t('When it is installed, StellarVisor closes and opens again by itself.')}</span></div><div class="su-acts"><button class="btn ghost" data-su="cancel">${t('Cancel')}</button></div>`;
   R.anim($('.su-prog', box), [{ opacity: 0, transform: 'translate3d(0,10px,0)' }, { opacity: 1, transform: 'none' }], { d: 420, e: R.EASE.spring });
   const c = $('[data-su="cancel"]', box); if (c) c.focus({ preventScroll: true });  /* the button that was pressed is gone: the focus stays in the window */
@@ -186,12 +187,23 @@ function stepTo(id) {
   $$('.su-step', box).forEach((el, i) => { el.classList.toggle('done', i < k); el.classList.toggle('on', i === k); });
   $$('.su-link', box).forEach((el, i) => el.classList.toggle('done', i < k));
 }
-function bar(p, indet) { const s = box && $('#suBar', box); if (!s) return; s.parentElement.classList.toggle('indet', !!indet); if (!indet) s.style.transform = `scaleX(${Math.max(0, Math.min(1, p)).toFixed(3)})`; }
-const say = text => { const n = box && $('#suNow', box); if (n) n.textContent = text; };
+function bar(p, indet) {
+  const s = box && $('#suBar', box); if (!s) return; const b = s.parentElement; b.classList.toggle('indet', !!indet);
+  if (indet) { b.removeAttribute('aria-valuenow'); return; }
+  const v = Math.max(0, Math.min(1, p)); s.style.transform = `scaleX(${v.toFixed(3)})`; b.setAttribute('aria-valuenow', String(Math.round(v * 100)));
+}
+/* the line under the bar, and what a screen reader says: only a new step ("Downloading…", "Checking the download…"),
+   not every new megabyte (the line changes every 0.4 s while it downloads; the bar carries the numbers) */
+const say = (text, step = text) => {
+  const n = box && $('#suNow', box); if (!n) return; n.textContent = text;
+  const b = $('.su-bar', box), sr = $('#suSay', box);
+  if (b) b.setAttribute('aria-valuetext', text);
+  if (sr && step && sr.textContent !== step) sr.textContent = step;
+};
 function failView(text) {
   running = false; if (!box) return;
   R.sound('error');
-  $('.su-body', box).innerHTML = `<div class="su-fail">${ic('alert')}<div><b>${t('The update could not be installed')}</b><span>${esc(text)}</span></div></div>`;
+  $('.su-body', box).innerHTML = `<div class="su-fail" role="alert">${ic('alert')}<div><b>${t('The update could not be installed')}</b><span>${esc(text)}</span></div></div>`;
   $('.su-foot', box).innerHTML = `<div class="su-meta"></div><div class="su-acts"><button class="btn sec" data-su="page">${ic('external')}${t('Open the download page')}</button><button class="btn pri" data-su="close">${t('Close')}</button></div>`;
   closeX(true);
   $('[data-su="close"]', box).focus({ preventScroll: true });
@@ -223,7 +235,7 @@ async function start() {
     if (fresh) {
       if (s.st === 'checking') { bar(0, true); say(t('Getting ready…')); }
       else if (s.st === 'download') { stepTo('download'); bar(s.total ? s.got / s.total : 0, !s.total); last = Date.now();
-        say(s.total ? t('Downloading, {got} of {total}', { got: mb(s.got) || '0 MB', total: mb(s.total) }) : t('Downloading…')); }
+        say(s.total ? t('Downloading, {got} of {total}', { got: mb(s.got) || '0 MB', total: mb(s.total) }) : t('Downloading…'), t('Downloading…')); }
       else if (s.st === 'verify') { stepTo('verify'); bar(1); say(t('Checking the download…')); }
       else if (s.st === 'ready') { finish(s.ver); return; }
       else if (s.st === 'staged') {

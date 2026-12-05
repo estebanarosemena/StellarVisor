@@ -61,6 +61,8 @@ html[data-mode=light] .su-bar span{background:linear-gradient(90deg,var(--accent
 @keyframes suIndet{from{transform:translateX(-100%)}to{transform:translateX(294%)}}
 html[data-int=min] .su-bar.indet span{animation:none;transform:none;width:100%;opacity:.45}
 .su-now{margin-top:10px;font-size:var(--fs-sm);color:var(--mute);min-height:18px}
+/* the progress step, for screen readers only (js/update.js say) */
+.su-sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 .su-fail{display:flex;gap:var(--sp-md);align-items:flex-start;padding:16px;border-radius:var(--r-m);background:color-mix(in oklab,var(--accent) 9%,transparent);margin:6px 0 4px}
 .su-fail>svg{width:var(--ic-l);height:var(--ic-l);flex:none;color:var(--accent);margin-top:1px}
 .su-fail b{display:block;font-weight:500;margin-bottom:4px}
