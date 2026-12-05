@@ -743,7 +743,7 @@ function thumbAt(p, s) {
   let th = p.thumb;
   if (!th) {
     th = p.thumb = { v: document.createElement('video'), busy: false, want: null };
-    th.v.crossOrigin = 'anonymous'; th.v.muted = true; th.v.preload = 'metadata';  /* it loads the frames it seeks to, not the film ahead of them */ th.v.playsInline = true; th.v.disablePictureInPicture = true; th.v.src = p.S.src;
+    th.v.crossOrigin = 'anonymous'; th.v.muted = true; th.v.preload = 'metadata'; th.v.playsInline = true; th.v.disablePictureInPicture = true; th.v.src = p.S.src;  /* only the frames it seeks to are loaded */
     th.v.addEventListener('seeked', () => { th.busy = false; if (th.want != null) { const w = th.want; th.want = null; seekThumb(th, w); } });
     th.v.addEventListener('loadedmetadata', () => { if (th.want != null) { const w = th.want; th.want = null; seekThumb(th, w); } });
     th.v.addEventListener('error', () => { box.hidden = true; });
