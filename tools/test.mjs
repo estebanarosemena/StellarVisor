@@ -596,6 +596,13 @@ class HtmlParser {
     return { body: root, documentElement: root };
   }
 }
+await test('mail: every byte is one character of the same code (the MIME reader\'s text), few or many high ones; base64 in lines', () => {
+  const M = R.mail.mime, all = new Uint8Array(256).map((_, i) => i), many = new Uint8Array(40000).map((_, i) => i & 255);
+  for (const b of [all, many]) { const s = M.latin1(b); ok(s.length === b.length && [...s].every((c, i) => c.charCodeAt(0) === b[i]), `bytes 0x80 to 0x9F read back (${b.length})`); }
+  const raw = ['Content-Type: application/octet-stream; name="a.bin"', 'Content-Transfer-Encoding: base64', '', 'AAEC', 'A/8=', ''].join('\r\n');
+  const junk = raw.replace('A/8=', 'A/8=!');
+  ok([R.mail.open(enc(raw)), R.mail.open(enc(junk))].every(m => m.files[0].data.join() === '0,1,2,3,255'), 'base64 in lines, and with a stray character');
+});
 await test('mail as programs send it: format=flowed, a footer beside the HTML, a picture between two texts, an invitation', () => {
   ctx.DOMParser = HtmlParser; ctx.URL = URL;
   try {

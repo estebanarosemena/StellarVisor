@@ -6,16 +6,35 @@
 (() => {
 const R = window.R = window.R || {};
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
-const latin1 = b => { let s = ''; for (let i = 0; i < b.length; i += 8192) s += String.fromCharCode(...b.subarray(i, i + 8192)); return s; };
+/* the bytes as a text of the same length, a character per byte (the MIME reader works on that). Spreading them into
+   String.fromCharCode, 8 KB at a time, took 12 s for a 34 MB message. The browser's own decoders do it: Windows-1252
+   is that but for 27 bytes from 0x80 to 0x9F, put back after (a message is mostly ASCII: its attachments are base64);
+   with many of those bytes, each byte widened to 16 bits and read as UTF-16 */
+const W1252 = '€‚ƒ„…†‡ˆ‰Š‹ŒŽ‘’“”•–—˜™š›œžŸ';
+const C1 = new Map([...W1252].map((c, i) => [c, String.fromCharCode([0x80, 0x82, 0x83, 0x84, 0x85, 0x86, 0x87, 0x88, 0x89, 0x8A, 0x8B, 0x8C, 0x8E, 0x91, 0x92, 0x93, 0x94, 0x95, 0x96, 0x97, 0x98, 0x99, 0x9A, 0x9B, 0x9C, 0x9E, 0x9F][i])]));
+const C1_RE = new RegExp(`[${W1252}]`, 'g');
+const latin1 = b => {
+  let c1 = 0; for (let i = 0; i < b.length; i++) if ((b[i] & 0xE0) === 0x80) c1++;
+  if (c1 < 8192) return new TextDecoder('windows-1252').decode(b).replace(C1_RE, c => C1.get(c));
+  const d = new TextDecoder('utf-16le'), w = new Uint16Array(Math.min(b.length, 1 << 20)); let s = '';
+  for (let i = 0; i < b.length; i += w.length) { const n = Math.min(w.length, b.length - i); w.set(b.subarray(i, i + n)); s += d.decode(w.subarray(0, n)); }
+  return s;
+};
 const bytesOf = s => { const u = new Uint8Array(s.length); for (let i = 0; i < s.length; i++) u[i] = s.charCodeAt(i) & 255; return u; };
 /* no character set named, or US-ASCII (which can't hold an accent) over 8-bit text: UTF-8 when it is that, otherwise
-   Windows-1252, what old mailers on Windows wrote (it came out with a "�" for each accent) */
+   Windows-1252, what old mailers on Windows wrote (it came out with a question mark in a diamond for each accent) */
 const decodeText = (bytes, cs) => {
   if (!cs || /^\s*(us-ascii|ascii)\s*$/i.test(cs)) { try { return new TextDecoder('utf-8', { fatal: true }).decode(bytes); } catch { return new TextDecoder('windows-1252').decode(bytes); } }
   return decodeNamed(bytes, cs);
 };
 const decodeNamed = (bytes, cs) => { try { return new TextDecoder((cs || 'utf-8').trim().toLowerCase().replace(/^(us-ascii|ascii)$/, 'utf-8')).decode(bytes); } catch { return new TextDecoder().decode(bytes); } };
-const b64 = s => { try { return bytesOf(atob(s.replace(/[^A-Za-z0-9+/=]/g, ''))); } catch { return new Uint8Array(0); } };
+/* base64 as mailers write it, in lines (the browser's decoders skip the line breaks themselves); anything else in it
+   (a stray character a relay put there) taken out only when the plain reading fails */
+const B64JUNK = /[^A-Za-z0-9+/=]/g;
+const b64 = s => {
+  if (Uint8Array.fromBase64) { try { return Uint8Array.fromBase64(s, { lastChunkHandling: 'loose' }); } catch { try { return Uint8Array.fromBase64(s.replace(B64JUNK, ''), { lastChunkHandling: 'loose' }); } catch { /* the older way below */ } } }
+  try { return bytesOf(atob(s)); } catch { try { return bytesOf(atob(s.replace(B64JUNK, ''))); } catch { return new Uint8Array(0); } }
+};
 const qp = (s, header) => bytesOf((header ? s.replace(/_/g, ' ') : s).replace(/=\r?\n/g, '').replace(/=([0-9A-Fa-f]{2})/g, (_, h) => String.fromCharCode(parseInt(h, 16))));
 
 /* =?utf-8?B?...?= and =?iso-8859-1?Q?...?= in headers */
