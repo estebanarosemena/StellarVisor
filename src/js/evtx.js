@@ -605,7 +605,7 @@ function render(d, ctx) {
   });
   return { stats: statsOf(V), toc: ui.toc.slice(0, 200) };
 }
-const csvCell = v => { const s = String(v ?? ''); return /[",\n\r;]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s; };
+const csvCell = v => R.csvCell(v);
 function toCsv(list) {
   const head = [t('Date and time'), t('Level'), t('Source'), 'ID', t('What happened'), t('Log'), t('Computer'), t('User'), t('Record'), t('Details')];
   const rows = list.map(e => [e.iso, lvName(e.k), e.prov, e.id, summary(e), e.ch, e.pc, e.uid, e.rid, e.data.map(([k, v]) => k ? `${k}=${v}` : v).join('; ')]);

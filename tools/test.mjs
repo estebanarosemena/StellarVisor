@@ -40,10 +40,21 @@ class XmlParser {
 }
 for (const f of ['markdown.js', 'docx.js', 'docxw.js', 'sqlite.js', 'model.js']) vm.runInContext(readFileSync(join(root, 'src/js', f), 'utf8'), ctx, { filename: f });
 const R = ctx.R;
+/* the exported CSV cell (core.js), shared by the calendar, contacts, events and money exports */
+{ const core = readFileSync(join(root, 'src/js/core.js'), 'utf8'), a = core.indexOf('R.csvCell = v =>'), b = core.indexOf('\n};', a) + 3;
+  vm.runInContext(core.slice(a, b), ctx); }
+
 
 let passed = 0;
 const fails = [];
 const test = async (name, fn) => { try { await fn(); passed++; } catch (e) { fails.push(`${name}: ${e.message}`); } };
+test('CSV export: formulas are neutralised, numbers and plain text are kept', () => {
+  const c = R.csvCell, eq = (got, want) => { if (got !== want) throw new Error(`${JSON.stringify(got)} ≠ ${JSON.stringify(want)}`); };
+  eq(c('=HYPERLINK("http://x")'), `"'=HYPERLINK(""http://x"")"`);
+  eq(c('@SUM(A1)'), "'@SUM(A1)"); eq(c('+cmd|x'), "'+cmd|x"); eq(c('-2+3'), "'-2+3"); eq(c('\tx'), "'\tx");
+  eq(c('-12.50'), '-12.50'); eq(c('+34 600 123 456'), '+34 600 123 456'); eq(c('-1.234,56'), '"-1.234,56"');
+  eq(c('Ana; Luis'), '"Ana; Luis"'); eq(c(null), ''); eq(c(42), '42'); eq(c('a=b'), 'a=b');
+});
 const ok = (cond, msg) => { if (!cond) throw new Error(msg); };
 
 // ---------- Markdown: nothing a document says can run ----------

@@ -280,7 +280,7 @@ function eventIcs(cal, ev) {
 }
 const pad = n => String(n).padStart(2, '0');
 const localStamp = (ms, dateOnly) => { const d = new Date(ms); return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}${dateOnly ? '' : ` ${pad(d.getHours())}:${pad(d.getMinutes())}`}`; };
-const csvCell = v => { const s = String(v ?? ''); return /[",\n\r;]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s; };
+const csvCell = v => R.csvCell(v);
 /* every event once (a repeating one with its rule), times in your time zone */
 function toCsv(cal) {
   const head = [t('Title'), t('Start'), t('End'), t('All day'), t('Place'), t('Organizer'), t('Repeats'), t('Description')];

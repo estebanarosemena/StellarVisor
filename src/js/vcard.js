@@ -135,7 +135,7 @@ function qrCard(c, full = true) {
   L.push('END:VCARD');
   return L.join('\n');
 }
-const csvCell = v => { const s = String(v ?? ''); return /[",\n\r;]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s; };
+const csvCell = v => R.csvCell(v);
 function toCsv(list) {
   const head = [t('Name'), t('Given name'), t('Family name'), t('Organization'), t('Job title'), t('Phones'), t('Emails'), t('Address'), t('Birthday'), t('Website'), t('Notes')];
   const rows = list.map(c => [c.name, c.n[1] || '', c.n[0] || '', c.org, c.title, c.tels.map(x => x.v).join(' / '), c.emails.map(x => x.v).join(' / '), c.adrs[0] ? adrLines(c.adrs[0]).join(', ') : '', c.bday, c.urls.join(' '), c.note]);

@@ -80,7 +80,7 @@ const xmlEncoding = buf => { const head = new TextDecoder('latin1').decode(new U
 const decodeXml = buf => decode(buf, xmlEncoding(buf) || undefined);
 
 /* a CSV cell (comma separated, quoted when it must be), with a BOM so Excel reads the accents */
-const csvCell = v => { const s = String(v ?? ''); return /[",\n\r;]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s; };
+const csvCell = v => R.csvCell(v);
 const csv = rows => '﻿' + rows.map(r => r.map(csvCell).join(',')).join('\r\n') + '\r\n';
 
 /* an amount in its currency, in the reader's language (an unknown code: the number and the code) */
