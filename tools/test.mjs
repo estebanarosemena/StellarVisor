@@ -332,6 +332,19 @@ await test('calendar: repeating events', () => {
   ok(R.ical.occurrences(moved, Date.UTC(2026, 0, 1), Date.UTC(2026, 0, 31)).map(o => `${new Date(o.start).getUTCDate()}${o.ev.title[0]}`).join() === '5D,6M,7D', 'RECURRENCE-ID replaces one occurrence');
   const ny = R.ical.parse('BEGIN:VCALENDAR\nBEGIN:VEVENT\nDTSTART;TZID=America/New_York:20260302T090000\nRRULE:FREQ=WEEKLY;COUNT=2\nEND:VEVENT\nEND:VCALENDAR');
   ok(R.ical.occurrences(ny, Date.UTC(2026, 2, 1), Date.UTC(2026, 3, 1)).map(o => new Date(o.start).getUTCHours()).join() === '14,13', 'the wall clock is kept across a clock change');
+  ok(days(ev('FREQ=MONTHLY;BYDAY=FR;BYMONTHDAY=13'), [2026, 0, 1], [2027, 0, 1]).join() === '2026-02-13,2026-03-13,2026-11-13', 'BYDAY with BYMONTHDAY: the days in both (Friday the 13th)');
+  let big = ''; try { big = days(ev('FREQ=DAILY;INTERVAL=999999999'), [2026, 0, 1], [2026, 1, 1]).join(); } catch (e) { big = `threw ${e.message}`; }
+  ok(big === '2026-01-05', `a huge INTERVAL: ${big}`);
+});
+await test('calendar: the hours a clock change skips or repeats', () => {
+  const at = (tz, s) => new Date(R.ical.parse(`BEGIN:VCALENDAR\nBEGIN:VEVENT\nDTSTART;TZID=${tz}:${s}\nEND:VEVENT\nEND:VCALENDAR`).events[0].start.utc).toISOString().slice(0, 16);
+  ok(at('Europe/Berlin', '20260329T013000') === '2026-03-29T00:30', 'the hour before the change (CET)');
+  ok(at('Europe/Berlin', '20260329T023000') === '2026-03-29T01:30' && at('America/New_York', '20260308T023000') === '2026-03-08T07:30', 'a skipped time moves on by the change');
+  ok(at('America/New_York', '20260308T033000') === '2026-03-08T07:30' && at('Australia/Sydney', '20261004T023000') === '2026-10-03T16:30', 'just after, and south of the equator');
+  ok(at('Europe/Berlin', '20261025T023000') === '2026-10-25T00:30' && at('America/New_York', '20261101T013000') === '2026-11-01T05:30' && at('Australia/Sydney', '20260405T023000') === '2026-04-04T15:30', 'a repeated time is the first one');
+  /* an older way of writing a zone's rule: the Sunday among the 8th to the 14th (the second one) */
+  const z = R.ical.parse('BEGIN:VCALENDAR\nBEGIN:VTIMEZONE\nTZID:Old US\nBEGIN:STANDARD\nDTSTART:19671029T020000\nTZOFFSETFROM:-0400\nTZOFFSETTO:-0500\nRRULE:FREQ=YEARLY;BYMONTH=11;BYDAY=SU;BYMONTHDAY=1,2,3,4,5,6,7\nEND:STANDARD\nBEGIN:DAYLIGHT\nDTSTART:19870405T020000\nTZOFFSETFROM:-0500\nTZOFFSETTO:-0400\nRRULE:FREQ=YEARLY;BYMONTH=3;BYDAY=SU;BYMONTHDAY=8,9,10,11,12,13,14\nEND:DAYLIGHT\nEND:VTIMEZONE\nBEGIN:VEVENT\nDTSTART;TZID=Old US:20260305T120000\nEND:VEVENT\nBEGIN:VEVENT\nDTSTART;TZID=Old US:20260310T120000\nEND:VEVENT\nEND:VCALENDAR');
+  ok(z.events[0].start.utc === Date.UTC(2026, 2, 5, 17) && z.events[1].start.utc === Date.UTC(2026, 2, 10, 16), 'BYDAY=SU with BYMONTHDAY=8..14 in a VTIMEZONE');
 });
 await test('calendar: one event as .ics and the list as CSV', () => {
   const cal = R.ical.parse(new TextDecoder().decode(R.ical.sample()));
@@ -392,6 +405,32 @@ await test('mail: plain text links, preamble and epilogue', () => {
   ok(!m.html.includes('Epilogue') && !m.html.includes('MIME message') && !m.html.includes('<p></p>') && !m.files.length, `preamble or epilogue taken for a part: ${m.html}`);
   const open = R.mail.open(enc('Content-Type: multipart/alternative; boundary=x\r\n\r\n--x\r\nContent-Type: text/plain\r\n\r\nNo closing boundary\r\n'));
   ok(open.html.includes('No closing boundary'), 'a message cut before its closing boundary keeps its last part');
+});
+/* the browser's HTML parser, as much of it as the e-mail cleaner walks (nodes, their attributes and text), on the XML
+   stub above; lent only while these tests run */
+class HNode {
+  constructor(tag, attrs) { this.localName = tag; this.nodeType = 1; this.attrs = attrs; this.childNodes = []; }
+  getAttribute(k) { return Object.hasOwn(this.attrs, k) ? this.attrs[k] : null; }
+  get textContent() { return this.childNodes.map(n => n.nodeType === 3 ? n.nodeValue : n.textContent).join(''); }
+}
+class HtmlParser {
+  parseFromString(s) {
+    const conv = e => { const n = new HNode(String(e.tagName).toLowerCase(), e.attrs); n.childNodes = e.nodes.map(c => typeof c === 'string' ? { nodeType: 3, nodeValue: c } : conv(c)); return n; };
+    const root = conv(new XmlParser().parseFromString(s));
+    return { body: root, documentElement: root };
+  }
+}
+vm.runInContext(readFileSync(join(root, 'src/js/mht.js'), 'utf8'), ctx, { filename: 'mht.js' });
+await test('web archives: a picture the page holds itself never opens an attribute', () => {
+  ctx.DOMParser = HtmlParser; ctx.URL = URL;
+  try {
+    const page = `<html><body><p>Hi</p><img src='data:image/png;base64,iVBOR" onerror="alert(1)' alt="bad"/><img src="data:image/png;base64,iVBO Rw0K" alt="own"/><img src="pic.png" alt="kept"/></body></html>`;
+    const raw = ['MIME-Version: 1.0', 'Content-Type: multipart/related; boundary="B"', '', '--B', 'Content-Type: text/html', 'Content-Location: https://x.example/a/page.html', '', page,
+      '--B', 'Content-Type: image/png', 'Content-Transfer-Encoding: base64', 'Content-Location: https://x.example/a/pic.png', '', 'iVBORw0KGgo=', '--B--', ''].join('\r\n');
+    const v = R.mht.open(enc(raw));
+    ok(!/["'\s]on\w+=/i.test(v.html) && !v.html.includes('alert'), `an attribute escaped: ${v.html}`);
+    ok(v.html.includes('src="data:image/png;base64,iVBORw0K"') && v.html.includes('src="data:image/png;base64,iVBORw0KGgo="') && v.shown === 1, `the page's own picture and the archive's: ${v.html}`);
+  } finally { delete ctx.DOMParser; delete ctx.URL; }
 });
 
 // ---------- the video player's pure parts (js/video.js): times, sidecar subtitles, cues, frame rate, MP4 chapters, WebM length ----------
@@ -1684,7 +1723,7 @@ for (const f of ['oxml.js', 'invoice.js', 'bank.js', 'ipynb.js', 'slides.js']) v
     ok(Q.order === 'dmy' && Q.accounts[0].id === 'Savings' && t0.date === '2024-01-31' && t0.splits.length === 2 && Q.accounts[0].txs[1].amount === 1000.5, 'qif');
     const csv = B.toCsv(Q.accounts[0].chrono.map(x => ({ x, a: Q.accounts[0] })), Q);
     ok(/^﻿?Date,Account,Payee/.test(csv) && csv.includes('2024-01-31,Savings,A,,Food | Fun,-5.00'), 'csv');
-    const amt = { '1,234.56': 1234.56, '1.234,56': 1234.56, '(12.50)': -12.5, '-12,5': -12.5, '12-': -12, '€ 3.50': 3.5, abc: null, '': null };
+    const amt = { '1,234.56': 1234.56, '1.234,56': 1234.56, '(12.50)': -12.5, '-12,5': -12.5, '12-': -12, '€ 3.50': 3.5, '1.234.567': 1234567, '-1.234.567,5': -1234567.5, '1.234': 1.234, abc: null, '': null };
     for (const [s, v] of Object.entries(amt)) ok(B.amount(s) === v, `amount ${s} -> ${B.amount(s)}`);
   });
   await test('bank: junk and other files fail with a message, never a hang', () => {
@@ -1707,6 +1746,14 @@ for (const f of ['oxml.js', 'invoice.js', 'bank.js', 'ipynb.js', 'slides.js']) v
   await test('notebook: not JSON, not a notebook', () => {
     let err = ''; try { N.parse('{bad'); } catch (e) { err = e.message; } ok(/isn't valid JSON/.test(err), err);
     err = ''; try { N.parse('{"a":1}'); } catch (e) { err = e.message; } ok(/isn't a Jupyter notebook/.test(err), err);
+  });
+  await test('notebook: a cell attachment\'s type never opens an attribute; a broken %-escape is no attachment', () => {
+    const img = name => `<p><img alt="pic" data-src="nb-att-${name}"></p>`;
+    const bad = N.tidyMd(img('a.png'), { 'a.png': { 'image/png" style="position:fixed;inset:0': 'AAAA' } });
+    ok(!/style=|position/.test(bad) && /nb-pic/.test(bad), `a made-up type: ${bad}`);
+    ok(/src="data:image\/png;base64,iVBORw0KGgo="/.test(N.tidyMd(img('a.png'), { 'a.png': { 'image/png': 'iVBORw0KGgo=' } })), 'a real attachment');
+    let out = ''; try { out = N.tidyMd(img('%E0%A4%A'), { x: {} }); } catch (e) { out = `threw ${e.message}`; } ok(/nb-pic/.test(out), out);
+    ok(/nb-pic/.test(N.tidyMd(img('__proto__'), {})) && /nb-pic/.test(N.tidyMd(img('x'), { x: 'iVBOR' })), 'an inherited name, a bundle that is not an object');
   });
   await test('slides: the sample deck, its titles, hidden slide, notes, table and chart', async () => {
     const D = await S.open(S.sample(), 'deck.pptx');

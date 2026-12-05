@@ -873,8 +873,9 @@ function slideBox(S, i, cls = '') {
 /* the pictures a slide shows, read from the package as it comes into view (each once, kept as a blob URL until the
    document closes) */
 function urlOf(S, p) {
+  const gen = S.gen || 0;
   if (!S.urls.has(p)) S.urls.set(p, (async () => {
-    const bytes = await S.zip.read(p); if (!bytes) return null;
+    const bytes = await S.zip.read(p); if (!bytes || (S.gen || 0) !== gen) return null;  /* let go while it was read: no URL to leak */
     const ext = p.split('.').pop().toLowerCase(), url = URL.createObjectURL(new Blob([bytes], { type: MIME[ext] || 'application/octet-stream' }));
     S.made.push(url); return url;
   })().catch(() => null));
@@ -1181,7 +1182,7 @@ function free(d) {
   if (show) show.close();
   if (d.obs) d.obs.forEach(o => o.disconnect());
   for (const u of S.made) URL.revokeObjectURL(u);
-  S.made = []; S.urls.clear();
+  S.made = []; S.urls.clear(); S.gen = (S.gen || 0) + 1;
   if (live && live.d === d) live = null;
 }
 

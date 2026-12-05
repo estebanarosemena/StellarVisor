@@ -80,10 +80,9 @@ function vtz(c) {
     if (o.rr && o.rr.freq === 'YEARLY') {
       for (const yy of [y - 1, y, y + 1]) {
         if (yy < o.st.y) continue;
+        /* the first day the rule picks in its month: "-1SU", "2SU", or the older "SU" with BYMONTHDAY=8,...,14 */
         const mo = (o.rr.bymonth && o.rr.bymonth[0]) || o.st.m;
-        let d = o.st.d;
-        if (o.rr.byday && o.rr.byday.length) { const bd = o.rr.byday[0]; d = nthWeekday(yy, mo, bd.wd, bd.n || 1); }
-        else if (o.rr.bymonthday && o.rr.bymonthday.length) d = o.rr.bymonthday[0];
+        const d = monthDays(yy, mo, o.rr, o.st.d)[0];
         if (!d) continue;
         const u = at({ y: yy, m: mo, d, h: o.st.h, mi: o.st.mi, s: o.st.s });
         if (o.rr.until != null && u > o.rr.until) continue;
@@ -115,13 +114,18 @@ function zoneFor(tzid, cal) {
   return z;
 }
 const UTC = { name: 'UTC', offset: () => 0 };
-/* a wall-clock time in a zone -> UTC ms (a time skipped by a clock change moves forward, as calendars do) */
+/* a wall-clock time in a zone -> UTC ms. The offsets in force a day before and a day after are the only ones it can
+   have: the one that gives this wall time back is the answer; when both do (the hour repeated when the clocks go
+   back) the first is, as RFC 5545 says; when neither does (the hour skipped when they go forward) the time moves on by
+   the change, with the offset from before it, as calendars do */
 function toUtc(w, zone) {
   const guess = Date.UTC(w.y, w.m - 1, w.d, w.h, w.mi, w.s);
   if (zone === 'local') return new Date(w.y, w.m - 1, w.d, w.h, w.mi, w.s).getTime();
   if (!zone) return guess;
-  const o1 = zone.offset(guess - 0), u1 = guess - o1 * 60000, o2 = zone.offset(u1);
-  return o1 === o2 ? u1 : guess - Math.max(o1, o2) * 60000;
+  const a = zone.offset(guess - DAY), b = zone.offset(guess + DAY), ua = guess - a * 60000;
+  if (a === b) return ua;
+  const ub = guess - b * 60000, okA = zone.offset(ua) === a, okB = zone.offset(ub) === b;
+  return okA && okB ? Math.min(ua, ub) : okA ? ua : okB ? ub : ua;
 }
 
 /* ---------- dates and rules ---------- */
@@ -151,11 +155,16 @@ function nthWeekday(y, m, wd, n) {
   if (n < 0) { const d = last - ((dow(y, m, last) - wd + 7) % 7) + (n + 1) * 7; return d >= 1 ? d : 0; }
   return 0;
 }
-/* the days of a month a BYDAY/BYMONTHDAY list picks (plain weekdays: all of them) */
+/* the days of a month a BYDAY/BYMONTHDAY list picks (plain weekdays: all of them); with both, the days in both
+   ("Friday the 13th": BYDAY=FR;BYMONTHDAY=13) */
 function monthDays(y, m, r, fallback) {
-  const last = dim(y, m), out = new Set();
+  const last = dim(y, m);
+  let out = new Set();
   if (r.byday) for (const b of r.byday) { if (b.n) { const d = nthWeekday(y, m, b.wd, b.n); if (d) out.add(d); } else for (let d = 1 + ((b.wd - dow(y, m, 1) + 7) % 7); d <= last; d += 7) out.add(d); }
-  if (r.bymonthday) for (const n of r.bymonthday) { const d = n > 0 ? n : last + 1 + n; if (d >= 1 && d <= last && (!r.byday || out.has(d))) out.add(d); }
+  if (r.bymonthday) {
+    const md = new Set(r.bymonthday.map(n => (n > 0 ? n : last + 1 + n)).filter(d => d >= 1 && d <= last));
+    out = r.byday ? new Set([...out].filter(d => md.has(d))) : md;
+  }
   if (!r.byday && !r.bymonthday && fallback <= last) out.add(fallback);
   return [...out].sort((a, b) => a - b);
 }
@@ -165,7 +174,8 @@ function each(st, r, fn) {
   const addD = (w, n) => { const x = new Date(Date.UTC(w.y, w.m - 1, w.d) + n * DAY); return { y: x.getUTCFullYear(), m: x.getUTCMonth() + 1, d: x.getUTCDate() }; };
   const keyOf = w => w.y * 10000 + w.m * 100 + w.d, first = keyOf(st);
   let n = 0;
-  const emit = w => { if (keyOf(w) < first) return true; if (r.count != null && n >= r.count) return false; n++; return fn(w); };
+  /* past the year 9999 (or a date a huge INTERVAL made invalid) nothing more comes: no clock can say when it is */
+  const emit = w => { if (!(w.y <= 9999)) return false; if (keyOf(w) < first) return true; if (r.count != null && n >= r.count) return false; n++; return fn(w); };
   for (let k = 0; k < 50000; k++) {
     let days = [];
     if (r.freq === 'DAILY') { const w = addD(st, k * r.interval); if ((!r.bymonth || r.bymonth.includes(w.m)) && (!r.byday || r.byday.some(b => b.wd === dow(w.y, w.m, w.d))) && (!r.bymonthday || r.bymonthday.includes(w.d))) days = [w]; }
@@ -175,9 +185,11 @@ function each(st, r, fn) {
       days = wds.map(wd => addD(ws, (wd - r.wkst + 7) % 7)).filter(w => !r.bymonth || r.bymonth.includes(w.m)).sort((a, b) => keyOf(a) - keyOf(b));
     } else if (r.freq === 'MONTHLY') {
       const mm = st.m - 1 + k * r.interval, y = st.y + Math.floor(mm / 12), m = (mm % 12) + 1;
+      if (!(y <= 9999)) return;
       if (!r.bymonth || r.bymonth.includes(m)) days = monthDays(y, m, r, st.d).map(d => ({ y, m, d }));
     } else if (r.freq === 'YEARLY') {
       const y = st.y + k * r.interval;
+      if (!(y <= 9999)) return;
       for (const m of r.bymonth || [st.m]) days.push(...(r.byday || r.bymonthday ? monthDays(y, m, r, st.d) : (st.d <= dim(y, m) ? [st.d] : [])).map(d => ({ y, m, d })));
     } else return;
     for (const w of days) if (emit(w) === false) return;
