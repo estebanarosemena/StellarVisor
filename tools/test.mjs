@@ -2498,6 +2498,22 @@ for (const f of ['oxml.js', 'invoice.js', 'bank.js', 'ipynb.js', 'slides.js']) v
     const cc = R.diff.parse('diff --cc m.txt\n@@@ -1,2 -1,2 +1,3 @@@\n  one\n+ two\n -three\n').files[0];
     ok(/<tr class="df-eq"><td class="ln"><\/td>.*<td class="ln" data-n="1"><\/td>/.test(R.diff.rows(cc, true)), 'the new number on the right');
   });
+  await test('diff: a hunk coloured a piece at a time as its rows come is coloured as when it was coloured whole', () => {
+    /* a JavaScript hunk of 900 lines with comments and template strings over several lines, and changed words */
+    const body = []; for (let i = 0; i < 900; i++) body.push(i % 97 === 0 ? ' /* a comment' : i % 97 === 3 ? ' still */ let a = 1;' : i % 61 === 0 ? ' const s = `one' : i % 61 === 2 ? ' two` + x;' : i % 5 === 1 ? `-  const v${i} = f("old ${i}", ${i}); // n` : i % 5 === 2 ? `+  const v${i} = f("new ${i}", ${i + 1}); // n` : `   call(Thing${i}, 'q');`);
+    const adds = body.filter(l => l[0] !== '-').length, dels = body.filter(l => l[0] !== '+').length;
+    const p = ['diff --git a/a.js b/a.js', '--- a/a.js', '+++ b/a.js', `@@ -1,${dels} +1,${adds} @@`, ...body].join('\n') + '\n';
+    const lh = R.md.lineHighlighter;
+    for (const split of [false, true]) {
+      R.md.lineHighlighter = null; const whole = R.diff.rows(R.diff.parse(p).files[0], split); R.md.lineHighlighter = lh;
+      ok(whole.includes('tk-c') && whole.includes('class="dw"'), 'coloured, with changed words');
+      for (const max of [1, 7, 333, Infinity]) { const f = R.diff.parse(p).files[0], c = { h: 0, k: 0, p: 0, s: false, n: 0 }; let out = '', g = 0; while (c.h < f.hunks.length && g++ < 5000) out += R.diff.rows(f, split, c, max); ok(out === whole, `split ${split}, ${max} at a time`); }
+    }
+    /* the pieces the highlighter gives are the lines it gives whole */
+    const code = 'a /* b\nc */ d\n`e\nf` "g"\n# h\n', all = R.md.highlightLines(code, 'js'), next = R.md.lineHighlighter(code, 'js'), got = [];
+    for (let k = 0; k < 10; k++) got.push(...next(2));
+    ok(JSON.stringify(got) === JSON.stringify(all) && all.length === 6, JSON.stringify(got));
+  });
   await test('diff: changed words are found piece by piece, and the room shared by a hunk runs out at the same line', () => {
     const J = x => JSON.stringify(x);
     ok(J(R.diff.wordDiff('a b c d e', 'a b x d e')) === '[[[4,5]],[[4,5]]]', 'the middle of shared ends');
