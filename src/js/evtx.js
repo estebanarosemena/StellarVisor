@@ -323,9 +323,10 @@ function open(buf, fileName) {
 
 /* ---------- what the common events mean (by provider and ID) ---------- */
 const provKey = p => { const k = String(p || '').toLowerCase().replace(/^microsoft-windows-/, '').replace(/[\s_]+/g, '-'); return { dcom: 'distributedcom', 'security-auditing': 'security', 'eventlog': 'eventlog' }[k] || k; };
-let NOTES = null;
-/* [title, explanation, the values that make the summary (names, or positions for unnamed values)] */
-const notes = () => NOTES || (NOTES = {
+let NOTES = null, NOTES_L = null;
+/* [title, explanation, the values that make the summary (names, or positions for unnamed values)]; made again when the
+   language changes */
+const notes = () => (NOTES && NOTES_L === loc() ? NOTES : (NOTES_L = loc(), NOTES = {
   'security:4624': [t('An account signed in'), t('Someone or something signed in to this PC. The logon type says how: 2 at the keyboard, 3 over the network, 5 as a service, 7 unlocking the screen, 10 through Remote Desktop.'), ['TargetUserName', 'LogonType']],
   'security:4625': [t('A sign-in failed'), t('Someone tried to sign in and failed: a wrong password, an unknown account or one that is disabled. Many in a row from the same address can mean someone is guessing passwords.'), ['TargetUserName', 'IpAddress']],
   'security:4634': [t('An account signed out'), t('A sign-in session ended. Windows writes one for every session, also those that services and the network open.'), ['TargetUserName']],
@@ -401,7 +402,7 @@ const notes = () => NOTES || (NOTES = {
   'windows-defender:1116': [t('Malware found'), t('Microsoft Defender found malware or other potentially unwanted software.'), ['Threat Name']],
   'windows-defender:1117': [t('Malware dealt with'), t('Microsoft Defender acted on malware: it removed it or put it in quarantine.'), ['Threat Name']],
   'windows-defender:5001': [t('Real-time protection turned off'), t("Microsoft Defender's real-time protection was turned off. Turn it back on unless you did it on purpose.")],
-});
+}));
 const noteOf = e => notes()[`${provKey(e.prov)}:${e.id}`] || null;
 const pick = (e, k) => typeof k === 'number' ? (e.data.filter(([n]) => !n)[k] || e.data[k] || [])[1] : (e.data.find(([n]) => n === k) || [])[1];
 const LOGON = () => ({ 2: t('At the keyboard'), 3: t('Over the network'), 4: t('A scheduled task'), 5: t('A service'), 7: t('Unlocking the screen'), 8: t('Network, password in clear text'), 9: t('With other credentials'), 10: t('Remote Desktop'), 11: t('Saved credentials') });
@@ -416,8 +417,10 @@ function dataText(k, v) {
   if (/^S-1-[\d-]+$/.test(s) && SIDS()[s]) return `${s} · ${SIDS()[s]}`;
   return s;
 }
+/* an event's one line (kept, and made again in another language) */
 function summary(e) {
-  if (e.sum != null) return e.sum;
+  if (e.sum != null && e.sumL === loc()) return e.sum;
+  e.sumL = loc();
   const n = noteOf(e), vals = n && n[2] ? n[2].map(k => { const v = pick(e, k); return k === 'LogonType' && LOGON()[v] ? LOGON()[v] : v; }).filter(v => v && v !== '-') : [];
   const first = e.msg ? e.msg.split('\n')[0] : '';
   e.sum = n ? [n[0], ...vals].join(' · ') : first || e.data.filter(([, v]) => v && v !== '-').slice(0, 3).map(([k, v]) => k ? `${k}: ${v}` : v).join(' · ');
@@ -441,7 +444,7 @@ const when = e => (Number.isNaN(e.t) ? '—' : fmt().row.format(e.t));
 const dayKey = ms => { if (Number.isNaN(ms)) return 'x'; const d = new Date(ms); return `${d.getFullYear()}${String(d.getMonth() + 1).padStart(2, '0')}${String(d.getDate()).padStart(2, '0')}`; };
 /* "4624, 4625, 7000-7045": the IDs a filter asks for */
 const idsOf = s => String(s || '').split(/[\s,;]+/).map(x => /^(\d+)(?:-(\d+))?$/.exec(x)).filter(Boolean).map(m => [+m[1], m[2] ? +m[2] : +m[1]]);
-const hay = e => e.hay || (e.hay = fold([e.prov, e.id, e.task, e.pc, e.uid, e.ch, e.msg, summary(e), ...e.data.map(([k, v]) => `${k} ${v}`)].join(' ')));
+const hay = e => (e.hay && e.hayL === loc() ? e.hay : (e.hayL = loc(), e.hay = fold([e.prov, e.id, e.task, e.pc, e.uid, e.ch, e.msg, summary(e), ...e.data.map(([k, v]) => `${k} ${v}`)].join(' '))));
 
 /* the events in the order shown (newest first, unless asked otherwise), then the filters */
 /* while the log is read in the background the list grows: only the new events are sorted, then merged into the order

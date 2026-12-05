@@ -303,6 +303,19 @@ await test('sqlite damaged files fail fast', () => {
   ok(Date.now() - t0 < 5000, `300 damaged files took ${Date.now() - t0} ms`);
 });
 
+await test('sqlite: a WITHOUT ROWID table is read in its key order; quoted names, types and the defaults of added columns', () => {
+  /* written by SQLite 3.50 (page size 512): w ("x ""y""" text, n int, PRIMARY KEY (n DESC, "x ""y""")) WITHOUT ROWID with 4 rows, and
+     t (id INTEGER, v text, PRIMARY KEY (id)) with one row written before ALTER TABLE added z (DEFAULT 'it''s') and q (DEFAULT (-2.5)) */
+  const b = Uint8Array.from(Buffer.from('U1FMaXRlIGZvcm1hdCAzAAIAAQEAQCAgAAAAAwAAAAMAAAAAAAAAAAAAAAUAAAAEAAAAAAAAAAAAAAABAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAADAC6KFA0AAAACASUAAZoBJQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAABzAgcXDw8BgVV0YWJsZXR0A0NSRUFURSBUQUJMRSB0IChpZCBJTlRFR0VSLCB2IHRleHQsIHogdGV4dCBkZWZhdWx0ICdpdCcncycsIHEgcmVhbCBkZWZhdWx0ICgtMi41KSwgcHJpbWFyeSBrZXkgKGlkKSlkAQcXDw8BgTd0YWJsZXd3AkNSRUFURSBUQUJMRSB3ICgieCAiInkiIiIgdGV4dCwgbiBpbnQsIHByaW1hcnkga2V5IChuIGRlc2MsICJ4ICIieSIiIikpIHdpdGhvdXQgcm93aWQKAAAABAHsAAH7AfYB8QHsAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAEAwgPYwQDCA9iBAMJD2QEAwkPYQ0AAAABAfgAAfgAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAYFAwATb2xk', 'base64'));
+  const db = R.sqlite.open(b.buffer);
+  const w = db.tables.find(x => x.name === 'w'), tt = db.tables.find(x => x.name === 't');
+  ok(w && w.noRowid && w.cols.map(c => c.name).join('|') === 'x "y"|n', w && w.cols.map(c => c.name).join('|'));
+  const r = db.read(w);
+  ok(r.count === 4 && JSON.stringify(r.rows) === JSON.stringify([['a', 1], ['d', 1], ['b', 0], ['c', 0]]), JSON.stringify(r));
+  ok(tt.cols[0].ipk && tt.cols.map(c => c.type).join('|') === 'INTEGER|text|text|real', tt.cols.map(c => c.type).join('|'));
+  ok(JSON.stringify(db.read(tt).rows) === JSON.stringify([[5, 'old', "it's", -2.5]]), JSON.stringify(db.read(tt).rows));
+});
+
 // ---------- 3D models ----------
 await test('stl binary sample and extra bytes', () => {
   const g = new Uint8Array(R.model.sample());
@@ -1374,6 +1387,13 @@ vm.runInContext(readFileSync(join(root, 'src/js', 'openapi.js'), 'utf8'), ctx, {
       ok(/\(circular\)/.test(html) && /other\.yaml#\/X/.test(html) && /in another file/.test(html), 'a cycle or another file not said');
     }
   });
+  await test('openapi: a property named __proto__ stays a property through allOf and the example', () => {
+    const doc = JSON.parse('{"openapi":"3.0.0","paths":{},"components":{"schemas":{"A":{"type":"object","properties":{"__proto__":{"type":"string"},"a":{"type":"integer"}}},"B":{"allOf":[{"$ref":"#/components/schemas/A"},{"properties":{"b":{"type":"boolean"}}}]}}}}');
+    const f = O.flat(doc, { $ref: '#/components/schemas/B' });
+    ok(Object.keys(f.properties).join() === '__proto__,a,b' && Object.getPrototypeOf(f.properties).type === undefined, `merged: ${Object.keys(f.properties)}`);
+    const ex = JSON.stringify(O.exampleOf(doc, { $ref: '#/components/schemas/B' }));
+    ok(ex === '{"__proto__":"string","a":0,"b":true}', `example ${ex}`);
+  });
   await test('openapi: the sample and a Swagger 2.0 document become their endpoints', () => {
     const doc = O.parse(R.DOCS['petstore.yaml'], 'petstore.yaml'), m = O.model(doc);
     ok(m.v3 && m.ops.length === 7 && m.schemas.length === 5 && m.servers.length === 2, `the sample: ${m.ops.length} endpoints, ${m.schemas.length} schemas`);
@@ -1568,6 +1588,13 @@ B8KZO4nFs9Czzn+c7GlL9OOS5S17pEMr
     const keys = new Set(['kind', 'type', 'encrypted', 'format']); ok(priv.every(p => Object.keys(p).every(k => keys.has(k))), 'a private key item holds nothing but its kind');
     const raw = await C.open(p8.slice().buffer, 'id.key'); ok(raw.items.length === 1 && raw.items[0].kind === 'private' && raw.items[0].type === 'RSA', 'raw DER PKCS#8');
     let err = null; try { await C.open(enc('hello world, nothing here').buffer, 'x.pub'); } catch (e) { err = e; } ok(err && /Publisher/.test(err.message), 'a .pub that is no key');
+  });
+  await test('cert: a PKCS #12 file (even named .der) and a PEM of only unread blocks say what they are, not "damaged"', async () => {
+    const p12 = W.seq(W.int(3), W.seq(W.oid('1.2.840.113549.1.7.1'), W.ctx(0, W.octet(W.seq(W.seq(W.oid('1.2.840.113549.1.7.6')))))), W.seq(W.seq(W.seq(W.oid('2.16.840.1.101.3.4.2.1'), W.null()), W.octet(new Uint8Array(32))), W.octet(new Uint8Array(8)), W.int(2048)));
+    const why = async (b, name) => { try { await C.open(b, name); return ''; } catch (e) { return e.message; } };
+    ok(/PKCS #12/.test(await why(p12.slice().buffer, 'id.der')), 'a .der');
+    ok(/PKCS #12/.test(await why(enc(C.pemOf('PKCS12', p12)).buffer, 'id.pem')), 'a PEM of it');
+    ok(/DH PARAMETERS/.test(await why(enc('-----BEGIN DH PARAMETERS-----\nMAYCAQUCAQI=\n-----END DH PARAMETERS-----\n').buffer, 'dh.pem')), 'an unread block');
   });
   await test('pe: the signed sample reads whole, and its digest and signature check out', async () => {
     const buf = await P.sample(), u8 = new Uint8Array(buf), p = P.parse(u8);
@@ -1836,6 +1863,9 @@ await test('catalog: each extension opens with the first viewer that lists it', 
     const last = rel.n - 1;
     ok(Math.abs(rel.xy[last * 4 + 2] - 25.4) < 1e-4 && rel.xy[2 * 4 + 1] === 0 && rel.xy[2 * 4 + 3] === 5, `relative and inches: ${[...rel.xy.slice(last * 4, last * 4 + 4)]}`);
     ok(rel.layers.length === 2, `layers by height: ${rel.layers.length}`);
+    /* a comment in parentheses inside a line (CNC style) holds no words of the move: its "e-1" isn't an extrusion */
+    const par = await G.parse(enc('M83\nG1 Z0.2\nG1 X10 Y0 E0.5 (outer e-1 x99)\nG1 X10 Y10 E0.5 (unclosed e-2\n'));
+    ok(par.n === 2 && par.ty[0] !== 0 && par.ty[1] !== 0 && par.xy[2] === 10 && par.layers.length === 1, `parentheses: ${par.n} moves, kinds ${[...par.ty]}, x ${par.xy[2]}`);
     ok(G.seconds('1d 2h 3m 4s') === 93784 && G.seconds('37m 2s') === 2222 && G.seconds('x') === null, 'durations');
     ok(G.typeOf('External perimeter') === 1 && G.typeOf('WALL-INNER') === 2 && G.typeOf('Sparse infill') === 3 && G.typeOf('Top surface') === 4 && G.typeOf('SKIRT') === 7 && G.typeOf('Support interface') === 6, 'line types');
     let threw = false; try { await G.open(new Uint8Array(5000).map((_, i) => (i * 31) & 255)); } catch { threw = true; }
@@ -2037,6 +2067,12 @@ for (const f of ['oxml.js', 'invoice.js', 'bank.js', 'ipynb.js', 'slides.js']) v
     const v = R.chart.ticks(1.7e18, 1.7e18 + 600).list;
     ok(Array.isArray(v) && v.length > 0 && v.length <= 1001, `${v.length} ticks`);
     const w = R.chart.ticks(0, 10).list; ok(w.length >= 3 && w[0] === 0 && w[w.length - 1] === 10, `0..10: ${w}`);
+  });
+  await test('chart: bars say "the first 60 categories" only when a 61st was left out', () => {
+    const tb = n => ({ head: ['k', 'v'], rows: Array.from({ length: 200 }, (_, i) => [`c${i % n}`, String(i)]) });
+    const g60 = R.chart.groups(tb(60), 0, [1]), g61 = R.chart.groups(tb(61), 0, [1]);
+    ok(g60.labels.length === 60 && !g60.more, `60 categories: more ${g60.more}`);
+    ok(g61.labels.length === 60 && g61.more, `61 categories: more ${g61.more}`);
   });
   await test('evtx: a template holding another template many times over, six deep, stops at a budget', () => quick(() => {
     const b = new Uint8Array(65536), dv = new DataView(b.buffer), K = 6, defAt = k => 0x2000 + k * 0x400;

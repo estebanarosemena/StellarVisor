@@ -528,6 +528,7 @@
   "It isn't a PKCS #7 file.": "PKCS #7 ファイルではありません。",
   "It also holds {n} revocation lists.": "失効リストも {n} 個含まれています。",
   "A block StellarVisor doesn’t read: {label}": "StellarVisor が読み取れないブロック: {label}",
+  "A PKCS #12 file (.p12, .pfx): a certificate with its private key, locked with a password. StellarVisor doesn’t open these.": "PKCS #12 ファイル（.p12、.pfx）：秘密鍵付きの証明書で、パスワードで保護されています。StellarVisor はこの種類のファイルを開きません。",
   "No valid dates": "有効な日付がありません",
   "Not yet valid": "まだ有効ではありません",
   "Valid from tomorrow": "明日から有効",

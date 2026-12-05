@@ -528,6 +528,7 @@
   "It isn't a PKCS #7 file.": "这不是 PKCS #7 文件。",
   "It also holds {n} revocation lists.": "它还包含 {n} 个吊销列表。",
   "A block StellarVisor doesn’t read: {label}": "StellarVisor 无法读取的块：{label}",
+  "A PKCS #12 file (.p12, .pfx): a certificate with its private key, locked with a password. StellarVisor doesn’t open these.": "PKCS #12 文件（.p12、.pfx）：带私钥的证书，受密码保护。StellarVisor 不打开这类文件。",
   "No valid dates": "没有有效日期",
   "Not yet valid": "尚未生效",
   "Valid from tomorrow": "明天起生效",

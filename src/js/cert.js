@@ -346,6 +346,10 @@ function fromDer(der, label, out) {
   try { n = asn1(der, 0); } catch (e) { out.bad++; return; }
   if (!label && looksPrivate(n)) { out.items.push(privateInfo(der)); return; }
   const k = n.kids || [];
+  /* PKCS #12 (version 3, then its content, then a MAC): its certificates are locked with its password */
+  if ((!L || /PKCS12|PFX/.test(L)) && isSeq(n) && k.length >= 2 && k[0].cls === 0 && k[0].tag === 2 && intNum(k[0]) === 3 && isSeq(k[1]) && /^1\.2\.840\.113549\.1\.7\.[16]$/.test(oid(kid(k[1], 0)))) {
+    out.notes.push(t('A PKCS #12 file (.p12, .pfx): a certificate with its private key, locked with a password. StellarVisor doesn’t open these.')); return;
+  }
   try {
     if (/PKCS7|CMS/.test(L) || (!L && k.length === 2 && k[0].tag === 6 && isCtx(k[1], 0))) {
       const p = pkcs7(der); for (const c of p.certs) out.items.push(c); out.bad += p.bad; out.p7 = true; if (p.crls) out.notes.push(t('It also holds {n} revocation lists.', { n: p.crls })); return;
@@ -553,7 +557,8 @@ function fill(root, i, fp) {
 }
 async function open(buf, name) {
   const v = read(buf instanceof ArrayBuffer || buf instanceof Uint8Array ? buf : await buf);
-  if (!v.items.length) throw new Error(v.bad ? t('The file is damaged.') : R.ext(name || '') === 'pub' ? t('This .pub file isn’t a public key (it may be a Publisher document).') : t('This file isn’t a certificate or a key StellarVisor can read.'));
+  /* nothing to show: what was found says why (a PKCS #12 file, a PEM block of a kind not read here), else the file is damaged or of another kind */
+  if (!v.items.length) throw new Error(v.notes.length ? v.notes[0] : v.bad ? t('The file is damaged.') : R.ext(name || '') === 'pub' ? t('This .pub file isn’t a public key (it may be a Publisher document).') : t('This file isn’t a certificate or a key StellarVisor can read.'));
   return v;
 }
 
