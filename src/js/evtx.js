@@ -444,10 +444,25 @@ const idsOf = s => String(s || '').split(/[\s,;]+/).map(x => /^(\d+)(?:-(\d+))?$
 const hay = e => e.hay || (e.hay = fold([e.prov, e.id, e.task, e.pc, e.uid, e.ch, e.msg, summary(e), ...e.data.map(([k, v]) => `${k} ${v}`)].join(' ')));
 
 /* the events in the order shown (newest first, unless asked otherwise), then the filters */
+/* while the log is read in the background the list grows: only the new events are sorted, then merged into the order
+   already made (the same order as sorting them all again, four times a second, which a log of a million took seconds
+   for). Ties keep the file's order, as the sort did */
 function sorted(V) {
-  if (V.order && V.order.n === V.events.length) return V.order.list;
-  const ev = V.events, list = ev.map((_, i) => i).sort((a, b) => (ev[b].t || 0) - (ev[a].t || 0) || (+ev[b].rid || 0) - (+ev[a].rid || 0));
-  V.order = { n: ev.length, list };
+  const ev = V.events, n = ev.length, o = V.order;
+  if (o && o.n === n) return o.list;
+  const cmp = (a, b) => (ev[b].t || 0) - (ev[a].t || 0) || (+ev[b].rid || 0) - (+ev[a].rid || 0);
+  const from = o && o.n < n ? o.n : 0, add = new Array(n - from);
+  for (let i = from; i < n; i++) add[i - from] = i;
+  add.sort(cmp);
+  let list = add;
+  if (from) {
+    const old = o.list; list = new Array(n);
+    let i = 0, j = 0, k = 0;
+    while (i < old.length && j < add.length) list[k++] = cmp(old[i], add[j]) <= 0 ? old[i++] : add[j++];
+    while (i < old.length) list[k++] = old[i++];
+    while (j < add.length) list[k++] = add[j++];
+  }
+  V.order = { n, list };
   return list;
 }
 function filtered(V, ui) {
@@ -766,5 +781,5 @@ function sample() {
 
 /* the document closed (js/app.js freeDoc): the reading in the background stops and lets the file's bytes go */
 function free(d) { const V = d && d.view; if (V) { V.stopped = true; V.notify = null; } }
-R.evtx = { layout, parse: parseAll, parseChunk: chunk, open, render, free, sample, toCsv, summary, noteOf, provKey, idsOf, dataText };
+R.evtx = { layout, parse: parseAll, parseChunk: chunk, open, render, free, sample, toCsv, summary, noteOf, provKey, idsOf, dataText, sorted };
 })();

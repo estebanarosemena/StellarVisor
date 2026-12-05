@@ -269,6 +269,9 @@ const fmtOf = p => v => (p.unit === 'time' ? fmtTime(v) : p.unit === 'bytes' && 
 const pctOf = (v, all) => (all > 0 ? `${R.num(v / all * 100, v / all >= .1 ? 0 : 1)} %` : '—');
 const where = f => (f.file ? `${baseName(f.file) || f.file}${f.line ? `:${f.line}` : ''}` : f.special ? '' : t('built in'));
 const fold = s => String(s).toLowerCase();
+/* one collator for the table's names and files, made again only when the language changes */
+let ORDER = null;
+const order = () => { const l = R.i18n ? R.i18n.locale : 'en'; if (!ORDER || ORDER.l !== l) ORDER = { l, c: new Intl.Collator(l) }; return ORDER.c; };
 
 /* ---------- on the sheet ---------- */
 let live = null;   /* the observers of the graph on screen */
@@ -429,7 +432,7 @@ function render(d, ctx) {
   const tw = root.querySelector('.pf-tw'), LIMIT = 300;
   const table = () => {
     const all = heaviest(P).filter(r => r.self > 0 || r.total > 0), key = ui.sort, dir = ui.dir;
-    const rows = [...all].sort((a, b) => key === 'name' ? dir * a.f.label.localeCompare(b.f.label, R.i18n ? R.i18n.locale : 'en') : key === 'file' ? dir * where(a.f).localeCompare(where(b.f)) : dir * (a[key] - b[key])).slice(0, LIMIT);
+    const C = order(), rows = [...all].sort((a, b) => key === 'name' ? dir * C.compare(a.f.label, b.f.label) : key === 'file' ? dir * C.compare(where(a.f), where(b.f)) : dir * (a[key] - b[key])).slice(0, LIMIT);
     const th = (k, label, num) => `<th data-sk="${k}" tabindex="0" class="${num ? 'num ' : ''}${ui.sort === k ? (ui.dir > 0 ? 'asc' : 'desc') : ''}" aria-sort="${ui.sort === k ? (ui.dir > 0 ? 'ascending' : 'descending') : 'none'}"><span>${label}</span>${R.ic ? R.ic('up', 'so') : ''}</th>`;
     tw.innerHTML = all.length ? `<table class="tv pf-tbl"><thead><tr>${th('name', t('Function'))}${th('file', t('File'))}${th('self', t('Self'), 1)}${th('total', t('Total'), 1)}<th class="num" scope="col">%</th></tr></thead><tbody>${rows.map((r, i) => `<tr data-fi="${i}" tabindex="0"${ui.q && fold(r.f.label) === fold(ui.q.trim()) ? ' class="on"' : ''}><td><b>${esc(r.f.label)}</b></td><td class="pf-file" title="${esc(r.f.file)}">${esc(where(r.f))}</td><td class="num">${esc(fmt(r.self))}</td><td class="num">${esc(fmt(r.total))}</td><td class="num">${pctOf(r.self, P.total)}</td></tr>`).join('')}</tbody></table>${all.length > LIMIT ? `<p class="cv-cut">${t('Showing the first {n} of {total} functions.', { n: R.num(LIMIT), total: R.num(all.length) })}</p>` : ''}`
       : `<div class="es es-sm"><b>${t('No time recorded')}</b><p>${t('This profile has calls but no time spent in them.')}</p></div>`;
@@ -442,14 +445,21 @@ function render(d, ctx) {
 
   G.match = matches(); table(); crumbs(); count();
   requestAnimationFrame(() => paint());
-  /* drawn again when its width changes or the theme or the sheet's colour does */
+  /* drawn again when its width changes or the theme or the sheet's colour does. The page's root changes its class and
+     style for other things too (the idle class, the sidebar's width while it is dragged): the colours are worked out
+     again only when what they come from (light or dark, the theme, the accents, the sheet's paper) has changed */
   const ro = window.ResizeObserver ? new ResizeObserver(() => { if (!cv.isConnected) { stop(); return; } if (wrap.clientWidth !== G.W) paint(); }) : null;
   if (ro) ro.observe(wrap);
-  const re = () => { if (!cv.isConnected) { stop(); return; } G.col = null; paint(); };
+  const html = document.documentElement, desk = root.closest('[data-paper]');
+  const look = () => [html.dataset.mode, html.dataset.theme, html.className.split(/\s+/).filter(c => c && c !== 'idle').sort().join(' '),
+    html.style.getPropertyValue('--accent'), html.style.getPropertyValue('--accent2'), desk ? desk.dataset.paper : ''].join('|');
+  let was = look();
+  const re = () => { if (!cv.isConnected) { stop(); return; } const now = look(); if (now === was) return; was = now; G.col = null; paint(); };
+  const sys = () => { was = ''; re(); };   /* the system's light or dark: always worked out again */
   const mo = window.MutationObserver ? new MutationObserver(re) : null;
-  if (mo) { mo.observe(document.documentElement, { attributes: true, attributeFilter: ['class', 'data-theme', 'style'] }); const desk = root.closest('[data-paper]'); if (desk) mo.observe(desk, { attributes: true, attributeFilter: ['data-paper'] }); }
-  const mq = window.matchMedia ? matchMedia('(prefers-color-scheme: dark)') : null; if (mq && mq.addEventListener) mq.addEventListener('change', re);
-  function stop() { if (ro) ro.disconnect(); if (mo) mo.disconnect(); if (mq && mq.removeEventListener) mq.removeEventListener('change', re); if (live && live.stop === stop) live = null; }
+  if (mo) { mo.observe(html, { attributes: true, attributeFilter: ['class', 'data-theme', 'data-mode', 'style'] }); if (desk) mo.observe(desk, { attributes: true, attributeFilter: ['data-paper'] }); }
+  const mq = window.matchMedia ? matchMedia('(prefers-color-scheme: dark)') : null; if (mq && mq.addEventListener) mq.addEventListener('change', sys);
+  function stop() { if (ro) ro.disconnect(); if (mo) mo.disconnect(); if (mq && mq.removeEventListener) mq.removeEventListener('change', sys); if (live && live.stop === stop) live = null; }
   live = { stop, d };
   ctx.refind();
 

@@ -434,7 +434,10 @@ async function fingerprints(der) {
 const sshFingerprint = async blob => `SHA256:${b64of(new Uint8Array(await crypto.subtle.digest('SHA-256', blob))).replace(/=+$/, '')}`;
 
 /* ---------- on the sheet ---------- */
-const day = d => d ? d.toLocaleString(loc(), { day: 'numeric', month: 'long', year: 'numeric', hour: '2-digit', minute: '2-digit' }) : '—';
+/* one formatter for every date of the page (a store of hundreds of certificates has two dates each) */
+let DAYF = null;
+const dayFmt = () => { if (!DAYF || DAYF.l !== loc()) DAYF = { l: loc(), f: new Intl.DateTimeFormat(loc(), { day: 'numeric', month: 'long', year: 'numeric', hour: '2-digit', minute: '2-digit' }) }; return DAYF.f; };
+const day = d => d && !isNaN(d) ? dayFmt().format(d) : '—';
 const DAY = 86400000;
 /* valid, expiring soon, expired or not valid yet, as words */
 function status(c, now = Date.now()) {

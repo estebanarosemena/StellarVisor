@@ -61,7 +61,7 @@
 .df-eol{margin-left:4px;color:var(--bad);font-size:11px}
 /* a hunk's header: where it is, and the lines between it and the previous one */
 .df-t tr.df-hh td{padding:5px 12px;font-size:12px;color:var(--mute);background:color-mix(in oklab,var(--accent2) 7%,transparent);border-top:1px solid var(--line);border-bottom:1px solid var(--line)}
-.df-t tr.df-hh:first-child td{border-top:0}
+.df-t:first-child tr.df-hh:first-child td{border-top:0}
 .df-hr{color:var(--accent2)}
 .df-hs{color:var(--mute)}
 .df-gap{float:right;color:var(--faint);font-family:var(--text)}

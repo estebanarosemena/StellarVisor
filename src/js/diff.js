@@ -242,34 +242,45 @@ function prepare(f, h) {
 }
 const num = n => (n == null ? '' : ` data-n="${n}"`);
 const SIGN = { '+': '+', '-': '−', ' ': '' };
-const cell = (l, html) => `<td class="ln"${num(l.t === '+' ? l.n : l.o)}></td><td class="sg" data-s="${SIGN[l.t]}"></td><td class="cd">${html || '<br>'}${l.noeol ? `<span class="df-eol" title="${t('No newline at end of file')}">⏎̸</span>` : ''}</td>`;
-const blank = '<td class="ln"></td><td class="sg"></td><td class="cd"></td>';
-function rows(f, split) {
-  let out = '', last = null;
-  for (const h of f.hunks) {
+const eol = () => `<span class="df-eol" title="${t('No newline at end of file')}">⏎̸</span>`;
+/* one side of a side-by-side row: its number (the old one on the left, the new one on the right) and its text; cls
+   "del" or "add" on a changed line */
+const cell = (l, html, n, cls) => { const c = cls ? ` ${cls}` : ''; return `<td class="ln${c}"${num(n)}></td><td class="sg${c}" data-s="${SIGN[l.t]}"></td><td class="cd${c}">${html || '<br>'}${l.noeol ? eol() : ''}</td>`; };
+const blank = '<td class="ln none"></td><td class="sg none"></td><td class="cd none"></td>';
+/* a file's rows from the cursor c ({ h: its hunk, k: its line, p: how far into a run of changed lines, s: the hunk's
+   head drawn }) on, at most `max` lines; c moves on (c.n: the lines drawn so far), and is done when h passes the last
+   hunk. A file of a million lines is drawn this way a piece at a time, never as one table of a million rows */
+function rows(f, split, c = { h: 0, k: 0, p: 0, s: false, n: 0 }, max = Infinity) {
+  let out = '', n = 0;
+  while (c.h < f.hunks.length && n < max) {
+    const h = f.hunks[c.h], last = c.h ? f.hunks[c.h - 1] : null;
     prepare(f, h);
-    const gap = last ? h.os - (last.os + last.ol) : h.os - 1;
-    const head = `<span class="df-hr">@@ ${h.cc ? '' : `-${h.os},${h.ol} `}+${h.ns},${h.nl} @@</span>${h.head ? ` <span class="df-hs">${esc(h.head)}</span>` : ''}${gap > 0 && !h.cc ? `<span class="df-gap">${gap === 1 ? t('{n} unchanged line', { n: 1 }) : t('{n} unchanged lines', { n: R.num ? R.num(gap) : gap })}</span>` : ''}`;
-    out += `<tr class="df-hh"><td colspan="${split ? 6 : 4}">${head}</td></tr>`;
+    if (!c.s) {
+      const gap = last ? h.os - (last.os + last.ol) : h.os - 1;
+      const head = `<span class="df-hr">@@ ${h.cc ? '' : `-${h.os},${h.ol} `}+${h.ns},${h.nl} @@</span>${h.head ? ` <span class="df-hs">${esc(h.head)}</span>` : ''}${gap > 0 && !h.cc ? `<span class="df-gap">${gap === 1 ? t('{n} unchanged line', { n: 1 }) : t('{n} unchanged lines', { n: R.num ? R.num(gap) : gap })}</span>` : ''}`;
+      out += `<tr class="df-hh"><td colspan="${split ? 6 : 4}">${head}</td></tr>`;
+      c.s = true; n++;
+    }
     const L = h.lines, H = h.html;
     if (!split) {
-      for (let k = 0; k < L.length; k++) { const l = L[k]; out += `<tr class="${l.t === '+' ? 'add' : l.t === '-' ? 'del' : 'df-eq'}"><td class="ln"${num(l.o)}></td><td class="ln"${num(l.n)}></td><td class="sg" data-s="${SIGN[l.t]}"></td><td class="cd">${H[k] || '<br>'}${l.noeol ? `<span class="df-eol" title="${t('No newline at end of file')}">⏎̸</span>` : ''}</td></tr>`; }
+      for (; c.k < L.length && n < max; c.k++, n++) { const l = L[c.k]; out += `<tr class="${l.t === '+' ? 'add' : l.t === '-' ? 'del' : 'df-eq'}"><td class="ln"${num(l.o)}></td><td class="ln"${num(l.n)}></td><td class="sg" data-s="${SIGN[l.t]}"></td><td class="cd">${H[c.k] || '<br>'}${l.noeol ? eol() : ''}</td></tr>`; }
     } else {
-      for (let k = 0; k < L.length;) {
-        const l = L[k];
-        if (l.t === ' ') { out += `<tr class="df-eq">${cell(l, H[k])}${cell(l, H[k]).replace(/data-n="\d+"/, `data-n="${l.n}"`)}</tr>`; k++; continue; }
+      while (c.k < L.length && n < max) {
+        const k = c.k, l = L[k];
+        if (l.t === ' ') { out += `<tr class="df-eq">${cell(l, H[k], l.o)}${cell(l, H[k], l.n)}</tr>`; c.k++; n++; continue; }
         let d = k; while (d < L.length && L[d].t === '-') d++;
         let a = d; while (a < L.length && L[a].t === '+') a++;
-        const nd = d - k, na = a - d;
-        for (let p = 0; p < Math.max(nd, na); p++) {
-          const x = p < nd ? k + p : -1, y = p < na ? d + p : -1;
-          out += `<tr class="chg">${x >= 0 ? cell(L[x], H[x]).replace('<td class="ln"', '<td class="ln del"').replace('<td class="sg"', '<td class="sg del"').replace('<td class="cd">', '<td class="cd del">') : blank.replace(/class="(\w+)"/g, 'class="$1 none"')}${y >= 0 ? cell(L[y], H[y]).replace('<td class="ln"', '<td class="ln add"').replace('<td class="sg"', '<td class="sg add"').replace('<td class="cd">', '<td class="cd add">') : blank.replace(/class="(\w+)"/g, 'class="$1 none"')}</tr>`;
+        const nd = d - k, na = a - d, run = Math.max(nd, na);
+        for (; c.p < run && n < max; c.p++, n++) {
+          const p = c.p, x = p < nd ? k + p : -1, y = p < na ? d + p : -1;
+          out += `<tr class="chg">${x >= 0 ? cell(L[x], H[x], L[x].o, 'del') : blank}${y >= 0 ? cell(L[y], H[y], L[y].n, 'add') : blank}</tr>`;
         }
-        k = a === k ? k + 1 : a;
+        if (c.p >= run) { c.k = a === k ? k + 1 : a; c.p = 0; }
       }
     }
-    last = h;
+    if (c.k >= L.length) { c.h++; c.k = 0; c.p = 0; c.s = false; }
   }
+  c.n += n;
   return out;
 }
 const lineCount = f => f.hunks.reduce((s, h) => s + h.lines.length + 1, 0);
@@ -284,7 +295,13 @@ const modeText = m => {
 const pathHtml = p => { const k = p.lastIndexOf('/'); return k < 0 ? `<strong>${esc(p)}</strong>` : `<span class="df-dir">${esc(p.slice(0, k + 1))}</span><strong>${esc(p.slice(k + 1))}</strong>`; };
 const bar = f => { const tot = f.adds + f.dels; if (!tot) return ''; const g = Math.round(5 * f.adds / tot); return `<span class="df-bar" aria-hidden="true">${'<i class="add"></i>'.repeat(g)}${'<i class="del"></i>'.repeat(5 - g)}</span>`; };
 const counts = f => `<span class="df-n"><i class="add">+${R.num ? R.num(f.adds) : f.adds}</i><i class="del">−${R.num ? R.num(f.dels) : f.dels}</i></span>`;
-const when = s => { const d = new Date(s); return s && !isNaN(d) ? d.toLocaleString(R.i18n ? R.i18n.locale : 'en-US', { day: 'numeric', month: 'long', year: 'numeric', hour: '2-digit', minute: '2-digit' }) : s; };
+let WHEN = null;   /* one formatter for the commits' dates, made again only when the language changes */
+const when = s => {
+  const d = new Date(s); if (!s || isNaN(d)) return s;
+  const l = R.i18n ? R.i18n.locale : 'en-US';
+  if (!WHEN || WHEN.l !== l) WHEN = { l, f: new Intl.DateTimeFormat(l, { day: 'numeric', month: 'long', year: 'numeric', hour: '2-digit', minute: '2-digit' }) };
+  return WHEN.f.format(d);
+};
 /* a commit message: plain paragraphs flow with the width; lists, indented lines and trailers stay as written */
 const bodyHtml = lines => lines.join('\n').split(/\n[ \t]*\n/).filter(p => p.trim())
   .map(p => /^([ \t]|[-*•] |\d+[.)] |[\w-]+: )/m.test(p) ? `<p class="pre">${esc(p)}</p>` : `<p>${esc(p.replace(/\s*\n\s*/g, ' '))}</p>`).join('');
@@ -300,10 +317,16 @@ function fileHead(f, i, ui) {
   return `<header class="df-fh"><button class="tb df-fold" data-dfold="${i}" aria-expanded="${open}" aria-controls="df-b-${i}" title="${open ? t('Fold this file') : t('Unfold this file')}" aria-label="${open ? t('Fold {name}', { name: esc(name) }) : t('Unfold {name}', { name: esc(name) })}">${ICON('chev')}</button>
     ${R.fic ? R.fic(R.fileIcon(name)) : ''}<span class="df-path" title="${esc(name)}">${(f.status === 'renamed' || f.status === 'copied') && f.old !== f.new ? `<span class="df-from">${esc(f.old)} → </span>` : ''}${pathHtml(name)}</span>${notes}<span class="sb-sp"></span>${counts(f)}${bar(f)}</header>`;
 }
-function body(f, i, split) {
+const CHUNK = 1500;       /* lines of a file drawn at a time */
+/* the room the lines not drawn yet take (each about 21 px high), so the scroll bar is about right */
+const pend = (f, c) => c.h < f.hunks.length ? `<div class="df-wait df-pend" style="height:${Math.min(40000, Math.max(1, lineCount(f) - c.n) * 21)}px"></div>` : '';
+/* each piece a table of its own (same columns): a piece added to one long table would make the browser lay the whole table out again */
+const table = (split, rowsHtml) => `<table class="df-t ${split ? 'split' : 'uni'}"><colgroup>${split ? '<col class="c-ln"><col class="c-sg"><col><col class="c-ln"><col class="c-sg"><col>' : '<col class="c-ln"><col class="c-ln"><col class="c-sg"><col>'}</colgroup><tbody>${rowsHtml}</tbody></table>`;
+/* a file's body with its first CHUNK lines (c: its cursor, see rows) */
+function body(f, i, split, c) {
   if (f.binary && !f.hunks.length) return `<p class="df-empty">${t("A binary file: its bytes aren't shown.")}</p>`;
   if (!f.hunks.length) return `<p class="df-empty">${f.status === 'renamed' || f.status === 'copied' ? t('Only its name changed.') : f.mode ? t('Only its mode changed.') : t('No lines changed.')}</p>`;
-  return `<table class="df-t ${split ? 'split' : 'uni'}"><colgroup>${split ? '<col class="c-ln"><col class="c-sg"><col><col class="c-ln"><col class="c-sg"><col>' : '<col class="c-ln"><col class="c-ln"><col class="c-sg"><col>'}</colgroup><tbody>${rows(f, split)}</tbody></table>`;
+  return table(split, rows(f, split, c, CHUNK)) + pend(f, c);
 }
 const LAZY_ROWS = 30000;  /* lines drawn little by little after the first screen; past it, only as they come near */
 function render(d, ctx) {
@@ -328,22 +351,51 @@ function render(d, ctx) {
   </div>`;
   const root = ctx.body.querySelector('.diff-pg');
   requestAnimationFrame(() => { const seg = root.querySelector('.df-seg'), on = seg && seg.querySelector('button.on'), ind = seg && seg.querySelector('.ind'); if (on && ind && on.offsetWidth) { ind.style.width = `${on.offsetWidth}px`; ind.style.transform = `translateX(${on.offsetLeft - 3}px)`; } });
-  /* each file's lines are drawn when it comes near the screen, and the rest little by little (Ctrl F then finds them) */
-  const drawn = new Set();
+  /* each file's lines are drawn when it comes near the screen, and the rest little by little (Ctrl F then finds them);
+     a long file a CHUNK of lines at a time, the next when the room left for them comes near */
+  const drawn = new Set(), cur = new Map();
   let total = 0;
   const draw = i => {
     if (drawn.has(i) || ui.fold.has(i)) return; drawn.add(i);
     const box = root.querySelector(`#df-b-${i}`); if (!box) return;
-    box.innerHTML = body(V.files[i], i, ui.split); total += lineCount(V.files[i]);
+    const c = { h: 0, k: 0, p: 0, s: false, n: 0 };
+    box.innerHTML = body(V.files[i], i, ui.split, c); total += c.n;
+    const p = box.querySelector('.df-pend'); if (p) { cur.set(i, c); if (io) io.observe(p); }
+  };
+  /* the next lines of file i, before the room kept for them */
+  const more = i => {
+    const c = cur.get(i), p = root.querySelector(`#df-b-${i} .df-pend`); if (!c || !p) return false;
+    const f = V.files[i], n0 = c.n;
+    p.insertAdjacentHTML('beforebegin', table(ui.split, rows(f, ui.split, c, CHUNK))); total += c.n - n0;
+    if (c.h < f.hunks.length) { p.style.height = `${Math.min(40000, Math.max(1, lineCount(f) - c.n) * 21)}px`; return true; }
+    if (io) io.unobserve(p); p.remove(); cur.delete(i); return false;
   };
   const scroller = (() => { for (let e = ctx.body.parentElement; e; e = e.parentElement) { const o = getComputedStyle(e).overflowY; if (o === 'auto' || o === 'scroll') return e; } return null; })();
-  const io = typeof IntersectionObserver === 'function' ? new IntersectionObserver(es => { let any = false; for (const e of es) if (e.isIntersecting) { draw(+e.target.dataset.df); io.unobserve(e.target); any = true; } if (any) ctx.refind(); }, { root: scroller, rootMargin: '1500px 0px' }) : null;
+  const io = typeof IntersectionObserver === 'function' ? new IntersectionObserver(es => {
+    if (!root.isConnected) { io.disconnect(); return; }
+    let any = false;
+    for (const e of es) {
+      if (!e.isIntersecting) continue;
+      any = true;
+      if (e.target.classList.contains('df-pend')) {
+        const i = +e.target.closest('.df-file').dataset.df;
+        /* still near after these lines: looked at again (observing anew reports where it is now) */
+        if (more(i)) { io.unobserve(e.target); io.observe(e.target); }
+      } else { draw(+e.target.dataset.df); io.unobserve(e.target); }
+    }
+    if (any) ctx.refind();
+  }, { root: scroller, rootMargin: '1500px 0px' }) : null;
   root.querySelectorAll('.df-file').forEach(s => (io ? io.observe(s) : draw(+s.dataset.df)));
+  if (!io) for (const i of [...cur.keys()]) while (more(i));
   let next = 0;
   const idle = () => {
     if (!root.isConnected) { if (io) io.disconnect(); return; }
     const t0 = performance.now();
-    while (next < V.files.length && total < LAZY_ROWS && performance.now() - t0 < 12) draw(next++);
+    while (next < V.files.length && total < LAZY_ROWS && performance.now() - t0 < 12) {
+      draw(next);
+      if (cur.has(next) && more(next)) continue;   /* the same file again, till it is drawn or the time is up */
+      next++;
+    }
     if (next < V.files.length && total < LAZY_ROWS) setTimeout(idle, 30); else ctx.refind();
   };
   setTimeout(idle, 60);
@@ -500,5 +552,5 @@ function sample() {
   return new TextEncoder().encode(P.join('\n')).buffer;
 }
 
-R.diff = { parse, open, render, sample, wordDiff, overlay, unquote };
+R.diff = { parse, open, render, sample, wordDiff, overlay, unquote, rows };
 })();

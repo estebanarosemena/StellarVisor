@@ -507,10 +507,11 @@ function model(doc) {
 /* ---------- schemas: merged (allOf), followed ($ref), an example made from one ---------- */
 /* allOf as one schema: properties together, required together, the rest from the first part that has it. At most a
    thousand schemas looked at per call (budget): an allOf of eight copies of one that is itself eight copies of another,
-   seven deep, is millions of merges from a few hundred bytes; past it a $ref is left as a reference */
+   seven deep, is millions of merges from a few hundred bytes; past it a $ref is left as a reference. budget.max lowers
+   the thousand */
 function flat(doc, sc, seen = new Set(), depth = 0, budget = { n: 0 }) {
   if (!sc || typeof sc !== 'object') return {};
-  if (++budget.n > 1000) return isRef(sc) ? { circular: sc.$ref } : sc;
+  if (++budget.n > (budget.max || 1000)) return isRef(sc) ? { circular: sc.$ref } : sc;
   if (isRef(sc)) {
     if (seen.has(sc.$ref) || depth > 24) return { circular: sc.$ref };
     const r = resolve(doc, sc.$ref); if (r === undefined) return { external: sc.$ref };
@@ -530,6 +531,10 @@ function flat(doc, sc, seen = new Set(), depth = 0, budget = { n: 0 }) {
   if (!out.type && out.properties) out.type = 'object';
   return out;
 }
+/* flat() for one of many (the rows of a schema tree, the schemas' list, an example's parts): at most `each` steps of
+   its own, taken from an allowance the many share, so a document that merges the same big schema again and again,
+   thousands of times, stops at the allowance instead of freezing the window */
+const flatIn = (doc, sc, seen, all, each = 1000) => { const b = { n: 0, max: Math.max(1, Math.min(each, all.max - all.n)) }; const f = flat(doc, sc, seen, 0, b); all.n += b.n; return f; };
 const FORMAT_EX = { 'date-time': '2026-12-02T10:30:00Z', date: '2026-12-02', time: '10:30:00', email: 'user@example.com', uuid: '3f2a6c1e-8b4d-4f0a-9c7e-1d2b3a4c5d6e', uri: 'https://example.com', url: 'https://example.com', hostname: 'example.com', ipv4: '192.0.2.10', ipv6: '2001:db8::1', byte: 'U3RlbGxhcg==', password: '********' };
 function exampleOf(doc, sc, depth = 0, seen = new Set(), budget = { n: 0 }) {
   if (++budget.n > 2000 || depth > 10 || !sc || typeof sc !== 'object') return null;
@@ -539,7 +544,7 @@ function exampleOf(doc, sc, depth = 0, seen = new Set(), budget = { n: 0 }) {
   if (sc.default !== undefined) return sc.default;
   if (sc.const !== undefined) return sc.const;
   if (Array.isArray(sc.enum) && sc.enum.length) return sc.enum[0];
-  if (Array.isArray(sc.allOf)) return exampleOf(doc, flat(doc, sc), depth + 1, seen, budget);
+  if (Array.isArray(sc.allOf)) return exampleOf(doc, flatIn(doc, sc, undefined, budget.flat || (budget.flat = { n: 0, max: 20000 })), depth + 1, seen, budget);
   const alt = sc.oneOf || sc.anyOf; if (Array.isArray(alt) && alt.length) return exampleOf(doc, alt[0], depth + 1, seen, budget);
   const type = Array.isArray(sc.type) ? sc.type.find(x => x !== 'null') : sc.type;
   if (type === 'object' || sc.properties) {
@@ -574,13 +579,14 @@ const badge = method => `<span class="api-m m-${esc(method)}">${esc(method.toUpp
 
 /* a schema as a tree: one row per property, objects and lists open below their row */
 function schemaHtml(doc, sc, o = {}) {
-  const budget = o.budget || { n: 0 };
+  /* rows: SC_BUDGET at most; merges (flat): 30 000 steps for the whole tree */
+  const budget = o.budget || { n: 0 }, merges = { n: 0, max: 30000 };
   const row = (name, s0, required, depth, seen) => {
-    if (++budget.n > SC_BUDGET) return budget.n === SC_BUDGET + 1 ? `<div class="api-sr api-more">${t('The rest of this schema is too large to show.')}</div>` : '';
+    if (++budget.n > SC_BUDGET || merges.n >= merges.max) { if (budget.over) return ''; budget.over = true; return `<div class="api-sr api-more">${t('The rest of this schema is too large to show.')}</div>`; }
     const raw = s0 && typeof s0 === 'object' ? s0 : {};
     let ref = isRef(raw) ? raw.$ref : null;
     if (ref && seen.has(ref)) return `<div class="api-sr" style="--d:${depth}">${name != null ? `<b class="api-pn">${esc(name)}</b>` : ''}<span class="api-ty ref">${esc(refName(ref))}</span><span class="api-cyc">${t('(circular)')}</span></div>`;
-    const sc2 = flat(doc, raw, seen);
+    const sc2 = flatIn(doc, raw, seen, merges);
     if (sc2.external) return `<div class="api-sr" style="--d:${depth}">${name != null ? `<b class="api-pn">${esc(name)}</b>` : ''}<span class="api-ty ref" title="${esc(sc2.external)}">${esc(sc2.external)}</span><span class="api-cyc">${t('(in another file, not opened)')}</span></div>`;
     if (sc2.circular) return `<div class="api-sr" style="--d:${depth}">${name != null ? `<b class="api-pn">${esc(name)}</b>` : ''}<span class="api-ty ref">${esc(refName(sc2.circular))}</span><span class="api-cyc">${t('(circular)')}</span></div>`;
     const seen2 = ref ? new Set(seen).add(ref) : seen;
@@ -701,6 +707,8 @@ function render(d, ctx, plain) {
   const m = A.m, ui = d.apiUi || (d.apiUi = { q: '', shown: OP_MAX });
   const many = m.ops.length > OP_MAX;
   let n = 0;
+  /* each schema's one-line summary (its title or type) from a few merges of its own, out of a shared allowance */
+  const sums = { n: 0, max: 60000 }, sumOf = sc => { const f = flatIn(m.doc, sc, undefined, sums, 40); return f.title || typeText(f); };
   const tagsHtml = m.tags.map((tg, ti) => {
     const ops = tg.ops.map(o => { if (n >= ui.shown) return ''; n++; return opRow(o, m.ops.length <= 300 ? `api-o-${o.i}-${ti}` : ''); }).join('');
     if (!ops) return '';
@@ -720,7 +728,7 @@ function render(d, ctx, plain) {
     <div class="api-bar"><label class="lg-q api-q">${ICON('search')}<input type="search" placeholder="${t('Find an endpoint')}" value="${esc(ui.q)}" spellcheck="false" aria-label="${t('Find an endpoint')}"></label><span class="api-found" aria-live="polite"></span></div>
     <div class="api-list">${tagsHtml || `<div class="es es-sm"><b>${t('No endpoints')}</b><p>${t('This document describes no endpoints.')}</p></div>`}
     ${many && ui.shown < m.ops.length ? `<p class="api-moreops"><button class="btn sec sm" data-apimore>${t('Show {n} more endpoints', { n: R.num ? R.num(Math.min(OP_MAX, m.ops.length - ui.shown)) : Math.min(OP_MAX, m.ops.length - ui.shown) })}</button></p>` : ''}</div>
-    ${m.schemas.length ? `<section class="api-tag api-schemas" id="api-schemas"><h2>${t('Schemas')}<span class="api-cnt">${R.num ? R.num(m.schemas.length) : m.schemas.length}</span></h2>${m.schemas.slice(0, 2000).map(([k], si) => `<details class="api-sch" data-sch="${si}" id="api-s-${si}"><summary><span class="api-ty ref">${esc(k)}</span>${(() => { const f = flat(m.doc, m.schemas[si][1]); return `<span class="api-sum">${esc(f.title || typeText(f))}</span>`; })()}</summary><div class="api-ob"></div></details>`).join('')}</section>` : ''}
+    ${m.schemas.length ? `<section class="api-tag api-schemas" id="api-schemas"><h2>${t('Schemas')}<span class="api-cnt">${R.num ? R.num(m.schemas.length) : m.schemas.length}</span></h2>${m.schemas.slice(0, 2000).map(([k, sc], si) => `<details class="api-sch" data-sch="${si}" id="api-s-${si}"><summary><span class="api-ty ref">${esc(k)}</span><span class="api-sum">${esc(sumOf(sc))}</span></summary><div class="api-ob"></div></details>`).join('')}${m.schemas.length > 2000 ? `<p class="api-p api-none">${esc(t('and {n} more', { n: R.num ? R.num(m.schemas.length - 2000) : m.schemas.length - 2000 }))}</p>` : ''}</section>` : ''}
   </div>`;
   const root = ctx.body.querySelector('.api-pg');
   /* an operation or a schema is drawn the first time it opens */
