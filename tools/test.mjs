@@ -4,7 +4,7 @@
 // the picture's bytes), the subtitle, calendar and contact readers and writers, the QR encoder, the music
 // player's tag readers and writers, the update rules and the interface's sizes and times. The modules are
 // loaded as the page loads them, into a context with a `window`.
-import { readFileSync } from 'node:fs';
+import { readFileSync, readdirSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import vm from 'node:vm';
@@ -618,7 +618,42 @@ await test('update: release notes are text, not markup', () => {
     ok(Array.isArray(rs.trustedKeys()), 'trustedKeys');
     ok(src.includes('"StellarVisor release\\nfile: {name}\\nversion: {ver}\\nsha256: {}\\n"'), 'update.rs signs another text than the tool');
   });
+  await test('update: a release version names a file only once it is checked', () => {
+    const src = readFileSync(join(root, 'src-tauri/src/update.rs'), 'utf8');
+    /* the tag's version (and staged.json's) becomes the installer's name in the update folder: every place that takes
+       one from outside checks it with clean_version first (check, download, read_staged, the updater) */
+    ok((src.match(/!clean_version\(&ver\) \|\| !newer\(&ver, VERSION\)/g) || []).length === 2, 'check() or download() takes a tag unchecked');
+    ok(/clean_version\(&s\.ver\) && s\.name == setup_name\(&s\.ver\)/.test(src), 'read_staged() takes staged.json unchecked');
+    ok(/!clean_version\(ver\) \|\| !newer\(ver, VERSION\)/.test(src), 'the updater takes its version unchecked');
+    ok(/length\.is_some_and\(\|l\| l != got\)/.test(src), 'a download cut short is not told apart');
+  });
 }
+
+// ---------- the window's content security policy (src-tauri/tauri.conf.json) ----------
+await test('csp: no inline or eval scripts, no frames that share the app\'s origin', () => {
+  const conf = JSON.parse(readFileSync(join(root, 'src-tauri/tauri.conf.json'), 'utf8'));
+  const csp = Object.fromEntries(conf.app.security.csp.split(';').map(d => d.trim().split(/\s+/)).map(([k, ...v]) => [k, v]));
+  ok(!csp['script-src'].some(s => /^'unsafe-(inline|eval)'$|^(blob|data):$|\*/.test(s)), `script-src: ${csp['script-src']}`);
+  /* a blob: or data: frame made by the page runs with the page's origin (blob:) or as a script host (data:): only the
+     community viewers' own scheme may be framed (they run sandboxed, js/app.js) */
+  ok(csp['frame-src'].every(s => s === 'viewer:' || s === 'http://viewer.localhost'), `frame-src: ${csp['frame-src']}`);
+  ok(csp['object-src'].join() === "'none'" && csp['base-uri'].join() === "'none'" && csp['form-action'].join() === "'none'", 'object-src, base-uri or form-action opened');
+  ok(!Object.values(csp).flat().some(s => s === '*' || s === 'https:' || s === 'http:'), 'a whole scheme or every host is allowed');
+});
+
+// ---------- translations: a word whose ending follows the weekday (R.tc with sun … sat, js/ical.js) has all seven ----------
+await test('i18n: weekday contexts are complete', () => {
+  const DAYS = ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat'];
+  for (const lang of ['es', 'pt', 'it', 'fr', 'zh', 'ja', 'ru']) {
+    const dir = join(root, 'src/i18n', lang), d = {};
+    for (const f of readdirSync(dir)) if (f.endsWith('.json')) Object.assign(d, JSON.parse(readFileSync(join(dir, f), 'utf8')));
+    for (const key of ['last {day}', '{n}. {day}']) {
+      const have = DAYS.filter(w => `${w}|${key}` in d);
+      ok(!have.length || have.length === 7, `${lang}: "${key}" is given for ${have.join(', ')} only`);
+      ok(key in d, `${lang}: no plain "${key}"`);
+    }
+  }
+});
 
 await test('markdown leaves a mermaid block to js/diagram.js, as escaped text', () => {
   const { html } = R.md.render('```mermaid\nflowchart TD\n  A["<img src=x onerror=alert(1)>"] --> B\n```\n\n```js\nx\n```');
