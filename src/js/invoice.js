@@ -554,7 +554,7 @@ const isInvoice = d => !!(d && d.src != null && /\.xml$/i.test(d.name || '') && 
 /* .xsig and .xml opened here: the text (in the encoding its declaration names) */
 function open(buf) {
   const text = X().decodeXml(buf);
-  if (!/^\s*</.test(text.replace(/^﻿/, ''))) throw new Error(t("It isn't XML: StellarVisor reads signed Facturae invoices saved as XML."));
+  if (!/^\s*</.test(text.replace(/^\uFEFF/, ''))) throw new Error(t("It isn't XML: StellarVisor reads signed Facturae invoices saved as XML."));
   return { text };
 }
 

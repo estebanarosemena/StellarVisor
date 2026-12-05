@@ -131,7 +131,7 @@ function qifOrder(parts) {
 const qifIso = (p, order) => { if (!p) return ''; const [mo, d] = p.iso || order === 'mdy' ? [p.a, p.b] : [p.b, p.a]; return validDay(p.y, mo, d) ? `${p.y}-${pad(mo)}-${pad(d)}` : ''; };
 const QIF_TYPE = { bank: 'checking', cash: 'cash', ccard: 'card', 'oth a': 'account', 'oth l': 'credit', invst: 'investment', 'port': 'investment' };
 function parseQif(text, order) {
-  const lines = text.replace(/^﻿/, '').split(/\r\n|\r|\n/);
+  const lines = text.replace(/^\uFEFF/, '').split(/\r\n|\r|\n/);
   const accounts = [], acctByName = new Map();
   let section = '', inAccount = false, autoswitch = false, cur = null, rec = null, defaultAcct = null;
   const acct = (name, type) => {

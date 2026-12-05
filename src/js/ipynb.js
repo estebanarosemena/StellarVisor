@@ -15,7 +15,7 @@ const text = v => Array.isArray(v) ? v.join('') : typeof v === 'string' ? v : v 
 /* ---------- reading: nbformat 4 (cells) and 3 (worksheets of cells, "input", "prompt_number") into one shape ---------- */
 function parse(src) {
   let nb;
-  try { nb = JSON.parse(String(src).replace(/^﻿/, '')); }
+  try { nb = JSON.parse(String(src).replace(/^\uFEFF/, '')); }
   catch (e) { const err = new Error(t("This notebook isn't valid JSON: {why}", { why: e.message })); err.code = 'bad_json'; throw err; }
   if (!nb || typeof nb !== 'object' || (!Array.isArray(nb.cells) && !Array.isArray(nb.worksheets))) { const err = new Error(t("This file isn't a Jupyter notebook.")); err.code = 'not_nb'; throw err; }
   const meta = nb.metadata || {}, ks = meta.kernelspec || {}, li = meta.language_info || {};

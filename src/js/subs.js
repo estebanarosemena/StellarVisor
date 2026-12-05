@@ -129,7 +129,7 @@ function detect(text, name) {
   return e === 'vtt' ? 'vtt' : 'srt';
 }
 function parse(text, name = '') {
-  text = String(text).replace(/^﻿/, '').replace(/\r\n?/g, '\n');
+  text = String(text).replace(/^\uFEFF/, '').replace(/\r\n?/g, '\n');
   const fmt = detect(text, name);
   const r = fmt === 'vtt' ? parseArrow(text, true) : fmt === 'srt' ? parseArrow(text, false) : fmt === 'ass' || fmt === 'ssa' ? parseAss(text) : fmt === 'lrc' ? parseLrc(text) : parseSbv(text);
   r.cues.forEach(c => { if (!(c.end >= c.start)) c.end = c.start; });

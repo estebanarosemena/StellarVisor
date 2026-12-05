@@ -50,7 +50,7 @@ const xmlText = (root, name) => { const e = root ? [...root.children].find(c => 
 function comicInfo(src) {
   const info = { title: '', series: '', number: '', writer: '', year: '', summary: '', manga: false }, marks = [];
   if (!src) return { info, marks };
-  const d = new DOMParser().parseFromString(src.replace(/^﻿/, ''), 'application/xml');
+  const d = new DOMParser().parseFromString(src.replace(/^\uFEFF/, ''), 'application/xml');
   const root = d.documentElement;
   if (!root || d.getElementsByTagName('parsererror').length || root.localName.toLowerCase() !== 'comicinfo') return { info, marks };
   for (const k of ['Title', 'Series', 'Number', 'Writer', 'Year', 'Summary']) info[k.toLowerCase()] = xmlText(root, k).slice(0, 300);

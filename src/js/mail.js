@@ -14,7 +14,7 @@ const qp = (s, header) => bytesOf((header ? s.replace(/_/g, ' ') : s).replace(/=
 
 /* =?utf-8?B?...?= and =?iso-8859-1?Q?...?= in headers */
 /* a header written as raw UTF-8 (read here byte by byte) is read again as UTF-8 */
-const raw8 = s => { if (!/[-ÿ]/.test(s)) return s; try { return new TextDecoder('utf-8', { fatal: true }).decode(bytesOf(s)); } catch { return s; } };
+const raw8 = s => { if (!/[\u0080-ÿ]/.test(s)) return s; try { return new TextDecoder('utf-8', { fatal: true }).decode(bytesOf(s)); } catch { return s; } };
 /* encoded words side by side in the same character set are one text: their bytes are joined before they are read (a
    mailer may cut a long subject in the middle of a character, and each half alone reads as "\ufffd") */
 const ENC_WORD = /=\?([^?]+)\?([BbQq])\?([^?]*)\?=/g;
