@@ -370,7 +370,9 @@ function readIsoBmff(b, info) {
     const id = lv < 2 ? num(2) : num(4); let method = 0;
     if (lv >= 1) method = num(2) & 15;
     num(2); const base = num(bs), n = num(2), ext = [];
-    for (let k = 0; k < n; k++) { if (lv >= 1 && is) num(is); const off = num(os), len = num(ls); ext.push([base + off, len]); }
+    /* only the first extent is used: the others are stepped over at once (a file listing thousands of empty extents,
+       whose fields take no bytes, would otherwise keep the reader busy for minutes) */
+    if (n) { if (lv >= 1 && is) num(is); const off = num(os), len = num(ls); ext.push([base + off, len]); p += (n - 1) * ((lv >= 1 ? is : 0) + os + ls); }
     const it = items.get(id); if (!it || method !== 0 || !ext.length) continue;
     const [off, len] = ext[0]; if (off + len > b.length) continue;
     if (it.type === 'Exif' && len > 4) { const skip = be32(b, off); info.exif = readTiff(b, off + 4 + skip, off + len); info.parts.push(['exif', len]); }

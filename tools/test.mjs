@@ -1390,7 +1390,7 @@ await test('core: a size or a time that rounds up is written in the next unit', 
     ok(fails(b, 'no_preview'), 'a preview cut short');
     ok(P.wants('a.NEF') === 'raw' && P.wants('b.heic') === 'heic' && P.wants('c.hif') === 'heic' && P.wants('d.jpg') === null, 'wants');
   });
-  await test('HEIF: its size, rotation, mirroring and EXIF item; one EXIF orientation for the turn and the flip', () => {
+  await test('HEIF: its size, rotation, mirroring and EXIF item; one EXIF orientation for the turn and the flip', async () => {
     const box = (type, ...kids) => { const body = cat(...kids); return cat(new Uint8Array(be32(body.length + 8)), new TextEncoder().encode(type), body); };
     const full = (type, ...kids) => box(type, new Uint8Array(4), ...kids);
     const exif = cat(new Uint8Array(be32(0)), tiffOf([[[0x0112, 3, 1, 6], [0x010F, 2, 6, txt('Apple')]]]).bytes);
@@ -1412,6 +1412,18 @@ await test('core: a size or a time that rounds up is written in the next unit', 
     const tb = h.exif.slice(); ok(P.patchOrientation(tb, 1) && P.tiff(tb, 0).num(P.tiff(tb, 0).ifd(8).tags.get(0x0112)) === 1, 'the orientation patched');
     let threw = ''; try { P.heif(new Uint8Array(40)); } catch (e) { threw = e.message; } ok(threw === 'bad_heif', 'not a HEIF');
     const cut = P.heif(b.subarray(0, head.length + 30)); ok(cut.w === 0 && !cut.exif, 'a cut HEIF is read as far as it goes');
+    /* an item of several extents before the EXIF one: its extents stepped over, the EXIF item still found */
+    const metaMany = off => full('meta', box('iinf', new Uint8Array([0, 0, 0, 0, ...be16(2)]), full('infe', new Uint8Array([...be16(1), 0, 0, ...new TextEncoder().encode('hvc1'), 0])), box('infe', new Uint8Array([2, 0, 0, 0, ...be16(2), 0, 0, ...new TextEncoder().encode('Exif'), 0]))),
+      box('iloc', new Uint8Array([0, 0, 0, 0, 0x44, 0x00, ...be16(2), ...be16(1), 0, 0, ...be16(3), ...be32(1), ...be32(2), ...be32(3), ...be32(4), ...be32(5), ...be32(6), ...be16(2), 0, 0, ...be16(1), ...be32(off), ...be32(exif.length)])));
+    const lenM = head.length + metaMany(0).length, bm = cat(head, metaMany(lenM + 8), box('mdat', exif));
+    ok(P.heif(bm).exif && P.heif(bm).exif.length === exif.length - 4, 'extents stepped over');
+    /* thousands of items of 65 535 extents whose fields take no bytes: read at once, not for minutes */
+    const recs = []; for (let i = 0; i < 4000; i++) recs.push(...be16(i + 3), 0, 0, 0xFF, 0xFF);
+    const bomb = cat(head, full('meta', box('iinf', new Uint8Array([0, 0, 0, 0, ...be16(1)]), box('infe', new Uint8Array([2, 0, 0, 0, ...be16(2), 0, 0, ...new TextEncoder().encode('Exif'), 0]))),
+      box('iloc', new Uint8Array([0, 0, 0, 0, 0, 0, ...be16(4000), ...recs]))));
+    const t0 = performance.now(); P.heif(bomb); const ms = performance.now() - t0;
+    const t1 = performance.now(); await R.exif.read(bomb); const ms2 = performance.now() - t1;
+    ok(ms < 1000 && ms2 < 1000, `empty extents: ${ms.toFixed(0)} ms, ${ms2.toFixed(0)} ms (privacy)`);
   });
   await test('G-code: layers, line types, arcs, relative moves, inches and what the slicer says', async () => {
     const g = await G.parse(G.sample());

@@ -348,7 +348,9 @@ function heif(input) {
     const id = lv < 2 ? num(2) : num(4); let method = 0;
     if (lv >= 1) method = num(2) & 15;
     num(2); const base = num(bs), n = num(2), ext = [];
-    for (let k = 0; k < n && p < iloc.end; k++) { if (lv >= 1 && is) num(is); const off = num(os), len = num(ls); ext.push([base + off, len]); }
+    /* only the first extent is used: the others are stepped over at once (thousands of empty extents, whose fields take
+       no bytes, would otherwise keep the reader busy for minutes) */
+    if (n) { if (lv >= 1 && is) num(is); const off = num(os), len = num(ls); ext.push([base + off, len]); p += (n - 1) * ((lv >= 1 ? is : 0) + os + ls); }
     const it = items.get(id); if (!it || !ext.length || method > 1) continue;
     const start = method === 1 ? (idat ? idat.d : -1) : 0; if (start < 0) continue;
     const [off0, len] = ext[0], off = start + off0; if (off + len > b.length || len < 8) continue;
