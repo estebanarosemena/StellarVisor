@@ -286,5 +286,6 @@
   "Deletes this value": "Удаляет это значение",
   "Creates the key, with no values.": "Создаёт ключ без значений.",
   "No key or value matches the search.": "Нет ключей или значений, подходящих под поиск.",
-  "Show all {n}": "Показать все {n}"
+  "Show all {n}": "Показать все {n}",
+  "Only the first {n} keys are shown.": "Показаны только первые {n} ключей."
 }

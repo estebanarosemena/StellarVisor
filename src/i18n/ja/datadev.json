@@ -286,5 +286,6 @@
   "Deletes this value": "この値を削除",
   "Creates the key, with no values.": "値のないキーを作成します。",
   "No key or value matches the search.": "検索に一致するキーや値はありません。",
-  "Show all {n}": "{n} 件すべて表示"
+  "Show all {n}": "{n} 件すべて表示",
+  "Only the first {n} keys are shown.": "最初の {n} 個のキーのみ表示しています。"
 }
