@@ -422,7 +422,12 @@ async function probe(read, sz = 0) {
         const id = str(head, i, 4), len = be32(head, i + 4);
         if (id === 'NAME') put(I.tags, 'title', guess(head.subarray(i + 8, i + 8 + len))); else if (id === 'AUTH') put(I.tags, 'artist', guess(head.subarray(i + 8, i + 8 + len)));
         else if (id === 'ID3 ' && i + 8 + len <= head.length) I.id3 = id3(head.subarray(i + 8, i + 8 + len), I.tags);
-        else if (id === 'COMM') { I.ch = be16(head, i + 8); I.bits = be16(head, i + 14); }
+        else if (id === 'COMM') {
+          I.ch = be16(head, i + 8); I.bits = be16(head, i + 14);
+          /* the rate: an 80-bit extended float (sign and exponent, then a 64-bit mantissa whose top 32 bits are enough) */
+          const ex = (be16(head, i + 16) & 0x7FFF) - 16383, r = be32(head, i + 18) * 2 ** (ex - 31);
+          if (r >= 1000 && r <= 1e6) I.rate = Math.round(r);
+        }
         i += 8 + len + (len & 1);
       }
     } else if (str(head, at + 4, 4) === 'ftyp') {

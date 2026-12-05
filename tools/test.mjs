@@ -829,6 +829,9 @@ vm.runInContext(readFileSync(join(root, 'src/js', 'audio.js'), 'utf8'), ctx, { f
     const entry = cat(be(36 + cookie.length), lat('alac'), new Uint8Array(6), Uint8Array.of(0, 1), new Uint8Array(8), Uint8Array.of(0, 2, 0, 16), new Uint8Array(4), be(0x77000000), cookie);
     const m4a = cat(atom('ftyp', lat('M4A '), be(0)), atom('moov', atom('trak', atom('mdia', atom('minf', atom('stbl', atom('stsd', be(0), be(1), entry))))))), M = await A.probe(mem(m4a), m4a.length);
     ok(M.fmt === 'ALAC' && M.rate === 96000 && M.bits === 24 && M.ch === 2, `ALAC ${M.rate} ${M.bits}`);
+    /* AIFF: the rate is an 80-bit float (44100: exponent 0x400E, mantissa 0xAC44…) */
+    const aif = cat(lat('FORM'), be(46), lat('AIFF'), lat('COMM'), be(18), be(2, 2), be(1000), be(16, 2), Uint8Array.of(0x40, 0x0E, 0xAC, 0x44, 0, 0, 0, 0, 0, 0), lat('SSND'), be(8), new Uint8Array(8));
+    const F = await A.probe(mem(aif), aif.length); ok(F.fmt === 'AIFF' && F.rate === 44100 && F.ch === 2 && F.bits === 16, `AIFF ${F.rate} ${F.ch} ${F.bits}`);
     /* ID3 genres: several v2.3 references, v2.4's list of numbers and words, a UTF-16 list with a BOM on each value */
     ok(A.genreOf('(17)(6)') === 'Rock / Grunge' && A.genreOf('(4)Eurodisco') === 'Eurodisco' && A.genreOf('((Parens)') === '(Parens)' && A.genreOf('(RX)') === 'Remix', 'v2.3 genre references');
     const f4 = (id, d) => cat(lat(id), ss(d.length), Uint8Array.of(0, 0), d), b24 = cat(f4('TCON', cat(Uint8Array.of(3), lat('17\0Rock\0Electronic'))), f4('TPE1', cat(Uint8Array.of(1), Uint8Array.of(0xFF, 0xFE, 65, 0, 0, 0, 0xFF, 0xFE, 66, 0))));
