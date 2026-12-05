@@ -2,7 +2,8 @@
 # Tauri app; on Windows its installer is StellarHub's kind (Inno Setup, packaging/StellarVisor.iss, with its artwork and
 # the file-type icons drawn by tools/make_installer_assets.py) plus the portable program; on Linux .deb and .AppImage. Every push to main and
 # every pull request is built; for a version tag (v1.2.3) the installers are published as that version's release, so
-# releases come from source on GitHub, never from a personal computer (as StellarHub's do).
+# releases are built from source on GitHub, never on a personal computer (as StellarHub's are); the maintainer adds their
+# signatures (.sig) from his PC afterwards (see "Sign the release files" below).
 name: Build
 
 on:

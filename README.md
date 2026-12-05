@@ -64,10 +64,10 @@ moment.
 
 | Viewer | Opens | What you can do |
 | --- | --- | --- |
-| **Markdown** | `.md` `.markdown` `.txt` | Read it as GitHub shows it (lists with code inside, tables, inline HTML, footnotes, alerts) on a sheet (one endless sheet or A4 pages, Paper, Sepia or Night), edit it with one click (`Ctrl E`) and a format bar, tick tasks from the reading view, outline that follows you |
+| **Markdown** | `.md` `.markdown` `.mdown` `.mkd` | Read it as GitHub shows it (lists with code inside, tables, inline HTML, footnotes, alerts) on a sheet (one endless sheet or A4 pages, Paper, Sepia or Night), edit it with one click (`Ctrl E`) and a format bar, tick tasks from the reading view, outline that follows you |
 | **Code** | 16 languages and plain text | Colours for each language, line numbers, edit and save |
 | **Diagrams** | `.mmd` `.mermaid` | Mermaid diagrams (flowcharts, sequence, class, state, ER, Gantt, pie, mind maps, timelines and more) drawn on the sheet in its colours; Edit puts the text beside the diagram, redrawn as you type, with a mistake shown where it is; save in place; save any diagram as SVG or PNG. ` ```mermaid ` blocks in Markdown are drawn too, each with its source a click away |
-| **JSON and data** | `.json` `.jsonc` `.yaml` `.toml` `.xml` | JSON as a tree you can fold, the rest with colours; an OpenAPI or Swagger document as an API reference (endpoints by tag, parameters, schemas, examples) with a switch back |
+| **JSON and data** | `.json` `.jsonc` `.yaml` `.yml` `.toml` `.xml` | JSON as a tree you can fold, the rest with colours; an OpenAPI or Swagger document as an API reference (endpoints by tag, parameters, schemas, examples) with a switch back |
 | **Tables** | `.csv` `.tsv` | A table with a fixed header, sorted by any column; a chart of its columns (line, bars, dots or histogram) with your language's numbers and dates, saved as PNG |
 | **PDF** | `.pdf` | Every page drawn on the sheet, sharp at any zoom: select and find the text (`Ctrl F`), its bookmarks in the outline, its links, print. Edit: highlight, text boxes, pen, your signature, undo; saved as a new copy ("name (edited).pdf"), never over the original |
 | **Word** | `.docx` | A4 pages with headings, lists, tables, images and the outline; edit the basics and save a copy |
@@ -250,7 +250,8 @@ chose to extract into); the recent files list and your settings stay on your PC.
   generated with `tools/build-icons.mjs` (1 362 extensions, 2 148 file names, folders in Spanish too).
 - **Translations**: `js/i18n.js` and `src/i18n/<lang>/<area>.json`, StellarHub's system: the code is written in
   English and every visible sentence goes through `R.t()`.
-- **Releases** are built on GitHub from this repository (`.github/workflows/build.yml`), never on a personal computer.
+- **Releases** are built on GitHub from this repository (`.github/workflows/build.yml`), never on a personal computer;
+  the maintainer then signs them on his PC (see "Release key" above).
 - `node tools/check.mjs && node tools/test.mjs` checks the interface (scripts parse, nothing points to a missing file, one version
   everywhere, tokens only, every sentence translated into every language).
 

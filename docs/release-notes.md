@@ -105,5 +105,5 @@ From 1.12.0: Markdown reads as GitHub shows it.
 - A malformed heading can no longer freeze the app.
 - From 1.11: edit Word documents, a content security policy, and StellarVisor writes only where you decided.
 
-**Install:** `StellarVisor_1.20.0_x64-setup.exe` (Windows, no administrator needed) or the portable `.exe`; `.deb` or
+**Install:** the `_x64-setup.exe` below (Windows, no administrator needed) or the portable `.exe`; `.deb` or
 `.AppImage` for Linux. Everything is in [CHANGELOG.md](https://github.com/estebanarosemena/StellarVisor/blob/main/CHANGELOG.md).
