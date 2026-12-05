@@ -8,6 +8,11 @@
 .ph-note i{font-style:normal;color:var(--mute);overflow:hidden;text-overflow:ellipsis}
 .ph-note i::before{content:'·';margin-right:7px;color:var(--faint)}
 html[data-lite="1"] .ph-note{backdrop-filter:none;-webkit-backdrop-filter:none;background:var(--sheet-bg)}
+/* reached with Tab: a ring, and what the note means (the tooltip's words) over it */
+.ph-note:focus-visible{outline:2px solid var(--accent2);outline-offset:2px}
+.ph-why{display:none;position:absolute;left:0;bottom:calc(100% + 8px);width:max-content;max-width:min(360px,calc(100vw - 48px));padding:8px 11px;border-radius:var(--r-m);
+  font-size:var(--fs-sm);line-height:1.45;white-space:normal;color:var(--ink);background:var(--sheet-bg);border:1px solid var(--line2);box-shadow:var(--rim),0 12px 28px -12px rgba(0,0,0,.6);pointer-events:none}
+.ph-note:focus-visible .ph-why{display:block}
 .ph-problem{max-width:560px}
 .ph-problem .ph-ic{display:grid;place-items:center;width:52px;height:52px;margin-bottom:var(--sp-sm);border-radius:50%;color:var(--accent2);background:color-mix(in oklab,var(--accent2) 14%,transparent)}
 .ph-problem .ph-ic svg{width:24px;height:24px}

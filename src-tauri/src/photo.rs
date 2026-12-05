@@ -7,7 +7,7 @@
 // The answer: "SVPH", the width and the height (u32, little-endian), 4 bytes kept at zero, then the JPEG.
 // The errors the interface turns into sentences: "no_heif" (Windows has no HEIF decoder), "no_codec:<hresult>" (the
 // container was read but its picture could not be decoded: usually HEVC Video Extensions are missing, or the file is
-// damaged), "too_big", "bad_image", "unsupported" (not Windows), "wic:<hresult>" (anything else).
+// damaged), "too_big", "too_wide" (over 65535 pixels on a side, a JPEG's limit), "bad_image", "unsupported" (not Windows), "wic:<hresult>" (anything else).
 
 /// The biggest picture decoded (pixels): 300 megapixels, far over any phone's, and about 900 MB while it is converted.
 #[cfg(windows)]
@@ -59,6 +59,10 @@ unsafe fn wic(bytes: &[u8]) -> Result<Vec<u8>, String> {
     let fail = |e: windows::core::Error| format!("wic:{:08x}", e.code().0 as u32);
     let codec = |e: windows::core::Error| format!("no_codec:{:08x}", e.code().0 as u32);
 
+    /* the stream is written in one call, whose length is a u32: a file of 4 GB or more is refused, not cut short */
+    if bytes.len() > u32::MAX as usize {
+        return Err("too_big".into());
+    }
     let factory: IWICImagingFactory = CoCreateInstance(&CLSID_WICImagingFactory, None, CLSCTX_INPROC_SERVER).map_err(fail)?;
     /* the bytes as a stream in memory (also a photo inside an archive or an e-mail, which has no path) */
     let input = CreateStreamOnHGlobal(HGLOBAL::default(), true).map_err(fail)?;
@@ -76,6 +80,10 @@ unsafe fn wic(bytes: &[u8]) -> Result<Vec<u8>, String> {
     }
     if (w as u64) * (h as u64) > MAX_PIXELS {
         return Err("too_big".into());
+    }
+    /* a JPEG holds at most 65535 pixels on a side: a wider picture would fail in the encoder, not in the codec */
+    if w > 65535 || h > 65535 {
+        return Err("too_wide".into());
     }
     /* 8-bit BGR, what the JPEG encoder takes (a 10-bit HDR photo is brought down to it by WIC) */
     let conv = factory.CreateFormatConverter().map_err(fail)?;

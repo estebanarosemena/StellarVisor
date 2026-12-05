@@ -359,7 +359,7 @@ function heif(input) {
     if (n) { if (lv >= 1 && is) num(is); const off = num(os), len = num(ls); ext.push([base + off, len]); p += (n - 1) * ((lv >= 1 ? is : 0) + os + ls); }
     const it = items.get(id); if (!it || !ext.length || method > 1) continue;
     const start = method === 1 ? (idat ? idat.d : -1) : 0; if (start < 0) continue;
-    const [off0, len] = ext[0], off = start + off0; if (off + len > b.length || len < 8) continue;
+    const [off0, len] = ext[0], off = start + off0; if (!(off + len <= b.length) || len < 8) continue;   /* (NaN: the box ends inside an item) */
     if (it.type === 'Exif') { const skip = be32(b, off); if (off + 4 + skip < off + len) out.exif = b.slice(off + 4 + skip, off + len); }
     else if (it.type === 'mime' && /rdf\+xml|xmp/i.test(it.ct)) out.xmp = new TextDecoder().decode(b.subarray(off, off + len));
   }
@@ -413,7 +413,7 @@ async function openHeic(b) {
   let h = null; try { h = heif(b); } catch { h = null; }
   let res;
   try { res = new U8(await invoke('photo_decode', b)); }
-  catch (e) { const m = String((e && e.message) || e); return failed('heic', /^no_heif/.test(m) ? 'no_heif' : /^no_codec/.test(m) ? 'no_codec' : m === 'unsupported' ? 'linux' : m === 'too_big' ? 'too_big' : 'decode', m); }
+  catch (e) { const m = String((e && e.message) || e); return failed('heic', /^no_heif/.test(m) ? 'no_heif' : /^no_codec/.test(m) ? 'no_codec' : m === 'unsupported' ? 'linux' : m === 'too_big' ? 'too_big' : m === 'too_wide' ? 'too_wide' : 'decode', m); }
   if (res.length < 20 || ascii(res, 0, 4) !== 'SVPH') return failed('heic', 'decode', 'bad_answer');
   const w = le32(res, 4), hh = le32(res, 8);
   let jpeg = res.subarray(16);
@@ -468,6 +468,7 @@ function problemHTML(p) {
     linux: [t("HEIC photos aren't supported on Linux yet"), t("StellarVisor opens iPhone photos on Windows, with Windows' own decoder. On Linux, convert the photo to JPEG with another app for now.")],
     preview: [t('iPhone photos open in the app'), t("In StellarVisor on Windows, HEIC photos are decoded by Windows itself. This preview in the browser can't decode them.")],
     too_big: [t('This photo is too large'), t('StellarVisor shows photos of up to 300 megapixels.')],
+    too_wide: [t('This photo is too large'), t('StellarVisor shows photos of up to {n} pixels on each side.', { n: R.num ? R.num(65535) : '65535' })],
     decode: [t("Windows couldn't decode this photo"), t('The file may be damaged, or made in a way Windows can\'t read.')],
     no_preview: [t('This RAW file has no preview inside'), t("StellarVisor shows the JPEG preview a camera puts inside its RAW files, and this one has none. Developing the RAW itself needs a photo editor.")],
     bad_raw: [t("Couldn't read this RAW file"), t('It may be damaged, or from a camera StellarVisor doesn\'t know yet.')],
@@ -487,11 +488,12 @@ function decorate(d, body) {
     return true;
   }
   if (kind !== 'raw') return false;
-  /* a RAW: the camera's preview, said on the picture (with what it is in the tooltip) */
-  const note = document.createElement('div');
-  note.className = 'ph-note'; note.setAttribute('role', 'note');
-  note.title = t("This is the JPEG the camera saved inside the RAW file, not a development of the RAW data. Colors, sharpness and size are the camera's own.");
-  note.innerHTML = `${R.ic ? R.ic('camera') : ''}<span>${R.esc(t("Camera's preview, not a developed RAW"))}</span>${p && p.camera ? `<i>${R.esc(p.camera)}</i>` : ''}`;
+  /* a RAW: the camera's preview, said on the picture (with what it is in the tooltip; reached with Tab, the same words
+     show over it and are read as its description) */
+  const note = document.createElement('div'), why = t("This is the JPEG the camera saved inside the RAW file, not a development of the RAW data. Colors, sharpness and size are the camera's own.");
+  note.className = 'ph-note'; note.setAttribute('role', 'note'); note.tabIndex = 0;
+  note.title = why; note.setAttribute('aria-describedby', 'ph-why');
+  note.innerHTML = `${R.ic ? R.ic('camera') : ''}<span>${R.esc(t("Camera's preview, not a developed RAW"))}</span>${p && p.camera ? `<i>${R.esc(p.camera)}</i>` : ''}<small class="ph-why" id="ph-why" role="tooltip">${R.esc(why)}</small>`;
   box.appendChild(note);
   return false;
 }
