@@ -438,5 +438,7 @@ O.addEventListener('input', e => {
   r.setAttribute('aria-valuetext', RNG_FMT[k](v));
   set(k, v);
 });
-O.addEventListener('change', e => { if (e.target.closest('[data-rng]')) sound(e.target.dataset.rng === 'volume' ? 'success' : 'toggle_on'); });
+/* letting go of a slider: the volume's plays a sample at the new level, heard whatever groups are off (as Play a sample:
+   with Notifications off it said nothing, and the volume could not be tried) */
+O.addEventListener('change', e => { if (e.target.closest('[data-rng]')) { if (e.target.dataset.rng === 'volume') rawSound('success', { gain: 1 }); else sound('toggle_on'); } });
 })();
