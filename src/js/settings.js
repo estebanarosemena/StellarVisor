@@ -309,7 +309,10 @@ function fitTitle() {
   if (need > room + .5) h.style.fontSize = `${(parseFloat(getComputedStyle(h).fontSize) * room / need).toFixed(2)}px`;
 }
 R.openSettings = (id = sec) => {
-  if (open) { if (id !== sec) show(id); return; }  /* asked again for the section on screen: it stays as it is */
+  if (!SECTIONS.some(s => s[0] === id)) id = sec;  /* a name it doesn't have: About's page under no lit button */
+  /* asked again for the section on screen: it stays as it is. Another one: the keyboard goes to its button, as when the
+     sheet opens (it stayed on the old section's button, or fell onto the page from a control painted away) */
+  if (open) { if (id !== sec) { show(id); const on = $(`button[data-sec="${sec}"]`, nav); if (on) on.focus({ preventScroll: true }); } return; }
   open = true;
   back = document.activeElement;
   O.classList.add('on'); fitTitle(); show(id, true); sound('panel_open');
