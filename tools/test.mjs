@@ -2000,6 +2000,9 @@ await test('catalog: each extension opens with the first viewer that lists it', 
     ok([C.num('1,234.5'), C.num('1.234,5'), C.num('1 234,5'), C.num('12 %'), C.num('€30'), C.num('(40)'), C.num('-3')].join() === '1234.5,1234.5,1234.5,12,30,-40,-3', 'numbers');
     ok(Number.isNaN(C.num('abc')) && Number.isNaN(C.num('')) && Number.isNaN(C.num('12-3')), 'not numbers');
     ok(C.num('1,234', false) === 1234 && C.num('1,234', true) === 1.234 && C.num('1.234', true) === 1234, 'the column decides 1,234');
+    /* the sign wherever a bank or an accounting export puts it */
+    ok([C.num('-$1,234.50'), C.num('-€30'), C.num('€-30'), C.num('$ (1,000.00)'), C.num('−12'), C.num('1.234,56-', true), C.num('12,-', true), C.num('USD -3.5')].join() === '-1234.5,-30,-30,-1000,-12,-1234.56,12,-3.5', 'signs');
+    ok(Number.isNaN(C.num('--5')) && Number.isNaN(C.num('-5-')) && Number.isNaN(C.num('2026-11-29')), 'two signs, a date');
     ok(C.date('2026-11-29') === Date.UTC(2026, 10, 29) && C.date('29/11/2026', true) === Date.UTC(2026, 10, 29) && C.date('11/29/2026', false) === Date.UTC(2026, 10, 29), 'dates');
     ok(Number.isNaN(C.date('2026-02-30')) && Number.isNaN(C.date('hello')), 'not dates');
     const rows = [['2026-01-01', '1.234,5', 'a'], ['2026-01-02', '12,5', 'b'], ['2026-01-03', '', 'c']];
