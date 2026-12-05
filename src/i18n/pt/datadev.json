@@ -286,5 +286,6 @@
   "Deletes this value": "Exclui este valor",
   "Creates the key, with no values.": "Cria a chave, sem valores.",
   "No key or value matches the search.": "Nenhuma chave ou valor corresponde à pesquisa.",
-  "Show all {n}": "Mostrar todas as {n}"
+  "Show all {n}": "Mostrar todas as {n}",
+  "Only the first {n} keys are shown.": "Só as primeiras {n} chaves são exibidas."
 }

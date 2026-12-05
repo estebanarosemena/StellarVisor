@@ -192,10 +192,13 @@ function render(d, ctx) {
   const who = (k) => tag(g, k) || '?';
   const res = tag(g, 'Result') || g.res || '*';
   const many = V.games.length > 1;
+  /* the menu of games holds the 5 000 around the one shown (all 20 000 make it slow to open), so every game can be
+     reached: the last ones listed lead on to the next */
+  const PICK = 5000, pick0 = Math.max(0, Math.min(ui.g - PICK / 2, V.games.length - PICK));
   ctx.body.className = 'pages';
   ctx.body.innerHTML = `<div class="pg md-body wide dd-pg cg-pg">
     <header class="dd-head"><div class="dd-bar">
-      ${many ? `<label class="cg-pick">${dd.ICON('chess')}<select class="wsel" data-cgg aria-label="${esc(t('Game'))}">${V.games.slice(0, 5000).map((x, i) => `<option value="${i}"${i === ui.g ? ' selected' : ''}>${esc(`${i + 1}. ${tag(x, 'White') || '?'} – ${tag(x, 'Black') || '?'}${tag(x, 'Result') ? ` · ${tag(x, 'Result')}` : ''}${tag(x, 'Date') ? ` · ${tag(x, 'Date').replace(/\.\?\?/g, '')}` : ''}`)}</option>`).join('')}</select></label>` : `<b class="cg-title">${dd.ICON('chess')}<span>${esc(`${who('White')} – ${who('Black')}`)}</span></b>`}
+      ${many ? `<label class="cg-pick">${dd.ICON('chess')}<select class="wsel" data-cgg aria-label="${esc(t('Game'))}">${V.games.slice(pick0, pick0 + PICK).map((x, j) => { const i = pick0 + j; return `<option value="${i}"${i === ui.g ? ' selected' : ''}>${esc(`${i + 1}. ${tag(x, 'White') || '?'} – ${tag(x, 'Black') || '?'}${tag(x, 'Result') ? ` · ${tag(x, 'Result')}` : ''}${tag(x, 'Date') ? ` · ${tag(x, 'Date').replace(/\.\?\?/g, '')}` : ''}`)}</option>`; }).join('')}</select></label>` : `<b class="cg-title">${dd.ICON('chess')}<span>${esc(`${who('White')} – ${who('Black')}`)}</span></b>`}
       <span class="sb-sp"></span>
       <button class="btn sec sm" data-cgflip title="${esc(t('Turn the board round (F)'))}">${dd.ICON('refresh')}${esc(t('Turn round'))}</button>
       <button class="btn sec sm" data-cgfen title="${esc(t('Copy this position as FEN'))}">${dd.ICON('copy')}FEN</button></div>
@@ -217,7 +220,7 @@ function render(d, ctx) {
         </div>
       </div>
       <aside class="cg-side">
-        <div class="dd-kvs">${dd.kv(t('Event'), tag(g, 'Event'))}${dd.kv(t('Place'), tag(g, 'Site'))}${dd.kv(t('Date'), tag(g, 'Date').replace(/\.\?\?/g, ''))}${dd.kv(t('Round'), tag(g, 'Round'))}${dd.kv(t('Result'), `${res} · ${RES()[res] || ''}`)}${dd.kv(t('Opening'), [tag(g, 'ECO'), tag(g, 'Opening'), tag(g, 'Variation')].filter(Boolean).join(' · '))}${dd.kv(t('Time control'), tag(g, 'TimeControl'), true)}</div>
+        <div class="dd-kvs">${dd.kv(t('Event'), tag(g, 'Event'))}${dd.kv(t('Place'), tag(g, 'Site'))}${dd.kv(t('Date'), tag(g, 'Date').replace(/\.\?\?/g, ''))}${dd.kv(t('Round'), tag(g, 'Round'))}${dd.kv(t('Result'), `${res} · ${Object.hasOwn(RES(), res) ? RES()[res] : ''}`)}${dd.kv(t('Opening'), [tag(g, 'ECO'), tag(g, 'Opening'), tag(g, 'Variation')].filter(Boolean).join(' · '))}${dd.kv(t('Time control'), tag(g, 'TimeControl'), true)}</div>
         ${g.intro ? `<p class="cg-intro">${esc(g.intro)}</p>` : ''}
         <p class="cg-comment" aria-live="polite"></p>
         <ol class="cg-moves"></ol>
@@ -236,12 +239,14 @@ function render(d, ctx) {
   function draw() {
     const P = fromFen(fenAt()), last = ui.ply ? g.plies[ui.ply - 1] : null, chk = inCheck(P) ? kingOf(P.b, P.w) : -1;
     let s = '';
+    /* a grid's cells sit in rows (a screen reader moves by rank and file); the rows add no box (CSS: display:contents) */
     for (let r = 0; r < 8; r++) for (let f = 0; f < 8; f++) {
+      if (!f) s += `${r ? '</div>' : ''}<div class="cg-rank" role="row">`;
       const i = ui.flip ? (7 - r) * 8 + (7 - f) : r * 8 + f, x = P.b[i], dark = ((i >> 3) + (i & 7)) % 2 === 1;
       const lab = `${f === 0 ? `<small class="rk">${name(i)[1]}</small>` : ''}${r === 7 ? `<small class="fl">${name(i)[0]}</small>` : ''}`;
       s += `<div class="cg-sq${dark ? ' d' : ''}${last && (i === last.from || i === last.to) ? ' last' : ''}${i === chk ? ' chk' : ''}" role="gridcell" aria-label="${name(i)}${x ? ` ${pieceName(x)}` : ''}">${x ? `<span class="cg-pc ${white(x) ? 'w' : 'b'}">${GLYPH[x.toLowerCase()]}</span>` : ''}${lab}</div>`;
     }
-    board.innerHTML = s;
+    board.innerHTML = `${s}</div>`;
     list.querySelectorAll('.cg-mv.on').forEach(b => b.classList.remove('on'));
     const cur = list.querySelector(`[data-cgply="${ui.ply}"]`);
     if (cur) { cur.classList.add('on'); const lr = list.getBoundingClientRect(), cr = cur.getBoundingClientRect(); if (cr.top < lr.top || cr.bottom > lr.bottom) list.scrollTop += cr.top - lr.top - lr.height / 2; }

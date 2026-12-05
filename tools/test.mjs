@@ -2890,6 +2890,56 @@ for (const f of ['datadev.js', 'jsonl.js', 'har.js', 'plist.js', 'reg.js', 'geo.
     ok(one('[FEN "4k3/8/8/8/8/8/4K3/R6R w - - 0 1"]\n1. Rd1 *').stop && one('[FEN "4k3/8/8/8/8/8/4K3/R6R w - - 0 1"]\n1. Rad1 *').plies[0].san === 'Rad1', 'ambiguous moves');
     ok(/chess game/.test(threw(() => C.open(enc('hello world'), 'x.pgn'))), 'junk refused');
   });
+  await test('data viewers: keys a file chooses, bombs and big files stay bounded', async () => {
+    const J = R.jsonl, D = R.dd;
+    /* a key named "constructor" or "__proto__" is the record's own, never what every object inherits */
+    const W = J.open(enc('{"constructor":"c","n":"file 10"}\n{"n":"file 9"}\n{"__proto__":{"x":1},"n":"file 1"}\n{"n":2}'), 'p.jsonl');
+    ok(W.cols.join() === 'constructor,n,__proto__', `cols ${W.cols}`);
+    const by = async k => (await J.filter(W, { q: '', sort: k, dir: 1 })).join();
+    ok(await by('constructor') === '0,1,2,3' && await by('__proto__') === '2,0,1,3' && await by('n') === '3,2,1,0', `sorted ${await by('constructor')} / ${await by('__proto__')} / ${await by('n')}`);
+    ok((await J.filter(W, { q: '', sort: 'n', dir: -1 })).join() === '0,1,2,3', 'sorted down');
+    /* a record that looks like a typed value stays a plain object; a property list's dict too */
+    ok(D.tree(JSON.parse('{"$t":"data","v":1}')).html.includes('$t') && !D.isTv(JSON.parse('{"$t":"date","v":1}')) && D.isTv(D.tv('date', 1, 'x')), 'typed values are told apart');
+    /* 120 × 120 × 120 values and 20 000 levels: drawn within the budget, the rest folded */
+    let t0 = Date.now(); const cube = Array.from({ length: 120 }, () => Array.from({ length: 120 }, () => Array.from({ length: 120 }, () => 1)));
+    const ch = D.tree(cube, { open: 3 }).html; let deep = 1; for (let i = 0; i < 20000; i++) deep = [deep];
+    ok(ch.length < 2e6 && D.tree(deep, { open: 2 }).html.includes('data-ddlz') && Date.now() - t0 < 3000, `tree ${ch.length} chars in ${Date.now() - t0} ms`);
+    /* property lists: "__proto__" kept as a key; a string shared a million times is read once */
+    const P = R.plist;
+    ok(Object.keys(P.open(enc('<?xml version="1.0"?><plist><dict><key>__proto__</key><dict><key>x</key><string>1</string></dict><key>a</key><string>b</string></dict></plist>'), 'x.plist').v).join() === '__proto__,a', 'XML __proto__');
+    ok(Object.keys(P.openStep('{ __proto__ = { x = 1; }; a = b; }')).join() === '__proto__,a' && /"\$t": "data"/.test(P.toJson(P.openStep('{ $t = data; v = abc; }'))), 'OpenStep __proto__ and $t');
+    {
+      /* bplist00: object 0 an array of 400 000 references to object 1, a 1 MB ASCII string */
+      const N = 400000, strLen = 1 << 20, head = 8, arr0 = head, str1 = arr0 + 1 + 1 + 4 + N * 1, end = str1 + 1 + 1 + 4 + strLen;
+      const b = new Uint8Array(end + 2 * 4 + 32), dv = new DataView(b.buffer);
+      b.set(enc('bplist00')); b[arr0] = 0xAF; b[arr0 + 1] = 0x12; dv.setUint32(arr0 + 2, N); b.fill(1, arr0 + 6, arr0 + 6 + N);
+      b[str1] = 0x5F; b[str1 + 1] = 0x12; dv.setUint32(str1 + 2, strLen); b.fill(0x61, str1 + 6, end);
+      dv.setUint32(end, arr0); dv.setUint32(end + 4, str1);
+      const T = end + 8; b[T + 6] = 4; b[T + 7] = 1; dv.setBigUint64(T + 8, 2n); dv.setBigUint64(T + 16, 0n); dv.setBigUint64(T + 24, BigInt(end));
+      t0 = Date.now(); const v = P.open(b, 'bomb.plist').v;
+      ok(v.length === N && v[0] === v[N - 1] && v[0].length === strLen && Date.now() - t0 < 3000, `shared string: ${Date.now() - t0} ms`);
+    }
+    /* registry: a big binary value over 12 000 lines; REGEDIT4's text values are bytes, not UTF-16 */
+    const G = R.reg, hex = Array.from({ length: 300000 }, (_, i) => (i % 256).toString(16).padStart(2, '0')), rows = [];
+    for (let i = 0; i < hex.length; i += 25) rows.push(`  ${hex.slice(i, i + 25).join(',')}${i + 25 < hex.length ? ',\\' : ''}`);
+    t0 = Date.now(); const big = G.parse(`Windows Registry Editor Version 5.00\r\n\r\n[HKEY_CURRENT_USER\\A]\r\n"b"=hex:${rows.join('\r\n').trimStart()}\r\n"c"=dword:00000001\r\n`);
+    ok(big.keys[0].values[0].bin.length === 300000 && big.keys[0].values[1].num === 1 && Date.now() - t0 < 3000, `big binary value: ${Date.now() - t0} ms`);
+    const r4 = G.parse('REGEDIT4\r\n\r\n[HKEY_CURRENT_USER\\A]\r\n"p"=hex(2):25,50,41,54,48,25,00\r\n"m"=hex(7):61,00,e9,00,00\r\n').keys[0].values;
+    ok(r4[0].text === '%PATH%' && r4[1].list.join() === 'a,é', `REGEDIT4: ${JSON.stringify(r4.map(x => x.text))}`);
+    /* HTTP archives: 200 000 requests (more than a call's arguments) and a page that is null */
+    const many = { log: { pages: [null], entries: Array.from({ length: 200000 }, (_, i) => ({ startedDateTime: new Date(1e12 + i).toISOString(), request: { url: `https://a.example/${i}` }, response: { status: 200 } })) } };
+    const H = R.har.parse(JSON.stringify(many)); ok(H.entries.length === 200000 && H.t0 === 1e12 && !H.pages.length, `har ${H.entries.length} ${H.t0}`);
+    /* maps: a MultiPoint of 300 000; a long track's profile runs to its end; a TopoJSON whose transform is half there */
+    ok((await R.geo.open(enc(JSON.stringify({ type: 'MultiPoint', coordinates: Array.from({ length: 300000 }, (_, i) => [i / 1e4, 1]) })), 'm.geojson')).points === 300000, 'MultiPoint');
+    const trk = R.geo.trackOf([Array.from({ length: 120000 }, (_, i) => [i / 1e4, 0, i % 50, NaN])]);
+    ok(trk.prof.length / 4 <= 50001 && trk.prof[trk.prof.length - 4] === trk.dist && trk.dist > 1e6, `profile ${trk.prof.length / 4} ends at ${trk.prof[trk.prof.length - 4]} of ${trk.dist}`);
+    ok((await R.geo.open(enc('{"type":"Topology","transform":{"scale":[1,1]},"objects":{"a":{"type":"Point","coordinates":[1,2]}},"arcs":[]}'), 't.topojson')).points === 1, 'TopoJSON transform');
+    /* network: an mDNS name in UTF-8 */
+    const nm = enc('Ana’s iPhone'), dn = new Uint8Array([nm.length, ...nm, 5, ...enc('local'), 0]);
+    ok(R.pcap.dnsName(dn, 0, dn.length, 0)[0] === 'Ana’s iPhone.local', R.pcap.dnsName(dn, 0, dn.length, 0)[0]);
+    /* code: comments left open in the C-like languages */
+    for (const l of ['dart', 'hcl', 'js', 'proto']) { t0 = Date.now(); R.md.highlight('/* '.repeat(20000), l); ok(Date.now() - t0 < 1500, `${l}: open comments took ${Date.now() - t0} ms`); }
+  });
   await test('catalog: data, maps, network and games open with their own viewers', () => {
     const dc = { console, Math, Date, Map, Set }; dc.window = dc;
     dc.R = { t: ctx.R.t, num: ctx.R.num, esc: ctx.R.esc, i18n: ctx.R.i18n, ext: n => { const s = String(n).toLowerCase(), i = s.lastIndexOf('.'); return i > 0 ? s.slice(i + 1) : ''; } };

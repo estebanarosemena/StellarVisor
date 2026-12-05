@@ -12,8 +12,13 @@ const D = () => R.dd;
 const MAX_OBJECTS = 2e6, MAX_DEPTH = 512;
 const APPLE_EPOCH = Date.UTC(2001, 0, 1);
 const hexOf = (b, max = 32) => [...b.subarray(0, max)].map(x => x.toString(16).padStart(2, '0')).join(' ') + (b.length > max ? ' …' : '');
-const dataVal = b => ({ $t: 'data', v: b, s: `${b.length} B · ${hexOf(b)}` });
-const dateVal = ms => { const d = new Date(ms); return { $t: 'date', v: d, s: isNaN(d) ? String(ms) : `${D() ? D().when(d) : d.toISOString()} · ${d.toISOString()}` }; };
+/* a typed value (js/datadev.js: a date, data, a big integer, a real, a reference), told apart from a dictionary that
+   happens to have the keys "$t" and "v" */
+const TV = (type, v, s) => D().tv(type, v, s), isTv = x => D().isTv(x);
+const dataVal = b => TV('data', b, `${b.length} B · ${hexOf(b)}`);
+const dateVal = ms => { const d = new Date(ms); return TV('date', d, isNaN(d) ? String(ms) : `${D().when(d)} · ${d.toISOString()}`); };
+/* a dictionary's key set as it is written, "__proto__" too (as its own key, not the object's prototype) */
+const put = (o, k, v) => { if (k === '__proto__') Object.defineProperty(o, k, { value: v, enumerable: true, writable: true, configurable: true }); else o[k] = v; };
 
 /* ---------- binary: bplist00 ---------- */
 function binary(b) {
@@ -36,26 +41,35 @@ function binary(b) {
     const size = 1 << (m & 15); if (size > 8) throw new Error('bad_plist');
     return [uint(at + 2, size), at + 2 + size];
   };
-  const read = (ref, depth) => {
-    if (ref >= n) throw new Error('bad_plist');
-    if (depth > MAX_DEPTH || onPath[ref]) return { $t: 'uid', v: ref, s: t('(a reference to itself)') };
-    if (++made > MAX_OBJECTS * 2) throw new Error('too_big');
-    const at = offsets[ref], m = b[at], hi = m >> 4, lo = m & 15;
+  /* a value that holds no others: read once, however many lists share it (a 10 MB string referred to a million times
+     is one string, not ten terabytes) */
+  const memo = new Map();
+  const leaf = (at, hi, lo) => {
     switch (hi) {
       case 0: return lo === 8 ? false : lo === 9 ? true : null;
       case 1: {
         const size = 1 << lo; if (size > 16 || at + 1 + size > b.length) throw new Error('bad_plist');
-        if (size === 8) { const v = dv.getBigInt64(at + 1); return v >= -9007199254740991n && v <= 9007199254740991n ? Number(v) : { $t: 'int', v, s: String(v) }; }
-        if (size === 16) { const v = (dv.getBigUint64(at + 1) << 64n) | dv.getBigUint64(at + 9); return { $t: 'int', v, s: String(v) }; }
+        if (size === 8) { const v = dv.getBigInt64(at + 1); return v >= -9007199254740991n && v <= 9007199254740991n ? Number(v) : TV('int', v, String(v)); }
+        if (size === 16) { const v = (dv.getBigUint64(at + 1) << 64n) | dv.getBigUint64(at + 9); return TV('int', v, String(v)); }
         return uint(at + 1, size);
       }
-      case 2: { if (lo === 2) { if (at + 5 > b.length) throw new Error('bad_plist'); return { $t: 'real', v: dv.getFloat32(at + 1), s: String(dv.getFloat32(at + 1)) }; } if (lo === 3) { if (at + 9 > b.length) throw new Error('bad_plist'); const v = dv.getFloat64(at + 1); return { $t: 'real', v, s: String(v) }; } throw new Error('bad_plist'); }
+      case 2: { if (lo === 2) { if (at + 5 > b.length) throw new Error('bad_plist'); return TV('real', dv.getFloat32(at + 1), String(dv.getFloat32(at + 1))); } if (lo === 3) { if (at + 9 > b.length) throw new Error('bad_plist'); const v = dv.getFloat64(at + 1); return TV('real', v, String(v)); } throw new Error('bad_plist'); }
       case 3: { if (at + 9 > b.length) throw new Error('bad_plist'); return dateVal(APPLE_EPOCH + dv.getFloat64(at + 1) * 1000); }
       case 4: { const [len, s] = count(at, lo); if (s + len > b.length) throw new Error('bad_plist'); return dataVal(b.slice(s, s + len)); }
       case 5: { const [len, s] = count(at, lo); if (s + len > b.length) throw new Error('bad_plist'); return new TextDecoder('latin1').decode(b.subarray(s, s + len)); }
       case 6: { const [len, s] = count(at, lo); if (s + len * 2 > b.length) throw new Error('bad_plist'); return new TextDecoder('utf-16be').decode(b.subarray(s, s + len * 2)); }
       case 7: { const [len, s] = count(at, lo); if (s + len > b.length) throw new Error('bad_plist'); return new TextDecoder().decode(b.subarray(s, s + len)); }
-      case 8: return { $t: 'uid', v: uint(at + 1, lo + 1), s: `UID ${uint(at + 1, lo + 1)}` };
+      case 8: { const v = uint(at + 1, lo + 1); return TV('uid', v, `UID ${v}`); }
+      default: throw new Error('bad_plist');
+    }
+  };
+  const read = (ref, depth) => {
+    if (ref >= n) throw new Error('bad_plist');
+    if (depth > MAX_DEPTH || onPath[ref]) return TV('uid', ref, t('(a reference to itself)'));
+    if (++made > MAX_OBJECTS * 2) throw new Error('too_big');
+    const at = offsets[ref], m = b[at], hi = m >> 4, lo = m & 15;
+    if (hi < 10) { let v = memo.get(ref); if (v === undefined) { v = leaf(at, hi, lo); memo.set(ref, v); } return v; }
+    switch (hi) {
       case 10: case 11: case 12: {
         const [len, s] = count(at, lo); if (s + len * refSize > b.length || len > MAX_OBJECTS) throw new Error('bad_plist');
         onPath[ref] = 1; const out = [];
@@ -65,7 +79,7 @@ function binary(b) {
       case 13: {
         const [len, s] = count(at, lo); if (s + len * 2 * refSize > b.length || len > MAX_OBJECTS) throw new Error('bad_plist');
         onPath[ref] = 1; const out = {};
-        for (let i = 0; i < len; i++) { const k = read(uint(s + i * refSize, refSize), depth + 1); out[typeof k === 'string' ? k : JSON.stringify(k && k.s != null ? k.s : k)] = read(uint(s + (len + i) * refSize, refSize), depth + 1); }
+        for (let i = 0; i < len; i++) { const k = read(uint(s + i * refSize, refSize), depth + 1); put(out, typeof k === 'string' ? k : JSON.stringify(k && k.s != null ? k.s : k), read(uint(s + (len + i) * refSize, refSize), depth + 1)); }
         onPath[ref] = 0; return out;
       }
       default: throw new Error('bad_plist');
@@ -81,14 +95,15 @@ function xml(text) {
   let depth = 0;
   const val = el => {
     if (++depth > MAX_DEPTH) { depth--; return null; }
-    const n = X.ln(el), s = X.text(el);
+    /* (a dict's or an array's text is never used, so it isn't gathered) */
+    const n = X.ln(el), s = n === 'dict' || n === 'array' ? '' : X.text(el);
     let v;
     switch (n) {
-      case 'dict': { v = {}; const kids = X.kids(el); for (let i = 0; i < kids.length; i++) { if (X.ln(kids[i]) !== 'key') continue; const k = X.text(kids[i]); const next = kids[i + 1]; if (next && X.ln(next) !== 'key') { v[k] = val(next); i++; } else v[k] = ''; } break; }
+      case 'dict': { v = {}; const kids = X.kids(el); for (let i = 0; i < kids.length; i++) { if (X.ln(kids[i]) !== 'key') continue; const k = X.text(kids[i]); const next = kids[i + 1]; if (next && X.ln(next) !== 'key') { put(v, k, val(next)); i++; } else put(v, k, ''); } break; }
       case 'array': v = X.kids(el).map(val); break;
       case 'string': v = s; break;
-      case 'integer': { const x = s.trim(); v = /^[-+]?\d{1,15}$/.test(x) ? +x : /^[-+]?\d+$/.test(x) ? { $t: 'int', v: BigInt(x), s: x } : /^0x[\da-f]+$/i.test(x) ? parseInt(x, 16) : x; break; }
-      case 'real': v = { $t: 'real', v: +s, s: s.trim() }; break;
+      case 'integer': { const x = s.trim(); v = /^[-+]?\d{1,15}$/.test(x) ? +x : /^[-+]?\d+$/.test(x) ? TV('int', BigInt(x), x) : /^0x[\da-f]+$/i.test(x) ? parseInt(x, 16) : x; break; }
+      case 'real': v = TV('real', +s, s.trim()); break;
       case 'true': v = true; break;
       case 'false': v = false; break;
       case 'date': v = dateVal(Date.parse(s.trim())); break;
@@ -110,7 +125,7 @@ function openStep(s) {
     ws(); const c = s[i];
     if (++depth > MAX_DEPTH) fail();
     let v;
-    if (c === '{') { i++; v = {}; for (;;) { ws(); if (s[i] === '}') { i++; break; } if (i >= s.length) fail(); const k = value(); ws(); if (s[i] !== '=') fail(); i++; v[typeof k === 'string' ? k : String(k)] = value(); ws(); if (s[i] === ';') i++; } }
+    if (c === '{') { i++; v = {}; for (;;) { ws(); if (s[i] === '}') { i++; break; } if (i >= s.length) fail(); const k = value(); ws(); if (s[i] !== '=') fail(); i++; put(v, typeof k === 'string' ? k : String(k), value()); ws(); if (s[i] === ';') i++; } }
     else if (c === '(') { i++; v = []; for (;;) { ws(); if (s[i] === ')') { i++; break; } if (i >= s.length) fail(); v.push(value()); ws(); if (s[i] === ',') i++; } }
     else if (c === '<') { const e = s.indexOf('>', i); if (e < 0) fail(); const h = s.slice(i + 1, e).replace(/\s+/g, ''); if (!/^([\da-f]{2})*$/i.test(h)) fail(); const b = new Uint8Array(h.length / 2); for (let k = 0; k < b.length; k++) b[k] = parseInt(h.substr(k * 2, 2), 16); i = e + 1; v = dataVal(b); }
     else if (c === '"' || c === "'") { i++; let out = ''; while (i < s.length && s[i] !== c) { if (s[i] === '\\' && i + 1 < s.length) { const n = s[++i]; out += n === 'n' ? '\n' : n === 't' ? '\t' : n; i++; } else out += s[i++]; } if (i >= s.length) fail(); i++; v = out; }
@@ -149,28 +164,29 @@ function open(buf, name = '') {
 }
 /* a value as JSON: dates as ISO text, data as Base64, big integers as text */
 function toJson(v) {
+  const b64 = new Map();  /* data shared by many keys is encoded once */
   const conv = x => {
-    if (x && typeof x === 'object' && typeof x.$t === 'string' && 'v' in x) {
+    if (isTv(x)) {
       if (x.$t === 'date') return isNaN(x.v) ? null : x.v.toISOString();
-      if (x.$t === 'data') { let s = ''; for (let i = 0; i < x.v.length; i += 0x8000) s += String.fromCharCode.apply(null, x.v.subarray(i, i + 0x8000)); return btoa(s); }
+      if (x.$t === 'data') { let s = b64.get(x.v); if (s == null) { s = ''; for (let i = 0; i < x.v.length; i += 0x8000) s += String.fromCharCode.apply(null, x.v.subarray(i, i + 0x8000)); s = btoa(s); b64.set(x.v, s); } return s; }
       if (x.$t === 'int') return typeof x.v === 'bigint' ? String(x.v) : x.v;
       if (x.$t === 'real') return isFinite(x.v) ? x.v : String(x.v);
       return x.s;
     }
     if (Array.isArray(x)) return x.map(conv);
-    if (x && typeof x === 'object') { const o = {}; for (const k of Object.keys(x)) o[k] = conv(x[k]); return o; }
+    if (x && typeof x === 'object') { const o = {}; for (const k of Object.keys(x)) put(o, k, conv(x[k])); return o; }
     return x;
   };
   return JSON.stringify(conv(v), null, 2);
 }
-const count = v => { let n = 0; const walk = (x, d) => { n++; if (n > 5e6 || d > MAX_DEPTH) return; if (Array.isArray(x)) x.forEach(y => walk(y, d + 1)); else if (x && typeof x === 'object' && !(typeof x.$t === 'string' && 'v' in x)) Object.values(x).forEach(y => walk(y, d + 1)); }; walk(v, 0); return n; };
+const count = v => { let n = 0; const walk = (x, d) => { n++; if (n > 5e6 || d > MAX_DEPTH) return; if (Array.isArray(x)) x.forEach(y => walk(y, d + 1)); else if (x && typeof x === 'object' && !isTv(x)) Object.values(x).forEach(y => walk(y, d + 1)); }; walk(v, 0); return n; };
 const FMT = () => ({ binary: t('Binary'), xml: 'XML', openstep: 'OpenStep', signed: t('Signed XML') });
 
 function render(d, ctx) {
   const V = d.view, dd = D(), esc = dd.esc;
   const tr = dd.tree(V.v, { open: 2, budget: 8000 });
   /* the top keys of a dictionary are the outline */
-  const top = V.v && typeof V.v === 'object' && !Array.isArray(V.v) && !(typeof V.v.$t === 'string') ? Object.keys(V.v) : [];
+  const top = V.v && typeof V.v === 'object' && !Array.isArray(V.v) && !isTv(V.v) ? Object.keys(V.v) : [];
   ctx.body.className = 'pages';
   ctx.body.innerHTML = `<div class="pg md-body wide dd-pg pl-pg">
     <header class="dd-head"><div class="dd-bar"><span class="dd-fmt">${esc(t('Property list'))} · ${esc(FMT()[V.fmt] || V.fmt)}</span><span class="sb-sp"></span>

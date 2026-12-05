@@ -286,5 +286,6 @@
   "Deletes this value": "删除此值",
   "Creates the key, with no values.": "创建该键，不含任何值。",
   "No key or value matches the search.": "没有与搜索匹配的键或值。",
-  "Show all {n}": "显示全部 {n} 项"
+  "Show all {n}": "显示全部 {n} 项",
+  "Only the first {n} keys are shown.": "仅显示前 {n} 个键。"
 }

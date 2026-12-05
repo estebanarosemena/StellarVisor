@@ -35,12 +35,12 @@ function geojson(j, C) {
     const c = g.coordinates;
     switch (g.type) {
       case 'Point': { const p = Array.isArray(c) ? C.pt(c[0], c[1], c[2]) : null; if (p) f.points.push(p); break; }
-      case 'MultiPoint': f.points.push(...ring(c)); break;
+      case 'MultiPoint': for (const p of ring(c)) f.points.push(p); break;  /* (not push(...): 300 000 points are too many arguments) */
       case 'LineString': f.lines.push(ring(c)); break;
       case 'MultiLineString': if (Array.isArray(c)) c.forEach(l => f.lines.push(ring(l))); break;
       case 'Polygon': if (Array.isArray(c)) f.polys.push(c.map(ring)); break;
       case 'MultiPolygon': if (Array.isArray(c)) c.forEach(p => { if (Array.isArray(p)) f.polys.push(p.map(ring)); }); break;
-      case 'GeometryCollection': (g.geometries || []).forEach(x => geom(x, f, depth + 1)); break;
+      case 'GeometryCollection': if (Array.isArray(g.geometries)) g.geometries.forEach(x => geom(x, f, depth + 1)); break;
       default:
     }
   };
@@ -53,21 +53,22 @@ function geojson(j, C) {
   else throw new Error('bad_geo');
 }
 function topojson(topo, C) {
-  const tr = topo.transform, sx = tr ? tr.scale[0] : 1, sy = tr ? tr.scale[1] : 1, tx = tr ? tr.translate[0] : 0, ty = tr ? tr.translate[1] : 0;
+  const tr = topo.transform && Array.isArray(topo.transform.scale) && Array.isArray(topo.transform.translate) ? topo.transform : null, sx = tr ? tr.scale[0] : 1, sy = tr ? tr.scale[1] : 1, tx = tr ? tr.translate[0] : 0, ty = tr ? tr.translate[1] : 0;
   const arcs = (Array.isArray(topo.arcs) ? topo.arcs : []).map(a => { let x = 0, y = 0; return (Array.isArray(a) ? a : []).map(p => { if (tr) { x += p[0]; y += p[1]; return [x * sx + tx, y * sy + ty]; } return [p[0], p[1]]; }); });
   const arc = i => (i >= 0 ? arcs[i] || [] : (arcs[~i] || []).slice().reverse());
   const line = ids => { const out = []; (Array.isArray(ids) ? ids : []).forEach((i, k) => { const a = arc(i); for (let m = k ? 1 : 0; m < a.length; m++) { const p = C.pt(a[m][0], a[m][1]); if (p) out.push(p); } }); return out; };
+  const A = x => (Array.isArray(x) ? x : []);
   const pos = c => (Array.isArray(c) ? C.pt(tr ? c[0] * sx + tx : c[0], tr ? c[1] * sy + ty : c[1]) : null);
   const geom = (g, f, depth = 0) => {
     if (!g || depth > 32) return;
     switch (g.type) {
       case 'Point': { const p = pos(g.coordinates); if (p) f.points.push(p); break; }
-      case 'MultiPoint': (g.coordinates || []).forEach(c => { const p = pos(c); if (p) f.points.push(p); }); break;
+      case 'MultiPoint': A(g.coordinates).forEach(c => { const p = pos(c); if (p) f.points.push(p); }); break;
       case 'LineString': f.lines.push(line(g.arcs)); break;
-      case 'MultiLineString': (g.arcs || []).forEach(a => f.lines.push(line(a))); break;
-      case 'Polygon': f.polys.push((g.arcs || []).map(line)); break;
-      case 'MultiPolygon': (g.arcs || []).forEach(p => f.polys.push((p || []).map(line))); break;
-      case 'GeometryCollection': (g.geometries || []).forEach(x => { if (depth === 0) { const f2 = { props: propList(x.properties), points: [], lines: [], polys: [] }; geom(x, f2, 1); f2.name = nameOf(f2.props); C.add(f2); } else geom(x, f, depth + 1); }); break;
+      case 'MultiLineString': A(g.arcs).forEach(a => f.lines.push(line(a))); break;
+      case 'Polygon': f.polys.push(A(g.arcs).map(line)); break;
+      case 'MultiPolygon': A(g.arcs).forEach(p => f.polys.push(A(p).map(line))); break;
+      case 'GeometryCollection': A(g.geometries).forEach(x => { if (!x) return; if (depth === 0) { const f2 = { props: propList(x.properties), points: [], lines: [], polys: [] }; geom(x, f2, 1); f2.name = nameOf(f2.props); C.add(f2); } else geom(x, f, depth + 1); }); break;
       default:
     }
   };
@@ -96,7 +97,7 @@ function kml(text, C) {
     if (depth > 32) return;
     for (const g of X.kids(el)) {
       const n = X.ln(g);
-      if (n === 'Point') f.points.push(...coords(X.val(g, 'coordinates')));
+      if (n === 'Point') { for (const p of coords(X.val(g, 'coordinates'))) f.points.push(p); }
       else if (n === 'LineString' || n === 'LinearRing') f.lines.push(coords(X.val(g, 'coordinates')));
       else if (n === 'Polygon') { const outer = X.path(g, 'outerBoundaryIs/LinearRing'), inner = X.kids(g, 'innerBoundaryIs').map(b => X.kid(b, 'LinearRing')).filter(Boolean); if (outer) f.polys.push([coords(X.val(outer, 'coordinates')), ...inner.map(r => coords(X.val(r, 'coordinates')))]); }
       else if (n === 'MultiGeometry' || n === 'MultiTrack') geom(g, f, depth + 1);
@@ -164,7 +165,9 @@ function finish(V) {
 /* a line's figures: length, climb and descent (changes under 3 m are noise), highest and lowest, time and speed */
 function trackOf(lines) {
   let dist = 0, up = 0, down = 0, hi = -Infinity, lo = Infinity, t0 = NaN, t1 = NaN, moving = 0, n = 0;
-  const prof = [];
+  /* the profile keeps at most 50 000 points, spread over the whole track (a day recorded every second is more), and
+     always its last one, so it ends where the track ends */
+  const prof = [], total = lines.reduce((s, l) => s + l.length, 0), every = Math.max(1, Math.ceil(total / 50000));
   for (const l of lines) {
     let ref = NaN;
     for (let i = 0; i < l.length; i++) {
@@ -172,7 +175,7 @@ function trackOf(lines) {
       if (i) { const d = hav(l[i - 1], p); dist += d; const dt = (p[3] - l[i - 1][3]) / 1000; if (dt > 0 && d / dt > .5 && d / dt < 100) moving += dt; }
       if (!isNaN(p[2])) { if (p[2] > hi) hi = p[2]; if (p[2] < lo) lo = p[2]; if (isNaN(ref)) ref = p[2]; else if (p[2] - ref >= 3) { up += p[2] - ref; ref = p[2]; } else if (ref - p[2] >= 3) { down += ref - p[2]; ref = p[2]; } }
       if (!isNaN(p[3])) { if (isNaN(t0) || p[3] < t0) t0 = p[3]; if (isNaN(t1) || p[3] > t1) t1 = p[3]; }
-      if (prof.length < 200000) prof.push(dist, p[2], p[0], p[1]);
+      if (n % every === 0 || n === total - 1) prof.push(dist, p[2], p[0], p[1]);
       n++;
     }
   }

@@ -353,7 +353,9 @@ Object.assign(LANG_NAME, { dart: 'Dart', scala: 'Scala', r: 'R', julia: 'Julia',
   graphql: 'GraphQL', hcl: 'HCL', tf: 'Terraform', tfvars: 'Terraform', nix: 'Nix', docker: 'Dockerfile', make: 'Makefile', cmake: 'CMake', svelte: 'Svelte',
   astro: 'Astro', csproj: 'MSBuild', vbproj: 'MSBuild', fsproj: 'MSBuild', vcxproj: 'MSBuild', props: 'MSBuild', targets: 'MSBuild', sln: 'Visual Studio',
   properties: '', editorconfig: 'EditorConfig', gitattributes: '', dockerignore: '', npmrc: '', tscn: 'Godot', tres: 'Godot', jenkinsfile: 'Groovy' });
-const COMMENT = { slash: '\\/\\/.*|\\/\\*[\\s\\S]*?\\*\\/', hash: '#.*', dash: '--.*', both: '\\/\\/.*|#.*|\\/\\*[\\s\\S]*?\\*\\/' };
+/* (a /* left open runs to the end, as in the languages above: looked for again at every opener it took a second for
+   45 KB of them, and minutes for a few hundred) */
+const COMMENT = { slash: '\\/\\/.*|\\/\\*[\\s\\S]*?(?:\\*\\/|$)', hash: '#.*', dash: '--.*', both: '\\/\\/.*|#.*|\\/\\*[\\s\\S]*?(?:\\*\\/|$)' };
 const RE_CACHE = {}, KW_CACHE = {};
 /* the text between two tokens (spaces, brackets, operators) is most often nothing to escape */
 const gap = s => /[&<>"']/.test(s) ? esc(s) : s;
