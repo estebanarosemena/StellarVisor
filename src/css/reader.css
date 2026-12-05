@@ -1020,6 +1020,9 @@ mark.hit.cur{background:var(--accent);color:var(--on-accent);box-shadow:0 0 0 2p
 .ml-file b{font-weight:500;font-size:13.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .ml-file small{font-size:12px;color:var(--mute)}
 .ml-file .tb{width:30px;height:30px;flex:none}
+/* the attachment's own button (it opens it), the save button beside it: the whole row shows the keyboard's ring */
+.ml-open{display:flex;align-items:center;gap:10px;min-width:0;padding:0;text-align:left;cursor:inherit;outline:none}
+.ml-file:has(>.ml-open:focus-visible){outline:2px solid color-mix(in oklab,var(--accent) 70%,transparent);outline-offset:-2px}
 .ml-blocked{display:flex;align-items:center;gap:8px;margin:14px 0 0;font-size:13px;color:var(--mute)}
 .ml-blocked svg{width:16px;height:16px;color:var(--ok);flex:none}
 .ml-body img{max-width:100%;height:auto}

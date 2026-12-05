@@ -2247,7 +2247,7 @@ function renderMail() {
   mdBody.innerHTML = `<div class="pg md-body mail-pg">
     <header class="ml-head"><h1 class="ml-subj">${esc(m.subject)}</h1>
       <dl class="ml-meta">${[['from', t('From'), m.from], ['to', t('To'), m.to], ['cc', 'Cc', m.cc], ['date', t('Date'), when]].filter(([, , v]) => v).map(([k, label, v]) => `<dt>${label}</dt><dd>${k === 'date' ? esc(v) : who(v)}</dd>`).join('')}</dl>
-      ${m.files.length ? `<div class="ml-files">${m.files.map((f, i) => { const k = R.kindFor(f.name); return `<div class="ml-file${k ? '' : ' none'}" data-mf="${i}" tabindex="0" role="button" title="${esc(f.name)}${k ? '' : ` · ${t("StellarVisor doesn't open this type yet")}`}">${fic(R.fileIcon(f.name))}<span><b>${esc(f.name)}</b><small>${R.bytes(f.data.length)}</small></span>${NATIVE ? `<button class="tb" data-mfsave="${i}" title="${t('Save the attachment…')}" aria-label="${t('Save the attachment')}">${ic('down')}</button>` : ''}</div>`; }).join('')}</div>` : ''}
+      ${m.files.length ? `<div class="ml-files">${m.files.map((f, i) => { const k = R.kindFor(f.name); return `<div class="ml-file${k ? '' : ' none'}" data-mf="${i}" title="${esc(f.name)}${k ? '' : ` · ${t("StellarVisor doesn't open this type yet")}`}"><button class="ml-open" data-mf="${i}">${fic(R.fileIcon(f.name))}<span><b>${esc(f.name)}</b><small>${R.bytes(f.data.length)}</small></span></button>${NATIVE ? `<button class="tb" data-mfsave="${i}" title="${t('Save the attachment…')}" aria-label="${t('Save the attachment')}">${ic('down')}</button>` : ''}</div>`; }).join('')}</div>` : ''}
       ${m.blocked ? `<p class="ml-blocked">${ic('shield')}<span>${m.blocked === 1 ? t("An image from the internet wasn't loaded, so the sender doesn't know you opened it.") : t("{n} images from the internet weren't loaded, so the sender doesn't know you opened it.", { n: m.blocked })}</span></p>` : ''}
     </header>
     <div class="ml-body">${m.html || `<p class="ml-empty">${t('This email has no text.')}</p>`}</div>
@@ -2277,10 +2277,11 @@ mdBody.addEventListener('click', e => {
   const s = e.target.closest('[data-mfsave]'); if (s) { e.stopPropagation(); saveAttachment(+s.dataset.mfsave); return; }
   const r = e.target.closest('[data-mf]'); if (r) openAttachment(+r.dataset.mf);
 });
-/* rows that open something (a file or a folder in an archive, an attachment) and a table's column headers work with
-   Enter or Space too (an archive's rows are items of its list, not buttons, as a button can't be a list's item) */
+/* rows that open something (a file or a folder in an archive) and a table's column headers work with Enter or Space too
+   (an archive's rows are items of its list, not buttons, as a button can't be a list's item; an attachment is opened
+   by its own button, beside the one that saves it, never inside it) */
 mdBody.addEventListener('keydown', e => {
-  if ((e.key === 'Enter' || e.key === ' ') && e.target.matches('[data-zp], .zp-row[data-zd], [data-mf], .tv th[data-col]')) { e.preventDefault(); e.target.click(); }
+  if ((e.key === 'Enter' || e.key === ' ') && e.target.matches('[data-zp], .zp-row[data-zd], .tv th[data-col]')) { e.preventDefault(); e.target.click(); }
 });
 /* fonts: the font itself on the sheet, with your text at several sizes, its characters, its weights and its names */
 const fontErr = e => /font|decode|load|network|bounds|offset/i.test(errText(e)) || (e && /SyntaxError|NetworkError|RangeError/.test(e.name)) ? t("It isn't a valid font or it's damaged.") : errText(e);
