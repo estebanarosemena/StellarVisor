@@ -629,5 +629,7 @@
  "Write the rows in Edit, with their values separated by commas.": "Écrivez les lignes dans Modifier, avec leurs valeurs séparées par des virgules.",
  "This log has no lines yet.": "Ce journal n'a pas encore de lignes.",
  "1 row in “{name}”": "1 ligne dans « {name} »",
- "It isn't a file: it may be a folder, a device or a pipe.": "Ce n'est pas un fichier : c'est peut-être un dossier, un périphérique ou un tube."
+ "It isn't a file: it may be a folder, a device or a pipe.": "Ce n'est pas un fichier : c'est peut-être un dossier, un périphérique ou un tube.",
+ "This file has moved or was deleted": "Ce fichier a été déplacé ou supprimé",
+ "It isn't where you opened it any more. Choose where to save it.": "Il n'est plus là où vous l'avez ouvert. Choisissez où l'enregistrer."
 }

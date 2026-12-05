@@ -629,5 +629,7 @@
  "Write the rows in Edit, with their values separated by commas.": "Введите строки в режиме правки, разделяя значения запятыми.",
  "This log has no lines yet.": "В этом журнале пока нет строк.",
  "1 row in “{name}”": "1 строка в «{name}»",
- "It isn't a file: it may be a folder, a device or a pipe.": "Это не файл: возможно, это папка, устройство или канал."
+ "It isn't a file: it may be a folder, a device or a pipe.": "Это не файл: возможно, это папка, устройство или канал.",
+ "This file has moved or was deleted": "Этот файл перемещён или удалён",
+ "It isn't where you opened it any more. Choose where to save it.": "Его больше нет там, где вы его открыли. Выберите, куда его сохранить."
 }

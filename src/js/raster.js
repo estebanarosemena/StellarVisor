@@ -70,7 +70,9 @@ function lzw(src, want) {
 }
 async function inflate(src, want, raw = false) {
   const ds = new DecompressionStream(raw ? 'deflate-raw' : 'deflate'), w = ds.writable.getWriter();
-  w.write(src).catch(() => {}); w.close().catch(() => {});
+  /* 64 KB at a time, each when the last has been read: written whole, the webview unpacked all of a strip before the
+     read below could stop at the size the picture needs (a strip of zeros grew to gigabytes) */
+  (async () => { for (let p = 0; p < src.length; p += 65536) { await w.ready; await w.write(src.subarray(p, p + 65536)); } await w.close(); })().catch(() => {});
   const r = ds.readable.getReader(), out = new U8(want); let p = 0;
   try { while (p < want) { const x = await r.read(); if (x.done) break; const c = Math.min(x.value.length, want - p); out.set(x.value.subarray(0, c), p); p += c; } } catch { /* damaged: what came out is kept */ }
   r.cancel().catch(() => {});
@@ -83,6 +85,14 @@ function tiffIfds(b) {
   const u16 = o => dv.getUint16(o, le), u32 = o => dv.getUint32(o, le);
   const SZ = { 1: 1, 2: 1, 3: 2, 4: 4, 5: 8, 6: 1, 7: 1, 8: 2, 9: 4, 10: 8, 11: 4, 12: 8, 16: 8 };
   const val = (type, o) => type === 3 ? u16(o) : type === 4 || type === 9 ? u32(o) : type === 1 || type === 7 ? b[o] : type === 8 ? dv.getInt16(o, le) : type === 11 ? dv.getFloat32(o, le) : type === 5 ? u32(o) / (u32(o + 4) || 1) : type === 16 ? u32(o + (le ? 0 : 4)) : b[o];
+  /* a tag's values are read the first time they are asked for: every tag of every page read at once let a small file
+     whose thousand pages point at the same ten million numbers make billions of them */
+  const read = ({ type, count, at, sz }) => {
+    if (type === 7 || (type === 1 && count > 4) || type === 2) return b.subarray(at, at + count);
+    const arr = new Array(count); for (let k = 0; k < count; k++) arr[k] = val(type, at + k * sz);
+    return arr;
+  };
+  const page = raw => { const memo = new Map(); return { has: k => raw.has(k), get: k => { if (!raw.has(k)) return undefined; if (!memo.has(k)) memo.set(k, read(raw.get(k))); return memo.get(k); } }; };
   const ifds = [], seen = new Set();
   let off = u32(4);
   while (off && off + 2 <= b.length && !seen.has(off) && ifds.length < MAX_PAGES * 2) {
@@ -94,11 +104,9 @@ function tiffIfds(b) {
       if (count > 1e7) continue;
       const at = count * sz <= 4 ? e + 8 : u32(e + 8);
       if (at + count * sz > b.length) continue;
-      if (type === 7 || (type === 1 && count > 4) || type === 2) { tags.set(tag, b.subarray(at, at + count)); continue; }
-      const arr = new Array(count); for (let k = 0; k < count; k++) arr[k] = val(type, at + k * sz);
-      tags.set(tag, arr);
+      tags.set(tag, { type, count, at, sz });
     }
-    ifds.push(tags);
+    ifds.push(page(tags));
     const nx = off + 2 + n * 12; off = nx + 4 <= b.length ? u32(nx) : 0;
   }
   return { ifds, le };
@@ -122,6 +130,11 @@ async function tiffDecode(b, page = 0, env = {}) {
   const tiled = T.has(322);
   const tw = tiled ? tag1(T, 322, 0) : w, th = tiled ? tag1(T, 323, 0) : Math.min(h, tag1(T, 278, h) || h);
   if (!(tw > 0 && th > 0)) throw bad();
+  /* a tile may overhang the picture, not be many times larger than it (each one is unpacked into a block of its size) */
+  if (tiled && tw * th > 4 * Math.max(w * h, 65536)) throw bad();
+  /* YCbCr shared by 2 × 2 pixels (what the format assumes when it says nothing) is only read inside a JPEG: drawn as
+     if each pixel had its own, the picture came out as stripes */
+  if (photo === 6 && comp !== 7) { const s = T.get(530) || [2, 2]; if (s[0] !== 1 || s[1] !== 1) throw new Error(t('This TIFF uses a kind of picture StellarVisor can’t read yet.')); }
   const offs = T.get(tiled ? 324 : 273) || [], cnts = T.get(tiled ? 325 : 279) || [];
   const across = Math.ceil(w / tw), down = Math.ceil(h / th), planes = planar === 2 ? spp : 1, sPer = planar === 2 ? 1 : spp;
   const rowB = Math.ceil(tw * sPer * bps / 8), blockB = rowB * th;
@@ -222,10 +235,13 @@ function psdDecode(b) {
   const comp = dv.getUint16(p); p += 2;
   const bpc = depth === 1 ? 0 : depth / 8, rowB = depth === 1 ? Math.ceil(w / 8) : w * bpc;
   const planes = [];
-  if (comp === 0) { for (let c = 0; c < ch; c++) { planes.push(b.subarray(p, Math.min(b.length, p + rowB * h))); p += rowB * h; } }
+  /* only the channels the picture is drawn from (colours and one alpha): a file saying it has 56 channels of 150
+     megapixels each was unpacked whole, channel after channel */
+  const use = Math.min(ch, mode === 4 ? 5 : mode === 3 || mode === 7 ? 4 : 2);
+  if (comp === 0) { for (let c = 0; c < use; c++) { planes.push(b.subarray(p, Math.min(b.length, p + rowB * h))); p += rowB * h; } }
   else if (comp === 1) {
-    const cw = big ? 4 : 2, counts = p; p += ch * h * cw;
-    for (let c = 0; c < ch; c++) {
+    const cw = big ? 4 : 2, counts = p; need(ch * h * cw); p += ch * h * cw;
+    for (let c = 0; c < use; c++) {
       const out = new U8(rowB * h);
       for (let y = 0; y < h; y++) { const n = big ? dv.getUint32(counts + (c * h + y) * 4) : dv.getUint16(counts + (c * h + y) * 2); if (p + n > b.length) break; out.set(packBits(b, p, p + n, rowB), y * rowB); p += n; }
       planes.push(out);
@@ -237,7 +253,14 @@ function psdDecode(b) {
   if (layerData && layers.length && blank(rgba)) { const m = composite(b, dv, layerData, { w, h, depth, mode }); if (m) { rgba.set(m); rebuilt = true; } }
   return { w, h, rgba, layers, rebuilt, depth, mode };
 }
-const blank = px => { for (let i = 0; i < px.length; i += 4) if (px[i + 3] && (px[i] !== 255 || px[i + 1] !== 255 || px[i + 2] !== 255) && (px[i] || px[i + 1] || px[i + 2])) return false; return true; };
+/* the picture Photoshop leaves in its place: one colour all over, or white and see-through only (a drawing in black
+   and white was taken for it, and made again from its layers, losing its effects) */
+const blank = px => {
+  let same = true; for (let i = 4; i < px.length && same; i += 4) if (px[i] !== px[0] || px[i + 1] !== px[1] || px[i + 2] !== px[2] || px[i + 3] !== px[3]) same = false;
+  if (same) return true;
+  for (let i = 0; i < px.length; i += 4) if (px[i + 3] && (px[i] !== 255 || px[i + 1] !== 255 || px[i + 2] !== 255)) return false;
+  return true;
+};
 function planesToRgba(planes, o) {
   const { w, h, depth, mode, cmap } = o, out = new U8(w * h * 4), bpc = depth / 8;
   const fl = depth === 32 ? planes.map(pl => new DataView(pl.buffer, pl.byteOffset, pl.byteLength)) : null;
@@ -269,6 +292,8 @@ function psdLayers(b, dv, p, end, big, depth) {
   const recs = [];
   for (let i = 0; i < count && i < 10000; i++) {
     const top = dv.getInt32(p), left = dv.getInt32(p + 4), bottom = dv.getInt32(p + 8), right = dv.getInt32(p + 12), nch = dv.getUint16(p + 16); p += 18;
+    /* (channels the list has no room for: a damaged record, not tens of thousands of them made for each layer) */
+    if (p + nch * (big ? 10 : 6) > end) throw bad();
     const chans = []; for (let c = 0; c < nch; c++) { chans.push({ id: dv.getInt16(p), len: len(p + 2) }); p += big ? 10 : 6; }
     if (ascii(b, p, 4) !== '8BIM') throw bad();
     const blend = ascii(b, p + 4, 4), opacity = b[p + 8], flags = b[p + 10]; p += 12;
@@ -311,7 +336,9 @@ function psdLayers(b, dv, p, end, big, depth) {
 /* the visible layers drawn over one another (normal blend with their opacity; a hidden folder hides what it holds) */
 function composite(b, dv, L, o) {
   const { w, h, depth, mode } = o; if (depth !== 8 || (mode !== 3 && mode !== 1) || L.big) return null;
-  const out = new Float32Array(w * h * 4); let any = false;
+  /* drawn straight into the 8-bit picture, each layer over what is below it (16 bytes a pixel in floating point were
+     2.4 GB for a picture of 150 megapixels) */
+  const px = new U8(w * h * 4); let any = false;
   for (const r of L.recs) {
     if (r.section || r.off) continue;
     const lw = r.right - r.left, lh = r.bottom - r.top; if (lw <= 0 || lh <= 0 || lw * lh > MAX_PX) continue;
@@ -324,12 +351,12 @@ function composite(b, dv, L, o) {
     const op = r.opacity / 255;
     for (let y = 0; y < lh; y++) { const yy = r.top + y; if (yy < 0 || yy >= h) continue;
       for (let x = 0; x < lw; x++) { const xx = r.left + x; if (xx < 0 || xx >= w) continue;
-        const s = y * lw + x, a = (A0 ? A0[s] / 255 : 1) * op; if (!a) continue; const d = (yy * w + xx) * 4, ia = 1 - a;
-        out[d] = R0[s] * a + out[d] * ia; out[d + 1] = G0[s] * a + out[d + 1] * ia; out[d + 2] = B0[s] * a + out[d + 2] * ia; out[d + 3] = a + out[d + 3] * ia; any = true; } }
+        const s = y * lw + x, a = (A0 ? A0[s] / 255 : 1) * op; if (!a) continue; const d = (yy * w + xx) * 4;
+        /* (over: the colour below weighs by its own alpha and what this layer leaves of it) */
+        const below = px[d + 3] / 255 * (1 - a), sum = a + below;
+        px[d] = Math.round((R0[s] * a + px[d] * below) / sum); px[d + 1] = Math.round((G0[s] * a + px[d + 1] * below) / sum); px[d + 2] = Math.round((B0[s] * a + px[d + 2] * below) / sum); px[d + 3] = Math.round(sum * 255); any = true; } }
   }
   if (!any) return null;
-  const px = new U8(w * h * 4);
-  for (let i = 0; i < px.length; i += 4) { const a = out[i + 3]; px[i] = a ? out[i] / a : 0; px[i + 1] = a ? out[i + 1] / a : 0; px[i + 2] = a ? out[i + 2] / a : 0; px[i + 3] = Math.round(a * 255); }
   return px;
 }
 
@@ -380,7 +407,8 @@ function pcxDecode(b) {
   const w = dv.getUint16(8, true) - dv.getUint16(4, true) + 1, h = dv.getUint16(10, true) - dv.getUint16(6, true) + 1;
   const planes = b[65], bpl = dv.getUint16(66, true);
   checkSize(w, h);
-  if (!bpl || !planes || planes > 4) throw bad();
+  /* (a line is the picture's width in bytes, plus a little padding: one said to be 64 KB long made gigabytes) */
+  if (!bpl || !planes || planes > 4 || bpl * planes > 8 * w + 64) throw bad();
   const line = bpl * planes, data = new U8(line * h);
   let p = 128, i = 0;
   if (b[2] === 1) while (i < data.length && p < b.length) { const c = b[p++]; if ((c & 0xC0) === 0xC0) { const k = c & 63, v = b[p++]; data.fill(v, i, Math.min(data.length, i + k)); i += k; } else data[i++] = c; }
@@ -406,9 +434,12 @@ function pcxDecode(b) {
 function pnmDecode(b) {
   const kind = b[1] - 48; let p = 2;
   if (b[0] !== 0x50 || kind < 1 || kind > 7) throw bad();
+  /* (the bytes a pattern's \s matches, compared as numbers: a pattern run on each character of a text file of numbers
+     was most of its time) */
+  const ws = c => c === 32 || (c >= 9 && c <= 13) || c === 160;
   const tok = () => {
-    for (;;) { while (p < b.length && /\s/.test(String.fromCharCode(b[p]))) p++; if (b[p] === 0x23) { while (p < b.length && b[p] !== 0x0A && b[p] !== 0x0D) p++; } else break; }
-    let s = ''; while (p < b.length && !/\s/.test(String.fromCharCode(b[p])) && s.length < 20) s += String.fromCharCode(b[p++]);
+    for (;;) { while (p < b.length && ws(b[p])) p++; if (b[p] === 0x23) { while (p < b.length && b[p] !== 0x0A && b[p] !== 0x0D) p++; } else break; }
+    let s = ''; while (p < b.length && !ws(b[p]) && s.length < 20) s += String.fromCharCode(b[p++]);
     return s;
   };
   let w, h, max = 1, depth = 1, tuple = '';
@@ -470,17 +501,20 @@ function hdrDecode(b) {
       }
     } else { row.set(b.subarray(p, p + w * 4)); p += w * 4; }
   }
-  const f = new Float32Array(w * h * 3); let sum = 0, cnt = 0;
-  for (let i = 0, j = 0; i < rgbe.length; i += 4, j += 3) {
+  /* the light of each pixel read from its four bytes twice (for the exposure, then to draw it), not kept as floating
+     point numbers: 12 bytes a pixel more, 1.8 GB for a picture of 150 megapixels. Math.fround keeps the values the
+     32-bit floats held, so the picture is the same to the last byte */
+  const K = new Float64Array(256); for (let e = 1; e < 256; e++) K[e] = Math.pow(2, e - 136);
+  let sum = 0, cnt = 0;
+  for (let i = 0; i < rgbe.length; i += 4) {
     const e = rgbe[i + 3]; if (!e) continue;
-    const k = Math.pow(2, e - 136); f[j] = rgbe[i] * k; f[j + 1] = rgbe[i + 1] * k; f[j + 2] = rgbe[i + 2] * k;
-    const L = .2126 * f[j] + .7152 * f[j + 1] + .0722 * f[j + 2]; if (L > 0) { sum += Math.log(L + 1e-6); cnt++; }
+    const k = K[e], L = .2126 * Math.fround(rgbe[i] * k) + .7152 * Math.fround(rgbe[i + 1] * k) + .0722 * Math.fround(rgbe[i + 2] * k); if (L > 0) { sum += Math.log(L + 1e-6); cnt++; }
   }
   const key = .18 / (cnt ? Math.exp(sum / cnt) : 1), out = new U8(w * h * 4);
   const g = v => { v *= key; v = v / (1 + v); return Math.round(Math.pow(Math.max(0, v), 1 / 2.2) * 255); };
   for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
-    const sy = flipY ? h - 1 - y : y, sx = flipX ? w - 1 - x : x, j = (sy * w + sx) * 3, d = (y * w + x) * 4;
-    out[d] = g(f[j]); out[d + 1] = g(f[j + 1]); out[d + 2] = g(f[j + 2]); out[d + 3] = 255;
+    const sy = flipY ? h - 1 - y : y, sx = flipX ? w - 1 - x : x, i = (sy * w + sx) * 4, d = (y * w + x) * 4, e = rgbe[i + 3], k = K[e];
+    out[d] = e ? g(Math.fround(rgbe[i] * k)) : 0; out[d + 1] = e ? g(Math.fround(rgbe[i + 1] * k)) : 0; out[d + 2] = e ? g(Math.fround(rgbe[i + 2] * k)) : 0; out[d + 3] = 255;
   }
   return { w, h, rgba: out, hdr: true };
 }
@@ -510,8 +544,7 @@ function qoiDecode(b) {
 }
 
 /* ---------- any of them ---------- */
-async function decode(bytes, name, page = 0, env = {}) {
-  const b = bytes instanceof U8 ? bytes : new U8(bytes);
+async function decodeAny(b, name, page, env) {
   const k = sniff(b, name);
   if (k === 'bigtiff') throw new Error(t('This TIFF is a BigTIFF, which StellarVisor can’t read yet.'));
   if (k === 'tiff') return tiffDecode(b, page, env);
@@ -522,6 +555,16 @@ async function decode(bytes, name, page = 0, env = {}) {
   if (k === 'hdr') return hdrDecode(b);
   if (k === 'qoi') return qoiDecode(b);
   throw bad();
+}
+/* a file cut short or lying about where its parts are ends in the engine's own words ("Offset is outside the bounds
+   of the DataView"), and memory refused in "Array buffer allocation failed": said as the viewer says them */
+async function decode(bytes, name, page = 0, env = {}) {
+  const b = bytes instanceof U8 ? bytes : new U8(bytes);
+  try { return await decodeAny(b, name, page, env); }
+  catch (e) {
+    if (e instanceof RangeError && /alloc|typed array length|array buffer length|memory/i.test(e.message)) throw new Error(t('This picture is too large: StellarVisor shows pictures of up to 150 megapixels.'));
+    throw e instanceof RangeError || e instanceof TypeError ? bad() : e;
+  }
 }
 
 /* ---------- in the viewer ---------- */
@@ -560,9 +603,12 @@ async function turn(d, to) {
   const e = info.get(d.url); if (!e || !e.b || turning || d.ie) return;
   const page = Math.max(0, Math.min(e.pages - 1, to)); if (page === e.page) return;
   turning = true;
+  const old = d.url;
   try {
     const px = await decode(e.b, e.name, page, { jpeg: jpegPixels });
-    const url = URL.createObjectURL(await toPng(px)), old = d.url;
+    const url = URL.createObjectURL(await toPng(px));
+    /* the document closed (or edited) while the page was made: its picture is not given back to it */
+    if (d.url !== old || d.ie) { URL.revokeObjectURL(url); return; }
     info.set(url, Object.assign({}, e, { page })); info.delete(old);
     d.url = url; URL.revokeObjectURL(old);
     if (R.reader && R.reader.redraw) R.reader.redraw(d);
@@ -600,5 +646,7 @@ function decorate(d, body) {
 /* the blend modes' names, for the translations (shown as t(name)) */
 void [t('Normal'), t('Darken'), t('Multiply'), t('Color burn'), t('Linear burn'), t('Darker color'), t('Lighten'), t('Screen'), t('Color dodge'), t('Linear dodge'), t('Lighter color'), t('Overlay'), t('Soft light'), t('Hard light'), t('Vivid light'), t('Linear light'), t('Pin light'), t('Hard mix'), t('Difference'), t('Exclusion'), t('Subtract'), t('Divide'), t('Hue'), t('Saturation'), t('Color'), t('Luminosity'), t('Pass through'), t('Dissolve')];
 
-R.raster = { wants, open, decorate, decode, sniff, packBits, lzw, exts: Object.keys(KIND) };
+/* a picture let go (its document closed, js/app.js's freeDoc): the file a TIFF's other pages are made from goes with it */
+const forget = url => { info.delete(url); };
+R.raster = { wants, open, decorate, decode, sniff, packBits, lzw, forget, exts: Object.keys(KIND) };
 })();

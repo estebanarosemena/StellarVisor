@@ -1496,7 +1496,7 @@ async function openDoc(n, kind, o = {}) {
       if (tok === openTok) toast(big ? t('The file is too large') : t("Couldn't open the file"), { sub: big ? t('StellarVisor opens texts up to 64 MB and images up to 256 MB.') : `${n.name}: ${raw === 'bad_path' ? t("It isn't a file: it may be a folder, a device or a pipe.") : kind === 'font' ? fontErr(e) : docxErr(e)}`, sound: 'error' });
       return;
     }
-    if (tok !== openTok) { freeDoc({ kind, url, docx, book, comic, mail, font, view }); return; }
+    if (tok !== openTok) { freeDoc({ kind, url, docx, zip, book, comic, mail, font, view }); return; }
     addRecent(n);
   } else if (isMedia(kind)) {
     /* the preview: the player makes its own sample (a URL of something it generated) */
@@ -2009,8 +2009,15 @@ function renderImage() {
 /* ---------- archives (.zip): a folder you walk through without extracting; what is inside opens with the other
    modules, one file can be saved, or everything extracted into a new folder ---------- */
 async function openZip(buf, name = '') {
-  /* 7z, RAR, TAR, GZ and the others are read by js/archive.js, in the same shape */
-  const z = R.archive && R.archive.sniff(buf) !== 'zip' ? await R.archive.open(buf, name) : await R.zip.open(buf);
+  /* 7z, RAR, TAR, GZ and the others are read by js/archive.js, in the same shape. A ZIP by the app's own reader, also
+     one that doesn't start with its mark (bytes before it, a self-extracting one: it was refused as no archive at all);
+     a ZIP64 one, which that reader doesn't read, through libarchive */
+  const k = R.archive ? R.archive.sniff(buf) : 'zip';
+  const z = k && k !== 'zip' ? await R.archive.open(buf, name) : await R.zip.open(buf).catch(e => {
+    if (R.archive && e && e.message === 'zip64') return R.archive.lib(buf, name);
+    if (R.archive && !k) return R.archive.open(buf, name);
+    throw e;
+  });
   /* each entry is shown by its cleaned path (no '..', no drive letters, no characters Windows refuses) and read as its
      own entry (raw), never by a name another entry may share */
   const files = (z.all || [...z.files.values()]).filter(f => !f.name.endsWith('/') && !/(^|\/)__MACOSX\//.test(f.name)).map(f => ({ ...f, raw: f, name: zipPath(null, f.name) })).filter(f => f.name);
@@ -2102,7 +2109,7 @@ async function fillFromBytes(doc, data) {
     return true;
   } catch (e) { toast(t("Couldn't read it"), { sub: `${base}: ${kind === 'font' ? fontErr(e) : docxErr(e)}`, sound: 'error' }); return false; }
 }
-const freeDoc = d => { if (isMedia(d.kind)) freeMedia(d); if (d.view && !isMedia(d.kind) && VIEWS[d.kind] && VIEWS[d.kind].free) VIEWS[d.kind].free(d); if (d.ie) R.imgedit.free(d); if (d.url) { URL.revokeObjectURL(d.url); d.url = null; } [d.docx, d.book, d.comic, d.mail].forEach(x => x && x.urls.forEach(u => URL.revokeObjectURL(u))); if (d.book) d.book.freed = true; /* (a picture still being read is not given an address) */ if (d.font && d.font.face) document.fonts.delete(d.font.face); };
+const freeDoc = d => { if (isMedia(d.kind)) freeMedia(d); if (d.view && !isMedia(d.kind) && VIEWS[d.kind] && VIEWS[d.kind].free) VIEWS[d.kind].free(d); if (d.ie) R.imgedit.free(d); if (d.url) { if (R.raster) R.raster.forget(d.url); URL.revokeObjectURL(d.url); d.url = null; } if (d.zip && d.zip.z.close) d.zip.z.close();  /* (libarchive's worker and the files it unpacked, js/archive.js; a TIFF's pages, js/raster.js) */ [d.docx, d.book, d.comic, d.mail].forEach(x => x && x.urls.forEach(u => URL.revokeObjectURL(u))); if (d.book) d.book.freed = true; /* (a picture still being read is not given an address) */ if (d.font && d.font.face) document.fonts.delete(d.font.face); };
 /* a document something can still come back to: a draft, or a draft opened from it (its Back button returns to it) */
 const inUse = d => [...drafts.values(), ...opened.filter(e => e.doc)].some(x => { for (let c = x.doc, n = 0; c && n < 32; c = (c.inZip || c.inMail || {}).doc, n++) if (c === d) return true; return false; });
 async function openInZip(name, zd = md.doc) {
@@ -2958,7 +2965,13 @@ async function saveDoc(o = {}) {
     toast(t('Saved'), { sub: d.real ? t('In the preview it stays in memory; the app writes to your disk.') : t('{name} · in the app it is written to the disk.', { name: d.name }), sound: 'success' });
     return;
   }
-  let path = d.node && d.node.real ? d.node.path : null;
+  let path = d.node && d.node.real && !o.as ? d.node.path : null;
+  /* the file was moved, renamed or deleted since it was opened (in the explorer, by another program): written to the
+     place it had, it came back there as a second file, the moved one left as it was. Its new place is asked instead */
+  if (path) {
+    let gone = false; try { await N.stat(path); } catch (e) { gone = /os error [23]\b/.test(errText(e)); }
+    if (gone) { toast(t('This file has moved or was deleted'), { sub: t("It isn't where you opened it any more. Choose where to save it."), sound: 'warning', action: t('Save as'), onAction: () => saveDoc({ as: true, doc: d, force: o.force }) }); return; }
+  }
   if (!path) {
     try { path = await N.saveDialog(d.name); } catch (e) { toast(t("Couldn't open the dialog"), { sub: errText(e), sound: 'error' }); return; }
     if (!path) return;

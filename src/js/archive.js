@@ -61,7 +61,8 @@ const str = (b, o, n) => { let e = o; while (e < o + n && e < b.length && b[e]) 
 function pax(b, o, n) {
   const out = {}; let p = o; const end = Math.min(b.length, o + n);
   while (p < end) {
-    let sp = p; while (sp < end && b[sp] !== 0x20) sp++;
+    /* (the length is a few digits: a header of megabytes without a space is not read whole as one) */
+    let sp = p; while (sp < end && sp - p < 24 && b[sp] !== 0x20) sp++;
     const len = parseInt(ascii(b, p, sp - p), 10); if (!(len > 0) || p + len > end) break;
     const rec = utf8.decode(b.subarray(sp + 1, p + len - 1)), eq = rec.indexOf('=');
     if (eq > 0) out[rec.slice(0, eq)] = rec.slice(eq + 1);
@@ -107,24 +108,36 @@ function tarOpen(buf) {
 }
 
 /* ---------- gzip: through the webview's own DecompressionStream, with a ceiling ---------- */
-async function gunzip(buf, max) {
-  const ds = new DecompressionStream('gzip'), w = ds.writable.getWriter();
-  w.write(u8(buf)).catch(() => {}); w.close().catch(() => {});
-  const r = ds.readable.getReader(), parts = []; let n = 0;
+/* the packed bytes go in 64 KB at a time, each when the last has been read: written whole in one go, the webview
+   unpacked all of it before the first read could stop it (a small .gz of zeros grew to gigabytes in memory) */
+const FEED = 65536;
+function unpacker(buf) {
+  const ds = new DecompressionStream('gzip'), w = ds.writable.getWriter(), b = u8(buf);
+  (async () => { for (let p = 0; p < b.length; p += FEED) { await w.ready; await w.write(b.subarray(p, p + FEED)); } await w.close(); })().catch(() => {});
+  return ds.readable.getReader();
+}
+/* (hint: the size the gzip trailer gives, when it can be believed: what is unpacked goes straight into one buffer of
+   that size, instead of pieces copied into a second one at the end, twice the memory) */
+async function gunzip(buf, max, hint = 0) {
+  const r = unpacker(buf), parts = []; let n = 0, out = hint > 0 && hint <= max && hint <= u8(buf).length * 1100 ? new U8(hint) : null;
   for (;;) {
     let x; try { x = await r.read(); } catch { if (n) break; throw new Error(t('The file is damaged.')); }
     if (x.done) break;
-    n += x.value.length; if (n > max) { r.cancel().catch(() => {}); const e = new Error('too_big_part'); e.big = true; throw e; }
-    parts.push(x.value);
+    const v = x.value;
+    if (n + v.length > max) { r.cancel().catch(() => {}); const e = new Error('too_big_part'); e.big = true; throw e; }
+    if (out && n + v.length <= out.length) out.set(v, n);
+    else { if (out) { parts.push(out.subarray(0, n)); out = null; } parts.push(v); }
+    n += v.length;
   }
-  const out = new U8(n); let p = 0; for (const x of parts) { out.set(x, p); p += x.length; }
-  return out;
+  if (out) return n === out.length ? out : out.slice(0, n);
+  const all = new U8(n); let p = 0; for (const x of parts) { all.set(x, p); p += x.length; }
+  return all;
 }
+/* the size a gzip trailer gives (modulo 4 GB) */
+const gzSize = b => (b.length >= 18 ? (b[b.length - 4] | (b[b.length - 3] << 8) | (b[b.length - 2] << 16) | (b[b.length - 1] << 24)) >>> 0 : 0);
 /* the first bytes unpacked only (is a TAR inside?) */
 async function gzHead(buf, want = 1024) {
-  const ds = new DecompressionStream('gzip'), w = ds.writable.getWriter();
-  w.write(u8(buf)).catch(() => {}); w.close().catch(() => {});
-  const r = ds.readable.getReader(), parts = []; let n = 0;
+  const r = unpacker(buf), parts = []; let n = 0;
   try { while (n < want) { const x = await r.read(); if (x.done) break; parts.push(x.value); n += x.value.length; } } catch { /* damaged further on */ }
   r.cancel().catch(() => {});
   const out = new U8(n); let p = 0; for (const x of parts) { out.set(x, p); p += x.length; }
@@ -143,16 +156,17 @@ function gzName(b, name) {
 }
 async function gzOpen(buf, name) {
   const b = u8(buf), head = await gzHead(b);
-  if (!head.length) throw new Error(t('The file is damaged.'));
+  /* nothing came out: a damaged file, or the .gz of an empty one (listed, empty, as it is) */
+  if (!head.length) await gunzip(b, 1);
   if (isTar(head)) {
-    try { const tar = await gunzip(b, GZ_WHOLE); const z = tarOpen(tar); z.packed = b.length; z.kind = 'tgz'; return z; }
+    try { const tar = await gunzip(b, GZ_WHOLE, gzSize(b)); const z = tarOpen(tar); z.packed = b.length; z.kind = 'tgz'; return z; }
     catch (e) { if (!e.big) throw e; return libOpen(b, name); }
   }
   /* one file: its size from the trailer (modulo 4 GB), read when it is opened */
-  const isize = b.length >= 18 ? (b[b.length - 4] | (b[b.length - 3] << 8) | (b[b.length - 2] << 16) | (b[b.length - 1] << 24)) >>> 0 : 0;
+  const isize = gzSize(b);
   const mt = (b[4] | (b[5] << 8) | (b[6] << 16) | (b[7] << 24)) >>> 0;
   const f = { name: gzName(b, name), size: b.length, full: isize, when: mt ? mt * 1000 : 0, locked: false };
-  return { kind: 'gz', all: [f], packed: b.length, read: () => gunzip(b, ONE_MAX).catch(e => { throw e.big ? new Error(t('The file inside is too large to open (more than 1 GB).')) : e; }), close() {} };
+  return { kind: 'gz', all: [f], packed: b.length, read: () => gunzip(b, ONE_MAX, isize).catch(e => { throw e.big ? new Error(t('The file inside is too large to open (more than 1 GB).')) : e; }), close() {} };
 }
 
 /* ---------- everything else: libarchive.js in its worker ---------- */
@@ -175,8 +189,10 @@ async function libOpen(buf, name) {
   const all = [];
   for (const { file: f, path } of list) {
     if (!f || typeof f !== 'object' || all.length >= MAX_ENTRIES) continue;
-    const full = +f.size || 0, lm = +f.lastModified;
-    all.push({ name: `${path || ''}${f.name}`, size: full, full, when: lm > 0 ? Math.round(lm / 1e6) : 0, locked, ref: `${path || ''}${f.name}`, f });
+    /* no date: the one libarchive.js gives (lastModified) is only the fraction of a second of it (archive_entry_mtime_nsec),
+       and was shown as a day of January 1970 */
+    const full = +f.size || 0;
+    all.push({ name: `${path || ''}${f.name}`, size: full, full, when: 0, locked, ref: `${path || ''}${f.name}`, f });
   }
   if (!all.length) { close(); throw new Error(t('There are no files in this archive.')); }
   const total = all.reduce((s, f) => s + f.full, 0);
@@ -220,5 +236,5 @@ async function open(buf, name = '') {
 /* the archive's name without its extensions, for the folder everything is extracted into */
 const stem = name => String(name || '').replace(/\.(tar\.(gz|bz2|xz|zst|lz|lzma|z)|tgz|tbz2?|txz|zip|7z|rar|tar|gz|bz2|xz|cab|iso|cpio|deb|xar|lzh|lha)$/i, '') || String(name || '');
 
-R.archive = { sniff, open, stem, tarList, isTar, gzName };
+R.archive = { sniff, open, stem, tarList, isTar, gzName, lib: libOpen };
 })();
