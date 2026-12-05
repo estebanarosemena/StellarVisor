@@ -221,6 +221,38 @@ const SHOTS = {
   SHOTS.shortcut = [[R.t('Where it leads'), 'lnk']];
   SHOTS.torrent = [[R.t('What it would download'), 'torrent']];
 }
+/* data, maps, network and games (js/datadev.js and the viewers it lends to: jsonl, har, plist, reg, geo, pcap, pgn) */
+{
+  const mod = (id, name, short, ic, tone, cat, ext, kind, blurb, long, feats, shots) => { R.MODS.push({ id, name, short, ic, tone, cat, size: .1, ver: '1.0.0', builtin: true, hot: R.t('New'), ext, kind, blurb, long, feats }); SHOTS[id] = shots; };
+  mod('jsonl', 'JSON Lines', 'JSONL', 'lines', 'amber', 'data', ['jsonl', 'ndjson', 'ldjson', 'jsonlines'], R.t('JSON Lines'),
+    R.t('Logs and exports with one JSON record per line, as a table.'),
+    R.t('Opens JSON Lines files (.jsonl, .ndjson), the format of many logs, exports and datasets, as a table: one row per line, one column per field. Search every line, sort by any column, open a record as a tree, and save the table as CSV. Large files are read a page at a time, and a line that isn’t valid JSON is marked with its error instead of stopping the rest.'),
+    [R.t('A table of every record'), R.t('Search and sort'), R.t('Each record as a tree'), R.t('Save as CSV')], [[R.t('Every record in a table'), 'jsonl']]);
+  mod('har', R.t('Web traffic'), 'HAR', 'har', 'ice', 'code', ['har'], R.t('HTTP archive'),
+    R.t('A browser’s saved network traffic, request by request.'),
+    R.t('Opens HTTP archives (.har) saved from the developer tools of Edge, Chrome, Firefox or Safari: every request with its status, type, size and time on a waterfall. Filter by type or errors, search, and open a request to read its headers, cookies, what was sent and what came back (JSON as a tree, pictures shown) and where its time went. Nothing is sent again.'),
+    [R.t('Every request on a waterfall'), R.t('Headers, cookies and bodies'), R.t('Where the time went'), R.t('Filter by type and errors')], [[R.t('Every request'), 'har'], [R.t('One request'), 'harDetail']]);
+  mod('plist', R.t('Property lists'), 'plist', 'plist', 'steel', 'data', ['plist', 'mobileconfig', 'entitlements', 'xcprivacy'], R.t('Property list'),
+    R.t('Apple settings and app files, binary or XML.'),
+    R.t('Opens Apple property lists (.plist), binary or XML, and configuration profiles (.mobileconfig): an app’s Info.plist, a Mac or iPhone setting, entitlements. Every key and value as a tree, with dates and data told apart, the top keys in the outline, and the whole list saved as JSON. A damaged file stops with a message instead of hanging.'),
+    [R.t('Binary and XML'), R.t('Every key as a tree'), R.t('Configuration profiles'), R.t('Save as JSON')], [[R.t('Every key as a tree'), 'plist']]);
+  mod('reg', R.t('Registry files'), 'REG', 'reg', 'coral', 'code', ['reg'], R.t('Registry file'),
+    R.t('See what a .reg file would change before you import it.'),
+    R.t('Opens Windows registry files (.reg) without importing them: every key it would add, change or delete, with each value’s name, type and data in plain text. What deserves a second look comes first: programs started with Windows, services, policies, file types and more. Search the keys and values. The registry itself is never touched.'),
+    [R.t('Every key and value'), R.t('What deserves a second look'), R.t('Deletions marked'), R.t('Never imported')], [[R.t('What it would change'), 'reg']]);
+  mod('geo', R.t('Maps'), R.t('Maps'), 'map', 'mint', 'data', ['geojson', 'topojson', 'gpx', 'kml', 'kmz'], R.t('Map'),
+    R.t('Routes, tracks and places on a map, offline.'),
+    R.t('Opens GPX tracks from your watch or phone, KML and KMZ from Google Earth, and GeoJSON or TopoJSON from maps and data portals, drawn on a map with a grid and a scale: no internet and no map tiles needed. Pick a feature to read its properties; a track shows its distance, climb, time and speed, and an elevation profile you can follow on the map. Save as GeoJSON, or the map as a picture.'),
+    [R.t('GPX, KML, KMZ and GeoJSON'), R.t('Distance, climb and time'), R.t('Elevation profile'), R.t('Works offline')], [[R.t('Your route on a map'), 'geo'], [R.t('Distance and climb'), 'geoTrack']]);
+  mod('pcap', R.t('Network captures'), 'PCAP', 'packet', 'steel', 'code', ['pcap', 'pcapng'], R.t('Network capture'),
+    R.t('Wireshark and tcpdump captures, packet by packet.'),
+    R.t('Opens network captures (.pcap, .pcapng) from Wireshark, tcpdump or pktmon: every packet with its time, addresses, protocol and a line on what it is, with DNS questions, TLS server names and HTTP requests told in words. Filter by protocol, search, and open a packet to see its layers and bytes. A summary shows who talked to whom. Nothing is sent or replayed.'),
+    [R.t('Every packet in a table'), R.t('DNS, TLS and HTTP in words'), R.t('Who talked to whom'), R.t('Layers and bytes')], [[R.t('Every packet'), 'pcap']]);
+  mod('pgn', R.t('Chess games'), 'PGN', 'chess', 'sun', 'media', ['pgn'], R.t('Chess game'),
+    R.t('Replay chess games move by move.'),
+    R.t('Opens chess games (.pgn) from Lichess, Chess.com or any chess program on a board you can step through, move by move, with the arrow keys: the players, the event and the result, the comments and marks beside the moves, the board turned round, the position copied as FEN. A file with many games lists them all.'),
+    [R.t('A board to step through'), R.t('Comments and marks'), R.t('Every game in the file'), R.t('Copy the position as FEN')], [[R.t('Move by move'), 'pgn']]);
+}
 R.MODS.forEach(m => { m.shots = SHOTS[m.id] || []; });
 R.CAT = {
   docs: { t: R.t('Documents'), ic: 'doc', p: R.t('Read and edit documents, books and emails.') },
@@ -256,6 +288,9 @@ R.TOP.push('slides', 'notebook', 'bank', 'invoice');
 /* MIDI, shortcuts and torrents: on the shelves, after the others */
 R.SHELVES[0].ids.push('midi', 'shortcut', 'torrent'); R.SHELVES[2].ids.push('shortcut', 'torrent'); R.SHELVES[3].ids.push('midi');
 R.TOP.push('midi', 'shortcut', 'torrent');
+/* data, maps, network and games: on the shelves, after the others */
+R.SHELVES[0].ids.push('jsonl', 'har', 'plist', 'reg', 'geo', 'pcap', 'pgn'); R.SHELVES[2].ids.push('jsonl', 'har', 'plist', 'reg', 'geo', 'pcap'); R.SHELVES[3].ids.push('geo', 'pgn');
+R.TOP.push('geo', 'jsonl', 'har', 'plist', 'reg', 'pcap', 'pgn');
 R.modById = id => R.MODS.find(m => m.id === id);
 /* each extension's viewer, the first in the catalog that lists it (made at the first look-up, once the catalog is
    whole; it is asked several times for every file of a listing) */
@@ -311,6 +346,43 @@ R.LANGS = [
   ['lua', 'Lua', 'Lu', .12, ['lua']], ['php', 'PHP', 'Ph', .27, ['php']], ['kt', 'Kotlin', 'Kt', .3, ['kt']], ['swift', 'Swift', 'Sw', .32, ['swift']],
 ];
 R.LANG_TONE = ['amber', 'coral', 'sun', 'ice', 'steel', 'mint', 'coral', 'ice', 'coral', 'ice', 'amber', 'mint', 'ice', 'steel', 'sun', 'coral'];
+/* more languages in the Code viewer (their colours in js/markdown.js), and the build and schema files developers keep
+   beside their code: Dockerfile, Makefile and CMakeLists.txt are known by their whole name */
+{
+  R.LANGS.push(['rb', 'Ruby', 'Rb', .1, ['rb']], ['dart', 'Dart', 'Da', .1, ['dart']], ['scala', 'Scala', 'Sc', .1, ['scala', 'sc', 'sbt']], ['r', 'R', 'R', .1, ['r']],
+    ['julia', 'Julia', 'Jl', .1, ['jl']], ['zig', 'Zig', 'Zg', .1, ['zig', 'zon']], ['haskell', 'Haskell', 'Hs', .1, ['hs', 'lhs']], ['elixir', 'Elixir', 'Ex', .1, ['ex', 'exs']],
+    ['erlang', 'Erlang', 'Er', .1, ['erl', 'hrl']], ['clojure', 'Clojure', 'Cj', .1, ['clj', 'cljs', 'cljc', 'edn']], ['perl', 'Perl', 'Pl', .1, ['pl', 'pm']],
+    ['objc', 'Objective-C', 'OC', .1, ['m', 'mm']], ['matlab', 'MATLAB', 'Ml', .1, ['m']], ['fsharp', 'F#', 'F#', .1, ['fs', 'fsi', 'fsx']], ['groovy', 'Groovy', 'Gr', .1, ['groovy', 'gradle']],
+    ['vb', 'Visual Basic', 'VB', .1, ['vb', 'vbs', 'bas']], ['fortran', 'Fortran', 'F', .1, ['f90', 'f', 'f77', 'f95', 'f03', 'f08', 'for']], ['asm', R.t('Assembly'), 'As', .1, ['asm', 's', 'nasm']],
+    ['nim', 'Nim', 'Nm', .1, ['nim', 'nims', 'nimble']], ['ocaml', 'OCaml', 'ML', .1, ['ml', 'mli']], ['solidity', 'Solidity', 'So', .1, ['sol']], ['pascal', 'Pascal', 'Pa', .1, ['pas', 'dpr']],
+    ['gdscript', 'GDScript', 'Gd', .1, ['gd']], ['verilog', 'Verilog', 'Vl', .1, ['v', 'sv', 'svh']], ['vhdl', 'VHDL', 'VH', .1, ['vhd', 'vhdl']], ['ada', 'Ada', 'Ad', .1, ['adb', 'ads']],
+    ['bat', 'Batch', 'Bt', .1, ['bat', 'cmd']], ['proto', 'Protocol Buffers', 'Pb', .1, ['proto']], ['graphql', 'GraphQL', 'GQ', .1, ['graphql', 'gql']],
+    ['hcl', 'Terraform', 'Tf', .1, ['tf', 'tfvars', 'hcl']], ['nix', 'Nix', 'Nx', .1, ['nix']], ['docker', 'Dockerfile', 'Dk', .1, ['dockerfile']], ['make', 'Makefile', 'Mk', .1, ['mk', 'mak']],
+    ['cmake', 'CMake', 'CM', .1, ['cmake']]);
+  const code = R.MODS.find(m => m.id === 'code'), known = new Set(R.MODS.flatMap(m => m.ext));
+  for (const l of R.LANGS) for (const e of l[4]) if (!known.has(e)) { code.ext.push(e); known.add(e); }
+  /* project and configuration files, coloured as the closest language (XML, INI) */
+  for (const e of ['vue', 'svelte', 'astro', 'psm1', 'psd1', 'csproj', 'vbproj', 'fsproj', 'vcxproj', 'props', 'targets', 'sln', 'properties', 'editorconfig', 'gitattributes', 'dockerignore', 'npmrc', 'tscn', 'tres']) if (!known.has(e)) { code.ext.push(e); known.add(e); }
+  code.long = R.t('Opens code and text with the colors of its language and line numbers: 50 languages, plus plain text, logs and configuration. Switch to editing with one click and save with Ctrl S.');
+  code.feats[0] = R.t('50 languages in color');
+  code.feats.push(R.t('Dockerfile, Makefile, Terraform and more'));
+  SHOTS.code[1][0] = R.t('50 languages');
+  R.HERO.find(h => h.mod === 'code').sub = R.t('50 languages with their colors and line numbers, plus text, logs and configuration.');
+}
+/* a file known by its whole name (Dockerfile, Makefile, CMakeLists.txt...) is code */
+{
+  const NAMED = /^(?:(?:docker|container)file(?:\.[\w.-]+)?|(?:gnu)?makefile|jenkinsfile|vagrantfile|gemfile|rakefile|podfile|procfile|justfile)$/i;
+  const named = name => NAMED.test(String(name).replace(/^.*[\\/]/, ''));
+  const kindBefore = R.kindFor, modBefore = R.modFor;
+  R.kindFor = name => named(name) ? 'code' : kindBefore(name);
+  R.modFor = name => named(name) ? R.modById('code') : modBefore(name);
+}
+/* data, maps, network and games: each read as bytes by its own viewer (js/jsonl.js, har.js, plist.js, reg.js, geo.js,
+   pcap.js, pgn.js) */
+{
+  const OWN = new Set(['jsonl', 'har', 'plist', 'reg', 'geo', 'pcap', 'pgn']), before = R.kindFor;
+  R.kindFor = name => { const m = R.modFor(name); return m && OWN.has(m.id) ? m.id : before(name); };
+}
 
 /* ---------- the sample disk (its names stay as they are: other code looks them up) ---------- */
 let nid = 0;
@@ -377,6 +449,14 @@ R.TREE.children.find(c => c.name === 'Downloads').children.push(f('Vase.gcode', 
   const at = name => R.TREE.children.find(x => x.name === name).children;
   at('Music').push(f('Little tune.mid', '2 KB', A.sun())); at('Desktop').push(f('StellarVisor.lnk', '2 KB', A.days(3))); at('Downloads').push(f('Harbor timelapse.torrent', '18 KB', A.sat()));
 }
+/* data, maps, network and games: their samples (R.jsonl.sample, R.har.sample, R.plist.sample, R.reg.sample,
+   R.geo.sample, R.pcap.sample, R.pgn.sample) */
+{
+  const at = name => R.TREE.children.find(x => x.name === name).children;
+  at('Documents').push(f('Lakes of Peñalara.gpx', '64 KB', A.sun()), f('Opera game.pgn', '1 KB', A.sat()));
+  at('Downloads').push(f('server-log.jsonl', '38 KB', A.today()), f('page-load.har', '42 KB', A.yesterday()), f('Info.plist', '1 KB', A.mon()),
+    f('dark-mode.reg', '2 KB', A.fri()), f('capture.pcap', '3 KB', A.thu()));
+}
 (function link(n, p) { n.parent = p; if (n.dir) n.children.forEach(c => link(c, n)); })(R.TREE, null);
 R.nodes = [];
 (function walk(n) { R.nodes.push(n); if (n.dir) n.children.forEach(walk); })(R.TREE);
@@ -411,7 +491,7 @@ Drag the edge of the left panel to make it narrower, and hide it with \`Ctrl B\`
 | Viewer | Formats | Status |
 | --- | --- | --- |
 | Markdown | .md, .markdown | Included |
-| Code and text | 16 languages, .txt | Included |
+| Code and text | 50 languages, .txt | Included |
 | JSON and data | .json, .yaml, .toml, .xml | Included |
 | Tables | .csv, .tsv | Included |
 | Images | .png, .jpg, .webp, .gif, .svg | Included: edit and crop them |
@@ -442,6 +522,13 @@ Drag the edge of the left panel to make it narrower, and hide it with \`Ctrl B\`
 | Jupyter notebooks | .ipynb | Included: code, tables and charts, nothing runs |
 | Bank statements | .ofx, .qfx, .qif | Included: months, categories and CSV |
 | Electronic invoices | .xml, .xsig | Included: UBL, CII, Facturae and CFDI, sums checked |
+| JSON Lines | .jsonl, .ndjson | Included: a table you can search and sort |
+| Web traffic | .har | Included: every request, its headers and timings |
+| Property lists | .plist, .mobileconfig | Included: binary or XML, as a tree |
+| Registry files | .reg | Included: what it would change, never imported |
+| Maps | .gpx, .kml, .kmz, .geojson | Included: offline, with distance and climb |
+| Network captures | .pcap, .pcapng | Included: packet by packet, nothing sent |
+| Chess games | .pgn | Included: step through the moves |
 
 ## Colored code
 

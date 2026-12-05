@@ -2024,7 +2024,9 @@ await test('catalog: each extension opens with the first viewer that lists it', 
     const first = D.MODS.find(x => x.ext.includes(e));
     ok(D.modFor(`file.${e}`) === first && D.modFor(`FILE.${e.toUpperCase()}`) === first, `.${e}: ${(D.modFor(`file.${e}`) || {}).id} vs ${first.id}`);
   }
-  ok(D.modFor('Makefile') === null && D.modFor('') === null && D.modFor('a.nothing-here') === null, 'a name with no known extension');
+  ok(D.modFor('LICENSE') === null && D.modFor('') === null && D.modFor('a.nothing-here') === null, 'a name with no known extension');
+  /* a build file known by its whole name is code (Dockerfile, Makefile, CMakeLists.txt by its .txt) */
+  ok(D.modFor('Makefile').id === 'code' && D.kindFor('Dockerfile') === 'code' && D.kindFor('src/Dockerfile.dev') === 'code' && D.kindFor('CMakeLists.txt') === 'code' && D.modFor('Makefile.bak') === null, 'named build files');
   ok(D.modFor('.gitignore') === D.MODS.find(x => x.ext.includes('gitignore')) || D.modFor('.gitignore') === null, 'a dot file');
   ok(D.kindFor('notes.MD') === 'md' && D.kindFor('x.3mf') === 'model' && D.kindFor('part.gcode') === 'gcode' && D.kindFor('a.speedscope.json') === 'prof', 'kinds');
 });
@@ -2629,6 +2631,111 @@ for (const f of ['archive.js', 'raster.js', 'mesh.js', 'audiokit.js', 'midi.js',
     vm.createContext(dctx); vm.runInContext(readFileSync(join(root, 'src/js', 'data.js'), 'utf8'), dctx, { filename: 'data.js' });
     const k = dctx.R.kindFor;
     ok(k('a.7z') === 'zip' && k('a.tar.gz') === 'zip' && k('a.mid') === 'midi' && k('a.lnk') === 'shortcut' && k('a.torrent') === 'torrent' && k('a.glb') === 'model' && k('a.ply') === 'model' && k('a.m3u') === 'audio' && k('a.aiff') === 'audio', 'kinds');
+  });
+}
+// ---------- data, maps, network and games (js/datadev.js, jsonl.js, har.js, plist.js, reg.js, geo.js, pcap.js, pgn.js):
+// each sample read whole, damaged and cut files refused with a message or read in part, never hung; the new code languages ----------
+Object.assign(ctx, { Uint32Array, Uint16Array, Float64Array, Intl, setTimeout, performance });
+for (const f of ['datadev.js', 'jsonl.js', 'har.js', 'plist.js', 'reg.js', 'geo.js', 'pcap.js', 'pgn.js']) vm.runInContext(readFileSync(join(root, 'src/js', f), 'utf8'), ctx, { filename: f });
+{
+  const enc = s => new TextEncoder().encode(s), threw = fn => { try { fn(); return ''; } catch (e) { return e.message || String(e); } };
+  /* a little random damage, the same every run */
+  let seed = 7; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  const damage = (b, from, n) => { const c = b.slice(); for (let j = 0; j < n; j++) c[from + Math.floor(rnd() * (c.length - from))] = Math.floor(rnd() * 256); return c; };
+  await test('code: the new languages have their colours', () => {
+    const h = (name, src) => R.md.highlight(src, R.md.langOf(name), name);
+    for (const [name, src] of [['a.dart', '// c\nvoid main() => print("hi");'], ['a.scala', '// c\nval s = "x"'], ['a.r', '# c\nx <- "s"'], ['a.jl', '# c\nprintln("s")'], ['a.zig', '// c\nconst x = "s";'], ['a.hs', '-- c\nmain = putStrLn "s"'], ['a.ex', '# c\nIO.puts "s"'], ['a.clj', '; c\n(println "s")'], ['a.pl', '# c\nprint "s";'], ['a.fs', '// c\nlet s = "x"'], ['a.vb', "' c\nDim s = \"x\""], ['a.f90', '! c\nprint *, "s"'], ['a.nim', '# c\necho "s"'], ['a.ml', '(* c *)\nlet s = "x"'], ['a.sol', '// c\nstring s = "x";'], ['a.psm1', '# c\nWrite-Host "s"'], ['a.proto', '// c\nsyntax = "proto3";\nmessage A { string s = 1; }'], ['a.graphql', '# c\nquery { a(s: "x") }'], ['main.tf', '# c\nresource "a" "b" {}'], ['a.nix', '# c\n{ s = "x"; }'], ['Dockerfile', '# c\nRUN echo "s"'], ['Makefile', '# c\nall:\n\techo "s"'], ['CMakeLists.txt', '# c\nmessage("s")']]) {
+      const out = h(name, src); ok(out.includes('tk-c') && out.includes('tk-s'), `${name} (${R.md.langOf(name)}): ${out.slice(0, 120)}`);
+    }
+    ok(R.md.highlight("% c\nx = 'a';", 'm', 'a.m').includes('tk-c') && R.md.highlight('#import <F.h>\n// c', 'm', 'a.m').includes('<span class="tk-c">// c') && !R.md.highlight('x = 1;\n// c', 'm', 'a.m').includes('<span class="tk-c">// c'), '.m: MATLAB or Objective-C by its content');
+    const t0 = Date.now(); R.md.highlight('(* '.repeat(20000), 'ocaml', 'a.ml'); ok(Date.now() - t0 < 1500, `unclosed comments took ${Date.now() - t0} ms`);
+  });
+  await test('jsonl: the lines as records, a bad line marked, columns from the first records', () => {
+    const J = R.jsonl, V = J.open(J.sample('server-log.jsonl'), 'server-log.jsonl');
+    let bad = 0; for (let i = 0; i < V.n; i++) if (J.rec(V, i).err) bad++;
+    ok(V.n === 241 && bad === 1 && V.cols.join() === 'ts,level,msg,status,ms,user,tags', `${V.n} lines, ${bad} bad, ${V.cols}`);
+    const W = J.open(enc('\uFEFF1\r\n"a"\n\n  \n[1,2]\n{"a":{"b":2}}'), 'w.jsonl');
+    ok(W.n === 4 && W.cols.join() === `a,${J.VALUE}` && J.cellText(J.rec(W, 3).v.a) === '{"b":2}', `mixed: ${W.n} ${W.cols}`);
+    ok(/no lines/.test(threw(() => J.open(enc('\n \n'), 'e.jsonl'))), 'an empty file');
+  });
+  await test('har: requests, timings and types; junk refused', () => {
+    const V = R.har.open(R.har.sample('page-load.har'), 'page-load.har');
+    ok(V.entries.length === 8 && V.entries.every(e => e.url && e.time >= 0), `${V.entries.length} entries`);
+    ok(/HTTP archive/.test(threw(() => R.har.parse('{"log":{}}'))) && /HTTP archive/.test(threw(() => R.har.parse('nope'))), 'junk refused');
+  });
+  await test('plist: binary, XML and OpenStep; a cycle and damage never hang', () => {
+    const P = R.plist, S = new Uint8Array(P.sample('Info.plist')), V = P.open(S, 'Info.plist');
+    ok(V.fmt === 'binary' && V.v.CFBundleIdentifier === 'org.example.stellarnotes' && Array.isArray(V.v.CFBundleDocumentTypes), `sample ${V.fmt}`);
+    const plain = { a: [1, 2.5, 'é', true, { b: 'c' }], d: new Date(Date.UTC(2020, 0, 1)) };
+    ok(P.toJson(P.open(P.writeBinary(plain), 'b.plist').v) === JSON.stringify(plain, null, 2), 'binary round trip');
+    const x = P.open(enc('<?xml version="1.0"?><plist version="1.0"><dict><key>A</key><integer>5</integer><key>B</key><array><true/><string>x</string><date>2020-01-01T00:00:00Z</date><data>AAEC</data></array></dict></plist>'), 'x.plist');
+    ok(x.fmt === 'xml' && P.toJson(x.v).replace(/\s+/g, '') === '{"A":5,"B":[true,"x","2020-01-01T00:00:00.000Z","AAEC"]}', P.toJson(x.v));
+    ok(P.open(enc('{ a = 1; b = ( "x", y ); c = <0102>; }'), 'o.plist').fmt === 'openstep', 'OpenStep');
+    const cyc = P.writeBinary({ a: 1 }); cyc[cyc.indexOf(0xD1) + 2] = 0; threw(() => P.open(cyc, 'c.plist'));
+    const t0 = Date.now(); for (let k = 0; k < 300; k++) threw(() => P.open(damage(S, 8, 4), 'd.plist'));
+    for (let n = 0; n < S.length; n += 5) threw(() => P.open(S.slice(0, n), 'd.plist'));
+    ok(Date.now() - t0 < 4000, `damaged lists took ${Date.now() - t0} ms`);
+  });
+  await test('reg: keys, values of every type, deletions and what deserves a look', () => {
+    const G = R.reg, V = G.open(G.sample('dark-mode.reg'), 'dark-mode.reg');
+    ok(V.keys.length > 3 && V.notes.length > 0 && !V.bad.length, `${V.keys.length} keys, ${V.notes.length} notes`);
+    const W = G.parse('REGEDIT4\n\n[HKEY_CURRENT_USER\\Software\\A]\n"x"=dword:0000000a\n"m"=hex(7):41,00,00,00,42,00,00,00,00,00\n"q"=hex(b):01,00,00,00,00,00,00,00\n"long"=hex:01,02,\\\n  03\n@="def"\n"gone"=-\n[-HKEY_LOCAL_MACHINE\\SOFTWARE\\B]\n[HKEY_CURRENT_USER\\Software\\Microsoft\\Windows\\CurrentVersion\\Run]\n"x"="c:\\\\x.exe"\nnonsense\n');
+    const v = W.keys[0].values;
+    ok(v.length === 6 && v[0].num === 10 && v[1].list.join() === 'A,B' && /^1 /.test(v[2].text) && v[3].bin.length === 3 && v[4].name === '' && v[5].del && W.keys[1].del, JSON.stringify(v.map(x => x.text)));
+    ok(W.bad.length === 1 && G.notesOf(W).length === 1 && W.keys[2].values[0].text === 'c:\\x.exe', `bad ${W.bad}, notes ${G.notesOf(W).length}`);
+    ok(/registry file/.test(threw(() => G.parse('hello'))), 'not a registry file');
+  });
+  await test('geo: GPX, KML, KMZ, GeoJSON and TopoJSON; a track measured; GeoJSON out', async () => {
+    const V = await R.geo.open(R.geo.sample('Lakes of Peñalara.gpx'), 'Lakes of Peñalara.gpx'), tr = V.features.find(f => f.track);
+    ok(V.fmt === 'gpx' && V.geo && V.features.length === 4 && tr.track.dist > 15000 && tr.track.dist < 18000 && tr.track.up > 500 && tr.track.time > 0, `gpx ${V.features.length} ${tr.track.dist} ${tr.track.up}`);
+    ok(Math.abs(R.geo.hav([0, 0], [0, 1]) - 111195) < 10, 'a degree of latitude');
+    const back = await R.geo.open(enc(R.geo.toGeoJson(V)), 'b.geojson');
+    ok(back.features.length === 4 && back.features[3].lines[0].length === tr.lines[0].length && back.features[3].lines[0][5][2] === tr.lines[0][5][2], 'GeoJSON round trip');
+    const k = await R.geo.open(enc('<kml xmlns="http://www.opengis.net/kml/2.2"><Document><name>D</name><Folder><name>F</name><Placemark><name>P</name><description><![CDATA[<b>hi</b>]]></description><Point><coordinates>-3.7,40.4,0</coordinates></Point></Placemark><Placemark><name>Poly</name><Polygon><outerBoundaryIs><LinearRing><coordinates>0,0 1,0 1,1 0,0</coordinates></LinearRing></outerBoundaryIs></Polygon></Placemark></Folder></Document></kml>'), 'a.kml');
+    ok(k.features.length === 2 && k.features[0].props[0][1] === 'hi' && k.features[1].polys.length === 1 && k.title === 'D', 'KML');
+    const z = await R.geo.open(await R.zip.make([['doc.kml', '<kml><Placemark><name>Z</name><Point><coordinates>1,2</coordinates></Point></Placemark></kml>']]), 'a.kmz');
+    ok(z.fmt === 'kmz' && z.features[0].name === 'Z', 'KMZ');
+    const tp = await R.geo.open(enc(JSON.stringify({ type: 'Topology', transform: { scale: [1, 1], translate: [0, 0] }, objects: { l: { type: 'GeometryCollection', geometries: [{ type: 'LineString', arcs: [0], properties: { name: 'A' } }] } }, arcs: [[[0, 0], [1, 1], [1, 0]]] })), 't.topojson');
+    ok(tp.features[0].name === 'A' && tp.features[0].lines[0].map(p => p[0]).join() === '0,1,2', 'TopoJSON arcs');
+    ok(!(await R.geo.open(enc('{"type":"Point","coordinates":[500000,4500000]}'), 'p.geojson')).geo, 'projected coordinates');
+    for (const bad of ['{"type":"Nope"}', 'hello']) { let e = ''; try { await R.geo.open(enc(bad), 'x.geojson'); } catch (x) { e = x.message; } ok(/map StellarVisor/.test(e), `${bad}: ${e}`); }
+  });
+  await test('pcap: the sample decoded; damaged and cut captures read in part', () => {
+    const S = new Uint8Array(R.pcap.sample('capture.pcap')), V = R.pcap.readAll(R.pcap.open(S, 'capture.pcap'));
+    const p = i => V.sum[i].join(' | ');
+    ok(V.n === 20 && p(0) === 'ARP | 3c:52:82:1a:2b:3c | ff:ff:ff:ff:ff:ff | Who has 10.0.0.1? Tell 10.0.0.12', p(0));
+    ok(p(3) === 'DNS | 10.0.0.1 | 10.0.0.12 | Standard query response 0x1a2b A example.org A 93.184.216.34', p(3));
+    ok(p(7) === 'TLS | 10.0.0.12 | 93.184.216.34 | TLS 1.3 Client Hello · example.org' && p(9) === 'HTTP | 10.0.0.12 | 10.0.0.40 | GET /status HTTP/1.1', `${p(7)} / ${p(9)}`);
+    ok(V.stats.sni.get('example.org') === 1 && V.stats.dns.get('example.org') === 1 && V.stats.http[0].join() === 'GET /status,printer.local', 'summary');
+    ok(R.pcap.ip6(new Uint8Array([0x20, 1, 0x0d, 0xb8, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1]), 0) === '2001:db8::1', 'IPv6 text');
+    const t0 = Date.now();
+    for (let k = 0; k < 300; k++) { const W = R.pcap.readAll(R.pcap.open(damage(S, 24, 6), 'd.pcap')); for (let i = 0; i < W.n; i++) R.pcap.decode(W, i, [], null); }
+    for (let n = 24; n < S.length; n += 11) R.pcap.readAll(R.pcap.open(S.slice(0, n), 'c.pcap'));
+    ok(Date.now() - t0 < 6000, `damaged captures took ${Date.now() - t0} ms`);
+    ok(/network capture/.test(threw(() => R.pcap.open(enc('hello, this is not a capture'), 'x.pcap'))), 'junk refused');
+  });
+  await test('pgn: the rules (move counts), SAN, comments, variations, mate, en passant, castling', () => {
+    const C = R.pgn, perft = (pos, d) => (d ? C.moves(pos).reduce((n, m) => n + perft(C.play(pos, m), d - 1), 0) : 1);
+    ok(perft(C.fromFen(C.START), 3) === 8902, 'start position, 3 plies');
+    const kiwi = C.fromFen('r3k2r/p1ppqpb1/bn2pnp1/3PN3/1p2P3/2N2Q1p/PPPBBPPP/R3K2R w KQkq - 0 1');
+    ok(perft(kiwi, 2) === 2039 && perft(C.fromFen('8/2p5/3p4/KP5r/1R3p1k/8/4P1P1/8 w - - 0 1'), 3) === 2812, 'known move counts');
+    const V = C.open(C.sample('Opera game.pgn'), 'Opera game.pgn'), g = C.game(V.games[0]);
+    ok(V.games.length === 2 && g.plies.length === 33 && !g.stop && g.over === 'mate' && g.plies[32].san === 'Rd8#', `opera ${g.plies.length}`);
+    ok(g.plies[5].nag === '?!' && /pin/.test(g.plies[5].comment) && !/Qc7/.test(g.plies[17].comment) && /Opera/.test(g.intro), 'comments, marks, a variation left aside');
+    const one = s => C.game(C.split(s).games[0]);
+    ok(one('1. e4 e5 2. Ke3 Nc6').stop.san === 'Ke3', 'an illegal move stops the game');
+    ok(one('[FEN "4k3/8/8/3pP3/8/8/8/4K3 w - d6 0 1"]\n1. exd6 e.p. *').plies[0].fen.startsWith('4k3/8/3P4/8/'), 'en passant');
+    ok(one('[FEN "r3k2r/8/8/8/8/8/8/R3K2R w KQkq - 0 1"]\n1. O-O O-O-O *').plies[1].fen.startsWith('2kr3r/8/8/8/8/8/8/R4RK1 w - -'), 'castling');
+    ok(one('[FEN "4k3/8/8/8/8/8/4K3/R6R w - - 0 1"]\n1. Rd1 *').stop && one('[FEN "4k3/8/8/8/8/8/4K3/R6R w - - 0 1"]\n1. Rad1 *').plies[0].san === 'Rad1', 'ambiguous moves');
+    ok(/chess game/.test(threw(() => C.open(enc('hello world'), 'x.pgn'))), 'junk refused');
+  });
+  await test('catalog: data, maps, network and games open with their own viewers', () => {
+    const dc = { console, Math, Date, Map, Set }; dc.window = dc;
+    dc.R = { t: ctx.R.t, num: ctx.R.num, esc: ctx.R.esc, i18n: ctx.R.i18n, ext: n => { const s = String(n).toLowerCase(), i = s.lastIndexOf('.'); return i > 0 ? s.slice(i + 1) : ''; } };
+    vm.createContext(dc); vm.runInContext(readFileSync(join(root, 'src/js', 'data.js'), 'utf8'), dc, { filename: 'data.js' });
+    const D = dc.R, want = { 'a.jsonl': 'jsonl', 'a.NDJSON': 'jsonl', 'a.har': 'har', 'Info.plist': 'plist', 'a.mobileconfig': 'plist', 'a.reg': 'reg', 'a.gpx': 'geo', 'a.kmz': 'geo', 'a.geojson': 'geo', 'a.pcapng': 'pcap', 'a.pgn': 'pgn', 'a.properties': 'code', 'a.json': 'json' };
+    for (const [n, k] of Object.entries(want)) ok(D.kindFor(n) === k, `${n}: ${D.kindFor(n)}`);
+    for (const id of ['jsonl', 'har', 'plist', 'reg', 'geo', 'pcap', 'pgn']) ok(D.TOP.includes(id) && D.SHELVES[0].ids.includes(id) && D.modById(id).shots.length, id);
   });
 }
 if (fails.length) { console.error(`✗ ${fails.length} failed, ${passed} passed\n  ${fails.join('\n  ')}`); process.exit(1); }

@@ -284,16 +284,73 @@ const LANGS = {
   kt: ['slash', 'as break class companion continue data do else enum false for fun if import in interface internal is null object override package private public return sealed super this throw true try typealias val var when while'],
   swift: ['slash', 'as break case catch class continue default defer do else enum extension false fileprivate for func guard if import in init inout internal let nil private protocol public repeat return self static struct super switch throw throws true try var where while'],
   rb: ['hash', 'alias and begin break case class def defined do else elsif end ensure false for if in module next nil not or redo rescue retry return self super then true undef unless until when while yield require attr_accessor puts'],
+  /* more languages: [how a comment starts (a name in COMMENT, or a pattern of its own), keywords, { ci: keywords in
+     any case, str: what a string is when it isn't the usual "..." '...' `...` }] */
+  dart: ['slash', 'abstract as assert async await break case catch class const continue covariant default deferred do dynamic else enum export extends extension external factory false final finally for get if implements import in interface is late library mixin new null on operator part required rethrow return sealed set show static super switch sync this throw true try typedef var void when while with yield int double num bool String List Map Set Future Stream'],
+  scala: ['slash', 'abstract case catch class def do else enum export extends false final finally for forSome given if implicit import lazy match new null object override package private protected return sealed super then this throw trait true try type using val var while with yield'],
+  r: ['hash', 'if else repeat while function for in next break TRUE FALSE NULL Inf NaN NA NA_integer_ NA_real_ NA_character_ library require return invisible'],
+  julia: ['#=[\\s\\S]*?(?:=#|$)|#.*', 'abstract baremodule begin break catch const continue do else elseif end export false finally for function global if import in let local macro module mutable nothing primitive quote return struct true try type using where while'],
+  zig: ['\\/\\/.*', 'addrspace align allowzero and anyframe anytype asm async await break callconv catch comptime const continue defer else enum errdefer error export extern fn for if inline linksection noalias noinline nosuspend opaque or orelse packed pub resume return struct suspend switch test threadlocal try union unreachable usingnamespace var volatile while true false null undefined void bool type u8 i32 u32 i64 u64 usize isize f32 f64'],
+  haskell: ['\\{-[\\s\\S]*?(?:-\\}|$)|--.*', 'case class data default deriving do else family forall foreign hiding if import in infix infixl infixr instance let module newtype of qualified then type where True False Nothing Just Left Right IO Maybe Either', { str: '"(?:\\\\.|[^"\\\\\\n]){0,2000}"|(?<![\\w\'])\'(?:\\\\.|[^\'\\\\\\n])\'' }],
+  elixir: ['hash', 'after alias and case catch cond def defdelegate defexception defguard defimpl defmacro defmodule defp defprotocol defstruct do else end false fn for if import in nil not or quote raise receive require rescue true try unless unquote use when with'],
+  erlang: ['%.*', 'after and andalso band begin bnot bor bsl bsr bxor case catch cond div end fun if let not of or orelse receive rem try when xor module export import define record true false undefined ok error'],
+  clojure: [';.*', 'def defn defn- defmacro defmulti defmethod defprotocol defrecord deftype fn let letfn loop recur if if-not when when-not cond condp case do doseq dotimes for ns require import use try catch finally throw quote var new nil true false and or not', { str: '"(?:\\\\.|[^"\\\\]){0,8000}"' }],
+  perl: ['hash', 'my our local sub package use no require if elsif else unless while until for foreach do last next redo return and or not eq ne lt gt le ge cmp print printf say die warn defined undef wantarray bless ref shift push pop keys values each exists delete qw'],
+  objc: ['slash', 'auto break case char const continue default do double else enum extern float for goto if inline int long register return short signed sizeof static struct switch typedef union unsigned void volatile while bool BOOL YES NO nil Nil NULL self super id instancetype SEL IMP Class import interface implementation end protocol property synthesize dynamic optional required class selector encode strong weak nonatomic atomic readonly readwrite copy assign retain nullable nonnull autoreleasepool try catch finally throw'],
+  matlab: ['%\\{[\\s\\S]*?(?:%\\}|$)|%.*', 'break case catch classdef continue else elseif end for function global if otherwise parfor persistent return spmd switch try while true false pi Inf NaN disp fprintf zeros ones size length numel', { str: '"(?:\\\\.|[^"\\\\\\n]){0,2000}"|(?<![\\w)\\]}.\'])\'[^\'\\n]{0,2000}\'' }],
+  fsharp: ['\\/\\/.*|\\(\\*[\\s\\S]*?(?:\\*\\)|$)', 'abstract and as assert base begin class default delegate do done downcast downto elif else end exception extern false finally fixed for fun function global if in inherit inline interface internal lazy let match member module mutable namespace new not null of open or override private public rec return select sig static struct then to true try type upcast use val void when while with yield async seq printfn', { str: '"(?:\\\\.|[^"\\\\]){0,8000}"' }],
+  groovy: ['slash', 'abstract as assert boolean break byte case catch char class const continue def default do double else enum extends false final finally float for goto if implements import in instanceof int interface long native new null package private protected public return short static super switch synchronized this throw throws trait transient true try var void volatile while plugins dependencies repositories implementation testImplementation apply task'],
+  vb: ["'.*|\\b[Rr][Ee][Mm]\\b.*", 'addhandler addressof alias and andalso as boolean byref byte byval call case catch cbool cbyte cchar cdate cdbl cdec char cint class clng cobj const continue csbyte cshort csng cstr ctype cuint culng cushort date decimal declare default delegate dim directcast do double each else elseif end endif enum erase error event exit false finally for friend function get gettype global gosub goto handles if implements imports in inherits integer interface is isnot let lib like long loop me mod module mustinherit mustoverride mybase myclass namespace narrowing new next not nothing notinheritable notoverridable object of on operator option optional or orelse overloads overridable overrides paramarray partial private property protected public raiseevent readonly redim removehandler resume return sbyte select set shadows shared short single static step stop string structure sub synclock then throw to true try trycast typeof uinteger ulong ushort using variant wend when while widening with withevents writeonly xor', { ci: true, str: '"(?:""|[^"\\n]){0,2000}"' }],
+  fortran: ['!.*', 'program end module use implicit none integer real double precision complex logical character parameter dimension allocatable allocate deallocate intent in out inout function subroutine call return if then else elseif endif do enddo while select case default stop contains type interface print write read open close format go to goto continue cycle exit pure elemental recursive result public private save data common .true. .false.', { ci: true }],
+  asm: [';.*|\\/\\/.*|\\/\\*[\\s\\S]*?(?:\\*\\/|$)', 'mov movzx movsx lea push pop call ret jmp je jne jz jnz jg jge jl jle ja jae jb jbe cmp test add sub mul imul div idiv inc dec and or xor not neg shl shr sal sar rol ror nop int syscall leave enter loop rep movs stos lods ldr str ldm stm b bl bx blx beq bne cbz cbnz adr adrp section segment global extern db dw dd dq resb resw resd resq equ times align org bits use16 use32 use64 byte word dword qword ptr offset proc endp macro endm text data bss rax rbx rcx rdx rsi rdi rbp rsp eax ebx ecx edx esi edi ebp esp ax bx cx dx al ah bl bh cl ch dl dh r8 r9 r10 r11 r12 r13 r14 r15 sp lr pc', { ci: true }],
+  nim: ['#\\[[\\s\\S]*?(?:\\]#|$)|#.*', 'addr and as asm bind block break case cast concept const continue converter defer discard distinct div do elif else end enum except export finally for from func if import in include interface is isnot iterator let macro method mixin mod nil not notin object of or out proc ptr raise ref return shl shr static template try tuple type using var when while xor yield true false echo result'],
+  ocaml: ['\\(\\*[\\s\\S]*?(?:\\*\\)|$)', 'and as assert begin class constraint do done downto else end exception external false for fun function functor if in include inherit initializer lazy let match method module mutable new nonrec object of open or private rec sig struct then to true try type val virtual when while with', { str: '"(?:\\\\.|[^"\\\\]){0,8000}"' }],
+  solidity: ['slash', 'abstract address anonymous as assembly bool break bytes bytes32 calldata catch constant constructor continue contract delete do else emit enum error event external fallback false for function if immutable import indexed interface internal is library mapping memory modifier new override payable pragma private public pure receive return returns revert require storage string struct true try type uint uint256 int int256 unchecked using view virtual while msg sender value'],
+  ps: ['<#[\\s\\S]*?(?:#>|$)|#.*', 'begin break catch class continue data define do dynamicparam else elseif end enum exit filter finally for foreach from function hidden if in param process return static switch throw trap try until using var while workflow $true $false $null', { ci: true }],
+  bat: ['(?<=^|\\n)[ \\t]*@?(?:[Rr][Ee][Mm](?=[\\s:]|$).*|::.*)', 'echo set if else goto call exit for in do not exist defined errorlevel equ neq lss leq gtr geq setlocal endlocal enabledelayedexpansion enableextensions pause shift start cd chdir pushd popd copy move del md mkdir rd rmdir ren type cls title nul off on', { ci: true, str: '"[^"\\n]{0,2000}"' }],
+  pascal: ['\\{[\\s\\S]*?(?:\\}|$)|\\(\\*[\\s\\S]*?(?:\\*\\)|$)|\\/\\/.*', 'and array as asm begin case class const constructor destructor div do downto else end except exports file finalization finally for function goto if implementation in inherited initialization inline interface is label library mod nil not object of or out packed procedure program property raise record repeat resourcestring set shl shr string then threadvar to try type unit until uses var while with xor true false integer boolean real char', { ci: true, str: "'(?:''|[^'\\n]){0,2000}'" }],
+  gdscript: ['hash', 'and as assert await break breakpoint class class_name const continue elif else enum export extends for func if in is match not null onready or pass preload return self setget signal static super tool var void while yield true false PI TAU INF NAN', { str: '"(?:\\\\.|[^"\\\\\\n]){0,2000}"|\'(?:\\\\.|[^\'\\\\\\n]){0,2000}\'' }],
+  verilog: ['slash', 'always always_comb always_ff always_latch and assign automatic begin case casex casez class default defparam disable else end endcase endclass endfunction endgenerate endinterface endmodule endpackage endtask enum for forever fork function generate genvar if initial inout input integer interface join localparam logic module negedge nor not or output package parameter posedge reg repeat return signed task typedef unsigned while wire xor'],
+  vhdl: ['--.*', 'abs access after alias all and architecture array assert attribute begin block body buffer bus case component configuration constant downto else elsif end entity exit file for function generate generic group if impure in inout is label library linkage literal loop map mod nand new next nor not null of on open or others out package port postponed procedure process pure range record register reject rem report return rol ror select severity signal shared sla sll sra srl subtype then to transport type unaffected units until use variable wait when while with xnor xor std_logic std_logic_vector integer boolean natural', { ci: true, str: '"(?:""|[^"\\n]){0,2000}"' }],
+  ada: ['--.*', 'abort abs abstract accept access aliased all and array at begin body case constant declare delay delta digits do else elsif end entry exception exit for function generic goto if in interface is limited loop mod new not null of or others out overriding package pragma private procedure protected raise range record rem renames requeue return reverse select separate some subtype synchronized tagged task terminate then type until use when while with xor true false integer boolean string float', { ci: true, str: '"(?:""|[^"\\n]){0,2000}"' }],
+  /* developer files: the schema, query and build languages */
+  proto: ['slash', 'syntax package import option message enum service rpc returns stream repeated optional required oneof map reserved extend extensions to max true false double float int32 int64 uint32 uint64 sint32 sint64 fixed32 fixed64 sfixed32 sfixed64 bool string bytes'],
+  graphql: ['hash', 'query mutation subscription fragment on type interface union enum input scalar schema extend implements directive repeatable true false null Int Float String Boolean ID'],
+  hcl: ['both', 'resource data variable output module provider locals terraform backend required_providers for_each count depends_on lifecycle dynamic content for in if true false null each self var local path'],
+  nix: ['#.*|\\/\\*[\\s\\S]*?(?:\\*\\/|$)', 'let in with rec inherit if then else assert or import builtins true false null throw abort derivation mkDerivation pkgs lib stdenv fetchurl callPackage'],
+  docker: ['hash', 'from as run cmd label maintainer expose env add copy entrypoint volume user workdir arg onbuild stopsignal healthcheck shell', { ci: true }],
+  make: ['hash', 'ifeq ifneq ifdef ifndef else endif include define endef export unexport override vpath phony all clean install'],
+  cmake: ['#\\[\\[[\\s\\S]*?(?:\\]\\]|$)|#.*', 'cmake_minimum_required project add_executable add_library target_link_libraries target_include_directories target_compile_definitions target_compile_options include_directories link_directories find_package set unset option if elseif else endif foreach endforeach while endwhile function endfunction macro endmacro message install add_subdirectory add_custom_command add_custom_target configure_file list string file include return PUBLIC PRIVATE INTERFACE REQUIRED STATUS WARNING FATAL_ERROR ON OFF TRUE FALSE AND OR NOT', { ci: true, str: '"(?:\\\\.|[^"\\\\]){0,8000}"' }],
 };
 const ALIAS = { rs: 'rust', javascript: 'js', ts: 'js', typescript: 'js', jsx: 'js', tsx: 'js', mjs: 'js', cjs: 'js', python: 'py', bash: 'sh', shell: 'sh', zsh: 'sh',
   powershell: 'sh', ps1: 'sh', bat: 'sh', cmd: 'sh', yaml: 'toml', yml: 'toml', ini: 'toml', cfg: 'toml', conf: 'toml', env: 'toml', gitignore: 'toml', jsonc: 'json',
   cpp: 'c', cc: 'c', h: 'c', hpp: 'c', csharp: 'cs', kts: 'kt', kotlin: 'kt', ruby: 'rb', scss: 'css', less: 'css', htm: 'html', xml: 'html', svg: 'html', vue: 'html', golang: 'go' };
+/* the more languages' file extensions and fence names (a .m file is Objective-C or MATLAB: highlight() looks) */
+Object.assign(ALIAS, { sc: 'scala', sbt: 'scala', jl: 'julia', zon: 'zig', hs: 'haskell', lhs: 'haskell', ex: 'elixir', exs: 'elixir', erl: 'erlang', hrl: 'erlang',
+  clj: 'clojure', cljs: 'clojure', cljc: 'clojure', edn: 'clojure', pl: 'perl', pm: 'perl', mm: 'objc', 'objective-c': 'objc', octave: 'matlab', fs: 'fsharp', fsi: 'fsharp', fsx: 'fsharp',
+  'f#': 'fsharp', gradle: 'groovy', gvy: 'groovy', jenkinsfile: 'groovy', vbs: 'vb', bas: 'vb', vba: 'vb', vbnet: 'vb', f: 'fortran', f77: 'fortran', f90: 'fortran', f95: 'fortran',
+  f03: 'fortran', f08: 'fortran', for: 'fortran', s: 'asm', nasm: 'asm', assembly: 'asm', nims: 'nim', nimble: 'nim', ml: 'ocaml', mli: 'ocaml', sol: 'solidity', psm1: 'ps',
+  psd1: 'ps', pas: 'pascal', dpr: 'pascal', delphi: 'pascal', gd: 'gdscript', v: 'verilog', sv: 'verilog', svh: 'verilog', vhd: 'vhdl', adb: 'ada', ads: 'ada', gql: 'graphql',
+  tf: 'hcl', tfvars: 'hcl', terraform: 'hcl', dockerfile: 'docker', containerfile: 'docker', makefile: 'make', mk: 'make', mak: 'make', svelte: 'html', astro: 'html',
+  csproj: 'html', vbproj: 'html', fsproj: 'html', vcxproj: 'html', props: 'html', targets: 'html', sln: 'toml', properties: 'toml', editorconfig: 'toml',
+  gitattributes: 'toml', dockerignore: 'toml', npmrc: 'toml', tscn: 'toml', tres: 'toml', godot: 'toml', m: 'objc', ps1: 'ps', powershell: 'ps', pwsh: 'ps',
+  bat: 'bat', cmd: 'bat', batch: 'bat' });
+/* a few names say the language with no extension (or a .txt one): Dockerfile, Makefile, CMakeLists.txt */
+const NAMED = { dockerfile: 'dockerfile', containerfile: 'dockerfile', makefile: 'makefile', gnumakefile: 'makefile', 'cmakelists.txt': 'cmake', jenkinsfile: 'jenkinsfile',
+  vagrantfile: 'rb', gemfile: 'rb', rakefile: 'rb', podfile: 'rb' };
 /* a language is named by its own name first (a .yaml file is YAML, not the TOML it is coloured as), then by the one
    it is coloured as; '' says only "Text" (a .env or a .gitignore is no language) */
 const LANG_NAME = { rust: 'Rust', js: 'JavaScript', py: 'Python', toml: 'TOML', json: 'JSON', sh: 'Shell', css: 'CSS', c: R.t('C and C++'), cs: 'C#', java: 'Java',
   go: 'Go', sql: 'SQL', lua: 'Lua', php: 'PHP', kt: 'Kotlin', swift: 'Swift', rb: 'Ruby', html: 'HTML', md: 'Markdown', ts: 'TypeScript', yaml: 'YAML', xml: 'XML',
   yml: 'YAML', tsx: 'TypeScript', svg: 'SVG', ini: 'INI', cfg: 'INI', powershell: 'PowerShell', ps1: 'PowerShell', scss: 'SCSS', less: 'Less', vue: 'Vue',
   conf: '', env: '', gitignore: '' };
+Object.assign(LANG_NAME, { dart: 'Dart', scala: 'Scala', r: 'R', julia: 'Julia', zig: 'Zig', haskell: 'Haskell', elixir: 'Elixir', erlang: 'Erlang', clojure: 'Clojure',
+  perl: 'Perl', objc: 'Objective-C', matlab: 'MATLAB', m: 'Objective-C · MATLAB', mm: 'Objective-C++', fsharp: 'F#', groovy: 'Groovy', gradle: 'Gradle', vb: 'Visual Basic',
+  vbs: 'VBScript', fortran: 'Fortran', asm: R.t('Assembly'), nim: 'Nim', ocaml: 'OCaml', solidity: 'Solidity', ps: 'PowerShell', psm1: 'PowerShell', psd1: 'PowerShell',
+  bat: 'Batch', cmd: 'Batch', pascal: 'Pascal', gdscript: 'GDScript', verilog: 'Verilog', sv: 'SystemVerilog', vhdl: 'VHDL', ada: 'Ada', proto: 'Protocol Buffers',
+  graphql: 'GraphQL', hcl: 'HCL', tf: 'Terraform', tfvars: 'Terraform', nix: 'Nix', docker: 'Dockerfile', make: 'Makefile', cmake: 'CMake', svelte: 'Svelte',
+  astro: 'Astro', csproj: 'MSBuild', vbproj: 'MSBuild', fsproj: 'MSBuild', vcxproj: 'MSBuild', props: 'MSBuild', targets: 'MSBuild', sln: 'Visual Studio',
+  properties: '', editorconfig: 'EditorConfig', gitattributes: '', dockerignore: '', npmrc: '', tscn: 'Godot', tres: 'Godot', jenkinsfile: 'Groovy' });
 const COMMENT = { slash: '\\/\\/.*|\\/\\*[\\s\\S]*?\\*\\/', hash: '#.*', dash: '--.*', both: '\\/\\/.*|#.*|\\/\\*[\\s\\S]*?\\*\\/' };
 const RE_CACHE = {}, KW_CACHE = {};
 /* the text between two tokens (spaces, brackets, operators) is most often nothing to escape */
@@ -309,13 +366,16 @@ function markup(code) {
   return out + gap(code.slice(last));
 }
 function highlight(code, lang) {
+  /* .m: Objective-C when it imports or declares like it, otherwise MATLAB (or Octave) */
+  if (lang === 'm') lang = /^[ \t]*(?:#import|#include|@interface|@implementation|@protocol)\b/m.test(code.slice(0, 20000)) ? 'objc' : 'matlab';
   lang = ALIAS[lang] || lang;
   if (lang === 'html') return markup(code);
   const L = LANGS[lang]; if (!L) return esc(code);
-  const kw = KW_CACHE[lang] || (KW_CACHE[lang] = new Set(L[1].split(' '))), ci = lang === 'sql';
+  const o = L[2] || {}, ci = lang === 'sql' || !!o.ci;
+  const kw = KW_CACHE[lang] || (KW_CACHE[lang] = new Set((o.ci ? L[1].toLowerCase() : L[1]).split(' ')));
   const re = RE_CACHE[lang] || (RE_CACHE[lang] = new RegExp([
-    `(${COMMENT[L[0]]})`,
-    '("(?:\\\\.|[^"\\\\\\n]){0,2000}"|\'(?:\\\\.|[^\'\\\\\\n]){0,2000}\'|`(?:\\\\.|[^`\\\\]){0,8000}`)',
+    `(${COMMENT[L[0]] || L[0]})`,
+    o.str ? `(${o.str})` : '("(?:\\\\.|[^"\\\\\\n]){0,2000}"|\'(?:\\\\.|[^\'\\\\\\n]){0,2000}\'|`(?:\\\\.|[^`\\\\]){0,8000}`)',
     '(\\b\\d[\\d_.]*\\b)', '([A-Za-z_]\\w*)(?=\\s*!?\\()', '([A-Za-z_$][\\w$]*)'].join('|'), 'g'));
   re.lastIndex = 0;
   const isKw = w => kw.has(ci ? w.toLowerCase() : w);
@@ -347,7 +407,12 @@ function highlightLines(code, lang) {
   return out;
 }
 /* the file's own language (highlight() finds the one it is coloured as) */
-const langOf = name => { const e = R.ext(name), b = String(name).toLowerCase(); return Object.hasOwn(ALIAS, e) || Object.hasOwn(LANGS, e) || e === 'html' ? e : b === 'dockerfile' || b === 'makefile' ? 'sh' : ''; };
+const langOf = name => {
+  const e = R.ext(name), b = String(name).toLowerCase().replace(/^.*[\\/]/, '');
+  if (Object.hasOwn(NAMED, b)) return NAMED[b];
+  if (/^(?:docker|container)file\./.test(b)) return 'dockerfile';  /* Dockerfile.dev, Containerfile.prod */
+  return Object.hasOwn(ALIAS, e) || Object.hasOwn(LANGS, e) || e === 'html' ? e : '';
+};
 const langName = l => (Object.hasOwn(LANG_NAME, l) ? LANG_NAME[l] : LANG_NAME[ALIAS[l]]) || '';
 
 R.md = { render, highlight, highlightLines, langOf, langName, slug };

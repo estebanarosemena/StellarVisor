@@ -2,7 +2,7 @@
 
 # 📂 Everything StellarVisor opens
 
-StellarVisor has **34 viewers** for **225 kinds of file**, all included and offline.
+StellarVisor has **41 viewers** for **329 kinds of file**, all included and offline.
 Open a file from Windows (double click or *Open with*), drop it on the window, or find it in the explorer on the left.
 
 ## Documents
@@ -29,6 +29,7 @@ Open a file from Windows (double click or *Open with*), drop it on the window, o
 | **Subtitles** | Read, fix and sync any subtitle file.<br>SRT, VTT, ASS/SSA, SBV and LRC<br>Shift and two-point sync<br>Fixes overlapping cues | `.srt` `.vtt` `.ass` `.ssa` `.sbv` `.lrc` |
 | **3D printing** | See a print layer by layer before it starts.<br>Layer by layer, from above<br>Colors by line type<br>Print time and filament | `.gcode` `.gco` `.g` |
 | **MIDI** | See the notes of a MIDI file and hear them.<br>A piano roll of every note<br>Played by a built-in synthesizer<br>Tracks you can mute | `.mid` `.midi` `.rmi` `.kar` |
+| **Chess games** | Replay chess games move by move.<br>A board to step through<br>Comments and marks<br>Every game in the file | `.pgn` |
 
 ## Data
 
@@ -44,12 +45,15 @@ Open a file from Windows (double click or *Open with*), drop it on the window, o
 | **Electronic invoices** | An e-invoice as an invoice, with its sums checked.<br>UBL, CII, Facturae and CFDI<br>Every sum checked<br>Lines as CSV | `.xsig` |
 | **Shortcuts** | Where a shortcut leads, without following it.<br>Target, arguments and folder<br>Icon, key and window<br>Hidden commands pointed out | `.lnk` `.url` `.website` `.webloc` `.desktop` |
 | **Torrents** | What a torrent holds, without downloading anything.<br>Every file and its size<br>Trackers and web seeds<br>Info hash and magnet link | `.torrent` |
+| **JSON Lines** | Logs and exports with one JSON record per line, as a table.<br>A table of every record<br>Search and sort<br>Each record as a tree | `.jsonl` `.ndjson` `.ldjson` `.jsonlines` |
+| **Property lists** | Apple settings and app files, binary or XML.<br>Binary and XML<br>Every key as a tree<br>Configuration profiles | `.plist` `.mobileconfig` `.entitlements` `.xcprivacy` |
+| **Maps** | Routes, tracks and places on a map, offline.<br>GPX, KML, KMZ and GeoJSON<br>Distance, climb and time<br>Elevation profile | `.geojson` `.topojson` `.gpx` `.kml` `.kmz` |
 
 ## Code
 
 | Viewer | What it does | Extensions |
 |---|---|---|
-| **Code and text** | Code and text, with colors and line numbers.<br>16 languages in color<br>Line numbers<br>Plain text, logs and configuration | `.rs` `.py` `.js` `.mjs` `.cjs` `.jsx` `.ts` `.tsx` `.c` `.cpp` `.cc` `.h` `.hpp` `.cs` `.java` `.go` `.html` `.htm` `.css` `.scss` `.sql` `.sh` `.bash` `.zsh` `.ps1` `.bat` `.cmd` `.lua` `.php` `.kt` `.kts` `.swift` `.rb` `.txt` `.ini` `.cfg` `.conf` `.env` `.gitignore` |
+| **Code and text** | Code and text, with colors and line numbers.<br>50 languages in color<br>Line numbers<br>Plain text, logs and configuration | `.rs` `.py` `.js` `.mjs` `.cjs` `.jsx` `.ts` `.tsx` `.c` `.cpp` `.cc` `.h` `.hpp` `.cs` `.java` `.go` `.html` `.htm` `.css` `.scss` `.sql` `.sh` `.bash` `.zsh` `.ps1` `.bat` `.cmd` `.lua` `.php` `.kt` `.kts` `.swift` `.rb` `.txt` `.ini` `.cfg` `.conf` `.env` `.gitignore` `.dart` `.scala` `.sc` `.sbt` `.r` `.jl` `.zig` `.zon` `.hs` `.lhs` `.ex` `.exs` `.erl` `.hrl` `.clj` `.cljs` `.cljc` `.edn` `.pl` `.pm` `.m` `.mm` `.fs` `.fsi` `.fsx` `.groovy` `.gradle` `.vb` `.vbs` `.bas` `.f90` `.f` `.f77` `.f95` `.f03` `.f08` `.for` `.asm` `.s` `.nasm` `.nim` `.nims` `.nimble` `.ml` `.mli` `.sol` `.pas` `.dpr` `.gd` `.v` `.sv` `.svh` `.vhd` `.vhdl` `.adb` `.ads` `.proto` `.graphql` `.gql` `.tf` `.tfvars` `.hcl` `.nix` `.dockerfile` `.mk` `.mak` `.cmake` `.vue` `.svelte` `.astro` `.psm1` `.psd1` `.csproj` `.vbproj` `.fsproj` `.vcxproj` `.props` `.targets` `.sln` `.properties` `.editorconfig` `.gitattributes` `.dockerignore` `.npmrc` `.tscn` `.tres` |
 | **Diagrams** | Mermaid diagrams, drawn as you type.<br>Flowcharts, sequences, Gantt and more<br>Edit with the diagram beside it<br>Diagrams inside Markdown, too | `.mmd` `.mermaid` |
 | **Logs** | Each level in its color, with instant filters.<br>Colors by level<br>Filter by level and text<br>Traces stay with their error | `.log` |
 | **Diffs and patches** | See what a patch changes, file by file.<br>Side by side or unified<br>The colours of each language<br>The words that changed in a line | `.diff` `.patch` |
@@ -58,10 +62,13 @@ Open a file from Windows (double click or *Open with*), drop it on the window, o
 | **Event logs** | Windows' event logs, in plain words.<br>Time, level, source and ID<br>Filters and search<br>What common events mean | `.evtx` |
 | **Profiles** | Where a program spends its time, as a flame graph.<br>Chrome, Edge and Node.js profiles<br>speedscope files<br>Zoom and search | `.cpuprofile` |
 | **Jupyter notebooks** | Read a notebook with its charts, without running it.<br>Text, code and outputs<br>Tables, charts and errors<br>Nothing runs | `.ipynb` |
+| **Web traffic** | A browser’s saved network traffic, request by request.<br>Every request on a waterfall<br>Headers, cookies and bodies<br>Where the time went | `.har` |
+| **Registry files** | See what a .reg file would change before you import it.<br>Every key and value<br>What deserves a second look<br>Deletions marked | `.reg` |
+| **Network captures** | Wireshark and tcpdump captures, packet by packet.<br>Every packet in a table<br>DNS, TLS and HTTP in words<br>Who talked to whom | `.pcap` `.pcapng` |
 
 ## Code languages with colours
 
-Python (`.py`) · Rust (`.rs`) · JavaScript (`.js`) · TypeScript (`.ts`) · C and C++ (`.c` `.cpp` `.h`) · C# (`.cs`) · Java (`.java`) · Go (`.go`) · HTML (`.html`) · CSS (`.css`) · SQL (`.sql`) · Bash and PowerShell (`.sh` `.ps1`) · Lua (`.lua`) · PHP (`.php`) · Kotlin (`.kt`) · Swift (`.swift`)
+Python (`.py`) · Rust (`.rs`) · JavaScript (`.js`) · TypeScript (`.ts`) · C and C++ (`.c` `.cpp` `.h`) · C# (`.cs`) · Java (`.java`) · Go (`.go`) · HTML (`.html`) · CSS (`.css`) · SQL (`.sql`) · Bash and PowerShell (`.sh` `.ps1`) · Lua (`.lua`) · PHP (`.php`) · Kotlin (`.kt`) · Swift (`.swift`) · Ruby (`.rb`) · Dart (`.dart`) · Scala (`.scala` `.sc` `.sbt`) · R (`.r`) · Julia (`.jl`) · Zig (`.zig` `.zon`) · Haskell (`.hs` `.lhs`) · Elixir (`.ex` `.exs`) · Erlang (`.erl` `.hrl`) · Clojure (`.clj` `.cljs` `.cljc` `.edn`) · Perl (`.pl` `.pm`) · Objective-C (`.m` `.mm`) · MATLAB (`.m`) · F# (`.fs` `.fsi` `.fsx`) · Groovy (`.groovy` `.gradle`) · Visual Basic (`.vb` `.vbs` `.bas`) · Fortran (`.f90` `.f` `.f77` `.f95` `.f03` `.f08` `.for`) · Assembly (`.asm` `.s` `.nasm`) · Nim (`.nim` `.nims` `.nimble`) · OCaml (`.ml` `.mli`) · Solidity (`.sol`) · Pascal (`.pas` `.dpr`) · GDScript (`.gd`) · Verilog (`.v` `.sv` `.svh`) · VHDL (`.vhd` `.vhdl`) · Ada (`.adb` `.ads`) · Batch (`.bat` `.cmd`) · Protocol Buffers (`.proto`) · GraphQL (`.graphql` `.gql`) · Terraform (`.tf` `.tfvars` `.hcl`) · Nix (`.nix`) · Dockerfile (`.dockerfile`) · Makefile (`.mk` `.mak`) · CMake (`.cmake`)
 
 ---
 

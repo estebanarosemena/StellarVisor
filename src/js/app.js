@@ -1007,7 +1007,7 @@ function pgDiscover() {
   const all = R.TOP.map(R.modById).filter(Boolean);
   const chart = `<section data-asm><div class="s-head"><div><h2>${t('All viewers')}</h2><p>${t('All {n} at a glance', { n: all.length })}</p></div>${sortCtl()}</div>
     <div class="mgrid">${sortMods(all).map(modCard).join('')}</div></section>`;
-  const editorial = `<section class="edit-card" data-asm data-detail="code"><div><span class="chip acc">${ic('code')}${t('For programmers')}</span><h2>${t('16 languages, one reader')}</h2>
+  const editorial = `<section class="edit-card" data-asm data-detail="code"><div><span class="chip acc">${ic('code')}${t('For programmers')}</span><h2>${t('50 languages, one reader')}</h2>
     <p>${t('Python, Rust, TypeScript, Go, C#, SQL and more, each with its own colors and line numbers. Switch to editing with one click and save with Ctrl S.')}</p><button class="btn pri" data-detail="code">${t('See {name}', { name: R.modById('code').name })}</button></div>
     <div class="ec-art">${R.LANGS.slice(0, 12).map((l, i) => `<span class="lgi" style="--i:${i}" title="${esc(l[1])}">${fic(R.fileIcon('x.' + l[4][0]))}</span>`).join('')}</div></section>`;
   return `<div class="st-head" data-asm><div><div class="eyebrow"><i></i>${today[0].toUpperCase() + today.slice(1)}</div><h1>${t('Discover')}</h1></div></div>
@@ -1362,6 +1362,13 @@ Object.defineProperties(VIEWS, Object.fromEntries([['slides', 'slides'], ['noteb
    as bytes; MIDI's player stops when its document goes (free) */
 Object.defineProperties(VIEWS, Object.fromEntries([['midi', 'midi'], ['shortcut', 'shortcut'], ['torrent', 'torrent']].map(([k, m]) => [k, { get: () => R[m], enumerable: true }])));
 $$('.zoom, .papers, .dt-sep[data-k~="vcard"]', dtools).forEach(el => { el.dataset.k += ' shortcut torrent'; });
+/* data, maps, network and games (js/jsonl.js, har.js, plist.js, reg.js, geo.js, pcap.js, pgn.js, with js/datadev.js):
+   viewers in their own files (VIEWS), read as bytes, with the sheet's tools */
+Object.defineProperties(VIEWS, Object.fromEntries([['jsonl', 'jsonl'], ['har', 'har'], ['plist', 'plist'], ['reg', 'reg'], ['geo', 'geo'], ['pcap', 'pcap'], ['pgn', 'pgn']].map(([k, m]) => [k, { get: () => R[m], enumerable: true }])));
+{
+  const add = (sel, kinds) => $$(sel, dtools).forEach(el => { el.dataset.k += ` ${kinds}`; });
+  add('.zoom, .papers, .dt-sep[data-k~="vcard"]', 'jsonl har plist reg geo pcap pgn'); add('#tbToc', 'plist reg pcap');
+}
 function officeXml(d, k) {
   if (k !== 'code' || !R.invoice || !R.invoice.isInvoice(d)) return false;
   if (!d.invXml) { const r = R.invoice.render(d, viewCtx(d)) || {}; md.stats = r.stats || []; md.toc = r.toc || []; return true; }
