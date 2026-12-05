@@ -516,7 +516,8 @@ function mount(d, st, h) {
 }
 R.imgedit.unmount = () => {
   if (!E) return;
-  finishText(); closeFly();
+  /* an arrow nudge still settling counts now: it is a change (the document is told so) and a step to undo */
+  finishText(); flushNudge(); closeFly();
   const e = E; E = null;
   if (e.ro) e.ro.disconnect();
   cancelAnimationFrame(e.raf);
