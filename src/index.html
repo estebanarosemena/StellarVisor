@@ -67,14 +67,14 @@ html[data-mode=light] #boot .bar{background:rgba(14,22,38,.09)}
   <b>StellarVisor</b><div class="bar"><i></i></div></div></div>
 
 <div class="atmo"></div>
-<canvas id="stars"></canvas>
+<canvas id="stars" aria-hidden="true"></canvas>
 
 <header class="top">
   <div class="top-l">
-    <div class="brand" id="brand" title="Go to Home" data-t-attr="title">
-    <svg viewBox="0 0 24 24" fill="none"><defs><linearGradient id="brandShade" x1="6.8" y1="6" x2="17.2" y2="19.2" gradientUnits="userSpaceOnUse"><stop stop-color="#fff" stop-opacity=".3"/><stop offset=".55" stop-color="#fff" stop-opacity="0"/><stop offset="1" stop-color="#3A0614" stop-opacity=".34"/></linearGradient><mask id="brandGap"><rect width="24" height="24" fill="#fff"/><path d="M22.2 12.6A10.2 3 0 0 1 1.8 12.6" transform="rotate(-20 12 12.6)" stroke="#000" stroke-width="2.6"/></mask></defs><path d="M1.8 12.6A10.2 3 0 0 1 22.2 12.6" transform="rotate(-20 12 12.6)" style="stroke:var(--brand2)" stroke-opacity=".55" stroke-width="1.6"/><g mask="url(#brandGap)"><path d="M8 6H14.2L17.2 9V18A1.2 1.2 0 0 1 16 19.2H8A1.2 1.2 0 0 1 6.8 18V7.2A1.2 1.2 0 0 1 8 6Z" style="fill:var(--brand)"/><path d="M8 6H14.2L17.2 9V18A1.2 1.2 0 0 1 16 19.2H8A1.2 1.2 0 0 1 6.8 18V7.2A1.2 1.2 0 0 1 8 6Z" fill="url(#brandShade)"/><path d="M8.9 10.1H12.6M8.9 12.5H14.8" style="stroke:color-mix(in oklab,var(--brand) 35%,#fff)" stroke-width="1.2" stroke-linecap="round"/><path d="M14.2 6V8.3A.7 .7 0 0 0 14.9 9H17.2Z" style="fill:color-mix(in oklab,var(--brand) 40%,#fff)"/></g><path d="M22.2 12.6A10.2 3 0 0 1 1.8 12.6" transform="rotate(-20 12 12.6)" style="stroke:var(--brand2)" stroke-width="1.6"/></svg>
+    <button class="brand" id="brand" title="Go to Home" data-t-attr="title">
+    <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><defs><linearGradient id="brandShade" x1="6.8" y1="6" x2="17.2" y2="19.2" gradientUnits="userSpaceOnUse"><stop stop-color="#fff" stop-opacity=".3"/><stop offset=".55" stop-color="#fff" stop-opacity="0"/><stop offset="1" stop-color="#3A0614" stop-opacity=".34"/></linearGradient><mask id="brandGap"><rect width="24" height="24" fill="#fff"/><path d="M22.2 12.6A10.2 3 0 0 1 1.8 12.6" transform="rotate(-20 12 12.6)" stroke="#000" stroke-width="2.6"/></mask></defs><path d="M1.8 12.6A10.2 3 0 0 1 22.2 12.6" transform="rotate(-20 12 12.6)" style="stroke:var(--brand2)" stroke-opacity=".55" stroke-width="1.6"/><g mask="url(#brandGap)"><path d="M8 6H14.2L17.2 9V18A1.2 1.2 0 0 1 16 19.2H8A1.2 1.2 0 0 1 6.8 18V7.2A1.2 1.2 0 0 1 8 6Z" style="fill:var(--brand)"/><path d="M8 6H14.2L17.2 9V18A1.2 1.2 0 0 1 16 19.2H8A1.2 1.2 0 0 1 6.8 18V7.2A1.2 1.2 0 0 1 8 6Z" fill="url(#brandShade)"/><path d="M8.9 10.1H12.6M8.9 12.5H14.8" style="stroke:color-mix(in oklab,var(--brand) 35%,#fff)" stroke-width="1.2" stroke-linecap="round"/><path d="M14.2 6V8.3A.7 .7 0 0 0 14.9 9H17.2Z" style="fill:color-mix(in oklab,var(--brand) 40%,#fff)"/></g><path d="M22.2 12.6A10.2 3 0 0 1 1.8 12.6" transform="rotate(-20 12 12.6)" style="stroke:var(--brand2)" stroke-width="1.6"/></svg>
       StellarVisor
-    </div>
+    </button>
     <button class="iconbtn" id="sideBtn" aria-label="Hide the panel" title="Hide the panel (Ctrl B)" data-t-attr="title aria-label"></button>
     <nav class="top-nav" id="topNav" aria-label="Sections" data-t-attr="aria-label"></nav>
   </div>
@@ -123,7 +123,7 @@ html[data-mode=light] #boot .bar{background:rgba(14,22,38,.09)}
     <div class="tree sf" id="tree" role="tree" tabindex="0" aria-label="Folder" data-t-attr="aria-label"></div>
   </div>
   <div class="side-pane" id="sideStore" hidden>
-    <div class="sp-head"><label class="field"><input id="stQ" placeholder="Search viewers" data-t-attr="placeholder" spellcheck="false" autocomplete="off"></label></div>
+    <div class="sp-head"><label class="field"><input id="stQ" placeholder="Search viewers" aria-label="Search viewers" data-t-attr="placeholder aria-label" spellcheck="false" autocomplete="off"></label></div>
     <div class="snav" id="snav"><i class="ind"></i></div>
     <div class="sp-foot" id="stFoot"></div>
   </div>
@@ -169,7 +169,7 @@ html[data-mode=light] #boot .bar{background:rgba(14,22,38,.09)}
           <button class="nb" id="exUp" aria-label="Up" title="Parent folder" data-t-attr="title aria-label"></button>
           <button class="nb" id="exRe" aria-label="Refresh" title="Refresh (F5)" data-t-attr="title aria-label"></button>
           <div class="crumbs" id="crumbs"></div>
-          <label class="field" id="exFind"><input id="exQ" placeholder="Search your home folder" data-t-attr="placeholder" spellcheck="false"></label>
+          <label class="field" id="exFind"><input id="exQ" placeholder="Search your home folder" aria-label="Search your home folder" data-t-attr="placeholder aria-label" spellcheck="false"></label>
           <button class="nb" id="exSort" aria-label="Sort" title="Sort" data-t-attr="title aria-label"><svg class="i" viewBox="0 0 24 24"><path d="M7 5v14M3.5 15.5 7 19l3.5-3.5M13 7h8M13 12h6M13 17h4"/></svg></button>
           <div class="seg" id="exView"><i class="ind"></i></div>
         </div>
@@ -237,7 +237,7 @@ html[data-mode=light] #boot .bar{background:rgba(14,22,38,.09)}
   </div>
 </div>
 <div class="ctx" id="ctx" role="menu" hidden></div>
-<div class="drop-o" id="dropO"><div class="ring"><div><div class="ring-ic" id="dropIc"></div><b data-t>Drop to open</b><span data-t>StellarVisor picks the right viewer</span></div></div></div>
+<div class="drop-o" id="dropO" aria-hidden="true"><div class="ring"><div><div class="ring-ic" id="dropIc"></div><b data-t>Drop to open</b><span data-t>StellarVisor picks the right viewer</span></div></div></div>
 <div class="toasts" id="toasts" aria-live="polite" aria-relevant="additions"></div>
 <input type="file" id="picker" hidden>
 

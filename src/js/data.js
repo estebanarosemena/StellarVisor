@@ -747,7 +747,7 @@ window.addEventListener('load', () => greet());
 R.docFor = name => {
   if (R.DOCS[name]) return R.DOCS[name];
   const e = R.ext(name), base = name.replace(/\.[^.]+$/, '');
-  if (e === 'json') return `{\n  "name": "${base}",\n  "sample": true\n}\n`;
+  if (e === 'json') return `{\n  "name": ${JSON.stringify(base)},\n  "sample": true\n}\n`;  /* (a name with a quote made a broken sample) */
   if (e === 'csv') return 'column,value\none,1\ntwo,2\n';
   if (['md', 'markdown'].includes(e)) return `# ${base}\n\nA sample file from the preview.\n`;
   return `${base}\n\nA sample file from the preview.\n`;
