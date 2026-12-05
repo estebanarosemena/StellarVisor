@@ -118,12 +118,32 @@ const FB_XLINK = 'http://www.w3.org/1999/xlink';
 const kids = (el, name) => el ? [...el.children].filter(c => !name || c.localName === name) : [];
 const kid = (el, name) => kids(el, name)[0] || null;
 const txt = el => el ? el.textContent.replace(/\s+/g, ' ').trim() : '';
+/* a named character HTML knows is written as its number; one nobody knows, and a "&" that starts none, as "&amp;" */
+const XML_ENT = new Set(['amp', 'lt', 'gt', 'quot', 'apos']);
+let entDoc = null;
+const ENTS = new Map();
+const htmlChar = name => {
+  if (ENTS.has(name)) return ENTS.get(name);
+  entDoc = entDoc || document.implementation.createHTMLDocument('');
+  const d = entDoc.createElement('div'); d.innerHTML = `&${name};`; const s = d.textContent, c = s && s !== `&${name};` ? s : null;
+  ENTS.set(name, c); return c;
+};
+const mendXml = s => s.replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F]/g, '').replace(/&(?:([A-Za-z][A-Za-z0-9]{0,31});|(#\d{1,7};|#x[0-9A-Fa-f]{1,6};))?/g, (m, name, num) => {
+  if (num) return m;
+  if (!name) return '&amp;';
+  if (XML_ENT.has(name)) return m;
+  const c = htmlChar(name);
+  return c ? [...c].map(ch => `&#${ch.codePointAt(0)};`).join('') : `&amp;${name};`;
+});
 async function fb2(bytes) {
   const b = u8(bytes);
   /* the encoding its XML declaration names (windows-1251 is common), UTF-8 otherwise */
   const decl = /<\?xml[^>]*encoding=["']([\w-]+)["']/i.exec(new TextDecoder('latin1').decode(b.subarray(0, 200)));
   let src; try { src = new TextDecoder(decl ? decl[1] : 'utf-8').decode(b); } catch { src = new TextDecoder().decode(b); }
-  const x = new DOMParser().parseFromString(src, 'application/xml');
+  let x = new DOMParser().parseFromString(src, 'application/xml');
+  /* XML refuses some books made by converters: HTML's named characters (&nbsp; &mdash; &laquo;), a bare "&", or a
+     control character. Read again with those mended (only then: a well-made book is read as it is) */
+  if (x.getElementsByTagName('parsererror').length) x = new DOMParser().parseFromString(mendXml(src), 'application/xml');
   if (x.getElementsByTagName('parsererror').length || !x.documentElement || x.documentElement.localName !== 'FictionBook') throw damaged();
   const fb = x.documentElement, info = kid(kid(fb, 'description'), 'title-info');
   const title = txt(kid(info, 'book-title'));
