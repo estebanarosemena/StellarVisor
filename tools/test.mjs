@@ -136,6 +136,13 @@ await test('zip round trip with UTF-8 names', async () => {
   ok(await z.text('carpeta/datos.csv') === 'a,b\n1,2\n', 'csv differs');
   ok([...z.files.values()].some(f => f.name === 'Léeme.txt'), 'the name lost its accent');
 });
+await test('zip: an archive with a long comment opens; a large file that is no archive is refused at once', async () => {
+  const buf = new Uint8Array(await R.zip.make([['a.txt', 'hola']])), note = 60000, out = new Uint8Array(buf.length + note);
+  out.set(buf); out.fill(65, buf.length); new DataView(out.buffer).setUint16(buf.length - 2, note, true);
+  ok(await (await R.zip.open(out.buffer)).text('a.txt') === 'hola', 'the comment hid the archive');
+  const t0 = Date.now(); let err = ''; try { await R.zip.open(new Uint8Array(40 << 20).buffer); } catch (e) { err = e.message; }
+  ok(err === 'not_zip' && Date.now() - t0 < 300, `40 MB of zeros: ${err}, ${Date.now() - t0} ms`);
+});
 await test('zip checksum catches a damaged file', async () => {
   const buf = new Uint8Array(await R.zip.make([['a.txt', 'contenido original']]));
   const i = buf.indexOf('c'.charCodeAt(0), 30); buf[i] = 'x'.charCodeAt(0);
