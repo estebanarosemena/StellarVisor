@@ -462,6 +462,16 @@ await test('web archives: a picture the page holds itself never opens an attribu
     ok(v.html.includes('src="data:image/png;base64,iVBORw0K"') && v.html.includes('src="data:image/png;base64,iVBORw0KGgo="') && v.shown === 1, `the page's own picture and the archive's: ${v.html}`);
   } finally { delete ctx.DOMParser; delete ctx.URL; }
 });
+vm.runInContext(readFileSync(join(root, 'src/js/epub.js'), 'utf8'), ctx, { filename: 'epub.js' });
+await test('books: the sheet reads a part\'s pictures first, in order, then keeps its tags, links and headings', async () => {
+  const d = new HtmlParser().parseFromString('<body><h1 id="t">Title</h1><p onclick="x()">Hi <img src="a.png" alt="A"/> <a href="#x"><img src="b.png"/>there</a></p><script><img src="no.png"/></script><div>two words<img src="c.png" alt="gone"/></div></body>');
+  const seen = [];
+  const sh = R.epub.sheet({ image: async el => { seen.push(el.getAttribute('src')); await null; return el.getAttribute('src') === 'a.png' ? 'blob:a' : el.getAttribute('src') === 'b.png' ? 'blob:b' : null; }, link: () => ({ id: 'c0-x' }) });
+  const html = await sh.walk(d.body, '', 'c0');
+  ok(seen.join() === 'a.png,b.png,c.png', `pictures asked for: ${seen}`);
+  ok(html === '<h1 id="c0-t">Title</h1><p>Hi <img src="blob:a" alt="A" draggable="false" loading="lazy"> <a href="#c0-x"><img src="blob:b" alt="" draggable="false" loading="lazy">there</a></p><p>two words<span class="img-off"><span>gone</span></span></p>', html);
+  ok(sh.words === 5 && sh.heads.length === 1 && sh.heads[0].id === 'c0-t', `words ${sh.words}, heads ${JSON.stringify(sh.heads)}`);
+});
 
 // ---------- the video player's pure parts (js/video.js): times, sidecar subtitles, cues, frame rate, MP4 chapters, WebM length ----------
 vm.runInContext(readFileSync(join(root, 'src/js/video.js'), 'utf8'), ctx, { filename: 'video.js' });
