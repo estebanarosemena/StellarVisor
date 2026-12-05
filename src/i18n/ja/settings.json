@@ -204,6 +204,7 @@
  "Checking the download…": "ダウンロードを検証しています…",
  "You are on the latest version.": "最新バージョンです。",
  "Update cancelled.": "更新をキャンセルしました。",
+ "Stopping the download…": "ダウンロードを止めています…",
  "The updater stopped answering. Try again later.": "更新プログラムが応答しなくなりました。後でもう一度お試しください。",
  "The download stopped before it finished. Check your connection and try again.": "ダウンロードが完了する前に止まりました。接続を確認して、もう一度お試しください。",
  "Installing {v}. StellarVisor will open again in a moment…": "{v} をインストールしています。StellarVisor はまもなく再び開きます…",

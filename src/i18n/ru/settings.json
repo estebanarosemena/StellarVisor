@@ -204,6 +204,7 @@
  "Checking the download…": "Проверка скачанного файла…",
  "You are on the latest version.": "У вас последняя версия.",
  "Update cancelled.": "Обновление отменено.",
+ "Stopping the download…": "Остановка скачивания…",
  "The updater stopped answering. Try again later.": "Программа обновления перестала отвечать. Повторите позже.",
  "The download stopped before it finished. Check your connection and try again.": "Скачивание прервалось, не завершившись. Проверьте подключение и повторите.",
  "Installing {v}. StellarVisor will open again in a moment…": "Установка {v}. StellarVisor скоро снова откроется…",

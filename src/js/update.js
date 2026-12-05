@@ -42,6 +42,14 @@ function decide(r, st, manual) {
   if (k === 'minor' && st.autoUpdateFeatures !== false && QUIET.includes(r.mode)) return st.skipVersion === r.latest ? 'wait' : 'stage';
   return k !== 'patch' && st.skipVersion !== r.latest ? 'ask' : 'wait';
 }
+/* a checked installer waiting in the update folder (ver) installs as StellarVisor starts only where installing
+   quietly is the rule: new features (x.Y.0), with "Install new features automatically" on, not skipped. A big version
+   or a small fix can be left there too, by an Update now that did not end (another window was open, Cancel came as the
+   check ended): it was installed at the next start without a word, a big version included; now it waits to be asked
+   again (its next download reuses the file) */
+function installsAtStart(cur, ver, st) {
+  return !!ver && kindOf(cur, ver) === 'minor' && st.autoUpdateFeatures !== false && st.skipVersion !== ver;
+}
 
 /* ---------- release notes: the little Markdown GitHub releases use ---------- */
 function inline(s) {
@@ -81,7 +89,7 @@ function errKind(e) {
   return '';
 }
 
-R.update = { kindOf, decide, notesHTML, errKind };
+R.update = { kindOf, decide, installsAtStart, notesHTML, errKind };
 if (typeof document === 'undefined') return;  /* the unit tests load only the rules */
 
 /* icons this file draws (24-unit, one line, as core.js's) */
@@ -99,7 +107,7 @@ const W = T && T.window && T.window.getCurrentWindow ? T.window.getCurrentWindow
 const MAIN = !W || W.label === 'main';
 const openUrl = u => { if (R.native) R.native.openUrl(u).catch(() => {}); else window.open(u, '_blank', 'noopener'); };
 const wait = ms => new Promise(res => setTimeout(res, ms));
-let box = null, running = false, timer = 0, info = null;
+let box = null, running = false, timer = 0, info = null, stopping = false;
 
 /* ---------- the window ---------- */
 const orb = R.mark('suMark', 'su-logo', true);
@@ -179,7 +187,14 @@ async function onClick(e) {
   if (a === 'skip') { R.settings.skipVersion = info.latest; R.saveSettings(); close(); R.toast(t('StellarVisor will not offer {v} again. You can still update from Settings.', { v: info.latest })); paintSettings(); return; }
   if (a === 'page') { openUrl((info && info.url) || REL); return; }
   if (a === 'go') { start(); return; }
-  if (a === 'cancel') { if (invoke) invoke('update_cancel').catch(() => {}); return; }
+  /* Cancel: said at once and pressed once (a connection that hangs keeps the engine waiting up to 30 s before it can
+     stop; the button stayed as it was and the window said nothing meanwhile). aria-disabled keeps it focusable. */
+  if (a === 'cancel') {
+    if (!running || stopping || b.getAttribute('aria-disabled') === 'true') return;
+    stopping = true; b.setAttribute('aria-disabled', 'true'); say(t('Stopping the download…'));
+    if (invoke) invoke('update_cancel').catch(() => {});
+    return;
+  }
   if (a === 'close') { running = false; close(); }
 }
 
@@ -251,7 +266,7 @@ async function start() {
   if (running || !invoke) return;
   /* the update closes StellarVisor: a document with changes is saved first */
   if (R.unsaved && R.unsaved()) { R.toast(t('A document has unsaved changes'), { sub: t('Save it first: updating closes StellarVisor.'), sound: 'warning' }); return; }
-  running = true;
+  running = true; stopping = false;
   progressView(); stepTo('download'); bar(0, true);
   /* this version already downloaded in the background and checked (staged): it installs from that file, with no new
      request to GitHub, which may be out of reach now (the engine checks the file once more before it runs it) */
@@ -267,7 +282,11 @@ async function start() {
     let s = null; try { s = await invoke('update_state'); } catch { /* asked again */ }
     const fresh = s && s.ts && s.ts >= at - 1;
     if (fresh && s.st !== lastSt) { lastSt = s.st; last = Date.now(); }
-    if (fresh) {
+    /* Cancel was pressed: however it ends (a read that gave up, the file checked a moment later) it is cancelled, and
+       nothing is installed; until then the window keeps saying it is stopping */
+    if (fresh && stopping && s.st !== 'uptodate') {
+      if (['cancelled', 'failed', 'ready', 'staged'].includes(s.st)) { running = false; close(); R.toast(t('Update cancelled.')); return; }
+    } else if (fresh) {
       if (s.st === 'checking') { bar(0, true); say(t('Getting ready…')); }
       else if (s.st === 'download') { dl = true; stepTo('download'); bar(s.total ? s.got / s.total : 0, !s.total); last = Date.now();
         say(s.total ? t('Downloading, {got} of {total}', { got: mb(s.got) || '0 MB', total: mb(s.total) }) : t('Downloading…'), t('Downloading…')); }
@@ -356,13 +375,13 @@ async function afterUpdate() {
   else R.toast(t("The update to {v} couldn't be installed. You are still on {now}.", { v: n.to, now: n.now }), { sound: 'error', ms: 10000 });
 }
 /* at the start, before the app is shown (app.js boot, with no file to open): a version downloaded in the background
-   installs now; the start screen says so, and StellarVisor comes back updated. Never with "Install new features
-   automatically" off or the version skipped; anything off and the app simply opens as usual. */
+   installs now; the start screen says so, and StellarVisor comes back updated. Only a new-features version, never with
+   "Install new features automatically" off or the version skipped (installsAtStart); anything off and the app simply
+   opens as usual. */
 async function atStart() {
   if (!invoke || !MAIN) return false;
   let ver = null; try { ver = await invoke('update_staged'); } catch { return false; }
-  const st = S();
-  if (!ver || st.autoUpdateFeatures === false || st.skipVersion === ver) return false;
+  if (!installsAtStart(R.VERSION, ver, S())) return false;
   const bt = $('#boot .bt'), line = document.createElement('small');
   line.className = 'bt-say'; line.textContent = t('Updating to {v}…', { v: ver }); if (bt) bt.appendChild(line);
   try { await invoke('update_install', { route: null }); } catch (e) { line.remove(); console.warn('the staged update was not installed:', e); return false; }

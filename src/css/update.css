@@ -39,6 +39,8 @@ html[data-int=min] .su-logo .mk-glint{animation:none;display:none}
 .su-acts{display:flex;gap:var(--sp-sm);flex:none;justify-content:flex-end;flex-wrap:wrap}
 .su-acts .btn[data-su=skip]{margin-right:auto}
 .su-acts .btn{white-space:nowrap}
+/* Cancel once pressed, while the download stops (js/update.js): still focusable, so the keyboard stays in the window */
+.su-acts .btn[aria-disabled=true]{opacity:.55;cursor:progress}
 /* progress */
 .su-prog{padding:18px 4px 6px}
 .su-steps{display:flex;align-items:center;gap:var(--sp-sm)}

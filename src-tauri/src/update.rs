@@ -572,6 +572,12 @@ fn download(up: &Updater, stage: bool) -> Result<(), Fail> {
                     Err(e) => {
                         drop(f);
                         rm(&part);
+                        // Cancel pressed while the connection hung: the read that gave up (30 s) ends a cancelled
+                        // download, not a failed one ("the download stopped before it finished")
+                        if up.cancel.load(Ordering::Relaxed) {
+                            up.set("cancelled", &ver, |_| {});
+                            return Ok(());
+                        }
                         return Err(e.into());
                     }
                 };
@@ -630,12 +636,14 @@ fn download(up: &Updater, stage: bool) -> Result<(), Fail> {
         return Err(Fail::Why("hash"));
     }
     fs::write(dir.join(format!("{}.sig", info.name)), &sig)?;
-    let staged = Staged { ver: ver.clone(), name: info.name.clone(), sha256: digest };
-    fs::write(dir.join("staged.json"), serde_json::to_vec(&staged).map_err(err)?)?;
+    // Cancel pressed while the file was checked: never "ready", and no staged.json either, so the next start doesn't
+    // install the update that was cancelled (another Update now in this session reuses the checked file)
     if up.cancel.load(Ordering::Relaxed) {
-        up.set("cancelled", &ver, |_| {});  // Cancel pressed while the file was checked: never "ready"
+        up.set("cancelled", &ver, |_| {});
         return Ok(());
     }
+    let staged = Staged { ver: ver.clone(), name: info.name.clone(), sha256: digest };
+    fs::write(dir.join("staged.json"), serde_json::to_vec(&staged).map_err(err)?)?;
     let ready = !stage || up.now.load(Ordering::Relaxed);
     up.set(if ready { "ready" } else { "staged" }, &ver, |_| {});
     Ok(())

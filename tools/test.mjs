@@ -875,6 +875,22 @@ await test('update: which versions ask, install quietly or wait', () => {
   ok(d(r('1.16.1'), on, true) === 'ask' && d(r('2.0.0'), { skipVersion: '2.0.0' }, true) === 'ask', 'Check now always shows it');
   ok(d({ ok: false }, on, true) === 'none' && d({ ok: true, newer: false }, on, false) === 'none', 'nothing newer');
 });
+await test('update: only a new-features version installs by itself as the app starts', () => {
+  const s = R.update.installsAtStart, on = { autoUpdateFeatures: true, skipVersion: '' };
+  ok(s('2.1.0', '2.2.0', on) && s('2.1.0', 'v2.10.0', on), 'new features install');
+  ok(!s('2.1.0', '3.0.0', on), 'a big version left by an unfinished Update now waits to be asked');
+  ok(!s('2.1.0', '2.1.1', on), 'a small fix left there waits in Settings');
+  ok(!s('2.1.0', '2.2.0', { autoUpdateFeatures: false }) && !s('2.1.0', '2.2.0', { skipVersion: '2.2.0' }), 'switch off, or skipped');
+  ok(!s('2.1.0', null, on) && !s('2.1.0', '', on), 'nothing waiting');
+});
+await test('update: a cancelled download leaves nothing to install at the next start', () => {
+  const src = readFileSync(join(root, 'src-tauri/src/update.rs'), 'utf8'), body = src.slice(src.indexOf('fn download('), src.indexOf('pub fn update_download('));
+  const cancel = body.lastIndexOf('if up.cancel.load(Ordering::Relaxed)'), staged = body.indexOf('fs::write(dir.join("staged.json")');
+  ok(cancel > 0 && staged > cancel, 'staged.json is written before the last check for Cancel');
+  ok(/rm\(&part\);\s*\/\/[^\n]*\n(?:\s*\/\/[^\n]*\n)*\s*if up\.cancel\.load\(Ordering::Relaxed\) \{\s*up\.set\("cancelled"/.test(body), 'a read that gives up after Cancel is told as a failure');
+  const js = readFileSync(join(root, 'src/js/update.js'), 'utf8');
+  ok(/if \(!installsAtStart\(R\.VERSION, ver, S\(\)\)\) return false;/.test(js), 'atStart does not use installsAtStart');
+});
 await test('update: an engine error is told in words whatever language Windows speaks', () => {
   const k = R.update.errKind;
   ok(k('https://api.github.com/repos/x/releases/latest: Dns Failed: resolve dns name \'api.github.com:443\': No se conoce ese host. (os error 11001)') === 'offline', 'DNS');

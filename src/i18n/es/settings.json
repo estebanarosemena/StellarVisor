@@ -204,6 +204,7 @@
  "Checking the download…": "Comprobando la descarga…",
  "You are on the latest version.": "Tienes la última versión.",
  "Update cancelled.": "Actualización cancelada.",
+ "Stopping the download…": "Deteniendo la descarga…",
  "The updater stopped answering. Try again later.": "El actualizador dejó de responder. Inténtalo más tarde.",
  "The download stopped before it finished. Check your connection and try again.": "La descarga se detuvo antes de terminar. Revisa tu conexión e inténtalo de nuevo.",
  "Installing {v}. StellarVisor will open again in a moment…": "Instalando la {v}. StellarVisor se volverá a abrir en un momento…",
