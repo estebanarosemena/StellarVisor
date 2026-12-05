@@ -126,7 +126,7 @@ function open(buf) {
   const tables = master.filter(m => m.type === 'table' && Number.isInteger(m.root) && m.root > 0 && !/^sqlite_/.test(m.name));
   return {
     pageSize: ps, pages, encoding: enc === 2 || enc === 3 ? 'UTF-16' : 'UTF-8',
-    tables: tables.map(t => ({ name: t.name, sql: t.sql, root: t.root, noRowid: /\)\s*(strict\s*,\s*)?without\s+rowid\b/i.test(t.sql), cols: columns(t.sql) })),
+    tables: tables.map(t => ({ name: t.name, sql: t.sql, root: t.root, noRowid: /\)\s*(strict\s*,\s*)?without\s+rowid\b/i.test(uncomment(t.sql)), cols: columns(t.sql) })),
     views: master.filter(m => m.type === 'view').map(v => v.name), indexes: master.filter(m => m.type === 'index' && m.sql).length,
     read: (t, limit = 2000) => {
       /* a record holds the columns that are stored, in `order` (a VIRTUAL generated column isn't: it is computed when
@@ -153,6 +153,10 @@ function open(buf) {
 }
 /* a definition with its quoted parts blanked (same length), so a keyword inside a name or a text isn't taken for one */
 const masked = s => s.replace(/"(?:[^"]|"")*"|'(?:[^']|'')*'|`(?:[^`]|``)*`|\[[^\]]*\]/g, m => m[0] + ' '.repeat(Math.max(0, m.length - 2)) + m[m.length - 1]);
+/* a definition without its comments (from -- to the end of the line, and C-style blocks), each made a space: SQLite keeps the CREATE
+   TABLE as it was written, and an apostrophe or a comma in a comment ("-- the user's id, never reused") would
+   otherwise open a text or split a column */
+const uncomment = s => (/--|\/\*/.test(s) ? s.replace(/"(?:[^"]|"")*"|'(?:[^']|'')*'|`(?:[^`]|``)*`|\[[^\]]*\]|--[^\n]*|\/\*[\s\S]*?(?:\*\/|$)/g, m => (m[0] === '-' || m[0] === '/' ? ' ' : m)) : s);
 /* a quoted name as written ("a ""b""" is a "b") */
 const unq = s => { const c = s[0], e = s[s.length - 1]; if (s.length < 2 || !((c === '"' || c === '\'' || c === '`') && e === c) && !(c === '[' && e === ']')) return s; const x = s.slice(1, -1); return c === '[' ? x : x.split(c + c).join(c); };
 /* a DEFAULT that is a plain value (a text, a number, NULL, TRUE or FALSE, a BLOB); undefined for an expression */
@@ -178,6 +182,7 @@ function literal(s, whole = false) {
 /* column names, types and plain defaults (and the INTEGER PRIMARY KEY, which lives in the row id) from the CREATE
    TABLE text; cols.pk: the primary key's columns, in its order */
 function columns(sql) {
+  sql = uncomment(sql);
   const a = sql.indexOf('('), z = sql.lastIndexOf(')'); if (a < 0 || z < a) return [];
   const body = sql.slice(a + 1, z), parts = []; let depth = 0, cur = '', q = '';
   for (let i = 0; i < body.length; i++) {
