@@ -83,6 +83,7 @@
   "In StellarVisor on Windows, HEIC photos are decoded by Windows itself. This preview in the browser can't decode them.": "In StellarVisor per Windows, le foto HEIC vengono decodificate da Windows stesso. Questa anteprima nel browser non può decodificarle.",
   "This photo is too large": "Questa foto è troppo grande",
   "StellarVisor shows photos of up to 300 megapixels.": "StellarVisor mostra foto fino a 300 megapixel.",
+  "StellarVisor shows photos of up to {n} pixels on each side.": "StellarVisor mostra foto fino a {n} pixel per lato.",
   "The file may be damaged, or made in a way Windows can't read.": "Il file potrebbe essere danneggiato o creato in un modo che Windows non sa leggere.",
   "This RAW file has no preview inside": "Questo file RAW non contiene un’anteprima",
   "StellarVisor shows the JPEG preview a camera puts inside its RAW files, and this one has none. Developing the RAW itself needs a photo editor.": "StellarVisor mostra l’anteprima JPEG che la fotocamera salva nei suoi file RAW, e questo non ne ha. Per sviluppare il RAW vero e proprio serve un editor di foto.",

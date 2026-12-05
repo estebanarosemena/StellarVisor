@@ -79,7 +79,10 @@ function fpsFrom(deltas) {
    rate is a guess); from the frame's own start, the middle of the next or the previous one is always another frame. */
 function frameStep(cur, at, fps, dir, dur) {
   const f = 1 / (fps || 30), end = Number.isFinite(dur) && dur > 0 ? dur : Infinity;
-  if (at == null || !Number.isFinite(at) || Math.abs(cur - at) >= f * 1.5) { const to = clamp(cur + dir * f, 0, end); return { to, at: null }; }
+  if (at == null || !Number.isFinite(at) || cur < at - f / 2 || cur - at > 10) { const to = clamp(cur + dir * f, 0, end); return { to, at: null }; }
+  /* the clock well inside the frame on screen: a frame longer than the rate says (a variable frame rate). Back: just
+     before its start (the previous frame, wherever that one starts); on: from the clock, as before */
+  if (cur - at >= f * 1.5) return dir < 0 ? (at - f / 2 < 0 ? { to: 0, at: 0 } : { to: at - f / 2, at: null }) : { to: clamp(cur + f, 0, end), at: null };
   const next = at + dir * f, to = next + f / 2;
   /* before the first frame: the first one stays; past the end: the end, the last frame (a frame starting before it) */
   if (next < -1e-6) return { to: 0, at: 0 };
@@ -436,7 +439,7 @@ function render(d, ctx) {
     <div class="vp-card vp-resume" hidden></div>
     <div class="vp-card vp-err" hidden></div>
     <div class="vp-ctl">
-      <div class="vp-seek" role="slider" tabindex="-1" aria-label="${esc(t('Position'))}" aria-valuemin="0">
+      <div class="vp-seek" role="slider" tabindex="0" aria-label="${esc(t('Position'))}" aria-valuemin="0">
         <div class="vp-track"><div class="vp-buf"></div><i class="vp-ab" hidden></i><i class="vp-played"></i><div class="vp-chs"></div><i class="vp-hov"></i></div>
         <span class="vp-knob"></span>
         <div class="vp-tip" hidden><div class="vp-thumb"></div><b class="vp-tt"></b><small class="vp-tc"></small></div>
@@ -445,7 +448,7 @@ function render(d, ctx) {
         <button class="vp-b vp-play" data-v="play">${ic('play')}</button>
         <button class="vp-b" data-v="back" title="${esc(t('Back 5 seconds'))} (←)" aria-label="${esc(t('Back 5 seconds'))}">${ic('back')}</button>
         <button class="vp-b" data-v="fwd" title="${esc(t('Forward 5 seconds'))} (→)" aria-label="${esc(t('Forward 5 seconds'))}">${ic('fwd')}</button>
-        <div class="vp-vol"><button class="vp-b" data-v="mute">${ic('volHi')}</button><div class="vp-vs" role="slider" tabindex="-1" aria-label="${esc(t('Volume'))}" aria-valuemin="0" aria-valuemax="100"><i class="vp-vt"><i class="vp-vf"></i></i><span class="vp-vk"></span></div></div>
+        <div class="vp-vol"><button class="vp-b" data-v="mute">${ic('volHi')}</button><div class="vp-vs" role="slider" tabindex="0" aria-label="${esc(t('Volume'))}" aria-valuemin="0" aria-valuemax="100"><i class="vp-vt"><i class="vp-vf"></i></i><span class="vp-vk"></span></div></div>
         <span class="vp-time"><b class="vp-cur">0:00</b><span> / </span><span class="vp-dur">--:--</span></span>
         <span class="vp-chn"></span>
         <span class="vp-sp"></span>
@@ -485,14 +488,22 @@ function render(d, ctx) {
     paint(p);
   });
   on(v, 'durationchange', () => { if (Number.isFinite(v.duration) && v.duration && Math.abs(v.duration - S.dur) > .5) { S.dur = v.duration; $('.vp-dur').textContent = clock(S.dur); paintChapters(p); ctx.meta({ stats: stats(S) }); } });
-  on(v, 'play', () => { p.started = true; p.hid = 0; root.classList.remove('paused', 'ended', 'ask'); root.classList.add('playing'); hideCard(p, '.vp-resume'); paintPlay(p); loop(p); watchFrames(p); wake(p); });
+  on(v, 'play', () => { if (p.stepTo) { clearTimeout(p.stepTo.t); p.stepTo = null; } p.started = true; p.hid = 0; root.classList.remove('paused', 'ended', 'ask'); root.classList.add('playing'); hideCard(p, '.vp-resume'); paintPlay(p); loop(p); watchFrames(p); wake(p); });
   on(v, 'pause', () => { root.classList.add('paused'); root.classList.remove('playing'); paintPlay(p); keepPos(p, true); wake(p); });
   on(v, 'ended', () => { root.classList.add('ended'); paintPlay(p); if (p.ctx.progress) p.ctx.progress(1); forget(p); wake(p); });
   on(v, 'waiting', () => { $('.vp-spin').hidden = false; });
   ['playing', 'canplay', 'seeked', 'pause'].forEach(ev => on(v, ev, () => { $('.vp-spin').hidden = true; }));
   on(v, 'progress', () => paintBuf(p));
   on(v, 'timeupdate', () => { if (v.paused) paint(p); keepPos(p); });
-  on(v, 'seeked', () => paint(p));
+  on(v, 'seeked', () => {
+    paint(p);
+    /* paused: the frame a seek shows is noted (where it starts, for a step of a frame). Frames shown from now on answer
+       a step's seek; none within 1.5 s (a webview that tells of none): the step ends there, as it was asked */
+    if (!v.paused || v.seeking) return;
+    watchFrames(p);
+    const w = p.stepTo; if (w) { w.since = performance.now(); clearTimeout(w.t); w.t = setTimeout(() => { if (p.stepTo === w) p.stepTo = null; }, 1500); }
+  });
+  on(v, 'loadeddata', () => { if (v.paused) watchFrames(p); });
   /* an ended video taken back on the timeline is no longer ended: Play goes on from there, not from the start */
   on(v, 'seeking', () => { if (root.classList.contains('ended') && !v.ended) { root.classList.remove('ended'); paintPlay(p); } });
   on(v, 'ratechange', () => { S.rate = v.playbackRate; $('[data-v=speed]').textContent = `${rateText(v.playbackRate)}×`; });
@@ -526,6 +537,7 @@ function render(d, ctx) {
   /* the controls show with the mouse and go after 2.5 s while it plays */
   on(document, 'pointermove', e => { if (e.movementX || e.movementY || e.pointerType !== 'mouse') wake(p); }, { passive: true });
   on(root, 'pointerdown', () => wake(p), { passive: true });
+  on(root, 'focusin', e => { if (e.target.closest('.vp-ctl')) wake(p); });   /* reached with Tab while the bar is hidden */
   on(root, 'pointerleave', () => { if (!v.paused && !p.menu && !p.drag) { clearTimeout(p.hideT); p.hideT = setTimeout(() => idle(p, true), 700); } });
   on(document, 'fullscreenchange', () => { const f = document.fullscreenElement === root; root.classList.toggle('full', f); const b = $('[data-v=full]'); b.innerHTML = ic(f ? 'unfull' : 'full'); b.title = `${f ? t('Exit full screen') : t('Full screen')} (F)`; b.setAttribute('aria-label', f ? t('Exit full screen') : t('Full screen')); });
   on(document, 'pointerdown', e => { p.justClosed = false; if (p.menu && !e.target.closest('.vp-menu, [data-v=speed], [data-v=cc]')) { closeMenu(p); p.justClosed = true; } }, { capture: true });
@@ -556,10 +568,27 @@ function skip(p, s) {
 }
 function step(p, dir) {
   const v = p.v; if (!v.paused) v.pause();
-  const s = frameStep(v.currentTime, p.frameT, p.S.fps, dir, v.duration);
+  const from = p.frameT, s = frameStep(v.currentTime, p.frameT, p.S.fps, dir, v.duration);
   v.currentTime = s.to; p.frameT = s.at;   /* until the frame shown says where it really starts (watchFrames) */
+  /* the frame the seek brings is checked to be another one (stepAgain), when the one on screen is known */
+  if (p.stepTo) clearTimeout(p.stepTo.t);
+  p.stepTo = v.requestVideoFrameCallback && from != null ? { dir, from, n: 0, t: 0, since: Infinity } : null;
   watchFrames(p);
   osd(p, dir > 0 ? t('Next frame') : t('Previous frame'));
+}
+/* the seek of a step showed the frame starting at `at`. The same picture as before means
+   the frame on screen lasts longer than the rate says (a variable frame rate, a guessed rate): the step goes on, a
+   frame's length at a time, then (past 8 tries) in growing strides, at most STEP_TRIES seeks in all */
+const STEP_TRIES = 16;
+function stepAgain(p, at) {
+  const w = p.stepTo, v = p.v; if (!w) return;
+  clearTimeout(w.t);
+  if (p.gone || !v.paused || (at != null && Math.abs(at - w.from) > 1e-4)) { p.stepTo = null; return; }   /* another frame: done */
+  p.frameT = w.from;   /* still the same frame, whose start is known */
+  const f = 1 / (p.S.fps || 30), end = Number.isFinite(v.duration) && v.duration > 0 ? v.duration : Infinity;
+  const to = clamp(v.currentTime + w.dir * f * 2 ** Math.max(0, w.n - 8), 0, end);
+  if (++w.n > STEP_TRIES || Math.abs(to - v.currentTime) < 1e-6) { p.stepTo = null; return; }   /* the first or the last frame */
+  w.since = Infinity; v.currentTime = to; watchFrames(p);
 }
 function speed(p, dir) {
   const v = p.v, i = SPEEDS.findIndex(x => x >= v.playbackRate - 1e-3), j = clamp((i < 0 ? 3 : i) + dir, 0, SPEEDS.length - 1);
@@ -647,7 +676,7 @@ function paintVol(p) {
   const v = p.v, lv = v.muted ? 0 : v.volume, b = p.$('[data-v=mute]');
   b.innerHTML = ic(lv === 0 ? 'volOff' : lv < .5 ? 'vol' : 'volHi');
   const l = v.muted ? t('Unmute') : t('Mute'); b.title = `${l} (M)`; b.setAttribute('aria-label', l);
-  p.$('.vp-vs').style.setProperty('--v', lv); p.$('.vp-vs').setAttribute('aria-valuenow', String(Math.round(lv * 100)));
+  const vs = p.$('.vp-vs'); vs.style.setProperty('--v', lv); vs.setAttribute('aria-valuenow', String(Math.round(lv * 100))); vs.setAttribute('aria-valuetext', `${Math.round(lv * 100)} %`);
 }
 function paintLoop(p) { const b = p.$('[data-v=loop]'); b.classList.toggle('on', p.v.loop); b.setAttribute('aria-pressed', String(p.v.loop)); }
 function paintAB(p) {
@@ -701,7 +730,12 @@ function watchFrames(p) {
     let last = -1;
     p.onFrame = (now, m) => {
       p.frameCb = 0; if (p.gone) return;
+      /* only a frame handed to the screen once the step's seek is over says what it shows: one told of while the seek is
+         on its way, or before its seeked event, may still be an earlier one (judged the same, it made the step go on
+         past the next frame); the next one is awaited */
+      if (p.stepTo && v.paused && (v.seeking || m.presentationTime < p.stepTo.since)) { p.frameCb = v.requestVideoFrameCallback(p.onFrame); return; }
       p.frameT = m.mediaTime;
+      if (p.stepTo) stepAgain(p, m.mediaTime);
       if (!S.fps && !v.paused) {
         if (last >= 0 && v.playbackRate === 1) p.deltas.push(m.mediaTime - last);
         last = m.mediaTime;
@@ -717,7 +751,7 @@ function watchFrames(p) {
 function wake(p) {
   if (p.gone) return;
   idle(p, false); clearTimeout(p.hideT);
-  p.hideT = setTimeout(() => { if (p.v.paused || p.menu || p.drag) return; if (p.$('.vp-ctl').matches(':hover')) wake(p); else idle(p, true); }, 2500);
+  p.hideT = setTimeout(() => { if (p.v.paused || p.menu || p.drag) return; const c = p.$('.vp-ctl'); if (c.matches(':hover') || c.querySelector(':focus-visible')) wake(p); else idle(p, true); }, 2500);
 }
 function idle(p, on) {
   if (on && (p.v.paused || p.menu || p.drag)) on = false;
@@ -883,8 +917,15 @@ function onKey(e) {
   /* Space and Enter press the button that has the focus: the player's own (reached with Tab: a click lets go of the
      focus), its menus and cards, or one outside the player */
   if ((k === 'Enter' || k === ' ') && at('.vp-menu, .vp-card, button, a, [role=button]')) return;
+  /* the timeline and the volume, reached with Tab: every arrow (and Page Up / Down) moves them, as any slider; the
+     other keys stay the player's */
+  const sl = at('.vp-seek') ? 'seek' : at('.vp-vs') ? 'vol' : '';
   let ok = true;
-  if (low === ' ' || low === 'k') toggle(p);
+  if (sl && /^(ArrowLeft|ArrowRight|ArrowUp|ArrowDown|PageUp|PageDown)$/.test(k)) {
+    const sg = k === 'ArrowRight' || k === 'ArrowUp' || k === 'PageUp' ? 1 : -1, big = k.startsWith('Page');
+    if (sl === 'vol') volume(p, sg * (big ? .2 : .05)); else skip(p, sg * (big ? 30 : 5));
+  } else if (sl === 'vol' && (k === 'Home' || k === 'End')) volume(p, k === 'End' ? 1 : -1);
+  else if (low === ' ' || low === 'k') toggle(p);
   else if (k === 'ArrowLeft') skip(p, -5);
   else if (k === 'ArrowRight') skip(p, 5);
   else if (low === 'j') skip(p, -10);
@@ -915,7 +956,7 @@ function unmount() {
      playing if it was */
   if (v.readyState >= 1 && (p.started || v.currentTime > 0)) { p.S.at = v.currentTime; p.S.playing = !v.paused && !v.ended; }
   p.gone = true; P = null;
-  cancelAnimationFrame(p.raf); clearTimeout(p.hideT); clearTimeout(p.osdT);
+  cancelAnimationFrame(p.raf); clearTimeout(p.hideT); clearTimeout(p.osdT); if (p.stepTo) clearTimeout(p.stepTo.t);
   if (p.frameCb && v.cancelVideoFrameCallback) v.cancelVideoFrameCallback(p.frameCb);
   p.offs.forEach(f => f()); removeEventListener('pagehide', p.onHide);
   if (HAS_DOM) {
