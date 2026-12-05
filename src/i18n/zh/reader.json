@@ -318,6 +318,8 @@
  "No tables": "没有表",
  "Showing the first {n} rows of {total}.": "显示前 {n} 行，共 {total} 行。",
  "How “{name}” is made": "“{name}”的结构",
+ "computed": "计算列",
+ "Computed by the database each time it is read: it isn't stored in the file, so it shows empty here.": "数据库在每次读取时计算此列：它没有存储在文件中，因此这里显示为空。",
  "table": "个表",
  "tables": "个表",
  "{n} rows in “{name}”": "“{name}”中有 {n} 行",

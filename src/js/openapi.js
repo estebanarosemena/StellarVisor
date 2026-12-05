@@ -466,7 +466,10 @@ function model(doc) {
   const tagMap = new Map();
   for (const tg of arr(doc.tags)) { const x = obj(tg); if (x.name != null && !tagMap.has(String(x.name))) tagMap.set(String(x.name), { name: String(x.name), description: str(x.description), ops: [] }); }
   const untagged = { name: '', description: '', ops: [] };
-  for (const [path, raw] of Object.entries(obj(doc.paths))) {
+  /* OpenAPI 3.1's webhooks (the calls the API makes to you), written like paths but named, not placed at a URL: a
+     group of their own after the endpoints; a document may hold only these */
+  const hooks = { name: t('Webhooks'), description: '', ops: [] };
+  for (const [path, raw, hook] of [...Object.entries(obj(doc.paths)), ...(v3 ? Object.entries(obj(doc.webhooks)).map(([k, x]) => [k, x, true]) : [])]) {
     const item = deref(doc, raw), common = arr(item.parameters);
     for (const method of METHODS) {
       const op = item[method]; if (!op || typeof op !== 'object') continue;
@@ -496,12 +499,14 @@ function model(doc) {
       o.hay = fold([method, path, o.summary, o.operationId, o.tags.join(' '), o.description.slice(0, 400)].join(' '));
       o.noAuth = Array.isArray(op.security) && !op.security.length && m.security.length > 0;
       m.ops.push(o);
+      if (hook) { hooks.ops.push(o); continue; }
       if (!o.tags.length) untagged.ops.push(o);
       for (const tg of new Set(o.tags)) { if (!tagMap.has(tg)) tagMap.set(tg, { name: tg, description: '', ops: [] }); tagMap.get(tg).ops.push(o); }
     }
   }
   m.tags = [...tagMap.values()].filter(x => x.ops.length);
   if (untagged.ops.length) m.tags.push(untagged);
+  if (hooks.ops.length) m.tags.push(hooks);
   m.schemas = Object.entries(v3 ? obj(obj(doc.components).schemas) : obj(doc.definitions));
   m.schemaBase = v3 ? '#/components/schemas/' : '#/definitions/';
   return m;

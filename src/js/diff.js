@@ -176,18 +176,32 @@ const TOKEN = /[\p{L}\p{N}_]+|\s+|[^\p{L}\p{N}_\s]/gu;
 /* [ranges in a, ranges in b] of the characters that differ (by words), or null when the lines are too different (or
    too long) for it to help. room: { cells } shared by a hunk's pairs, so a hunk of thousands of long changed lines
    stops comparing words (after under a second) instead of freezing the window */
+let LCS = new Uint16Array(0);   /* the table of wordDiff, kept between calls (at most 401 × 401) */
 function wordDiff(a, b, room) {
   if (a === b || a.length > 1500 || b.length > 1500) return null;
   const A = a.match(TOKEN) || [], B = b.match(TOKEN) || [];
   if (A.length > 400 || B.length > 400 || !A.length || !B.length) return null;
   if (room && (room.cells -= A.length * B.length) < 0) return null;
-  const n = A.length, m = B.length, W = m + 1, T = new Uint16Array((n + 1) * W);
-  for (let x = n - 1; x >= 0; x--) for (let y = m - 1; y >= 0; y--) T[x * W + y] = A[x] === B[y] ? T[(x + 1) * W + y + 1] + 1 : Math.max(T[(x + 1) * W + y], T[x * W + y + 1]);
+  const n = A.length, m = B.length;
+  /* the words both lines start with (p) and end with (s) need no table: only the middle is compared word by word. The
+     table's numbers are the same a full table would hold (in the middle, the middle's own plus the s words of the
+     end; past it, what is left of those s words), so the marks are too */
+  let p = 0; while (p < n && p < m && A[p] === B[p]) p++;
+  let s = 0; while (s < n - p && s < m - p && A[n - 1 - s] === B[m - 1 - s]) s++;
+  const ne = n - s, me = m - s, W = me - p + 1, H = ne - p + 1;
+  if (LCS.length < H * W) LCS = new Uint16Array(Math.max(H * W, 4096));
+  const T = LCS;
+  T.fill(0, (H - 1) * W, H * W); for (let x = 0; x < H; x++) T[x * W + W - 1] = 0;
+  for (let x = ne - 1; x >= p; x--) {
+    const ax = A[x], r = (x - p) * W;
+    for (let y = me - 1; y >= p; y--) { const i = r + y - p; T[i] = ax === B[y] ? T[i + W + 1] + 1 : Math.max(T[i + W], T[i + 1]); }
+  }
+  const at = (x, y) => (x < ne && y < me ? T[(x - p) * W + y - p] + s : s - Math.max(x - ne, y - me, 0));
   const ra = [], rb = []; let x = 0, y = 0, pa = 0, pb = 0, same = 0;
   const add = (r, s, e) => { if (e <= s) return; const last = r[r.length - 1]; if (last && last[1] === s) last[1] = e; else r.push([s, e]); };
   while (x < n && y < m) {
     if (A[x] === B[y]) { pa += A[x].length; pb += B[y].length; if (/\S/.test(A[x])) same += A[x].length; x++; y++; }
-    else if (T[(x + 1) * W + y] >= T[x * W + y + 1]) { add(ra, pa, pa + A[x].length); pa += A[x++].length; }
+    else if (at(x + 1, y) >= at(x, y + 1)) { add(ra, pa, pa + A[x].length); pa += A[x++].length; }
     else { add(rb, pb, pb + B[y].length); pb += B[y++].length; }
   }
   while (x < n) { add(ra, pa, pa + A[x].length); pa += A[x++].length; }
@@ -226,19 +240,28 @@ function prepare(f, h) {
     const lines = lang && txt.length < HL_MAX && R.md.highlightLines ? R.md.highlightLines(txt.join('\n'), lang) : txt.map(esc);
     idx.forEach((k, j) => { if (h.lines[k].t === keep || keep === '+') html[k] = lines[j] ?? esc(h.lines[k].s); });
   }
-  /* the changed lines in pairs (a run of removed lines, then the added ones): their changed words */
-  const room = { cells: 8e6 };
+  /* the changed lines in pairs (a run of removed lines, then the added ones): their changed words, found when the rows
+     come to them (words), so a hunk of thousands of changed lines spreads that work over its pieces. The pairs are
+     always compared in order, so the room they share runs out where it did when they were all compared at once */
+  const pairs = [], of = new Int32Array(h.lines.length).fill(-1);
   for (let k = 0; k < h.lines.length;) {
     if (h.lines[k].t !== '-') { k++; continue; }
     let d = k; while (d < h.lines.length && h.lines[d].t === '-') d++;
     let a = d; while (a < h.lines.length && h.lines[a].t === '+') a++;
-    for (let p = 0; p < Math.min(d - k, a - d); p++) {
-      const w = wordDiff(h.lines[k + p].s, h.lines[d + p].s, room);
-      if (w) { html[k + p] = overlay(html[k + p], w[0]); html[d + p] = overlay(html[d + p], w[1]); }
-    }
+    for (let p = 0; p < Math.min(d - k, a - d); p++) { of[k + p] = of[d + p] = pairs.length >> 1; pairs.push(k + p, d + p); }
     k = a;
   }
   h.html = html;
+  h.wd = pairs.length ? { pairs, of, next: 0, room: { cells: 8e6 } } : null;
+}
+/* line k of hunk h with its changed words marked (and those of every pair before it) */
+function marks(h, k) {
+  const w = h.wd; if (!w || w.of[k] < w.next) return;
+  for (const end = w.of[k]; w.next <= end; w.next++) {
+    const x = w.pairs[2 * w.next], y = w.pairs[2 * w.next + 1], r = wordDiff(h.lines[x].s, h.lines[y].s, w.room);
+    if (r) { h.html[x] = overlay(h.html[x], r[0]); h.html[y] = overlay(h.html[y], r[1]); }
+  }
+  if (w.next * 2 >= w.pairs.length) h.wd = null;
 }
 const num = n => (n == null ? '' : ` data-n="${n}"`);
 const SIGN = { '+': '+', '-': '−', ' ': '' };
@@ -263,7 +286,7 @@ function rows(f, split, c = { h: 0, k: 0, p: 0, s: false, n: 0 }, max = Infinity
     }
     const L = h.lines, H = h.html;
     if (!split) {
-      for (; c.k < L.length && n < max; c.k++, n++) { const l = L[c.k]; out += `<tr class="${l.t === '+' ? 'add' : l.t === '-' ? 'del' : 'df-eq'}"><td class="ln"${num(l.o)}></td><td class="ln"${num(l.n)}></td><td class="sg" data-s="${SIGN[l.t]}"></td><td class="cd">${H[c.k] || '<br>'}${l.noeol ? eol() : ''}</td></tr>`; }
+      for (; c.k < L.length && n < max; c.k++, n++) { const l = L[c.k]; marks(h, c.k); out += `<tr class="${l.t === '+' ? 'add' : l.t === '-' ? 'del' : 'df-eq'}"><td class="ln"${num(l.o)}></td><td class="ln"${num(l.n)}></td><td class="sg" data-s="${SIGN[l.t]}"></td><td class="cd">${H[c.k] || '<br>'}${l.noeol ? eol() : ''}</td></tr>`; }
     } else {
       while (c.k < L.length && n < max) {
         const k = c.k, l = L[k];
@@ -273,6 +296,7 @@ function rows(f, split, c = { h: 0, k: 0, p: 0, s: false, n: 0 }, max = Infinity
         const nd = d - k, na = a - d, run = Math.max(nd, na);
         for (; c.p < run && n < max; c.p++, n++) {
           const p = c.p, x = p < nd ? k + p : -1, y = p < na ? d + p : -1;
+          if (x >= 0) marks(h, x); if (y >= 0) marks(h, y);
           out += `<tr class="chg">${x >= 0 ? cell(L[x], H[x], L[x].o, 'del') : blank}${y >= 0 ? cell(L[y], H[y], L[y].n, 'add') : blank}</tr>`;
         }
         if (c.p >= run) { c.k = a === k ? k + 1 : a; c.p = 0; }

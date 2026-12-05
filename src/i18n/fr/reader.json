@@ -318,6 +318,8 @@
  "No tables": "Aucune table",
  "Showing the first {n} rows of {total}.": "Affichage des {n} premières lignes sur {total}.",
  "How “{name}” is made": "Structure de « {name} »",
+ "computed": "calculée",
+ "Computed by the database each time it is read: it isn't stored in the file, so it shows empty here.": "La base de données la calcule à chaque lecture : elle n'est pas enregistrée dans le fichier, elle apparaît donc vide ici.",
  "table": "table",
  "tables": "tables",
  "{n} rows in “{name}”": "{n} lignes dans « {name} »",

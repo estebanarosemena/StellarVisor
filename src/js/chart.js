@@ -20,12 +20,16 @@ const loc = () => (R.i18n ? R.i18n.locale : 'en-US');
 /* a number as a person wrote it, or NaN. comma: true when the column writes decimals with a comma, false when with a
    point (so 1,234 and 1.234 are read the same way the rest of the column is), undefined to guess from the value */
 function num(raw, comma) {
-  let s = String(raw ?? '').trim(); if (!s) return NaN;
-  let neg = false;
-  if (/^\(.*\)$/.test(s)) { neg = true; s = s.slice(1, -1); }
-  s = s.replace(/[\s\u00a0\u202f']/g, '').replace(/^[^\d+\-.,]+|[^\d.,]+$/g, '');
-  if (/^[+-]/.test(s)) { if (s[0] === '-') neg = !neg; s = s.slice(1); }
-  if (!/^[\d.,]+$/.test(s) || !/\d/.test(s)) return NaN;
+  /* the number, and what is written around it: a currency or a unit, and its sign wherever it stands (-$1,234.50,
+     $-30, (40), $ (40), \u221212 with the minus sign of typesetting, 1.234,56- as some accounting exports write it; but
+     12,- is twelve, a whole amount) */
+  const m = /^([^\d.,]*?)([\d.,]*\d[\d.,]*)([^\d]*)$/.exec(String(raw ?? '').replace(/[\s\u00a0\u202f']/g, '').replace(/\u2212/g, '-'));
+  if (!m) return NaN;
+  let s = m[2];
+  const signs = `${m[1].replace(/[^+-]/g, '')}${/\d$/.test(s) && m[3][0] === '-' ? '-' : ''}`;
+  if (signs.length > 1) return NaN;
+  let neg = signs === '-';
+  if (m[1].includes('(') && m[3].includes(')')) neg = !neg;
   const dots = (s.match(/\./g) || []).length, commas = (s.match(/,/g) || []).length;
   if (dots && commas) s = s.lastIndexOf(',') > s.lastIndexOf('.') ? s.replace(/\./g, '').replace(',', '.') : s.replace(/,/g, '');
   else if (commas > 1) { if (!/^\d{1,3}(,\d{3})+$/.test(s)) return NaN; s = s.replace(/,/g, ''); }

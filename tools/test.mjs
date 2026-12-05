@@ -375,12 +375,33 @@ await test('sqlite: VIRTUAL generated columns take no place in a row; DEFAULT(�
   ok(rows === JSON.stringify([[1, null, 'x', 2, 'q', null, -7], [2, null, 'y', 3, 'z', null, -7]]), rows);
 });
 
+await test('sqlite: a CREATE TABLE written with comments (an apostrophe, a comma, a bracket in them)', () => {
+  /* written by SQLite 3.50 (page size 512): n (id INTEGER PRIMARY KEY, -- the user's id, (never reused) / a block comment /
+     title TEXT DEFAULT 'none', "when" AS (id * 2) -- computed, isn't stored), one row, then ALTER TABLE added k INT DEFAULT 3 */
+  const b = Uint8Array.from(Buffer.from('U1FMaXRlIGZvcm1hdCAzAAIAAQEAQCAgAAAAAgAAAAIAAAAAAAAAAAAAAAIAAAAEAAAAAAAAAAAAAAABAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAACAC6KFA0AAAABATIAATIAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAgUsBBxcPDwGDBXRhYmxlbm4CQ1JFQVRFIFRBQkxFIG4gKAogIGlkIElOVEVHRVIgUFJJTUFSWSBLRVksIC0tIHRoZSB1c2VyJ3MgaWQsIChuZXZlciByZXVzZWQpCiAgLyogc2hvd24gZmlyc3QgKi8gdGl0bGUgVEVYVCBERUZBVUxUICdub25lJywKICAid2hlbiIgQVMgKGlkICogMikgLS0gY29tcHV0ZWQsIGlzbid0IHN0b3JlZAosIGsgSU5UIERFRkFVTFQgMykNAAAAAQH6AAH6AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAQBAwAPYQ==', 'base64'));
+  const db = R.sqlite.open(b.buffer), n = db.tables[0];
+  const cols = n.cols.map(c => `${c.name}:${c.type}${c.virt ? '*' : ''}${c.ipk ? '#' : ''}`).join('|');
+  ok(cols === 'id:INTEGER#|title:TEXT|when:*|k:INT', cols);
+  /* SQLite reads [1, 'a', 2, 3] */
+  const rows = JSON.stringify(db.read(n).rows); ok(rows === JSON.stringify([[1, 'a', null, 3]]), rows);
+});
+
 // ---------- 3D models ----------
 await test('stl binary sample and extra bytes', () => {
   const g = new Uint8Array(R.model.sample());
   ok(R.model.open(g.buffer, 'g.stl').tris === 1152, 'triangle count');
   const more = new Uint8Array(g.length + 9); more.set(g);
   ok(R.model.open(more.buffer, 'g.stl').tris === 1152, 'extra bytes broke it');
+  /* a binary STL whose header starts with "solid" (CAD programs write their name there) is still binary */
+  const named = g.slice(); named.set(new TextEncoder().encode('solid Part1 exported by a CAD program as a binary file'));
+  ok(R.model.open(named.buffer, 'g.stl').tris === 1152, 'a "solid" header');
+  /* text of another kind renamed .stl is refused, not drawn as triangles made of its letters */
+  for (const s of ['v 0 0 0\nv 1 0 0\nv 0 1 0\nf 1 2 3\n'.repeat(40), 'A README with plenty of words, longer than a binary STL\'s smallest size. '.repeat(8)]) {
+    let err = ''; try { R.model.open(new TextEncoder().encode(s).buffer, 'x.stl'); } catch (e) { err = e.message; }
+    ok(err === 'bad_model', `text renamed .stl: ${err || 'drawn'}`);
+  }
+  const loose = 'facet normal 0 0 1\nouter loop\nvertex 0 0 0\nvertex 1 0 0\nvertex 0 1 0\nendloop\nendfacet\n'.repeat(3);
+  ok(R.model.open(new TextEncoder().encode(loose).buffer, 'l.stl').tris === 3, 'a text STL without its "solid" line');
 });
 await test('stl text and obj with negative indices', () => {
   const stl = 'solid t\nfacet normal 0 0 1\nouter loop\nvertex 0 0 0\nvertex 1 0 0\nvertex 0 1 0\nendloop\nendfacet\nendsolid t\n';
@@ -1669,6 +1690,11 @@ vm.runInContext(readFileSync(join(root, 'src/js', 'openapi.js'), 'utf8'), ctx, {
     ok(sw.servers[0].url === 'https://api.example.com/v2' && sw.schemas.length === 1 && sw.ops.length === 2, 'Swagger servers and definitions');
     ok(post.body && post.body.content[0][0] === 'application/json' && !post.params.length && post.responses[0].content.length === 1, 'Swagger body and response schema');
   });
+  await test('openapi: an OpenAPI 3.1 document of webhooks only shows them, in a group of their own', () => {
+    const doc = O.parse('openapi: 3.1.0\ninfo: {title: Hooks, version: "1"}\nwebhooks:\n  newPet:\n    post:\n      summary: A pet was added\n      tags: [pets]\n      requestBody:\n        content:\n          application/json:\n            schema: {type: object}\n      responses:\n        "200": {description: Received}\n', 'hooks.yaml'), m = O.model(doc);
+    ok(m.ops.length === 1 && m.ops[0].path === 'newPet' && m.ops[0].method === 'post' && m.ops[0].body, `the webhook: ${J(m.ops.map(o => o.path))}`);
+    ok(m.tags.length === 1 && m.tags[0].name === 'Webhooks' && m.tags[0].ops.length === 1, `its group: ${J(m.tags.map(x => x.name))}`);
+  });
 }
 
 // ---------- Windows event logs (js/evtx.js): the binary XML read whole, damaged chunks and records skipped and counted ----------
@@ -1796,6 +1822,12 @@ h+/cawPkF4/s6c7EvlTg0eY7nGv5Mm9+o3bkW/bBT7Sv9Ba+0509pg==
     const fp = await C.fingerprints(c.der); ok(fp.sha256 === '78:EE:70:58:F2:1E:CD:01:FF:5D:91:AC:3E:A8:C1:4D:4E:7E:CD:AB:92:5A:8F:C6:C4:21:E2:44:39:39:10:5D', `fingerprint ${fp.sha256}`);
     const der = C.read(c.der.slice()); ok(der.format === 'DER' && der.items[0].title === 'test.example', 'the same as raw DER');
     const b64 = C.read(enc(C.b64of(c.der))); ok(b64.items[0] && b64.items[0].title === 'test.example', 'bare base64');
+    /* the PEM saved by Notepad as "Unicode" (UTF-16 with its mark), little- and big-endian */
+    for (const be of [false, true]) {
+      const u = new Uint8Array(2 + REAL.length * 2); u[0] = be ? 0xFE : 0xFF; u[1] = be ? 0xFF : 0xFE;
+      for (let i = 0; i < REAL.length; i++) { const ch = REAL.charCodeAt(i); u[2 + i * 2 + (be ? 1 : 0)] = ch & 255; u[2 + i * 2 + (be ? 0 : 1)] = ch >> 8; }
+      const w = C.read(u); ok(w.format === 'PEM' && w.items.length === 1 && w.items[0].title === 'test.example', `UTF-16 ${be ? 'BE' : 'LE'}: ${w.format} ${w.items.length}`);
+    }
   });
   await test('cert: the sample chain comes in order, leaf to root; a missing issuer is said', async () => {
     const pem = new TextDecoder().decode(new Uint8Array(C.sample()));
@@ -2137,6 +2169,11 @@ await test('catalog: each extension opens with the first viewer that lists it', 
     const plainT = performance.now(); await G.parse(lines(false)); const plainMs = performance.now() - plainT;
     const openT = performance.now(); const opn = await G.parse(lines(true)); const openMs = performance.now() - openT;
     ok(opn.n === 19999 && openMs < plainMs * 4 + 300, `unclosed parentheses: ${Math.round(openMs)} ms (without them ${Math.round(plainMs)} ms), ${opn.n} moves`);
+    /* Bambu Studio names its lines "; FEATURE: Outer wall", Simplify3D "; feature outer perimeter": coloured by them */
+    const bambu = await G.parse(enc('; BambuStudio 01.08.04.51\nM83\n; CHANGE_LAYER\nG1 Z.2\n; FEATURE: Outer wall\nG1 X10 Y0 E1\n; FEATURE: Sparse infill\nG1 X0 Y10 E1\n; FEATURE: Internal solid infill\nG1 X5 Y5 E1\n'));
+    const s3d = await G.parse(enc('; G-Code generated by Simplify3D(R) Version 4.1.2\nM83\nG1 Z0.2\n; feature outer perimeter\nG1 X10 Y0 E1\n; feature inner perimeter\nG1 X0 Y0 E1\n;   Build time: 1 hours 23 minutes\n;   Filament length: 1234.5 mm\n'));
+    ok(bambu.typed && [...bambu.ty].join() === '1,3,4' && s3d.typed && [...s3d.ty].join() === '1,2' && s3d.info.slicer === 'Simplify3D 4.1.2', `features: ${[...bambu.ty]} ${[...s3d.ty]} ${s3d.info.slicer}`);
+    ok(s3d.info.time === 4980 && s3d.info.fil === 1234.5 && !s3d.info.filOurs, `Simplify3D's time and filament: ${s3d.info.time} s, ${s3d.info.fil} mm`);
     ok(G.seconds('1d 2h 3m 4s') === 93784 && G.seconds('37m 2s') === 2222 && G.seconds('x') === null, 'durations');
     ok(G.typeOf('External perimeter') === 1 && G.typeOf('WALL-INNER') === 2 && G.typeOf('Sparse infill') === 3 && G.typeOf('Top surface') === 4 && G.typeOf('SKIRT') === 7 && G.typeOf('Support interface') === 6, 'line types');
     let threw = false; try { await G.open(new Uint8Array(5000).map((_, i) => (i * 31) & 255)); } catch { threw = true; }
@@ -2160,6 +2197,9 @@ await test('catalog: each extension opens with the first viewer that lists it', 
     ok([C.num('1,234.5'), C.num('1.234,5'), C.num('1 234,5'), C.num('12 %'), C.num('€30'), C.num('(40)'), C.num('-3')].join() === '1234.5,1234.5,1234.5,12,30,-40,-3', 'numbers');
     ok(Number.isNaN(C.num('abc')) && Number.isNaN(C.num('')) && Number.isNaN(C.num('12-3')), 'not numbers');
     ok(C.num('1,234', false) === 1234 && C.num('1,234', true) === 1.234 && C.num('1.234', true) === 1234, 'the column decides 1,234');
+    /* the sign wherever a bank or an accounting export puts it */
+    ok([C.num('-$1,234.50'), C.num('-€30'), C.num('€-30'), C.num('$ (1,000.00)'), C.num('−12'), C.num('1.234,56-', true), C.num('12,-', true), C.num('USD -3.5')].join() === '-1234.5,-30,-30,-1000,-12,-1234.56,12,-3.5', 'signs');
+    ok(Number.isNaN(C.num('--5')) && Number.isNaN(C.num('-5-')) && Number.isNaN(C.num('2026-11-29')), 'two signs, a date');
     ok(C.date('2026-11-29') === Date.UTC(2026, 10, 29) && C.date('29/11/2026', true) === Date.UTC(2026, 10, 29) && C.date('11/29/2026', false) === Date.UTC(2026, 10, 29), 'dates');
     ok(Number.isNaN(C.date('2026-02-30')) && Number.isNaN(C.date('hello')), 'not dates');
     const rows = [['2026-01-01', '1.234,5', 'a'], ['2026-01-02', '12,5', 'b'], ['2026-01-03', '', 'c']];
@@ -2443,6 +2483,23 @@ for (const f of ['oxml.js', 'invoice.js', 'bank.js', 'ipynb.js', 'slides.js']) v
     }
     const cc = R.diff.parse('diff --cc m.txt\n@@@ -1,2 -1,2 +1,3 @@@\n  one\n+ two\n -three\n').files[0];
     ok(/<tr class="df-eq"><td class="ln"><\/td>.*<td class="ln" data-n="1"><\/td>/.test(R.diff.rows(cc, true)), 'the new number on the right');
+  });
+  await test('diff: changed words are found piece by piece, and the room shared by a hunk runs out at the same line', () => {
+    const J = x => JSON.stringify(x);
+    ok(J(R.diff.wordDiff('a b c d e', 'a b x d e')) === '[[[4,5]],[[4,5]]]', 'the middle of shared ends');
+    ok(J(R.diff.wordDiff('x x x', 'x x')) === '[[[3,5]],[]]', 'a repeated word');
+    ok(J(R.diff.wordDiff('f(a, b) + g(a, b)', 'f(a, c) + g(a, b)')) === '[[[5,6]],[[5,6]]]', 'the first of two alike halves');
+    /* 900 changed lines of 61 words: the room (8,000,000 cells) holds about 2,150 pairs of them, so a longer hunk stops
+       marking part way; drawn whole or a few rows at a time, the same lines are marked */
+    const long = k => Array.from({ length: 30 }, (_, j) => `w${(j * 7 + k) % 13}`).join(' ');
+    const L = []; for (let k = 0; k < 2400; k++) L.push(`-${long(k)} old`); for (let k = 0; k < 2400; k++) L.push(`+${long(k)} new`);
+    const p = `--- a/x.txt\n+++ b/x.txt\n@@ -1,2400 +1,2400 @@\n${L.join('\n')}\n`;
+    for (const split of [false, true]) {
+      const whole = R.diff.rows(R.diff.parse(p).files[0], split), f = R.diff.parse(p).files[0], c = { h: 0, k: 0, p: 0, s: false, n: 0 };
+      let s = ''; while (c.h < f.hunks.length) s += R.diff.rows(f, split, c, 700);
+      ok(s === whole, `split ${split}: the pieces make the same rows`);
+      const marked = (whole.match(/<mark class="dw">old<\/mark>/g) || []).length; ok(marked > 1000 && marked < 2400, `${marked} lines marked`);
+    }
   });
   await test('model: a model none of whose coordinates is a number is refused', () => {
     let err = ''; try { R.model.open(new TextEncoder().encode('v nan nan nan\nv nan nan nan\nv nan nan nan\nf 1 2 3\n').buffer, 'x.obj'); } catch (e) { err = e.message; }

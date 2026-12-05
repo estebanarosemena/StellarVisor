@@ -318,6 +318,8 @@
  "No tables": "テーブルなし",
  "Showing the first {n} rows of {total}.": "{total} 行のうち最初の {n} 行を表示しています。",
  "How “{name}” is made": "「{name}」の構造",
+ "computed": "計算列",
+ "Computed by the database each time it is read: it isn't stored in the file, so it shows empty here.": "この列は読み取るたびにデータベースが計算します。ファイルには保存されていないため、ここでは空で表示されます。",
  "table": "テーブル",
  "tables": "テーブル",
  "{n} rows in “{name}”": "「{name}」の {n} 行",

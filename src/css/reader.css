@@ -770,6 +770,7 @@ html[data-int=min] .drop-o.on .ring-ic,html[data-int=min] .lgi{animation:none}
 .tv th:first-child{border-top-left-radius:5px}
 .tv th:last-child{border-top-right-radius:5px}
 .tv th.rn{cursor:default}
+.tv th .db-virt{margin-left:8px;padding:1px 7px;border-radius:var(--r-pill);font-size:11px;font-weight:600;color:var(--mute);background:var(--raise2);vertical-align:1px}
 .tv th:hover{color:var(--accent2)}
 .tv th .so{width:12px;height:12px;margin-left:6px;vertical-align:-1px;opacity:0;transition:opacity calc(150ms*var(--f)),transform calc(220ms*var(--f)) var(--e-snap)}
 .tv th:hover .so{opacity:.5}

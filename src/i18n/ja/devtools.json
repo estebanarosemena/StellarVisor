@@ -212,6 +212,7 @@
   "An OpenAPI document": "OpenAPI ドキュメント",
   "Show the API reference": "API リファレンスを表示",
   "Other endpoints": "その他のエンドポイント",
+  "Webhooks": "Webhook",
   "version {v}": "バージョン {v}",
   "Show as text": "テキストで表示",
   "Show as tree": "ツリーで表示",

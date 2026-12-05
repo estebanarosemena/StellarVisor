@@ -9,7 +9,10 @@ const R = window.R = window.R || {};
 function parseStl(buf) {
   const b = new Uint8Array(buf), dv = new DataView(buf);
   const n0 = b.length >= 84 ? dv.getUint32(80, true) : 0, head = new TextDecoder().decode(b.subarray(0, 300));
-  const ascii = /^\s*solid\b/i.test(head) && /facet\s+normal/i.test(head);
+  /* text where the triangles should be (a binary STL's are floats, full of bytes below 32): a text STL, or text of
+     another kind renamed .stl, which would otherwise be drawn as triangles of its letters */
+  const texty = b.length > 84 && !b.subarray(84, 596).some(x => x < 9 || (x > 13 && x < 32)) && 84 + n0 * 50 !== b.length;
+  const ascii = texty || (/^\s*solid\b/i.test(head) && /facet\s+normal/i.test(head));
   const n = !ascii && b.length >= 134 ? Math.min(n0 || Infinity, Math.floor((b.length - 84) / 50)) : 0;
   if (n) {
     const pos = new Float32Array(n * 9);

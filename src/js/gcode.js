@@ -59,7 +59,9 @@ function header(info, c) {
     const k = m[1].toLowerCase(), v = m[2];
     if (k === 'total estimated time') { const s = seconds(v); if (s != null) info.time = s; }
     else if (/^estimated printing time \(normal mode\)$|^model printing time$/.test(k)) { const s = seconds(v); if (s != null && info.time == null) info.time = s; }
-    else if (k === 'time' || k === 'print.time') { const s = seconds(v); if (s != null && info.time == null) info.time = s; }
+    /* Simplify3D: "Build time: 1 hours 23 minutes", "Filament length: 1234.5 mm" */
+    else if (k === 'filament length') { const x = parseFloat(v); if (x > 0 && info.fil == null) info.fil = x; }
+    else if (k === 'time' || k === 'print.time' || k === 'build time') { const s = seconds(v); if (s != null && info.time == null) info.time = s; }
     else if (k === 'filament used [mm]') { const a = v.split(',').map(Number).filter(Number.isFinite); if (a.length) info.fil = a.reduce((x, y) => x + y, 0); }
     else if (k === 'filament used [g]' || k === 'total filament used [g]' || k === 'total filament weight [g]') { const a = v.split(',').map(Number).filter(Number.isFinite); if (a.length) info.grams = a.reduce((x, y) => x + y, 0); }
     else if (k === 'filament used') { const x = /([\d.]+)\s*m\b/.exec(v); if (x) info.fil = +x[1] * 1000; }
@@ -84,7 +86,7 @@ async function parse(input, pause) {
   const push = (x0, y0, x1, y1, k) => { if (n >= cap && !grow()) return; const o = n * 4; xy[o] = x0; xy[o + 1] = y0; xy[o + 2] = x1; xy[o + 3] = y1; ty[n++] = k; };
   const info = { time: null, fil: null, grams: null, layerH: 0, nozzle: 0, material: '', printer: '', slicer: '', bed: null, flavor: '', thumb: null, temps: { nozzle: 0, bed: 0 } };
   const layers = []; let layer = null, zMark = 0, slicerLayers = false;
-  let x = 0, y = 0, z = 0, e = 0, relXYZ = false, relE = false, unit = 1, type = 8, typed = false;
+  let x = 0, y = 0, z = 0, e = 0, relXYZ = false, relE = false, unit = 1, type = 8, typed = false, featured = false;
   let net = 0, minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity, maxZ = 0, lines = 0;
   let thumbs = [], thumb = null;
   const newLayer = (zz, at) => {
@@ -130,7 +132,8 @@ async function parse(input, pause) {
         /* a picture that never ends (a damaged file) is dropped past 8 MB, not grown with every comment after it */
         if (/^\s*thumbnail(_\w+)? end/.test(cm)) { thumbs.push(thumb); thumb = null; } else if ((thumb.data += cm.trim()).length > 8e6) thumb = null;
       } else if (cm.charCodeAt(0) === 84 && cm.startsWith('TYPE:')) { type = typeOf(cm.slice(5)); typed = true; }
-      else if (/^\s*(?:feature|tool\b.*\bfeature)\s+(.+)/i.test(cm) && !typed) type = typeOf(cm);
+      /* Bambu Studio's "FEATURE: Outer wall", Simplify3D's "feature outer perimeter" */
+      else if (!typed && /^\s*(?:feature|tool\b.*\bfeature)(?:\s*:\s*|\s+)\S/i.test(cm)) { type = typeOf(cm); featured = true; }
       else if (cm === 'LAYER_CHANGE' || /^LAYER:-?\d+/.test(cm)) { slicerLayers = true; newLayer(z, n); }
       else if (/^Z:\s*[\d.]+$/.test(cm) && layer && slicerLayers) { layer.z = parseFloat(cm.slice(2)); layer.zSet = true; }
       else if (/^\s*thumbnail(_(PNG|JPG|JPEG))? begin \d+x\d+/i.test(cm)) { const m = /(\d+)x(\d+)/.exec(cm), jpg = /JPG|JPEG/i.test(cm); thumb = { w: +m[1], h: +m[2], mime: jpg ? 'image/jpeg' : 'image/png', data: '' }; }
@@ -205,7 +208,7 @@ async function parse(input, pause) {
   /* the arrays doubled as they grew: with more than a quarter of them unused, the moves are kept in arrays of their own
      size (a print of 2.2 million moves holds 37 MB instead of 71 MB while it is open) */
   const fit = n * 4 < xy.length * .75;
-  return { xy: fit ? xy.slice(0, n * 4) : xy.subarray(0, n * 4), ty: fit ? ty.slice(0, n) : ty.subarray(0, n), n, layers: kept, info, bounds, height: maxZ, typed, cut, lines };
+  return { xy: fit ? xy.slice(0, n * 4) : xy.subarray(0, n * 4), ty: fit ? ty.slice(0, n) : ty.subarray(0, n), n, layers: kept, info, bounds, height: maxZ, typed: typed || featured, cut, lines };
 }
 async function open(buf) {
   const g = await parse(buf, () => new Promise(r => setTimeout(r, 0)));
