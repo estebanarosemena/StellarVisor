@@ -371,10 +371,16 @@ function read(buf) {
   const binary = head.some(b => b === 0) || (head[0] === 0x30 && head[1] >= 0x80);
   if (!binary) {
     const text = new TextDecoder().decode(u8).replace(/^﻿/, '');
-    const pem = /-----BEGIN ([A-Z0-9 #]+)-----([\s\S]*?)-----END \1-----/g;
+    /* each BEGIN with its END found by indexOf; a label with no END left is not looked for again (a file of BEGINs
+       with no END would otherwise be read to its end once for each of them) */
+    const begin = /-----BEGIN ([A-Z0-9 #]+)-----/g, noEnd = new Set();
     let m, any = false;
-    while ((m = pem.exec(text)) && out.items.length < 500) {
-      any = true; const label = m[1].trim(), body = m[2];
+    while ((m = begin.exec(text)) && out.items.length < 500) {
+      if (noEnd.has(m[1])) continue;
+      const endTag = `-----END ${m[1]}-----`, e = text.indexOf(endTag, begin.lastIndex);
+      if (e < 0) { noEnd.add(m[1]); continue; }
+      const body = text.slice(begin.lastIndex, e); begin.lastIndex = e + endTag.length;
+      any = true; const label = m[1].trim();
       const hdr = (body.match(/^[A-Za-z-]+:.*$/gm) || []).join('\n'), b64 = body.replace(/^[A-Za-z-]+:.*$/gm, '');
       let der; try { der = b64bytes(b64); } catch { out.bad++; continue; }
       if (/PRIVATE KEY/.test(label)) out.items.push(privateInfo(der, label, hdr)); else fromDer(der, label, out);
@@ -404,9 +410,14 @@ function read(buf) {
 
 /* ---------- the chain: from the certificate to its root ---------- */
 function order(certs) {
-  const issuerOf = c => certs.find(x => x !== c && sameBytes(x.subjectDer, c.issuerDer) && (!c.aki || !x.ski || c.aki === x.ski)) || null;
-  const issuesOthers = c => certs.some(x => x !== c && issuerOf(x) === c);
-  const leaves = certs.filter(c => !issuesOthers(c));
+  /* each certificate's issuer found once, by its subject's bytes (a store of hundreds stays instant) */
+  const bySubject = new Map();
+  for (const x of certs) { const k = latin1(x.subjectDer); const a = bySubject.get(k); if (a) a.push(x); else bySubject.set(k, [x]); }
+  const issuer = new Map();
+  for (const c of certs) issuer.set(c, (bySubject.get(latin1(c.issuerDer)) || []).find(x => x !== c && (!c.aki || !x.ski || c.aki === x.ski)) || null);
+  const issuerOf = c => issuer.get(c) || null;
+  const issuers = new Set(issuer.values());
+  const leaves = certs.filter(c => !issuers.has(c));
   const start = leaves.find(c => !c.ca) || leaves[0] || certs[0];
   const chain = [], seen = new Set();
   for (let c = start; c && !seen.has(c) && chain.length < 64; c = c.selfSigned ? null : issuerOf(c)) { seen.add(c); chain.push(c); }
