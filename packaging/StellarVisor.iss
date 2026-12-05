@@ -55,6 +55,7 @@
 ;   The kinds: pdf docx md txt epub eml ics mermaid (documents), csv json yaml toml xml log sqlite (data), zip images
 ;   audio video fonts 3d subs vcf (media and more).
 ;   Developer and system files: mht (documents), diff evtx (data), cert (media and more).
+;   Phone and camera photos, 3D printing: photos gcode (media and more).
 ;   Office, notebooks and money: pptx ipynb (documents), bank xsig (data); an .xml invoice opens with the xml kind.
 
 #ifndef AppVersion

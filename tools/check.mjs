@@ -1,5 +1,5 @@
 // Interface checks, run by CI before every build and locally with `node tools/check.mjs`:
-// - every script parses;
+// - every script parses (as the classic script index.html loads);
 // - every file index.html, the CSS and the icon map point to exists;
 // - the version is the same in tauri.conf.json, Cargo.toml and the interface (js/core.js R.VERSION);
 // - no hex colours in reader.css outside the token sets (the design system's rule: tokens only);
@@ -9,6 +9,7 @@ import { readFileSync, existsSync, readdirSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { execFileSync } from 'node:child_process';
+import vm from 'node:vm';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const src = join(root, 'src');
@@ -16,10 +17,12 @@ const fails = [];
 const fail = m => fails.push(m);
 const read = p => readFileSync(join(root, p), 'utf8');
 
-// scripts parse
+// scripts parse, as index.html loads them: classic scripts (not modules, not CommonJS, so a stray top-level return
+// fails here as it would in the webview). Parsed in this process: a `node --check` per file started 48 programs, about
+// a second each on a busy PC (the whole check took ~50 s; this part now takes ~0.5 s).
 for (const f of readdirSync(join(src, 'js')).filter(f => f.endsWith('.js'))) {
-  try { execFileSync(process.execPath, ['--check', join(src, 'js', f)], { stdio: 'pipe' }); }
-  catch (e) { fail(`js/${f} does not parse:\n${e.stderr}`); }
+  try { new vm.Script(readFileSync(join(src, 'js', f), 'utf8'), { filename: `js/${f}` }); }
+  catch (e) { fail(`js/${f} does not parse:\n${String(e.stack || e).split('\n').slice(0, 5).join('\n')}`); }
 }
 
 // no invisible control characters in the scripts and stylesheets (tab, line feed and carriage return are fine): a literal
