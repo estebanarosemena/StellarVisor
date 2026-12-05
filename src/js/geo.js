@@ -10,7 +10,7 @@
 const R = window.R = window.R || {};
 const t = (s, v) => R.t(s, v);
 const D = () => R.dd;
-const MAX_POINTS = 5e6, EARTH = 6371008.8;
+const MAX_POINTS = 2e6, EARTH = 6371008.8;
 const rad = x => x * Math.PI / 180;
 /* the distance in metres between two [lon, lat] */
 const hav = (a, b) => { const dl = rad(b[1] - a[1]), dn = rad(b[0] - a[0]), h = Math.sin(dl / 2) ** 2 + Math.cos(rad(a[1])) * Math.cos(rad(b[1])) * Math.sin(dn / 2) ** 2; return 2 * EARTH * Math.asin(Math.min(1, Math.sqrt(h))); };

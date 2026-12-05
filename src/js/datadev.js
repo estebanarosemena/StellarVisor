@@ -164,7 +164,7 @@ const segTo = (btn) => { const box = btn.parentElement; box.querySelectorAll('bu
 /* a text box that calls back after typing stops */
 const typed = (input, fn, wait = 140) => { let tm = 0; input.addEventListener('input', () => { clearTimeout(tm); tm = setTimeout(() => { if (input.isConnected) fn(input.value); }, wait); }); };
 /* text folded for searching: case and accents off */
-const fold = s => String(s ?? '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+const fold = s => { const x = String(s ?? '').toLowerCase(); return /[^\x00-\x7f]/.test(x) ? x.normalize('NFD').replace(/[\u0300-\u036f]/g, '') : x; };
 
 R.dd = { esc, ICON, num, bytes, ms, when, fmt, text, hexDump, tree, list, kv, cards, seg, segFix, segTo, typed, fold, PAGE };
 

@@ -46,8 +46,8 @@ function attacked(b, i, byWhite) {
   return false;
 }
 const kingOf = (b, w) => b.indexOf(w ? 'K' : 'k');
-/* the moves of the side to move: { from, to, promo, castle, ep }, the legal ones */
-function moves(P) {
+/* the moves of the side to move: { from, to, promo, castle, ep }; pseudo: before the own king's safety is checked */
+function pseudo(P) {
   const out = [], b = P.b, w = P.w;
   const add = (from, to, extra = {}) => out.push({ from, to, ...extra });
   for (let i = 0; i < 64; i++) {
@@ -74,8 +74,11 @@ function moves(P) {
       }
     }
   }
-  return out.filter(m => { const n = play(P, m); const kq = kingOf(n.b, w); return kq < 0 || !attacked(n.b, kq, !w); });
+  return out;
 }
+const legal = (P, m) => { const n = play(P, m), kq = kingOf(n.b, P.w); return kq < 0 || !attacked(n.b, kq, !P.w); };
+const moves = P => pseudo(P).filter(m => legal(P, m));
+const hasMove = P => pseudo(P).some(m => legal(P, m));
 function play(P, m) {
   const b = P.b.slice(), x = b[m.from], k = x.toLowerCase(), cap = !!b[m.to] || m.ep;
   b[m.to] = m.promo ? (P.w ? m.promo.toUpperCase() : m.promo) : x; b[m.from] = '';
@@ -91,28 +94,28 @@ const inCheck = P => { const kq = kingOf(P.b, P.w); return kq >= 0 && attacked(P
 /* the move a SAN names in this position, or null */
 function fromSan(P, san) {
   const s = san.replace(/[+#!?]+$/, '').replace(/^0-0(-0)?$/, x => x.replace(/0/g, 'O'));
-  const all = moves(P);
-  if (s === 'O-O' || s === 'O-O-O') return all.find(m => m.castle === (s === 'O-O' ? 'k' : 'q')) || null;
+  const all = pseudo(P);
+  if (s === 'O-O' || s === 'O-O-O') return all.find(m => m.castle === (s === 'O-O' ? 'k' : 'q') && legal(P, m)) || null;
   const m = /^([NBRQK])?([a-h])?([1-8])?x?-?([a-h][1-8])(?:=?([NBRQnbrq]))?(?:e\.?p\.?)?$/.exec(s);
   if (!m) return null;
   const piece = (m[1] || 'P').toLowerCase(), to = sq(m[4]), promo = m[5] ? m[5].toLowerCase() : undefined;
-  const c = all.filter(x => x.to === to && P.b[x.from].toLowerCase() === piece && (!m[2] || (x.from & 7) === m[2].charCodeAt(0) - 97) && (!m[3] || 8 - (x.from >> 3) === +m[3]) && (x.promo || undefined) === (x.promo ? promo || 'q' : undefined));
+  const c = all.filter(x => x.to === to && P.b[x.from].toLowerCase() === piece && (!m[2] || (x.from & 7) === m[2].charCodeAt(0) - 97) && (!m[3] || 8 - (x.from >> 3) === +m[3]) && (x.promo || undefined) === (x.promo ? promo || 'q' : undefined) && legal(P, x));
   return c.length === 1 ? c[0] : null;
 }
 /* the SAN of a move, written as books do (for the list: a file's own spelling may differ) */
 function toSan(P, m) {
-  if (m.castle) return m.castle === 'k' ? 'O-O' : 'O-O-O';
   const x = P.b[m.from].toLowerCase(), cap = !!P.b[m.to] || m.ep;
   let s = '';
-  if (x === 'p') s = `${cap ? `${name(m.from)[0]}x` : ''}${name(m.to)}${m.promo ? `=${m.promo.toUpperCase()}` : ''}`;
+  if (m.castle) s = m.castle === 'k' ? 'O-O' : 'O-O-O';
+  else if (x === 'p') s = `${cap ? `${name(m.from)[0]}x` : ''}${name(m.to)}${m.promo ? `=${m.promo.toUpperCase()}` : ''}`;
   else {
-    const rivals = moves(P).filter(o => o.to === m.to && o.from !== m.from && P.b[o.from].toLowerCase() === x);
+    const rivals = pseudo(P).filter(o => o.to === m.to && o.from !== m.from && P.b[o.from].toLowerCase() === x && legal(P, o));
     let dis = '';
     if (rivals.length) { const fa = rivals.some(o => (o.from & 7) === (m.from & 7)), ra = rivals.some(o => (o.from >> 3) === (m.from >> 3)); dis = !fa ? name(m.from)[0] : !ra ? name(m.from)[1] : name(m.from); }
     s = `${x.toUpperCase()}${dis}${cap ? 'x' : ''}${name(m.to)}`;
   }
   const n = play(P, m);
-  return s + (inCheck(n) ? (moves(n).length ? '+' : '#') : '');
+  return s + (inCheck(n) ? (hasMove(n) ? '+' : '#') : '');
 }
 
 /* ---------- the file: the games, their tags, their moves as written (played when a game is opened) ---------- */
@@ -168,8 +171,7 @@ function game(g) {
     g.plies.push({ san, from: m.from, to: m.to, fen: toFen(P), w: before.w, n: before.n, nag: mark, comment: '' });
   }
   g.end = P;
-  const legal = moves(P);
-  g.over = !legal.length ? (inCheck(P) ? 'mate' : 'stalemate') : '';
+  g.over = !hasMove(P) ? (inCheck(P) ? 'mate' : 'stalemate') : '';
   return g;
 }
 function open(buf, name = '') {

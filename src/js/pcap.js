@@ -3,14 +3,14 @@
    search, one packet's layers and bytes beside it, and a summary: the protocols, who talked to whom, the names asked
    of DNS, the sites reached over TLS (their names, from the hello) and the HTTP requests. Ethernet (with VLANs), Linux
    cooked, raw IP and loopback captures; IPv4, IPv6, ARP, ICMP, TCP and UDP, DNS, mDNS, LLMNR, DHCP, NTP, SSDP, QUIC,
-   TLS and HTTP are named. The bytes are read as they are, every length checked; at most a million packets. Nothing
+   TLS and HTTP are named. The bytes are read as they are, every length checked; at most 300 000 packets. Nothing
    is sent or replayed. Read only (tools/test.mjs runs the reader). */
 'use strict';
 (() => {
 const R = window.R = window.R || {};
 const t = (s, v) => R.t(s, v);
 const D = () => R.dd;
-const MAX_PACKETS = 1e6;
+const MAX_PACKETS = 3e5;  /* a summary kept for each: about 75 MB at most */
 
 /* ---------- the file: where each packet is, its time, sizes and link type ---------- */
 function open(buf, name = '') {
@@ -71,7 +71,8 @@ const newStats = () => ({ proto: new Map(), conv: new Map(), dns: new Map(), sni
 /* ---------- reading a packet ---------- */
 const u16 = (b, p) => (b[p] << 8) | b[p + 1];
 const u32 = (b, p) => ((b[p] << 24) >>> 0) + (b[p + 1] << 16) + (b[p + 2] << 8) + b[p + 3];
-const mac = (b, p) => [...b.subarray(p, p + 6)].map(x => x.toString(16).padStart(2, '0')).join(':');
+const HEX2 = Array.from({ length: 256 }, (_, i) => i.toString(16).padStart(2, '0')), LATIN = new TextDecoder('latin1'), UTF8 = new TextDecoder();
+const mac = (b, p) => `${HEX2[b[p]]}:${HEX2[b[p + 1]]}:${HEX2[b[p + 2]]}:${HEX2[b[p + 3]]}:${HEX2[b[p + 4]]}:${HEX2[b[p + 5]]}`;
 const ip4 = (b, p) => `${b[p]}.${b[p + 1]}.${b[p + 2]}.${b[p + 3]}`;
 function ip6(b, p) {
   const g = []; for (let i = 0; i < 8; i++) g.push(u16(b, p + i * 2).toString(16));
@@ -99,7 +100,7 @@ function dnsName(b, s, e, p) {
     if (l === 0) { if (end < 0) end = p + 1; break; }
     if ((l & 0xC0) === 0xC0) { if (p + 1 >= e || ++jumps > 24) return null; if (end < 0) end = p + 2; p = s + (((l & 0x3F) << 8) | b[p + 1]); continue; }
     if (l > 63 || p + 1 + l > e || (len += l + 1) > 255) return null;
-    parts.push(new TextDecoder('latin1').decode(b.subarray(p + 1, p + 1 + l))); p += 1 + l;
+    parts.push(LATIN.decode(b.subarray(p + 1, p + 1 + l))); p += 1 + l;
   }
   return end < 0 ? null : [parts.join('.') || '<root>', end];
 }
@@ -139,8 +140,8 @@ function tls(b, s, e, L) {
         const xe = Math.min(e, p + 2 + u16(b, p)); p += 2;
         while (p + 4 <= xe) {
           const ty = u16(b, p), l = u16(b, p + 2), d = p + 4; if (d + l > xe) break;
-          if (ty === 0 && l >= 5 && b[d + 2] === 0) { const nl = u16(b, d + 3); if (d + 5 + nl <= d + l) sni = new TextDecoder().decode(b.subarray(d + 5, d + 5 + nl)); }
-          if (ty === 16 && l >= 3) { const al = b[d + 2]; if (d + 3 + al <= d + l) alpn = new TextDecoder().decode(b.subarray(d + 3, d + 3 + al)); }
+          if (ty === 0 && l >= 5 && b[d + 2] === 0) { const nl = u16(b, d + 3); if (d + 5 + nl <= d + l) sni = UTF8.decode(b.subarray(d + 5, d + 5 + nl)); }
+          if (ty === 16 && l >= 3) { const al = b[d + 2]; if (d + 3 + al <= d + l) alpn = UTF8.decode(b.subarray(d + 3, d + 3 + al)); }
           if (ty === 43) { if (hs === 2 && l === 2) v = TLSV[u16(b, d)] || v; else if (hs === 1) for (let k = d + 1; k + 1 < d + l; k += 2) if (u16(b, k) === 0x0304) v = 'TLS 1.3'; }
           p = d + l;
         }
@@ -161,7 +162,8 @@ function app(b, p, e, sp, dp, udp, L, S) {
   if (udp && port(123) && len >= 48) { const mode = b[p] & 7; return ['NTP', `NTP ${['', 'symmetric active', 'symmetric passive', 'client', 'server', 'broadcast'][mode] || `mode ${mode}`}`]; }
   if (udp && port(443) && (b[p] & 0x80) && len > 6) { const ver = u32(b, p + 1); return ['QUIC', ver ? `QUIC ${ver === 1 ? 'v1' : ver === 0x6b3343cf ? 'v2' : `0x${ver.toString(16)}`} · ${['Initial', '0-RTT', 'Handshake', 'Retry'][(b[p] >> 4) & 3]}` : 'QUIC Version Negotiation']; }
   if (udp && port(443) && len > 0) return ['QUIC', 'QUIC · Protected payload'];
-  const head = new TextDecoder('latin1').decode(b.subarray(p, Math.min(e, p + 512)));
+  /* text protocols start with a capital letter (GET, HTTP/1.1, M-SEARCH, SSH-): the rest is never decoded as text */
+  const head = b[p] >= 65 && b[p] <= 90 ? LATIN.decode(b.subarray(p, Math.min(e, p + 512))) : '';
   if (HTTP_START.test(head)) {
     const line = head.split(/\r?\n/)[0], proto = port(1900) ? 'SSDP' : /RTSP/.test(line) ? 'RTSP' : 'HTTP';
     if (L) L.push({ name: proto, f: head.split(/\r?\n/).slice(0, 24).filter(Boolean).map((h, i) => (i ? [h.split(':')[0], h.slice(h.indexOf(':') + 1).trim()] : [t('First line'), h])) });
@@ -271,7 +273,7 @@ function render(d, ctx) {
     const q = dd.fold(ui.q.trim());
     if (!q && !ui.proto) return V.all || (V.all = Uint32Array.from({ length: V.n }, (_, i) => i));
     const out = [];
-    for (let i = 0; i < V.done; i++) { const s = V.sum[i]; if ((!ui.proto || s[0] === ui.proto) && (!q || dd.fold(`${s[0]} ${s[1]} ${s[2]} ${s[3]}`).includes(q))) out.push(i); }
+    for (let i = 0; i < V.done; i++) { const s = V.sum[i]; if ((!ui.proto || s[0] === ui.proto) && (!q || `${s[0]} ${s[1]} ${s[2]} ${s[3]}`.toLowerCase().includes(q))) out.push(i); }
     return out;
   };
   const head = () => {

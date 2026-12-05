@@ -56,7 +56,6 @@ function rec(V, i) {
   V.cache.set(i, r);
   return r;
 }
-const lineText = (V, i) => V.dec.decode(V.b.subarray(V.S[i], V.E[i]));
 /* a value in a cell: text as it is, the rest as compact JSON, cut */
 function cellText(v) {
   if (v === undefined) return '';
@@ -81,9 +80,13 @@ async function filter(V, ui, progress) {
   if (!q) out = null;
   else {
     out = [];
-    for (let i = 0; i < V.n; i++) {
-      if (D().fold(lineText(V, i)).includes(q)) out.push(i);
-      if (i % 20000 === 19999) { if (progress && !progress(i / V.n)) return null; await new Promise(r => setTimeout(r, 0)); }
+    /* up to 20 000 lines (and 8 MB) at a time: their bytes decoded and folded at once, then split at the line breaks
+       (record i is the physical line N[i], so its piece is N[i] - N[first] of the batch) */
+    for (let i0 = 0, i1; i0 < V.n; i0 = i1 + 1) {
+      i1 = i0; while (i1 + 1 < V.n && i1 - i0 < 19999 && V.E[i1 + 1] - V.S[i0] < 8e6) i1++;
+      const segs = D().fold(V.dec.decode(V.b.subarray(V.S[i0], V.E[i1]))).split('\n');
+      for (let i = i0; i <= i1; i++) { const s = segs[V.N[i] - V.N[i0]]; if (s && s.includes(q)) out.push(i); }
+      if (i1 < V.n - 1) { if (progress && !progress(i1 / V.n)) return null; await new Promise(r => setTimeout(r, 0)); }
     }
   }
   if (ui.sort != null && V.n <= SORT_MAX) {

@@ -99,7 +99,7 @@ moment.
 | **Property lists** | `.plist` `.mobileconfig` | Binary, XML and OpenStep property lists and configuration profiles as a tree, dates and data told apart, saved as JSON |
 | **Registry files** | `.reg` | Every key and value a .reg would write or delete, what deserves a second look first (startup programs, services, policies, file types); never imported |
 | **Maps** | `.gpx` `.kml` `.kmz` `.geojson` `.topojson` | Drawn offline on a projected map with a grid and a scale (no tiles); each feature's properties; a track's distance, climb, time, speed and elevation profile; GeoJSON and PNG out |
-| **Network captures** | `.pcap` `.pcapng` | Every packet with its addresses, protocol and a line in words (DNS, TLS server names, HTTP, ARP, ICMP...), protocol filters, layers and bytes, who talked to whom; read only, at most a million packets |
+| **Network captures** | `.pcap` `.pcapng` | Every packet with its addresses, protocol and a line in words (DNS, TLS server names, HTTP, ARP, ICMP...), protocol filters, layers and bytes, who talked to whom; read only, at most 300 000 packets |
 | **Chess games** | `.pgn` | A board you step through with the arrows, by the rules; comments and marks, every game in the file, the position copied as FEN |
 | **Electronic invoices** | `.xml` `.xsig` | An e-invoice shown as the invoice: parties, lines, allowances, taxes, totals and payment, with every sum checked and a clear warning when one doesn't add up; the lines as CSV and a switch back to the XML. UBL 2.1 (XRechnung, Peppol; invoices and credit notes), CII (ZUGFeRD, Factur-X), Facturae 3.x (signed `.xsig` too) and CFDI 3.3 / 4.0 |
 
