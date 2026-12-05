@@ -319,12 +319,14 @@ function fileHead(f, i, ui) {
 }
 const CHUNK = 1500;       /* lines of a file drawn at a time */
 /* the room the lines not drawn yet take (each about 21 px high), so the scroll bar is about right */
-const pend = (f, c, split) => c.h < f.hunks.length ? `<tbody class="df-pend"><tr><td class="df-wait" colspan="${split ? 6 : 4}" style="height:${Math.min(40000, Math.max(1, lineCount(f) - c.n) * 21)}px"></td></tr></tbody>` : '';
+const pend = (f, c) => c.h < f.hunks.length ? `<div class="df-wait df-pend" style="height:${Math.min(40000, Math.max(1, lineCount(f) - c.n) * 21)}px"></div>` : '';
+/* each piece a table of its own (same columns): a piece added to one long table would make the browser lay the whole table out again */
+const table = (split, rowsHtml) => `<table class="df-t ${split ? 'split' : 'uni'}"><colgroup>${split ? '<col class="c-ln"><col class="c-sg"><col><col class="c-ln"><col class="c-sg"><col>' : '<col class="c-ln"><col class="c-ln"><col class="c-sg"><col>'}</colgroup><tbody>${rowsHtml}</tbody></table>`;
 /* a file's body with its first CHUNK lines (c: its cursor, see rows) */
 function body(f, i, split, c) {
   if (f.binary && !f.hunks.length) return `<p class="df-empty">${t("A binary file: its bytes aren't shown.")}</p>`;
   if (!f.hunks.length) return `<p class="df-empty">${f.status === 'renamed' || f.status === 'copied' ? t('Only its name changed.') : f.mode ? t('Only its mode changed.') : t('No lines changed.')}</p>`;
-  return `<table class="df-t ${split ? 'split' : 'uni'}"><colgroup>${split ? '<col class="c-ln"><col class="c-sg"><col><col class="c-ln"><col class="c-sg"><col>' : '<col class="c-ln"><col class="c-ln"><col class="c-sg"><col>'}</colgroup><tbody>${rows(f, split, c, CHUNK)}</tbody>${pend(f, c, split)}</table>`;
+  return table(split, rows(f, split, c, CHUNK)) + pend(f, c);
 }
 const LAZY_ROWS = 30000;  /* lines drawn little by little after the first screen; past it, only as they come near */
 function render(d, ctx) {
@@ -364,8 +366,8 @@ function render(d, ctx) {
   const more = i => {
     const c = cur.get(i), p = root.querySelector(`#df-b-${i} .df-pend`); if (!c || !p) return false;
     const f = V.files[i], n0 = c.n;
-    p.insertAdjacentHTML('beforebegin', `<tbody>${rows(f, ui.split, c, CHUNK)}</tbody>`); total += c.n - n0;
-    if (c.h < f.hunks.length) { p.querySelector('td').style.height = `${Math.min(40000, Math.max(1, lineCount(f) - c.n) * 21)}px`; return true; }
+    p.insertAdjacentHTML('beforebegin', table(ui.split, rows(f, ui.split, c, CHUNK))); total += c.n - n0;
+    if (c.h < f.hunks.length) { p.style.height = `${Math.min(40000, Math.max(1, lineCount(f) - c.n) * 21)}px`; return true; }
     if (io) io.unobserve(p); p.remove(); cur.delete(i); return false;
   };
   const scroller = (() => { for (let e = ctx.body.parentElement; e; e = e.parentElement) { const o = getComputedStyle(e).overflowY; if (o === 'auto' || o === 'scroll') return e; } return null; })();
