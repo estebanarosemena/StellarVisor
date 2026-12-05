@@ -408,6 +408,7 @@ function render(d, ctx) {
   cv.addEventListener('click', e => { const it = at(e); if (!it) return; ui.sel = it.n; if (it.n === ui.zoom) { paint(); say(it.n); return; } zoomTo(it.n); });
   cv.addEventListener('dblclick', () => { if (ui.zoom !== P.root) { ui.zoom = P.root; crumbs(); paint(); snd('focus_move'); } });
   cv.addEventListener('keydown', e => {
+    if (e.ctrlKey || e.altKey || e.metaKey) return;   /* Ctrl+Home, Alt+Left and the like are the app's */
     const s = ui.sel || ui.zoom; let to = null;
     if (e.key === 'ArrowUp') to = s !== ui.zoom ? s.parent : null;
     else if (e.key === 'ArrowDown') to = s.kids.find(k => k.total > 0) || null;
