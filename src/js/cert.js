@@ -61,7 +61,16 @@ function bytes(n) {
   return n.b.subarray(n.cs, n.ce);
 }
 const derOf = n => n.b.subarray(n.start, n.end);
-const latin1 = b => { let s = ''; for (let i = 0; i < b.length; i += 8192) s += String.fromCharCode(...b.subarray(i, i + 8192)); return s; };
+/* the bytes as a text of one character each. Short ones (names, a key's type) at once; long ones widened to 16 bits a
+   megabyte at a time and read by the browser's UTF-16 decoder (no byte can make a surrogate or a BOM of it). Spreading
+   them 8 KB at a time into String.fromCharCode was 10 to 17 times slower (30 MB: 4.4 s, now 0.27 s) */
+const U16 = new TextDecoder('utf-16le');
+const latin1 = b => {
+  if (b.length <= 1024) return String.fromCharCode.apply(null, b);
+  const w = new Uint16Array(Math.min(b.length, 1 << 20)); let s = '';
+  for (let i = 0; i < b.length; i += w.length) { const n = Math.min(w.length, b.length - i); w.set(b.subarray(i, i + n)); s += U16.decode(w.subarray(0, n)); }
+  return s;
+};
 const hex = (b, sep = '') => Array.from(b, x => x.toString(16).padStart(2, '0').toUpperCase()).join(sep);
 function oid(n) {
   const b = n && n.cls === 0 && n.tag === 6 ? bytes(n) : null; if (!b || !b.length) return '';
@@ -335,7 +344,8 @@ function sshKey(blob, comment = '') {
   return { kind: 'ssh', type: sshTypeName(type), raw: type, bits, comment: comment.trim(), blob: blob.slice(), fp: null };
 }
 const b64bytes = s => { const c = String(s).replace(/[^A-Za-z0-9+/=_-]/g, '').replace(/-/g, '+').replace(/_/g, '/'); const bin = atob(c.replace(/=+$/, '') + '==='.slice(0, (4 - (c.replace(/=+$/, '').length % 4)) % 4)); const u = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i); return u; };
-const b64of = u => { let s = ''; for (let i = 0; i < u.length; i += 8192) s += String.fromCharCode(...u.subarray(i, i + 8192)); return btoa(s); };
+/* (the browser's own base64 where it has one, the same text) */
+const b64of = u => (typeof u.toBase64 === 'function' ? u.toBase64() : btoa(latin1(u)));
 
 /* ---------- a file: its blocks, each read for what it is ---------- */
 /* a note that also says why nothing could be shown, when that is so (not "it also holds revocation lists") */

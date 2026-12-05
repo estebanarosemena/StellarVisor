@@ -64,12 +64,12 @@ function lnk(buf) {
   const L = { kind: 'lnk', flags, dir: !!(attrs & 0x10), created: filetime(dv, 0x1C), accessed: filetime(dv, 0x24), written: filetime(dv, 0x2C), size: dv.getUint32(0x34, true),
     iconIndex: dv.getInt32(0x38, true), show: dv.getUint32(0x3C, true), hotkey: dv.getUint16(0x40, true), admin: !!(flags & 0x2000), unicode: !!(flags & 0x80) };
   let p = 0x4C;
-  if (flags & 1) { const n = dv.getUint16(p, true); if (p + 2 + n > b.length) throw bad(); L.idPath = idListPath(b, p + 2, p + 2 + n); p += 2 + n; }
+  if (flags & 1) { if (p + 2 > b.length) throw bad(); const n = dv.getUint16(p, true); if (p + 2 + n > b.length) throw bad(); L.idPath = idListPath(b, p + 2, p + 2 + n); p += 2 + n; }
   if (flags & 2) {
     if (p + 28 > b.length) throw bad();
     const size = dv.getUint32(p, true), hs = dv.getUint32(p + 4, true), lf = dv.getUint32(p + 8, true), end = p + size;
     if (size < 28 || end > b.length) throw bad();
-    const at = k => p + dv.getUint32(p + k, true);
+    const at = k => p + dv.getUint32(p + k, true), wide = hs >= 0x24 && size >= 0x24;   /* (the Unicode offsets, when the header has them) */
     let base = '', suffix = '';
     if (lf & 1) {
       const v = at(12);
@@ -77,13 +77,13 @@ function lnk(buf) {
         L.drive = dv.getUint32(v + 4, true); L.serial = dv.getUint32(v + 8, true);
         const lo = dv.getUint32(v + 12, true); L.label = lo === 0x14 && v + 20 <= end ? cstr(b, v + dv.getUint32(v + 16, true), 64, true) : cstr(b, v + lo, 64);
       }
-      base = hs >= 0x24 && dv.getUint32(p + 28, true) ? cstr(b, at(28), 1024, true) : cstr(b, at(16), 1024);
+      base = wide && dv.getUint32(p + 28, true) ? cstr(b, at(28), 1024, true) : cstr(b, at(16), 1024);
     }
     if (lf & 2) {
       const c = at(20);
       if (c + 20 <= end) { const net = cstr(b, c + dv.getUint32(c + 8, true), 512), dev = dv.getUint32(c + 4, true) & 1 ? cstr(b, c + dv.getUint32(c + 12, true), 16) : ''; L.share = net; L.device = dev; if (!base) base = net; }
     }
-    suffix = hs >= 0x24 && dv.getUint32(p + 32, true) ? cstr(b, at(32), 1024, true) : cstr(b, at(24), 1024);
+    suffix = wide && dv.getUint32(p + 32, true) ? cstr(b, at(32), 1024, true) : cstr(b, at(24), 1024);
     L.path = base && suffix ? (base.endsWith('\\') ? base + suffix : `${base}\\${suffix}`) : base || suffix;
     p = end;
   }
@@ -107,9 +107,12 @@ function lnk(buf) {
   L.target = L.envTarget || L.path || L.idPath || L.relative || '';
   return L;
 }
-/* a target worth a second look: a script host or a shell given a command (the way harmful shortcuts hide one) */
-const RISKY = /(^|\\)(powershell|pwsh|cmd|mshta|wscript|cscript|rundll32|regsvr32|certutil|bitsadmin|msiexec|conhost|forfiles|schtasks|curl|bash|wsl)(\.exe)?$/i;
-const risky = L => L.kind === 'lnk' && !!L.args && RISKY.test(String(L.target).trim().replace(/"/g, ''));
+/* a target worth a second look: a script host or a shell given a command (the way harmful shortcuts hide one). Every
+   target the shortcut names is looked at (Windows runs the one of its environment block when there is one, and a
+   harmful shortcut may put a harmless path in another); Windows takes / for \ too */
+const RISKY = /(^|[\\/])(powershell|powershell_ise|pwsh|cmd|mshta|wscript|cscript|rundll32|regsvr32|certutil|bitsadmin|msiexec|conhost|forfiles|schtasks|curl|bash|wsl|wmic|hh|msbuild|installutil|regasm|regsvcs|cmstp|odbcconf|pcalua|scriptrunner|msxsl)(\.exe)?$/i;
+const riskyTarget = L => (L.kind === 'lnk' && L.args ? [L.envTarget, L.path, L.idPath, L.relative, L.target].find(x => x && RISKY.test(String(x).trim().replace(/"/g, ''))) || '' : '');
+const risky = L => !!riskyTarget(L);
 const hotkeyText = h => {
   const k = h & 0xFF, m = h >> 8; if (!k) return '';
   const key = k >= 0x30 && k <= 0x5A ? String.fromCharCode(k) : k >= 0x70 && k <= 0x87 ? `F${k - 0x6F}` : k === 0x90 ? 'Num Lock' : k === 0x91 ? 'Scroll Lock' : `#${k}`;
@@ -117,11 +120,12 @@ const hotkeyText = h => {
 };
 
 /* ---------- .url, .website, .desktop (INI) and .webloc (a property list) ---------- */
+/* (objects without a prototype: a section named [constructor] or [__proto__] is only a name, not Object's own) */
 function ini(text) {
-  const out = {}; let sec = '';
+  const out = Object.create(null); let sec = '';
   for (const raw of String(text).split(/\r?\n/).slice(0, 5000)) {
     const l = raw.trim(); if (!l || l[0] === ';' || l[0] === '#') continue;
-    const m = /^\[(.+)\]$/.exec(l); if (m) { sec = m[1].trim(); out[sec] = out[sec] || {}; continue; }
+    const m = /^\[(.+)\]$/.exec(l); if (m) { sec = m[1].trim(); out[sec] = out[sec] || Object.create(null); continue; }
     const i = l.indexOf('='); if (i > 0 && sec) out[sec][l.slice(0, i).trim()] = l.slice(i + 1).trim().slice(0, 8192);
   }
   return out;
@@ -186,7 +190,8 @@ function render(d, ctx) {
     main = S.url;
     rows = fact(t('Address'), S.url, true) + fact(t('Icon'), S.icon ? `${S.icon}${S.iconIndex ? `, ${S.iconIndex}` : ''}` : '', true) + fact(t('Shortcut key'), hotkeyText(S.hotkey || 0)) + fact(t('Start in'), S.workdir, true);
   }
-  const warn = risky(S) ? `<p class="kx-note bad">${R.ic ? R.ic('shield') : ''}<span>${esc(t('This shortcut starts {name} with a command. Shortcuts like this are sometimes used to hide something harmful: read the arguments before you open it.', { name: String(S.target).split('\\').pop() }))}</span></p>` : '';
+  const rt = riskyTarget(S);
+  const warn = rt ? `<p class="kx-note bad">${R.ic ? R.ic('shield') : ''}<span>${esc(t('This shortcut starts {name} with a command. Shortcuts like this are sometimes used to hide something harmful: read the arguments before you open it.', { name: String(rt).trim().replace(/"/g, '').split(/[\\/]/).pop() }))}</span></p>` : '';
   const scheme = S.kind !== 'lnk' && main && !httpish(main) && /^[a-z][a-z0-9+.-]*:/i.test(main) ? `<p class="kx-note">${esc(t('This address doesn’t start with http or https: it may open a program instead of a web page.'))}</p>` : '';
   ctx.body.innerHTML = `<div class="pg md-body wide kx-pg">
     <header class="kx-head"><span class="kx-ic">${R.ic ? R.ic('link') : ''}</span><div><h1>${esc(title)}</h1><p class="kx-sub">${esc(kind)}</p></div></header>
@@ -198,10 +203,10 @@ function render(d, ctx) {
   </div>`;
   ctx.body.querySelector('.kx-pg').addEventListener('click', e => {
     const a = e.target.closest('[data-kx]'); if (!a) return;
-    if (a.dataset.kx === 'copy') { const v = S.kind === 'lnk' && S.args ? `"${main}" ${S.args}` : main; if (navigator.clipboard) navigator.clipboard.writeText(v).then(() => R.toast && R.toast(t('Copied'), { sub: v, sound: 'copy' }), () => {}); }
+    if (a.dataset.kx === 'copy') { const v = S.kind === 'lnk' && S.args ? `"${main}" ${S.args}` : main; if (navigator.clipboard) navigator.clipboard.writeText(v).then(() => R.toast && R.toast(t('Copied'), { sub: v.length > 120 ? `${v.slice(0, 120)}…` : v, sound: 'copy' }), () => {}); }
     else if (a.dataset.kx === 'web' && httpish(main)) { if (R.native && R.native.openUrl) R.native.openUrl(main).catch(() => {}); else window.open(main, '_blank', 'noopener'); }
   });
-  return { stats: [[S.kind === 'lnk' ? 'LNK' : extOf(d.name).toUpperCase(), t('format')], [S.kind === 'lnk' ? (S.admin ? t('Administrator') : t('Normal')) : /^https:/i.test(main) ? 'HTTPS' : httpish(main) ? 'HTTP' : '—', t('kind')], [risky(S) ? t('Check it') : t('Nothing odd'), t('status')]], toc: [] };
+  return { stats: [[S.kind === 'lnk' ? 'LNK' : extOf(d.name).toUpperCase(), t('format')], [S.kind === 'lnk' ? (S.admin ? t('Administrator') : t('Normal')) : /^https:/i.test(main) ? 'HTTPS' : httpish(main) ? 'HTTP' : '—', t('kind')], [rt ? t('Check it') : t('Nothing odd'), t('status')]], toc: [] };
 }
 /* the preview's sample: a .lnk to a program with arguments, made here */
 function sample(name) {

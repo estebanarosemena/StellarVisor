@@ -1654,7 +1654,9 @@ vm.runInContext(readFileSync(join(root, 'src/js', 'openapi.js'), 'utf8'), ctx, {
   await test('yaml: documents, anchors, aliases and merge keys', () => {
     ok(J(Y('%YAML 1.2\n---\na: 1\n---\nb: 2\n')) === '{"a":1}', 'the first document');
     const m = Y('base: &b {x: 1, y: 2}\nmore: &m\n  z: 3\nder:\n  <<: [*b, *m]\n  y: 9\nlist: &l [1, 2]\nagain: *l\n');
-    ok(J(m.der) === '{"y":9,"x":1,"z":3}' && m.again === m.list, `merge keys ${J(m.der)}`);
+    /* merged keys where the << stands, as js-yaml and PyYAML put them; a key written after it put over the merged one */
+    ok(J(m.der) === '{"x":1,"y":9,"z":3}' && m.again === m.list, `merge keys ${J(m.der)}`);
+    ok(J(Y('b: &b {x: 1, y: 2}\nd:\n  w: 0\n  y: 5\n  <<: *b\n  v: 7\n').d) ==='{"w":0,"y":5,"x":1,"v":7}', 'a << after own keys');
     const p = Y('__proto__: 5\nk: v');
     ok(Object.getPrototypeOf(Object.getPrototypeOf(p)) === null && Object.keys(p).includes('__proto__') && p.__proto__ === 5 && p.k === 'v', 'a __proto__ key stays a key');
   });
@@ -1842,6 +1844,8 @@ h+/cawPkF4/s6c7EvlTg0eY7nGv5Mm9+o3bkW/bBT7Sv9Ba+0509pg==
     const fp = await C.fingerprints(c.der); ok(fp.sha256 === '78:EE:70:58:F2:1E:CD:01:FF:5D:91:AC:3E:A8:C1:4D:4E:7E:CD:AB:92:5A:8F:C6:C4:21:E2:44:39:39:10:5D', `fingerprint ${fp.sha256}`);
     const der = C.read(c.der.slice()); ok(der.format === 'DER' && der.items[0].title === 'test.example', 'the same as raw DER');
     const b64 = C.read(enc(C.b64of(c.der))); ok(b64.items[0] && b64.items[0].title === 'test.example', 'bare base64');
+    /* base64 of every byte value, short and long (the long ones read a megabyte at a time) */
+    for (const n of [0, 1, 256, 1024, 1025, (1 << 20) + 7]) { const u = new Uint8Array(n).map((_, i) => (i * 167 + (i >> 8)) & 255); ok(C.b64of(u) === Buffer.from(u).toString('base64'), `base64 of ${n} bytes`); }
     /* the PEM saved by Notepad as "Unicode" (UTF-16 with its mark), little- and big-endian */
     for (const be of [false, true]) {
       const u = new Uint8Array(2 + REAL.length * 2); u[0] = be ? 0xFE : 0xFF; u[1] = be ? 0xFF : 0xFE;
@@ -1926,6 +1930,10 @@ B8KZO4nFs9Czzn+c7GlL9OOS5S17pEMr
     ok(p.sig && p.sig.cert && p.sig.cert.title === 'Stellar Sample Software' && p.sig.program === 'Stellar Sample installer' && p.sig.tsa === 'Stellar Sample Timestamping' && p.sig.time, 'signer, program, time stamp');
     const c = await P.check(p, u8); ok(c.file === 'same' && c.signature === 'ok', `check ${JSON.stringify(c)}`);
     const bad = u8.slice(); bad[0x400 + 30] ^= 1; const c2 = await P.check(P.parse(bad), bad); ok(c2.file === 'changed', 'a changed byte is seen');
+    /* the digest closes the gaps in place for Web Crypto and puts the program back as it was */
+    const before = u8.slice(), viaBlob = async alg => { const end = p.certTable ? p.certTable.off : u8.length; return new Uint8Array(await crypto.subtle.digest(alg, await new Blob([u8.subarray(0, p.checksumOff), u8.subarray(p.checksumOff + 4, p.secEntryAt), u8.subarray(p.secEntryAt + 8, end)]).arrayBuffer())); };
+    for (const alg of ['SHA-1', 'SHA-256']) ok((await P.digest(u8, p, alg)).join() === (await viaBlob(alg)).join(), `the digest (${alg})`);
+    ok(u8.every((x, i) => x === before[i]), 'the program is left as it was');
     const v = await P.open(buf, 'installer.exe'); ok(v.sections.every(s => s.entropy != null) && v.sections[0].entropy < 3, 'entropy');
     ok(P.entropy(new Uint8Array(256).map((_, i) => i)) === 8, 'entropy of every byte once is 8');
   });
@@ -2224,6 +2232,12 @@ await test('catalog: each extension opens with the first viewer that lists it', 
     ok(Number.isNaN(C.num('--5')) && Number.isNaN(C.num('-5-')) && Number.isNaN(C.num('2026-11-29')), 'two signs, a date');
     ok(C.date('2026-11-29') === Date.UTC(2026, 10, 29) && C.date('29/11/2026', true) === Date.UTC(2026, 10, 29) && C.date('11/29/2026', false) === Date.UTC(2026, 10, 29), 'dates');
     ok(Number.isNaN(C.date('2026-02-30')) && Number.isNaN(C.date('hello')), 'not dates');
+    /* a 12-hour clock: 12 AM is midnight, 12 PM noon, with the spaces and dots people and Windows write */
+    const at = (h, mi = 0, s = 0) => Date.UTC(2026, 10, 29, h, mi, s);
+    ok(C.date('11/29/2026 2:05 PM', false) === at(14, 5) && C.date('11/29/2026, 2:05:09 pm', false) === at(14, 5, 9) && C.date('29/11/2026 12:30 a. m.', true) === at(0, 30)
+      && C.date('2026-11-29 12:00 PM') === at(12) && C.date('2026-11-29 11:59 p.m.') === at(23, 59) && C.date('11/29/2026 14:05', false) === at(14, 5), 'AM and PM');
+    ok(Number.isNaN(C.date('11/29/2026 13:05 PM', false)) && Number.isNaN(C.date('11/29/2026 0:05 AM', false)), 'no 13 PM or 0 AM');
+    ok(C.column([['11/29/2026 9:00 AM'], ['11/30/2026 3:15 PM'], ['12/01/2026 12:00 PM']], 0).kind === 'date', 'a column of them is dates');
     const rows = [['2026-01-01', '1.234,5', 'a'], ['2026-01-02', '12,5', 'b'], ['2026-01-03', '', 'c']];
     ok(C.column(rows, 0).kind === 'date' && C.column(rows, 1).kind === 'num' && C.column(rows, 1).v[0] === 1234.5 && C.column(rows, 2).kind === 'text', 'columns');
     const tk = C.ticks(0, 97); ok(tk.lo === 0 && tk.hi === 100 && tk.step === 20, `ticks ${JSON.stringify(tk)}`);
@@ -2603,6 +2617,23 @@ for (const f of ['archive.js', 'raster.js', 'mesh.js', 'audiokit.js', 'midi.js',
     await throwsMsg(() => R.model.open(enc('{"asset":{"version":"2.0"}}').buffer, 'x.gltf'), /glTF/);
     await throwsMsg(() => R.model.open(enc('ply\nformat ascii 1.0\nelement vertex 1\nproperty float x\nproperty float y\nproperty float z\nend_header\n0 0 0\n').buffer, 'p.ply'), /point cloud/);
   });
+  await test('mesh: names Windows reads as a way out or a device, lying sizes and damaged fields are refused, not followed or allocated', async () => {
+    for (const u of ['.. /x.bin', 'a/.../x.bin', 'sub/C:x.bin', 'x.bin:hidden', 'COM1', 'sub/nul.bin', 'a%00b.bin', '%2e%2e/x.bin', '\\\\server\\share\\x.bin', '']) ok(R.mesh.safeRel(u) === null, `refused: ${u}`);
+    ok(R.mesh.safeRel('sub/./a b.bin').join('/') === 'sub/a b.bin' && R.mesh.safeRel('console.bin') && R.mesh.safeRel('...hidden.bin'), 'ordinary names');
+    const big = (acc, extra = {}) => enc(JSON.stringify(Object.assign({ asset: { version: '2.0' }, buffers: [{ byteLength: 12, uri: 'data:application/octet-stream;base64,AAAAAAAAAAAAAAAA' }], bufferViews: [{ buffer: 0, byteLength: 12 }], accessors: [acc], meshes: [{ primitives: [{ attributes: { POSITION: 0 } }] }] }, extra)));
+    /* 50 million VEC3 floats asked of 12 bytes, and of no buffer at all: refused before anything is made */
+    await throwsMsg(() => R.model.open(big({ bufferView: 0, componentType: 5126, count: 5e7 - 1, type: 'VEC3' }).buffer, 'x.gltf'), /glTF/);
+    await throwsMsg(() => R.model.open(big({ componentType: 5126, count: 5e7 - 1, type: 'VEC3' }).buffer, 'x.gltf'), /glTF/);
+    for (const extra of [{ nodes: [null, { mesh: 0 }] }, { nodes: [{ mesh: 0, children: 5 }] }, { meshes: [{ primitives: 3 }] }, { buffers: [{ uri: 'data:;base64,@@@' }] }])
+      await throwsMsg(() => R.model.open(big({ bufferView: 0, componentType: 5126, count: 1, type: 'VEC3' }, extra).buffer, 'x.gltf'), /glTF/);
+    let reads = 0; const two = enc(JSON.stringify({ asset: { version: '2.0' }, buffers: [{ uri: 'a.bin' }, { uri: 'a.bin' }], bufferViews: [{ buffer: 0, byteLength: 36 }, { buffer: 1, byteLength: 36 }],
+      accessors: [{ bufferView: 0, componentType: 5126, count: 3, type: 'VEC3' }, { bufferView: 1, componentType: 5126, count: 3, type: 'VEC3' }], meshes: [{ primitives: [{ attributes: { POSITION: 0 } }, { attributes: { POSITION: 1 } }] }] }));
+    const tri = await R.mesh.gltf(two, 'a.gltf', { readBeside: async () => { reads++; return new Uint8Array(new Float32Array([0, 0, 0, 1, 0, 0, 0, 1, 0]).buffer); } });
+    ok(tri.length === 18 && reads === 1, `a file two buffers name is read once (${reads})`);
+    /* an element with no properties (and a count of billions) takes no bytes: it is skipped, not counted through */
+    const t0 = Date.now(); ok((await R.model.open(enc('ply\nformat ascii 1.0\nelement vertex 3\nproperty float x\nproperty float y\nproperty float z\nelement junk 4000000000\nelement face 1\nproperty list uchar float uv\nproperty list uchar int vertex_indices\nend_header\n0 0 0\n1 0 0\n0 1 0\n2 0.5 0.5 3 0 1 2\n').buffer, 'q.ply')).tris === 1 && Date.now() - t0 < 2000, 'PLY: empty elements, vertex_indices after another list');
+    await throwsMsg(() => R.model.open(enc('OFF\n49999999 0 0\n0 0 0\n').buffer, 'x.off'), /OFF/);
+  });
   await test('shortcut: a .lnk made here, .url, .desktop and .webloc; a hidden command is pointed out; junk', async () => {
     const S = R.shortcut, L = S.lnk(S.sample('x.lnk'));
     ok(/stellarvisor\.exe$/i.test(L.target) && L.args === '--focus "Welcome.md"' && L.workdir && S.hotkeyText(L.hotkey) === 'Ctrl + Alt + S', `lnk: ${L.target} ${L.args}`);
@@ -2611,13 +2642,25 @@ for (const f of ['archive.js', 'raster.js', 'mesh.js', 'audiokit.js', 'midi.js',
     ok(S.read(enc('[Desktop Entry]\nType=Application\nName=Editor\nExec=gedit %U\n'), 'a.desktop').exec === 'gedit %U', 'desktop');
     ok(S.risky({ kind: 'lnk', target: 'C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe', args: '-enc AAAA' }) && !S.risky({ kind: 'lnk', target: 'C:\\Program Files\\App\\app.exe', args: '--x' }), 'risky');
     await throwsMsg(() => S.lnk(new Uint8Array(100)), /shortcut/);
+    /* a section named like Object's own is only a name: nothing outside the file's reading changes */
+    const pol = S.read(enc('[constructor]\nassign=x\n[__proto__]\npolluted=1\n[InternetShortcut]\nURL=https://example.org/\n'), 'p.url');
+    ok(pol.url === 'https://example.org/' && vm.runInContext("typeof Object.assign + ' ' + ({}).polluted", ctx) === 'function undefined', 'no prototype pollution');
+    /* every target it names is looked at, with / as \ too; a harmless path elsewhere doesn't hide it */
+    ok(S.risky({ kind: 'lnk', target: 'C:/Windows/System32/cmd.exe', args: '/c x' }) && S.risky({ kind: 'lnk', envTarget: 'C:\\notepad.exe', target: 'C:\\notepad.exe', idPath: 'C:\\Windows\\System32\\mshta.exe', args: 'x' }) && !S.risky({ kind: 'lnk', target: 'C:\\Windows\\System32\\cmd.exe', args: '' }), 'risky targets');
+    /* a header cut right after its 76 bytes, and a LinkInfo too short for the Unicode offsets it claims */
+    const head = new Uint8Array(S.sample('x.lnk')).slice(0, 0x4C); head[0x14] = 1; await throwsMsg(() => S.lnk(head), /shortcut/);
+    const li = new Uint8Array(0x4C + 28); li.set(new Uint8Array(S.sample('x.lnk')).subarray(0, 0x4C)); const lv = new DataView(li.buffer); lv.setUint32(0x14, 2, true); lv.setUint32(0x4C, 28, true); lv.setUint32(0x50, 0x24, true); lv.setUint32(0x54, 1, true);
+    ok(typeof S.lnk(li).target === 'string', 'a short LinkInfo is read, not thrown past');
   });
   await test('torrent: files, trackers, info hash and magnet; padding files left out; deep or cut junk refused', async () => {
     const T = await R.torrent.open(R.torrent.sample());
     ok(T.name === 'Harbor timelapse' && T.files.length === 5 && T.trackers.length === 2 && T.seeds.length === 1 && /^[0-9a-f]{40}$/.test(T.hash.v1 || '') && T.magnet.startsWith(`magnet:?xt=urn:btih:${T.hash.v1}`), 'the sample');
     const pad = R.torrent.bencode({ info: { name: 'x', 'piece length': 16384, pieces: new Uint8Array(20), files: [{ length: 5, path: ['a.txt'] }, { length: 16379, path: ['.pad', '16379'], attr: 'p' }, { length: 7, path: ['b.txt'] }] } });
     ok(R.torrent.parse(pad).files.length === 2, 'padding files');
-    for (const b of [enc('l'.repeat(100) + 'e'.repeat(100)), enc('d4:spam'), enc('d4:infoi1ee'), new Uint8Array(0)]) await throwsMsg(() => R.torrent.parse(b), /torrent/);
+    for (const b of [enc('l'.repeat(100) + 'e'.repeat(100)), enc('d4:spam'), enc('d4:infoi1ee'), new Uint8Array(0), enc('l-3:abce'), enc('d4:infod-1:xi1eee')]) await throwsMsg(() => R.torrent.parse(b), /torrent/);
+    /* a path that isn't a list, and a creation date no date can hold */
+    const odd = R.torrent.parse(R.torrent.bencode({ 'creation date': 1e17, info: { name: 'x', 'piece length': 16384, pieces: new Uint8Array(20), files: [{ length: 5, path: 'a.txt' }, { length: 7, path: ['b.txt'] }] } }));
+    ok(odd.files.map(f => f.path).join() === ',b.txt' && odd.date === 0, `odd fields: ${odd.files.map(f => f.path)} ${odd.date}`);
   });
   await test('midi: the sample tune is read back; a cut file keeps its notes; junk is refused', async () => {
     const m = R.midi.parse(R.midi.sample());

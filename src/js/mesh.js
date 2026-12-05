@@ -35,20 +35,26 @@ function glb(b) {
   return { json, bin };
 }
 /* a buffer's URI made safe: data: URIs decoded here; a relative path inside the model's folder (never "..", never a
-   drive, a root or a scheme) read from the disk; anything else refused */
+   drive, a root or a scheme) read from the disk; anything else refused. Windows also takes ".. " and "..." for names it
+   trims to "..", a colon in a name for a drive or a hidden stream, and CON, COM1… for devices (reading COM1 waits for
+   a serial port): none of those is a file beside the model */
+const DEVICE = /^(con|prn|aux|nul|com[0-9¹²³]|lpt[0-9¹²³]|conin\$|conout\$)(\.|$)/i;
 function safeRel(uri) {
   let s; try { s = decodeURIComponent(String(uri)); } catch { return null; }
   s = s.replace(/\\/g, '/');
-  if (/^[a-z][a-z0-9+.-]*:/i.test(s) || s.startsWith('/') || s.startsWith('//')) return null;
+  if (/^[a-z][a-z0-9+.-]*:/i.test(s) || s.startsWith('/') || /[\0-\x1f]/.test(s)) return null;
   const parts = s.split('/').filter(p => p && p !== '.');
-  if (!parts.length || parts.some(p => p === '..')) return null;
+  if (!parts.length || parts.some(p => /^[.\s]+$/.test(p) || p.includes(':') || DEVICE.test(p))) return null;
   return parts;
 }
+/* a data: URI's bytes, or null when it is damaged */
 function dataUri(uri) {
   const m = /^data:[^,]*?(;base64)?,(.*)$/s.exec(uri); if (!m) return null;
-  if (!m[1]) return new TextEncoder().encode(decodeURIComponent(m[2]));
-  const bin = atob(m[2].replace(/\s+/g, '')), out = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
-  return out;
+  try {
+    if (!m[1]) return new TextEncoder().encode(decodeURIComponent(m[2]));
+    const bin = atob(m[2].replace(/\s+/g, '')), out = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
+    return out;
+  } catch { return null; }
 }
 async function gltf(buf, name, env = {}) {
   const b = u8(buf);
@@ -61,8 +67,8 @@ async function gltf(buf, name, env = {}) {
   if (!/^2\./.test(ver)) throw new Error(t('Only glTF 2.0 models can be opened.'));
   const req = (G.extensionsRequired || []).concat(G.extensionsUsed || []).join(' ');
   if (/KHR_draco_mesh_compression|EXT_meshopt_compression|KHR_meshopt_compression/.test(req)) throw new Error(t('This glTF model is compressed (Draco or meshopt), which StellarVisor can’t read yet.'));
-  /* the buffers, each read once when a model needs it */
-  const bufs = new Map();
+  /* the buffers, each read once when a model needs it (and a file named by several buffers read once) */
+  const bufs = new Map(), files = new Map();
   const buffer = async i => {
     if (bufs.has(i)) return bufs.get(i);
     const B = (G.buffers || [])[i]; if (!B) throw bad();
@@ -73,27 +79,35 @@ async function gltf(buf, name, env = {}) {
       const rel = safeRel(B.uri);
       if (!rel) throw new Error(t('This model asks for a file outside its folder ({name}): StellarVisor only reads files beside the model.', { name: String(B.uri).slice(0, 80) }));
       if (!env.readBeside) throw new Error(t('This model keeps its data in another file ({name}): open the .gltf from its folder, or use a .glb.', { name: rel.join('/') }));
-      try { data = u8(await env.readBeside(rel)); } catch { throw new Error(t('The file {name} this model needs is missing.', { name: rel.join('/') })); }
+      const key = rel.join('/');
+      if (!files.has(key)) files.set(key, env.readBeside(rel).then(u8));
+      try { data = await files.get(key); } catch { throw new Error(t('The file {name} this model needs is missing.', { name: rel.join('/') })); }
     }
     if (!data) throw bad();
     bufs.set(i, data); return data;
   };
-  /* an accessor's values as numbers (normalized ones scaled), sparse values put over them */
+  /* an accessor's values as numbers (normalized ones scaled), sparse values put over them. The numbers are kept as
+     exactly as they are written in no more room than that needs: whole numbers (indices) in 32 bits, floats in 32 bits,
+     only normalized and signed ones as doubles. Its size is checked against its buffer before anything is made, and
+     one without a buffer (zeros, perhaps with sparse values) is bounded: a few lying bytes can't ask for gigabytes */
   const acc = async i => {
     const A = (G.accessors || [])[i]; if (!A) throw bad();
     const c = COMP[A.componentType], n = NUM[A.type], count = A.count | 0; if (!c || !n || count < 0 || count > 5e7) throw bad();
-    const out = new Float64Array(count * n);
+    const Arr = A.componentType === 5126 ? Float32Array : !A.normalized && (A.componentType === 5121 || A.componentType === 5123 || A.componentType === 5125) ? Uint32Array : Float64Array;
+    let out;
     if (A.bufferView != null) {
       const V = (G.bufferViews || [])[A.bufferView]; if (!V) throw bad();
       const data = await buffer(V.buffer), base = (V.byteOffset | 0) + (A.byteOffset | 0), stride = V.byteStride || c[0] * n;
       const dv = new DataView(data.buffer, data.byteOffset, data.byteLength);
-      if (base + stride * (count - 1) + c[0] * n > data.length || base < 0) throw bad();
+      if ((count && base + stride * (count - 1) + c[0] * n > data.length) || base < 0 || stride < 0) throw bad();
+      out = new Arr(count * n);
       for (let k = 0; k < count; k++) for (let j = 0; j < n; j++) {
         let v = dv[c[1]](base + k * stride + j * c[0], true);
         if (A.normalized && c[2]) v = Math.max(v / c[2], -1);
         out[k * n + j] = v;
       }
-    }
+    } else if (count * n > 3e7) throw bad();
+    else out = new Arr(count * n);
     if (A.sparse && A.sparse.count > 0) {
       const S = A.sparse, ic = COMP[S.indices.componentType], iv = (G.bufferViews || [])[S.indices.bufferView], vv = (G.bufferViews || [])[S.values.bufferView];
       if (!ic || !iv || !vv) throw bad();
@@ -126,9 +140,11 @@ async function gltf(buf, name, env = {}) {
   const drawMesh = async (mi, M) => {
     const mesh = (G.meshes || [])[mi]; if (!mesh) return;
     meshes++;
-    for (const P of mesh.primitives || []) {
+    const prims = Array.isArray(mesh.primitives) ? mesh.primitives : [];
+    for (let pi = 0; pi < prims.length; pi++) {
+      const P = prims[pi]; if (!P) continue;
       const mode = P.mode == null ? 4 : P.mode; if (mode < 4 || mode > 6 || !P.attributes || P.attributes.POSITION == null) continue;
-      const key = `${mi}:${(mesh.primitives || []).indexOf(P)}`;
+      const key = `${mi}:${pi}`;
       let pr = meshCache.get(key);
       if (!pr) { pr = { pos: await acc(P.attributes.POSITION), idx: P.indices != null ? await acc(P.indices) : null }; meshCache.set(key, pr); }
       const pos = pr.pos, nv = pos.length / 3, n = pr.idx ? pr.idx.length : nv, at = k => (pr.idx ? pr.idx[k] : k);
@@ -145,13 +161,13 @@ async function gltf(buf, name, env = {}) {
     const M = mul(parent, local(N));
     if (N.mesh != null) await drawMesh(N.mesh, M);
     seen.add(ni);
-    for (const c of N.children || []) await walk(c, M, depth + 1, seen);
+    for (const c of Array.isArray(N.children) ? N.children : []) await walk(c, M, depth + 1, seen);
     seen.delete(ni);
   };
   const I = Float64Array.of(1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1);
   const scene = (G.scenes || [])[G.scene | 0];
   let roots = scene && Array.isArray(scene.nodes) ? scene.nodes : null;
-  if (!roots && nodes.length) { const kids = new Set(nodes.flatMap(n => n.children || [])); roots = nodes.map((_, i) => i).filter(i => !kids.has(i)); }
+  if (!roots && nodes.length) { const kids = new Set(nodes.flatMap(n => (n && Array.isArray(n.children) ? n.children : []))); roots = nodes.map((_, i) => i).filter(i => !kids.has(i)); }
   if (roots && roots.length) for (const r of roots) await walk(r, I, 0, new Set());
   if (!out.length && !meshes) for (let i = 0; i < (G.meshes || []).length; i++) await drawMesh(i, I);
   if (!out.length) throw bad();
@@ -178,6 +194,9 @@ function ply(buf) {
   const V = els.find(e => e.name === 'vertex'); if (!V || V.count > 5e7) throw bad();
   const xi = V.props.findIndex(q => q.name === 'x'), yi = V.props.findIndex(q => q.name === 'y'), zi = V.props.findIndex(q => q.name === 'z');
   if (xi < 0 || yi < 0 || zi < 0) throw bad();
+  /* a face's corners: its vertex_indices (or vertex_index) list, else its first list (a face may also list its
+     texture coordinates, before or after them) */
+  for (const E of els) { const k = E.props.findIndex(q => q.list && /^vertex_ind(ices|ex)$/.test(q.name)); E.li = k >= 0 ? k : E.props.findIndex(q => q.list); }
   const face = (idx, nv) => {
     for (let k = 1; k + 1 < idx.length && out.length < MAX_OUT; k++) {
       const a = idx[0], b2 = idx[k], c = idx[k + 1];
@@ -186,22 +205,22 @@ function ply(buf) {
   };
   if (fmt === 'ascii') {
     const text = new TextDecoder().decode(b.subarray(p)), tok = text.split(/\s+/).filter(Boolean); let q = 0;
-    for (const E of els) for (let i = 0; i < E.count; i++) {
+    for (const E of els) for (let i = 0; i < E.count && E.props.length; i++) {
       const vals = [];
       for (const P of E.props) { if (q >= tok.length) break; if (P.list) { const n = Math.min(+tok[q++] || 0, 1000); const l = []; for (let k = 0; k < n; k++) l.push(+tok[q++]); vals.push(l); } else vals.push(+tok[q++]); }
       if (E === V) verts.push(vals[xi], vals[yi], vals[zi]);
-      else if (E.name === 'face') { const l = vals.find(Array.isArray); if (l) face(l, verts.length / 3); }
+      else if (E.name === 'face') { const l = vals[E.li]; if (l) face(l, verts.length / 3); }
       if (q >= tok.length) break;
     }
   } else {
     const le = fmt === 'binary_little_endian', dv = new DataView(b.buffer, b.byteOffset, b.byteLength);
     const rd = ty => { const c = PLY_T[ty]; if (!c || p + c[0] > b.length) { p = b.length + 1; return 0; } const v = dv[c[1]](p, le); p += c[0]; return v; };
     for (const E of els) {
-      for (let i = 0; i < E.count && p <= b.length; i++) {
+      for (let i = 0; i < E.count && p <= b.length && E.props.length; i++) {
         if (E === V) { const vals = E.props.map(P => P.list ? (() => { const n = rd(P.ct); for (let k = 0; k < n; k++) rd(P.it); return 0; })() : rd(P.t)); verts.push(vals[xi], vals[yi], vals[zi]); }
         else if (E.name === 'face') {
           let l = null;
-          for (const P of E.props) { if (P.list) { const n = rd(P.ct); if (n > 1000) { p = b.length + 1; break; } const a = new Array(n); for (let k = 0; k < n; k++) a[k] = rd(P.it); if (!l) l = a; } else rd(P.t); }
+          for (let j = 0; j < E.props.length; j++) { const P = E.props[j]; if (P.list) { const n = rd(P.ct); if (n > 1000) { p = b.length + 1; break; } const a = new Array(n); for (let k = 0; k < n; k++) a[k] = rd(P.it); if (j === E.li) l = a; } else rd(P.t); }
           if (l && p <= b.length) face(l, verts.length / 3);
         } else for (const P of E.props) { if (P.list) { const n = rd(P.ct); if (n > 1e6) { p = b.length + 1; break; } for (let k = 0; k < n; k++) rd(P.it); } else rd(P.t); }
       }
@@ -222,7 +241,7 @@ function off(buf) {
   let counts = head.slice(1); li++;
   if (counts.length < 2) counts = (lines[li++] || '').split(/\s+/);
   const nv = +counts[0], nf = +counts[1];
-  if (!(nv > 0 && nv < 5e7) || !(nf >= 0)) throw bad();
+  if (!(nv > 0 && nv <= lines.length - li) || !(nf >= 0)) throw bad();   /* (a vertex a line: a header can't ask for more) */
   const v = new Float64Array(nv * 3);
   for (let i = 0; i < nv; i++) { const w = (lines[li++] || '').split(/\s+/); v[i * 3] = +w[0]; v[i * 3 + 1] = +w[1]; v[i * 3 + 2] = +w[2]; }
   void normal; void color; void tex;
@@ -246,11 +265,12 @@ if (R.model) {
   R.model.open = (buf, name, path) => {
     const e = extOf(name);
     if (!OWN.has(e)) return base(buf, name);
-    const N = R.native, dir = path ? String(path).replace(/[\\/][^\\/]*$/, '') : '';
+    const N = R.native, dir = /[\\/]/.test(path || '') ? String(path).replace(/[\\/][^\\/]*$/, '') : '';
     const sep = String(path || '').includes('\\') ? '\\' : '/';
     const env = { readBeside: dir && N && N.bytes ? rel => N.bytes(dir + sep + rel.join(sep)) : null };
     const run = e === 'gltf' || e === 'glb' ? gltf(buf, name, env) : Promise.resolve().then(() => (e === 'ply' ? ply(buf) : off(buf)));
-    return run.then(pos => R.model.build(pos)).catch(err => { throw err && err.message === 'bad_model' ? new Error(t("It isn't a valid {fmt} model, or it's damaged.", { fmt: e === 'glb' || e === 'gltf' ? 'glTF' : e.toUpperCase() })) : err; });
+    /* a damaged file's own errors (a field of the wrong type, a size no buffer can hold) said as a damaged model */
+    return run.then(pos => R.model.build(pos)).catch(err => { throw err && (err.message === 'bad_model' || err instanceof TypeError || err instanceof RangeError) ? new Error(t("It isn't a valid {fmt} model, or it's damaged.", { fmt: e === 'glb' || e === 'gltf' ? 'glTF' : e.toUpperCase() })) : err; });
   };
 }
 R.mesh = { gltf, ply, off, safeRel };
