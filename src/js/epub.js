@@ -150,7 +150,7 @@ async function open(buf) {
   }
   const meta = n => { const e = byLocal(opf, n)[0]; return e ? e.textContent.trim() : ''; };
   const title = meta('title'), author = meta('creator');
-  const items = {}, urls = [], imgs = new Map(), pics = [];
+  const items = Object.create(null), urls = [], imgs = new Map(), pics = [];  /* keyed by the book's own item ids: never __proto__ onto every object */
   for (const it of byLocal(opf, 'item')) items[it.getAttribute('id')] = { href: join(opfP, dec(it.getAttribute('href') || '')), type: it.getAttribute('media-type') || '', props: it.getAttribute('properties') || '' };
   const spineEl = byLocal(opf, 'spine')[0];
   const spine = byLocal(spineEl, 'itemref').filter(r => r.getAttribute('linear') !== 'no').map(r => items[r.getAttribute('idref')]).filter(it => it && /x?html/i.test(it.type || it.href));
