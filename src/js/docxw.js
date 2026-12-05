@@ -16,10 +16,19 @@ const langTag = () => { const l = R.i18n && R.i18n.locale; return /^[a-z]{2}-[A-
 const alignIn = (xml, jc) => xml.replace(/<w:pPr>((?:(?!<\/w:pPr>)[\s\S])*)<\/w:pPr>/g, (all, inner) => inner.includes('<w:jc ') ? all : `<w:pPr>${inner}<w:jc w:val="${jc}"/></w:pPr>`);
 
 async function fromHtml(root, o = {}) {
-  const rels = [], media = [];
+  const rels = [], noteRels = [], media = [];
   let relN = 0, picN = 0, listN = 2;
   const lists = [];
-  const rel = (type, target, external) => { const id = `rId${++relN + 10}`; rels.push(`<Relationship Id="${id}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/${type}" Target="${x(target)}"${external ? ' TargetMode="External"' : ''}/>`); return id; };
+  /* the relationships of the part being written: the document's, or the footnotes' (a link or a picture in a note) */
+  let partRels = rels;
+  const rel = (type, target, external) => { const id = `rId${++relN + 10}`; partRels.push(`<Relationship Id="${id}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/${type}" Target="${x(target)}"${external ? ' TargetMode="External"' : ''}/>`); return id; };
+  /* footnotes and endnotes as the reader shows them (js/docx.js): a number <sup class="dx-fn"> where each is referred
+     to, their text in the list after "Notes" at the end. Written back as Word's footnotes (an endnote becomes one too),
+     each where its first reference is; the list is not written as text. A number whose note is gone (or a list that
+     was deleted) stays a plain superscript number */
+  const notesOl = [...root.querySelectorAll('ol.dx-notes')].pop() || null;
+  const noteLi = notesOl ? [...notesOl.children].filter(c => c.localName === 'li') : [];
+  const noteIds = new Map(), noteXml = [];
 
   /* a run of text with the formatting gathered on the way down */
   const run = (text, f) => {
@@ -41,12 +50,17 @@ async function fromHtml(root, o = {}) {
       data = new Uint8Array(await (await new Promise(r => c.toBlob(r, 'image/png'))).arrayBuffer());
     }
     const name = `media/image${++mediaN}.${ext === 'svg' ? 'png' : ext}`; media.push([`word/${name}`, data]);
-    return rel('image', name);
+    return name;
   };
+  /* (one relationship per picture and part: the document's, or the footnotes') */
+  const picRels = new Map();
   const picture = async img => {
     try {
       if (!embedded.has(img.src)) embedded.set(img.src, embed(img).catch(() => null));
-      const id = await embedded.get(img.src); if (!id) return '';
+      const name = await embedded.get(img.src); if (!name) return '';
+      const rk = `${partRels === rels ? 'd' : 'n'}|${name}`;
+      if (!picRels.has(rk)) picRels.set(rk, rel('image', name));
+      const id = picRels.get(rk);
       /* a picture without a size of its own is measured once it is decoded, never written as 400 × 300 */
       if (!img.getAttribute('width') && !img.naturalWidth && img.decode) await img.decode().catch(() => {});
       ++picN;
@@ -65,6 +79,11 @@ async function fromHtml(root, o = {}) {
       if (t === 'br') { out += '<w:r><w:br/></w:r>'; continue; }
       if (t === 'img') { out += await picture(n); continue; }
       if (n.classList && (n.classList.contains('dx-tab'))) { out += '<w:r><w:tab/></w:r>'; continue; }
+      /* a note's number: the note itself, where it is first referred to (not inside another note) */
+      if (t === 'sup' && n.classList.contains('dx-fn') && partRels === rels) {
+        const k = parseInt(n.textContent.trim(), 10), li = /^\d+$/.test(n.textContent.trim()) && k > 0 ? noteLi[k - 1] : null;
+        if (li && !noteIds.has(k)) { const id = noteIds.size + 1; noteIds.set(k, id); noteXml.push([id, li]); out += `<w:r><w:rPr><w:vertAlign w:val="superscript"/></w:rPr><w:footnoteReference w:id="${id}"/></w:r>`; continue; }
+      }
       const g = { ...f };
       if (t === 'b' || t === 'strong' || /^(bold|[6-9]00)$/.test(st.fontWeight || '')) g.b = true;
       if (t === 'i' || t === 'em' || st.fontStyle === 'italic') g.i = true;
@@ -102,6 +121,12 @@ async function fromHtml(root, o = {}) {
       await flush();
       if (n.nodeType !== 1) continue;
       const t = n.localName;
+      /* the list of notes, at the end: the notes referred to are footnotes now; only those no number refers to any more
+         stay as text, under their heading */
+      if (notesOl && (n === notesOl || (n.classList.contains('dx-notes-h') && n.nextElementSibling === notesOl))) {
+        const left = noteLi.filter((_, i) => !noteIds.has(i + 1)); if (!left.length) continue;
+        if (n === notesOl) { const rest = n.cloneNode(false); left.forEach(li => rest.appendChild(li.cloneNode(true))); out += await blocks({ childNodes: [rest] }, lvl); continue; }
+      }
       if (/^h[1-6]$/.test(t)) { const lv = n.classList.contains('dx-title') ? 0 : Math.max(1, Math.min(6, +t[1] - (o.shift ? 1 : 0))); out += para(await inline(n), { style: lv ? `Heading${lv}` : 'Title', jc: align(n) }); continue; }
       if (t === 'p') { out += para(await inline(n), { style: quote || (n.classList.contains('dx-sub') ? 'Subtitle' : ''), jc: align(n) }); continue; }
       if (t === 'ul' || t === 'ol') {
@@ -134,7 +159,9 @@ async function fromHtml(root, o = {}) {
             if (c.classList.contains('dx-merged')) { xml += `<w:tc><w:tcPr>${gs}<w:vMerge/></w:tcPr><w:p/></w:tc>`; continue; }
             const below = tr.nextElementSibling && [...tr.nextElementSibling.children][[...tr.children].indexOf(c)], starts = below && below.classList.contains('dx-merged');
             const inner = await blocks(c, 0);
-            xml += `<w:tc>${gs || starts ? `<w:tcPr>${gs}${starts ? '<w:vMerge w:val="restart"/>' : ''}</w:tcPr>` : ''}${inner || '<w:p/>'}</w:tc>`;
+            /* the cell's own colour (a Word cell's shading, js/docx.js) */
+            const fill = c.style ? hex(c.style.getPropertyValue('--hl')) || hex(c.style.backgroundColor) : null, shd = fill ? `<w:shd w:val="clear" w:color="auto" w:fill="${fill}"/>` : '';
+            xml += `<w:tc>${gs || starts || shd ? `<w:tcPr>${gs}${starts ? '<w:vMerge w:val="restart"/>' : ''}${shd}</w:tcPr>` : ''}${inner || '<w:p/>'}</w:tc>`;
           }
           xml += '</w:tr>';
         }
@@ -151,6 +178,22 @@ async function fromHtml(root, o = {}) {
 
   let body = await blocks(root);
   if (/<\/w:tbl>$/.test(body)) body += '<w:p/>';
+  /* the footnotes: Word's two separators, then each note, its number mark first (its links and pictures are the
+     footnotes part's own relationships) */
+  let notes = '';
+  if (noteXml.length) {
+    partRels = noteRels;
+    for (const [id, li] of noteXml) {
+      /* the number, then a space (one: a note read from Word keeps the one written after its number) */
+      const mark = `<w:r><w:rPr><w:vertAlign w:val="superscript"/></w:rPr><w:footnoteRef/></w:r>${/^\s/.test(li.textContent) ? '' : '<w:r><w:t xml:space="preserve"> </w:t></w:r>'}`;
+      let inner = (await blocks(li)).replace(/<w:pPr>(?!<w:pStyle)/g, '<w:pPr><w:pStyle w:val="FootnoteText"/>');
+      inner = /^<w:p><w:pPr>/.test(inner) ? inner.replace('</w:pPr>', `</w:pPr>${mark}`) : `<w:p><w:pPr><w:pStyle w:val="FootnoteText"/></w:pPr>${mark}</w:p>${inner}`;
+      notes += `<w:footnote w:id="${id}">${inner}</w:footnote>`;
+    }
+    partRels = rels;
+    const sep = (k, el) => `<w:footnote w:type="${k}" w:id="${k === 'separator' ? -1 : 0}"><w:p><w:pPr><w:spacing w:after="0" w:line="240" w:lineRule="auto"/></w:pPr><w:r><w:${el}/></w:r></w:p></w:footnote>`;
+    notes = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:footnotes ${W}>${sep('separator', 'separator')}${sep('continuationSeparator', 'continuationSeparator')}${notes}</w:footnotes>`;
+  }
   const mar = MARGINS[o.margins] || MARGINS.normal, lang = langTag();
   const doc = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:document ${W}><w:body>${body || '<w:p/>'}<w:sectPr><w:pgSz w:w="11906" w:h="16838"/><w:pgMar w:top="${mar}" w:right="${mar}" w:bottom="${mar}" w:left="${mar}" w:header="708" w:footer="708" w:gutter="0"/></w:sectPr></w:body></w:document>`;
   const heading = (id, name, sz, extra = '') => `<w:style w:type="paragraph" w:styleId="${id}"><w:name w:val="${name}"/><w:basedOn w:val="Normal"/><w:next w:val="Normal"/><w:qFormat/><w:pPr><w:keepNext/><w:spacing w:before="240" w:after="80"/>${extra}</w:pPr><w:rPr><w:b/><w:sz w:val="${sz}"/></w:rPr></w:style>`;
@@ -160,13 +203,15 @@ async function fromHtml(root, o = {}) {
 <w:style w:type="paragraph" w:styleId="Subtitle"><w:name w:val="Subtitle"/><w:basedOn w:val="Normal"/><w:qFormat/><w:rPr><w:color w:val="595959"/><w:sz w:val="28"/></w:rPr></w:style>
 ${heading('Heading1', 'heading 1', 36, '<w:outlineLvl w:val="0"/>')}${heading('Heading2', 'heading 2', 30, '<w:outlineLvl w:val="1"/>')}${heading('Heading3', 'heading 3', 26, '<w:outlineLvl w:val="2"/>')}${heading('Heading4', 'heading 4', 24, '<w:outlineLvl w:val="3"/>')}${heading('Heading5', 'heading 5', 22, '<w:outlineLvl w:val="4"/>')}${heading('Heading6', 'heading 6', 22, '<w:outlineLvl w:val="5"/>')}
 <w:style w:type="paragraph" w:styleId="Quote"><w:name w:val="Quote"/><w:basedOn w:val="Normal"/><w:qFormat/><w:pPr><w:ind w:left="720"/></w:pPr><w:rPr><w:i/><w:color w:val="404040"/></w:rPr></w:style>
+<w:style w:type="paragraph" w:styleId="FootnoteText"><w:name w:val="footnote text"/><w:basedOn w:val="Normal"/><w:pPr><w:spacing w:after="0" w:line="240" w:lineRule="auto"/></w:pPr><w:rPr><w:sz w:val="20"/></w:rPr></w:style>
 <w:style w:type="table" w:styleId="TableGrid"><w:name w:val="Table Grid"/></w:style></w:styles>`;
   const lvls = (fmt, text) => Array.from({ length: 9 }, (_, i) => `<w:lvl w:ilvl="${i}"><w:start w:val="1"/><w:numFmt w:val="${fmt}"/><w:lvlText w:val="${fmt === 'bullet' ? ['•', '◦', '▪'][i % 3] : `%${i + 1}.`}"/><w:lvlJc w:val="left"/><w:pPr><w:ind w:left="${720 * (i + 1)}" w:hanging="360"/></w:pPr></w:lvl>`).join('');
   const numbering = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:numbering xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:abstractNum w:abstractNumId="0">${lvls('bullet')}</w:abstractNum><w:abstractNum w:abstractNumId="1">${lvls('decimal')}</w:abstractNum><w:num w:numId="1"><w:abstractNumId w:val="0"/></w:num>${lists.map((st, i) => `<w:num w:numId="${i + 3}"><w:abstractNumId w:val="1"/><w:lvlOverride w:ilvl="0"><w:startOverride w:val="${st}"/></w:lvlOverride></w:num>`).join('')}</w:numbering>`;
-  const docRels = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/><Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/numbering" Target="numbering.xml"/>${rels.join('')}</Relationships>`;
-  const types = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Default Extension="png" ContentType="image/png"/><Default Extension="jpeg" ContentType="image/jpeg"/><Default Extension="gif" ContentType="image/gif"/><Default Extension="bmp" ContentType="image/bmp"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/><Override PartName="/word/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.styles+xml"/><Override PartName="/word/numbering.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.numbering+xml"/></Types>`;
+  const docRels = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/><Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/numbering" Target="numbering.xml"/>${notes ? '<Relationship Id="rId3" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/footnotes" Target="footnotes.xml"/>' : ''}${rels.join('')}</Relationships>`;
+  const relsOf = list => `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">${list.join('')}</Relationships>`;
+  const types = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Default Extension="png" ContentType="image/png"/><Default Extension="jpeg" ContentType="image/jpeg"/><Default Extension="gif" ContentType="image/gif"/><Default Extension="bmp" ContentType="image/bmp"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/><Override PartName="/word/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.styles+xml"/><Override PartName="/word/numbering.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.numbering+xml"/>${notes ? '<Override PartName="/word/footnotes.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.footnotes+xml"/>' : ''}</Types>`;
   const pkg = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/></Relationships>`;
-  return new Uint8Array(await R.zip.make([['[Content_Types].xml', types], ['_rels/.rels', pkg], ['word/document.xml', doc], ['word/styles.xml', styles], ['word/numbering.xml', numbering], ['word/_rels/document.xml.rels', docRels], ...media]));
+  return new Uint8Array(await R.zip.make([['[Content_Types].xml', types], ['_rels/.rels', pkg], ['word/document.xml', doc], ['word/styles.xml', styles], ['word/numbering.xml', numbering], ['word/_rels/document.xml.rels', docRels], ...(notes ? [['word/footnotes.xml', notes]] : []), ...(notes && noteRels.length ? [['word/_rels/footnotes.xml.rels', relsOf(noteRels)]] : []), ...media]));
 }
 
 R.docxw = { fromHtml, alignIn };

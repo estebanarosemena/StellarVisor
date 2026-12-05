@@ -190,6 +190,16 @@ await test('word: the sample reads with its headings, list and table', async () 
   ok(x.html.includes('class="dx-title"') && x.html.includes('<ul>') && x.html.includes('<thead>'), 'title, list or table header missing');
   ok(x.words > 60, `words: ${x.words}`);
 });
+await test('word: a note\'s number is raised once, and a link in a footnote is found in the footnotes\' own relationships', async () => {
+  const W = 'xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"';
+  const rels = '<?xml version="1.0"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId4" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/hyperlink" Target="https://example.com/" TargetMode="External"/></Relationships>';
+  const x = await wordHtml(R.zip.make([
+    ['word/document.xml', `<?xml version="1.0"?><w:document ${W}><w:body><w:p><w:r><w:t>Claim</w:t></w:r><w:r><w:rPr><w:vertAlign w:val="superscript"/></w:rPr><w:footnoteReference w:id="2"/></w:r></w:p></w:body></w:document>`],
+    ['word/footnotes.xml', `<?xml version="1.0"?><w:footnotes ${W}><w:footnote w:id="2"><w:p><w:r><w:t xml:space="preserve">See </w:t></w:r><w:hyperlink r:id="rId4"><w:r><w:t>the site</w:t></w:r></w:hyperlink></w:p></w:footnote></w:footnotes>`],
+    ['word/_rels/footnotes.xml.rels', rels]]));
+  ok(x.html.includes('Claim<sup class="dx-fn">1</sup>') && !x.html.includes('<sup><sup'), `the number: ${x.html}`);
+  ok(x.html.includes('href="https://example.com/"'), `the note's link was lost: ${x.html}`);
+});
 await test('word: a numbered list goes on counting after a paragraph, and a damaged level stays within Word\'s nine', async () => {
   const item = (s, lvl = '0') => `<w:p><w:pPr><w:numPr><w:ilvl w:val="${lvl}"/><w:numId w:val="1"/></w:numPr></w:pPr><w:r><w:t>${s}</w:t></w:r></w:p>`;
   const num = '<w:abstractNum w:abstractNumId="0"><w:lvl w:ilvl="0"><w:start w:val="1"/><w:numFmt w:val="decimal"/></w:lvl></w:abstractNum><w:num w:numId="1"><w:abstractNumId w:val="0"/></w:num>';

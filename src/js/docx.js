@@ -128,8 +128,9 @@ async function toHtml(buf) {
   }
   /* where each numbered list has got to, so a list broken by a paragraph goes on counting, as in Word */
   const counters = {};
-  const relOf = {};
-  if (rels) for (const r of rels.getElementsByTagName('Relationship')) relOf[r.getAttribute('Id')] = { target: r.getAttribute('Target') || '', external: r.getAttribute('TargetMode') === 'External' };
+  /* the relationships (pictures, links) of the part being read: the document's, then the footnotes' and endnotes' own */
+  const relsOf = x => { const m = {}; if (x) for (const r of x.getElementsByTagName('Relationship')) m[r.getAttribute('Id')] = { target: r.getAttribute('Target') || '', external: r.getAttribute('TargetMode') === 'External' }; return m; };
+  let relOf = relsOf(rels);
 
   /* the document is turned into HTML in one go, without waiting on anything; a picture is a mark (<img data-dxp="n">,
      a tag like the picture's own, so a heading or a code block treats it the same) read and put in place at the end */
@@ -186,7 +187,8 @@ async function toHtml(buf) {
     if (on(pr, 'w:i')) out = `<i>${out}</i>`;
     const u = val(pr, 'w:u'); if (u && u !== 'none' && !link) out = `<u>${out}</u>`;
     if (on(pr, 'w:strike') || on(pr, 'w:dstrike')) out = `<s>${out}</s>`;
-    const va = val(pr, 'w:vertAlign'); if (va === 'superscript') out = `<sup>${out}</sup>`; else if (va === 'subscript') out = `<sub>${out}</sub>`;
+    /* (a note's number is already raised: its run's own superscript would raise it twice) */
+    const va = val(pr, 'w:vertAlign'); if (va === 'superscript') { if (!/^<sup class="dx-fn">\d+<\/sup>$/.test(out)) out = `<sup>${out}</sup>`; } else if (va === 'subscript') out = `<sub>${out}</sub>`;
     if (on(pr, 'w:caps')) css.push('text-transform:uppercase'); else if (on(pr, 'w:smallCaps')) css.push('font-variant:small-caps');
     const font = val(pr, 'w:rFonts', 'w:ascii') || val(pr, 'w:rFonts', 'w:hAnsi');
     if (font && /mono|courier|consolas|menlo/i.test(font)) out = `<code>${out}</code>`;
@@ -292,8 +294,9 @@ async function toHtml(buf) {
     /* each note by its id, found once (not by walking every note for every reference) */
     const endXml = xml(await z.text(`${dir}endnotes.xml`)), byId = (x, tag) => { const m = new Map(); if (x) for (const n of x.getElementsByTagName(tag)) { const id = n.getAttribute('w:id'); if (!m.has(id)) m.set(id, n); } return m; };
     const fns = byId(notesXml, 'w:footnote'), ens = byId(endXml, 'w:endnote');
+    const fnRels = relsOf(xml(await z.text(`${dir}_rels/footnotes.xml.rels`))), enRels = relsOf(xml(await z.text(`${dir}_rels/endnotes.xml.rels`)));
     let list = '';
-    for (const n of notes) { const el = (n.kind === 'w:footnoteReference' ? fns : ens).get(n.id); list += `<li>${el ? blocks(el, true) : ''}</li>`; }
+    for (const n of notes) { const fn = n.kind === 'w:footnoteReference', el = (fn ? fns : ens).get(n.id); relOf = fn ? fnRels : enRels; list += `<li>${el ? blocks(el, true) : ''}</li>`; }
     html += `<h6 class="dx-notes-h">${esc(R.t('Notes'))}</h6><ol class="dx-notes">${list}</ol>`;
   }
   /* the pictures the HTML still has (a code block drops its own), in order; a picture the document shows several times
