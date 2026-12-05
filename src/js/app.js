@@ -1555,6 +1555,7 @@ function renderDoc(animate) {
   if (k !== 'pdf') R.pdf.close();
   if (k !== 'comic') R.comic.close();  /* its pages' object URLs and the strip's watcher go at once */
   if (k !== 'md') dropImgCache();      /* a Markdown document's pictures, read from the disk */
+  bookStop();                          /* a book's chapters still to come, and the watcher of its pictures */
   R.imgedit.unmount();  /* the image editor is drawn again by Edit */
   stopMedia();  /* a player draws itself again (render), from where it was */
   if (md.iv) { md.iv.destroy(); md.iv = null; }
@@ -2049,7 +2050,7 @@ async function fillFromBytes(doc, data) {
     return true;
   } catch (e) { toast(t("Couldn't read it"), { sub: `${base}: ${kind === 'font' ? fontErr(e) : docxErr(e)}`, sound: 'error' }); return false; }
 }
-const freeDoc = d => { if (isMedia(d.kind)) freeMedia(d); if (d.view && !isMedia(d.kind) && VIEWS[d.kind] && VIEWS[d.kind].free) VIEWS[d.kind].free(d); if (d.ie) R.imgedit.free(d); if (d.url) { URL.revokeObjectURL(d.url); d.url = null; } [d.docx, d.book, d.comic, d.mail].forEach(x => x && x.urls.forEach(u => URL.revokeObjectURL(u))); if (d.font && d.font.face) document.fonts.delete(d.font.face); };
+const freeDoc = d => { if (isMedia(d.kind)) freeMedia(d); if (d.view && !isMedia(d.kind) && VIEWS[d.kind] && VIEWS[d.kind].free) VIEWS[d.kind].free(d); if (d.ie) R.imgedit.free(d); if (d.url) { URL.revokeObjectURL(d.url); d.url = null; } [d.docx, d.book, d.comic, d.mail].forEach(x => x && x.urls.forEach(u => URL.revokeObjectURL(u))); if (d.book) d.book.freed = true; /* (a picture still being read is not given an address) */ if (d.font && d.font.face) document.fonts.delete(d.font.face); };
 /* a document something can still come back to: a draft, or a draft opened from it (its Back button returns to it) */
 const inUse = d => [...drafts.values(), ...opened.filter(e => e.doc)].some(x => { for (let c = x.doc, n = 0; c && n < 32; c = (c.inZip || c.inMail || {}).doc, n++) if (c === d) return true; return false; });
 async function openInZip(name, zd = md.doc) {
@@ -2345,7 +2346,8 @@ function bookScrollTo(pos) {
 }
 function saveBookPos() {
   const d = md.doc; if (!d || !d.book) return;
-  const max = mdScroll.scrollHeight - mdScroll.clientHeight; if (max <= 0) return;
+  /* (the chapters not yet on the sheet count with the height they will hold) */
+  const max = mdScroll.scrollHeight - mdScroll.clientHeight + (bookFill && bookFill.d === d ? bookFill.rest * md.ez : 0); if (max <= 0) return;
   const all = R.load('sr.books', {}), a = mdScroll.scrollTop > 0 ? bookAnchor() : null;
   all[bookKey(d)] = Object.assign({ p: +(mdScroll.scrollTop / max).toFixed(4), t: Date.now() }, a ? { a } : {});
   const keys = Object.keys(all).sort((a, b) => all[b].t - all[a].t); keys.slice(60).forEach(k => delete all[k]);
@@ -2354,10 +2356,78 @@ function saveBookPos() {
 let bookT = 0;
 mdScroll.addEventListener('scroll', () => { if (md.doc && md.doc.book) { clearTimeout(bookT); bookT = setTimeout(saveBookPos, 600); } }, { passive: true });
 addEventListener('pagehide', saveBookPos);
+/* a long book is put on the sheet a few chapters at a time: the first ones at once, the others in short tasks after it
+   (a book of 60 long chapters made one task of ~12 s before its first frame). Each chapter is laid out and painted only near
+   the screen (content-visibility, reader.css), holding until then a height guessed from its length, so the place in
+   the book and its share stay about right. What needs the whole book (find, a jump to a chapter or an anchor, the place
+   you left, printing) puts the rest on the sheet first (bookAll). An EPUB's pictures are read from it as they come
+   near the screen (js/epub.js gives their numbers, not their bytes) */
+const BOOK_FIRST = 150000, BOOK_PX = .4;  /* characters of HTML drawn at once; a guess of the height each one makes */
+let bookFill = null, bookIO = null;
+/* (short tasks one after the other, not idle moments: the app's own frames leave few of those, and waiting for them
+   made the book take 8 s to be whole instead of about one) */
+const bookIdle = f => setTimeout(f, 0), bookUnidle = h => clearTimeout(h);
+const bookGuess = h => Math.max(200, Math.round(h.length * BOOK_PX));
+/* a chapter with the height it holds until it is drawn */
+const bookPart = h => h.startsWith('<section class="bk-ch"') ? `<section style="contain-intrinsic-size:auto ${bookGuess(h)}px"${h.slice(8)}` : h;
+function bookStop() { if (bookFill) { bookUnidle(bookFill.t); bookFill = null; } if (bookIO) { bookIO.disconnect(); bookIO = null; } }
+/* the chapters from the next one up to (not including) `to`, put on the sheet in one go; their pictures watched */
+function bookAdd(f, to) {
+  let h = ''; for (to = Math.min(to, f.parts.length); f.next < to; f.next++) { h += bookPart(f.parts[f.next]); f.rest -= bookGuess(f.parts[f.next]); }
+  if (!h) return;
+  const last = f.box.lastElementChild;
+  f.box.insertAdjacentHTML('beforeend', h);
+  if (bookIO) for (let el = last ? last.nextElementSibling : f.box.firstElementChild; el; el = el.nextElementSibling) el.querySelectorAll('img[data-bk]').forEach(i => bookIO.observe(i));
+}
+function bookMore() {
+  const f = bookFill; if (!f) return;
+  if (md.doc !== f.d || !f.box.isConnected) { bookFill = null; return; }
+  const t0 = performance.now();
+  /* about 60 000 characters at a time (a long chapter alone), so the frame that follows stays short too */
+  let n = 0;
+  do { n += f.parts[f.next].length; bookAdd(f, f.next + 1); } while (f.next < f.parts.length && n + f.parts[f.next].length < 60000 && performance.now() - t0 < 10);
+  if (f.next < f.parts.length) f.t = bookIdle(bookMore);
+  else { bookFill = null; requestAnimationFrame(spy); }
+}
+/* the rest of the book on the sheet now (or until `until` says it is there) */
+function bookAll(until) {
+  const f = bookFill; if (!f) return;
+  if (md.doc !== f.d || !f.box.isConnected) { bookStop(); return; }
+  while (f.next < f.parts.length && !(until && until())) bookAdd(f, until ? f.next + 1 : f.parts.length);
+  if (f.next >= f.parts.length) { bookUnidle(f.t); bookFill = null; }
+}
+/* a picture of the book, read when it nears the screen; each read once while the book is open (one address however
+   many times it is shown), let go with the book (freeDoc) */
+function bookPic(b, img) {
+  const n = +img.dataset.bk; img.removeAttribute('data-bk');
+  const pics = b.pics || (b.pics = new Map());
+  let p = pics.get(n);
+  if (!p) { p = b.picture(n).then(blob => { if (!blob || b.freed) return null; const u = URL.createObjectURL(blob); b.urls.push(u); return u; }, () => null); pics.set(n, p); }
+  /* (resolves once the picture is shown, or has failed) */
+  return p.then(u => {
+    if (!img.isConnected) return;
+    if (u) { img.src = u; return img.decode().catch(() => {}); }
+    if (!img.alt) { img.remove(); return; }
+    const c = document.createElement('span'); c.className = 'img-off'; c.innerHTML = `<span>${esc(img.alt)}</span>`; img.replaceWith(c);
+  });
+}
 function renderBook() {
   const d = md.doc, b = d.book;
-  layoutPages(`${b.title || b.author ? `<header class="bk-title">${b.title ? `<h1 class="bk-t">${esc(b.title)}</h1>` : ''}${b.author ? `<p class="bk-a">${esc(b.author)}</p>` : ''}</header>` : ''}${b.html}`, false);
+  bookStop();
+  const parts = b.parts || (b.parts = b.html.split(/(?=<section class="bk-ch")/).filter(Boolean));
+  let first = 0; for (let n = 0; first < parts.length && (!first || n < BOOK_FIRST); first++) n += parts[first].length;
+  layoutPages(`${b.title || b.author ? `<header class="bk-title">${b.title ? `<h1 class="bk-t">${esc(b.title)}</h1>` : ''}${b.author ? `<p class="bk-a">${esc(b.author)}</p>` : ''}</header>` : ''}${parts.slice(0, first).map(bookPart).join('')}`, false);
   mdBody.classList.add('book');
+  const box = $('.pg', mdBody);
+  if (b.picture && window.IntersectionObserver) {
+    bookIO = new IntersectionObserver(es => { for (const e of es) if (e.isIntersecting) { bookIO.unobserve(e.target); bookPic(b, e.target); } }, { root: mdScroll, rootMargin: '1500px 0px' });
+    $$('img[data-bk]', box).forEach(i => bookIO.observe(i));
+  }
+  if (first < parts.length) {
+    bookFill = { d, parts, box, next: first, rest: 0, t: 0 };
+    for (let i = first; i < parts.length; i++) bookFill.rest += bookGuess(parts[i]);
+    bookFill.t = bookIdle(bookMore);
+  }
   md.toc = b.toc; md.words = b.words;
   const mins = Math.max(1, Math.round(b.words / 230)), time = mins < 60 ? `${mins} min` : `${Math.floor(mins / 60)} h ${mins % 60 ? `${mins % 60} min` : ''}`.trim();
   md.stats = [[R.num(b.words), t('words')], [time, t('to read')], [b.chapters, b.chapters === 1 ? t('chapter') : t('chapters')]];
@@ -2369,8 +2439,12 @@ function renderBook() {
     /* the sheet's entrance (each chapter rising, a little smaller) is ended first: a chapter thousands of pixels tall,
        scaled, moves the place being measured by tens of pixels, and it is not seen from the middle of a book anyway */
     mdBody.getAnimations({ subtree: true }).forEach(a => a.finish());
-    /* the block it was at; a place saved by an older version, or in a book that has changed, by its share of the height */
-    const at = bookScrollTo(pos.a);
+    /* the block it was at (the chapters up to it put on the sheet first); a place saved by an older version, or in a
+       book that has changed, by its share of the height of the whole book */
+    const a = pos.a && Array.isArray(pos.a.path) ? pos.a : null;
+    if (a) bookAll(() => a.id ? document.getElementById(a.id) : box.children.length > (a.path[0] || 0));
+    let at = bookScrollTo(a);
+    if (at == null) { bookAll(); at = bookScrollTo(a); }
     mdScroll.scrollTop = at != null ? at : pos.p * (mdScroll.scrollHeight - mdScroll.clientHeight);
     /* the pictures above it arrive in the next moments and push it down (the scroll's own anchoring misses those that
        come while the sheet is still animating in): it is put back at each one, until you move or a few seconds pass */
@@ -2580,6 +2654,14 @@ function paintInfo() {
 /* the outline follows the reading position; the bar at the top shows how far you are */
 let spyQ = false, spyLock = null, spyOn = null;
 ['wheel', 'pointerdown', 'keydown', 'touchstart'].forEach(ev => mdScroll.addEventListener(ev, () => { if (spyLock) { spyLock = null; requestAnimationFrame(spy); } }, { passive: true }));
+/* how far below the sheet's top (st0) a heading is. In a book a chapter away from the screen is not laid out
+   (content-visibility): one wholly below the line or above the screen stands for its headings, as measuring a heading
+   inside it would lay the whole chapter out (asked at every scroll, that took seconds in a long book) */
+const headTop = (el, st0) => {
+  const ch = el.closest('.bk-ch');
+  if (ch) { const r = ch.getBoundingClientRect(); if (r.top - st0 > 120) return r.top - st0; if (r.bottom < st0) return r.bottom - st0; }
+  return el.getBoundingClientRect().top - st0;
+};
 function spy() {
   spyQ = false; if (!md.doc) return;
   const top = mdScroll.scrollTop, max = mdScroll.scrollHeight - mdScroll.clientHeight, p = md.doc.kind === 'comic' ? R.comic.progress() : md.doc.seen != null ? md.doc.seen : max > 0 ? top / max : (BIN(md.doc.kind) ? 1 : 0);
@@ -2596,11 +2678,11 @@ function spy() {
     let lo = 0, hi = toc.length - 1, last = -1;
     while (lo <= hi) {
       const mid = (lo + hi) >> 1, el = document.getElementById(toc[mid].id); if (!el) break;
-      if (el.getBoundingClientRect().top - st0 <= 120) { last = mid; lo = mid + 1; } else hi = mid - 1;
+      if (headTop(el, st0) <= 120) { last = mid; lo = mid + 1; } else hi = mid - 1;
     }
     if (lo > hi) { linear = false; if (last >= 0) cur = toc[last].id; }
   }
-  if (linear) for (const t of toc) { const el = document.getElementById(t.id); if (!el) continue; if (el.getBoundingClientRect().top - st0 <= 120) cur = t.id; else break; }
+  if (linear) for (const t of toc) { const el = document.getElementById(t.id); if (!el) continue; if (headTop(el, st0) <= 120) cur = t.id; else break; }
   if (max > 0 && top >= max - 2) cur = md.toc[md.toc.length - 1].id;
   /* a section chosen in the outline stays chosen, even a short one near the end the page cannot scroll up to */
   if (spyLock && md.toc.some(t => t.id === spyLock)) cur = spyLock;
@@ -2611,6 +2693,15 @@ function spy() {
   if (ind && on && on.offsetHeight) { ind.style.height = `${on.offsetHeight}px`; ind.style.transform = `translateY(${on.offsetTop}px)`; ind.style.opacity = 1; }
 }
 mdScroll.addEventListener('scroll', () => { if (!spyQ) { spyQ = true; requestAnimationFrame(spy); } }, { passive: true });
+/* the sheet scrolled so that `el` is `off` pixels below its top. In a book a far place is reached at once, not by a
+   smooth scroll: the chapters a smooth scroll passes are drawn on the way and take their real height (they held a
+   guessed one, content-visibility), and it ended hundreds of pixels off. Checked again once those near it are drawn */
+function scrollToEl(el, off) {
+  const dy = () => el.getBoundingClientRect().top - mdScroll.getBoundingClientRect().top - off;
+  const d = dy(), far = !!(md.doc && md.doc.book) && Math.abs(d) > mdScroll.clientHeight * 2;
+  mdScroll.scrollBy({ top: d, behavior: far ? 'auto' : 'smooth' });
+  if (far) requestAnimationFrame(() => requestAnimationFrame(() => { if (!el.isConnected) return; const d2 = dy(); if (Math.abs(d2) > 2) mdScroll.scrollBy({ top: d2 }); }));
+}
 function jumpTo(id) {
   const st0 = mdScroll.getBoundingClientRect().top;
   if (md.mode === 'edit' && !(md.doc && VIEWS[md.doc.kind])) {
@@ -2631,10 +2722,11 @@ function jumpTo(id) {
     mdScroll.scrollBy({ top: mdSrc.getBoundingClientRect().top - st0 + i * srcLineH() - 120, behavior: 'smooth' });
     return;
   }
+  if (!document.getElementById(id)) bookAll();  /* a chapter of a book not yet on the sheet */
   const el = document.getElementById(id); if (!el) return;
   spyLock = id; requestAnimationFrame(spy);
   if (el.tagName === 'DETAILS') el.open = true;
-  mdScroll.scrollBy({ top: el.getBoundingClientRect().top - st0 - 96, behavior: 'smooth' });
+  scrollToEl(el, 96);
   el.classList.remove('flash'); void el.offsetWidth; el.classList.add('flash');
 }
 $('#toc').addEventListener('click', e => { const a = e.target.closest('a[data-h]'); if (a) { e.preventDefault(); jumpTo(a.dataset.h); } });
@@ -2647,7 +2739,8 @@ mdBody.addEventListener('click', e => {
   if (href === '#') return;
   if (href.startsWith('#')) {
     const want = safeDecode(href.slice(1)).replace(/^-+/, ''); if (!want) return;
-    { const el = document.getElementById(safeDecode(href.slice(1))); if (el && mdBody.contains(el) && !md.toc.some(t => t.id === el.id)) { mdScroll.scrollTo({ top: mdScroll.scrollTop + el.getBoundingClientRect().top - mdScroll.getBoundingClientRect().top - 24, behavior: 'smooth' }); return; } }
+    if (!document.getElementById(safeDecode(href.slice(1)))) bookAll();  /* a place in a book's chapter not yet on the sheet */
+    { const el = document.getElementById(safeDecode(href.slice(1))); if (el && mdBody.contains(el) && !md.toc.some(t => t.id === el.id)) { scrollToEl(el, 24); return; } }
     const t = tocTarget(href.slice(1)); if (t) jumpTo(t); return;
   }
   if (/^(https?:|mailto:)/i.test(href)) { if (NATIVE) N.openUrl(href).catch(() => {}); else window.open(href, '_blank', 'noopener'); return; }
@@ -2890,6 +2983,7 @@ function runFind(keep) {
          and drawings (a diagram's or a chart's SVG: a mark inside its text or its styles would break the drawing), and
          a diagram's hidden side (its source, or the drawing while the source shows) */
       if (jsonLazy && nq && jsonLazy.box.isConnected) jsonLazy.seek(nq);  /* a big JSON tree's branches never drawn */
+      if (nq) bookAll();  /* a book's chapters still to come */
       const walker = document.createTreeWalker(mdBody, NodeFilter.SHOW_ELEMENT | NodeFilter.SHOW_TEXT, { acceptNode: n => n.nodeType === 3 ? NodeFilter.FILTER_ACCEPT : n.matches(FIND_SKIP) ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_SKIP });
       const texts = []; while (walker.nextNode()) texts.push(walker.currentNode);
       for (const t of texts) {
@@ -2926,7 +3020,7 @@ function paintFind(scroll) {
   }
   const el = hits[hitI];
   for (let d = el.parentElement.closest('details'); d; d = d.parentElement.closest('details')) d.open = true;
-  mdScroll.scrollBy({ top: el.getBoundingClientRect().top - st0 - mdScroll.clientHeight / 3, behavior: 'smooth' });
+  scrollToEl(el, mdScroll.clientHeight / 3);
 }
 function stepFind(d) {
   const n = srcFind() ? srcHits.length : hits.length; if (!n) return;
@@ -2996,8 +3090,15 @@ async function saveHtml() {
   try { const e = await N.write(path, html); toast(t('Saved as HTML'), { sub: e.path, sound: 'success', action: t('Show in folder'), onAction: () => N.reveal(e.path).catch(err => toast(t("Couldn't show it"), { sub: errText(err), sound: 'error' })) }); }
   catch (e) { toast(t("Couldn't save"), { sub: errText(e), sound: 'error' }); }
 }
-function printDoc() {
+async function printDoc() {
   if (md.mode === 'edit') setMode('read', true);
+  /* a book: all of it, with its pictures (read now, those not yet near the screen; a few seconds at most) */
+  if (md.doc && md.doc.book) {
+    const d = md.doc; bookAll();
+    const waits = d.book.picture ? $$('img[data-bk]', mdBody).map(i => { if (bookIO) bookIO.unobserve(i); return bookPic(d.book, i); }) : [];
+    if (waits.length) await Promise.race([Promise.all(waits), new Promise(r => setTimeout(r, 4000))]);
+    if (md.doc !== d || view !== 'md') return;
+  }
   document.body.classList.add('printing');
   setTimeout(() => { window.print(); }, 60);
 }

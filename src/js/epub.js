@@ -26,11 +26,13 @@ const UNWRAP = new Set(['div', 'span', 'section', 'article', 'aside', 'header', 
 const VOID = new Set(['br', 'hr']);
 
 /* the sheet of a book, built from its documents (EPUB chapters, MOBI and FB2 parts: js/ebook.js): each DOM rebuilt
-   with the kept tags; hooks.image(el, from) gives an image's URL (or a promise of it), hooks.link(el, from) where a
+   with the kept tags; hooks.image(el, from) gives an image's URL (or a promise of it), or the number of a picture read
+   only when it nears the screen (<img data-bk="n">: an EPUB's, js/app.js), hooks.link(el, from) where a
    link goes ({ ext } or { id }; at once, never a promise), both read from the book itself. sheet.words and sheet.heads
    grow as the parts are walked. A part's pictures are read first, one after the other; the walk then runs straight
    through (an await at every element cost a promise each: a long book has hundreds of thousands) */
 const SKIP = new Set(['script', 'style', 'head', 'title', 'link', 'meta', 'iframe', 'object', 'embed', 'form', 'input', 'button', 'template']);
+const img = (url, alt) => typeof url === 'number' ? `<img data-bk="${url}" alt="${esc(alt)}" draggable="false">` : `<img src="${url}" alt="${esc(alt)}" draggable="false" loading="lazy">`;
 function sheet(hooks) {
   const sh = { words: 0, heads: [] };
   /* the pictures the walk will show, in the order it meets them: img and image, and the images inside an svg */
@@ -63,10 +65,10 @@ function sheet(hooks) {
       if (tag === 'img' || tag === 'image') {
         const url = pic.get(n);
         const alt = n.getAttribute('alt') || '';
-        out += anchor + (url ? `<img src="${url}" alt="${esc(alt)}" draggable="false" loading="lazy">` : alt ? `<span class="img-off"><span>${esc(alt)}</span></span>` : '');
+        out += anchor + (url != null && url !== '' ? img(url, alt) : alt ? `<span class="img-off"><span>${esc(alt)}</span></span>` : '');
         continue;
       }
-      if (tag === 'svg') { for (const im of byLocal(n, 'image')) { const url = pic.get(im); if (url) out += `<img src="${url}" alt="" draggable="false" loading="lazy">`; } continue; }
+      if (tag === 'svg') { for (const im of byLocal(n, 'image')) { const url = pic.get(im); if (url != null && url !== '') out += img(url, ''); } continue; }
       if (tag === 'a') {
         const t = hooks.link(n, from), inner = walk(n, from, cid, pic);
         if (t && t.ext) out += `${anchor}<a href="${esc(t.ext)}" target="_blank" rel="noopener">${inner}</a>`;
@@ -119,7 +121,7 @@ async function open(buf) {
   }
   const meta = n => { const e = byLocal(opf, n)[0]; return e ? e.textContent.trim() : ''; };
   const title = meta('title'), author = meta('creator');
-  const items = {}, urls = [], imgs = new Map();
+  const items = {}, urls = [], imgs = new Map(), pics = [];
   for (const it of byLocal(opf, 'item')) items[it.getAttribute('id')] = { href: join(opfP, dec(it.getAttribute('href') || '')), type: it.getAttribute('media-type') || '', props: it.getAttribute('properties') || '' };
   const spineEl = byLocal(opf, 'spine')[0];
   const spine = byLocal(spineEl, 'itemref').filter(r => r.getAttribute('linear') !== 'no').map(r => items[r.getAttribute('idref')]).filter(it => it && /x?html/i.test(it.type || it.href));
@@ -132,22 +134,26 @@ async function open(buf) {
     if (!c) return null;
     return { id: frag ? `${c}-${safeId(dec(frag))}` : c };
   };
-  const image = async (from, src) => {
+  /* a picture is not read now: its number in the book (one for every place that shows it), read by picture(n) when it
+     comes near the screen (js/app.js). One the book doesn't hold shows its description, as before */
+  const has = p => z.files.has(p.replace(/\\/g, '/').replace(/^\//, '').toLowerCase());
+  const image = (from, src) => {
     const path = join(from, dec(src)), e = (path.split('.').pop() || '').toLowerCase();
     if (!MIME[e]) return null;
-    if (imgs.has(path)) return imgs.get(path);
-    let url = null;
-    try { const data = await z.read(path); if (data) { url = URL.createObjectURL(new Blob([data], { type: MIME[e] })); urls.push(url); } } catch { url = null; }
-    imgs.set(path, url);
-    return url;
+    if (!imgs.has(path)) imgs.set(path, has(path) ? pics.push({ path, type: MIME[e] }) - 1 : null);
+    return imgs.get(path);
   };
+  /* a picture's bytes, as a Blob of its type (null: missing or damaged) */
+  const picture = async n => { const p = pics[n]; if (!p) return null; try { const data = await z.read(p.path); return data ? new Blob([data], { type: p.type }) : null; } catch { return null; } };
   const xlink = el => el.getAttribute('xlink:href') || el.getAttributeNS('http://www.w3.org/1999/xlink', 'href');
   const sh = sheet({
     image: (el, from) => { const src = el.localName.toLowerCase() === 'img' ? el.getAttribute('src') || el.getAttribute('href') || xlink(el) : xlink(el) || el.getAttribute('href'); return src ? image(from, src) : null; },
     link: (el, from) => { const href = el.getAttribute('href') || el.getAttributeNS('http://www.w3.org/1999/xlink', 'href'); return href ? target(from, href) : null; },
   });
-  let html = '';
+  let html = '', t0 = performance.now();
   for (let i = 0; i < spine.length; i++) {
+    /* a long book read in pieces of about 40 ms: the window keeps answering (stored chapters are read without waiting) */
+    if (performance.now() - t0 > 40) { await new Promise(r => setTimeout(r, 0)); t0 = performance.now(); }
     const it = spine[i]; let src = null; try { src = await z.text(it.href); } catch { src = null; } if (!src) continue;
     const doc = xml(src, 'application/xhtml+xml') || new DOMParser().parseFromString(src, 'text/html');
     const body = doc.body || byLocal(doc, 'body')[0]; if (!body) continue;
@@ -167,7 +173,7 @@ async function open(buf) {
     const pts = (el, lv) => { for (const p of [...(el ? el.children : [])].filter(c => c.localName === 'navPoint')) { const label = byLocal(p, 'text')[0], content = byLocal(p, 'content')[0], t = content && target(ncxItem.href, content.getAttribute('src') || ''); if (label && t && t.id) toc.push({ id: t.id, lv, text: label.textContent.replace(/\s+/g, ' ').trim() }); pts(p, lv + 1); } };
     if (ncx) pts(byLocal(ncx, 'navMap')[0], 1);
   }
-  return result({ title, author, html, toc, sh, urls, chapters: spine.length });
+  return Object.assign(result({ title, author, html, toc, sh, urls, chapters: spine.length }), pics.length ? { picture } : {});
 }
 
 /* the preview's sample book: three short chapters written for StellarVisor */

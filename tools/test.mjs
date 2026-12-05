@@ -547,6 +547,13 @@ await test('books: the sheet reads a part\'s pictures first, in order, then keep
   ok(html === '<h1 id="c0-t">Title</h1><p>Hi <img src="blob:a" alt="A" draggable="false" loading="lazy"> <a href="#c0-x"><img src="blob:b" alt="" draggable="false" loading="lazy">there</a></p><p>two words<span class="img-off"><span>gone</span></span></p>', html);
   ok(sh.words === 5 && sh.heads.length === 1 && sh.heads[0].id === 'c0-t', `words ${sh.words}, heads ${JSON.stringify(sh.heads)}`);
 });
+await test('books: an EPUB\'s pictures are marked by their number (the first one too), read later; a missing one keeps its description', async () => {
+  const d = new HtmlParser().parseFromString('<body><p><img src="a.png" alt="A &quot;x&quot;"/><img src="b.png"/><img src="gone.png" alt="Gone"/></p></body>');
+  const n = { 'a.png': 0, 'b.png': 1 };
+  const sh = R.epub.sheet({ image: el => n[el.getAttribute('src') || el.getAttribute('href')] ?? null, link: () => null });
+  const html = await sh.walk(d.body, '', 'c0');
+  ok(html === '<p><img data-bk="0" alt="A &quot;x&quot;" draggable="false"><img data-bk="1" alt="" draggable="false"><span class="img-off"><span>Gone</span></span></p>', html);
+});
 
 // ---------- the video player's pure parts (js/video.js): times, sidecar subtitles, cues, frame rate, MP4 chapters, WebM length ----------
 vm.runInContext(readFileSync(join(root, 'src/js/video.js'), 'utf8'), ctx, { filename: 'video.js' });
