@@ -374,9 +374,11 @@ function read(buf) {
   const u8 = buf instanceof Uint8Array ? buf : new Uint8Array(buf);
   const out = { items: [], bad: 0, notes: [], format: '', p7: false };
   const head = u8.subarray(0, 4096);
-  const binary = head.some(b => b === 0) || (head[0] === 0x30 && head[1] >= 0x80);
+  /* a PEM saved as UTF-16 (Notepad's "Unicode") is text, though half its bytes are zeros */
+  const utf16 = head[0] === 0xFF && head[1] === 0xFE ? 'utf-16le' : head[0] === 0xFE && head[1] === 0xFF ? 'utf-16be' : '';
+  const binary = !utf16 && (head.some(b => b === 0) || (head[0] === 0x30 && head[1] >= 0x80));
   if (!binary) {
-    const text = new TextDecoder().decode(u8).replace(/^﻿/, '');
+    const text = new TextDecoder(utf16 || 'utf-8').decode(u8).replace(/^﻿/, '');
     /* each BEGIN with its END found by indexOf; a label with no END left is not looked for again (a file of BEGINs
        with no END would otherwise be read to its end once for each of them) */
     const begin = /-----BEGIN ([A-Z0-9 #]+)-----/g, noEnd = new Set();

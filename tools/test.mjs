@@ -1636,6 +1636,12 @@ h+/cawPkF4/s6c7EvlTg0eY7nGv5Mm9+o3bkW/bBT7Sv9Ba+0509pg==
     const fp = await C.fingerprints(c.der); ok(fp.sha256 === '78:EE:70:58:F2:1E:CD:01:FF:5D:91:AC:3E:A8:C1:4D:4E:7E:CD:AB:92:5A:8F:C6:C4:21:E2:44:39:39:10:5D', `fingerprint ${fp.sha256}`);
     const der = C.read(c.der.slice()); ok(der.format === 'DER' && der.items[0].title === 'test.example', 'the same as raw DER');
     const b64 = C.read(enc(C.b64of(c.der))); ok(b64.items[0] && b64.items[0].title === 'test.example', 'bare base64');
+    /* the PEM saved by Notepad as "Unicode" (UTF-16 with its mark), little- and big-endian */
+    for (const be of [false, true]) {
+      const u = new Uint8Array(2 + REAL.length * 2); u[0] = be ? 0xFE : 0xFF; u[1] = be ? 0xFF : 0xFE;
+      for (let i = 0; i < REAL.length; i++) { const ch = REAL.charCodeAt(i); u[2 + i * 2 + (be ? 1 : 0)] = ch & 255; u[2 + i * 2 + (be ? 0 : 1)] = ch >> 8; }
+      const w = C.read(u); ok(w.format === 'PEM' && w.items.length === 1 && w.items[0].title === 'test.example', `UTF-16 ${be ? 'BE' : 'LE'}: ${w.format} ${w.items.length}`);
+    }
   });
   await test('cert: the sample chain comes in order, leaf to root; a missing issuer is said', async () => {
     const pem = new TextDecoder().decode(new Uint8Array(C.sample()));
