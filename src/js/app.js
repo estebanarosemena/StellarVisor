@@ -125,15 +125,22 @@ function recents() {
      size and date; a path that is a folder now was made a file again) */
   return recentList().map(r => { const k = FS.map.get(r.path); return { n: k && (k.mtime || k.dir) ? k : fsNode({ path: r.path, name: r.name, size: r.size, modified: r.mtime }), when: R.ago(r.at) }; });
 }
-/* what is saved, as far as it can be read (a list that is not one, or an entry without its path, stopped the start) */
-const recentList = () => { const l = R.load('sr.recent', []); return Array.isArray(l) ? l.filter(r => r && typeof r.path === 'string' && r.path) : []; };
+/* a path as the system compares it: Windows' (a drive letter, a network share) ignore letter case, so a file renamed
+   only in its case is one file (it was listed twice in the recent list, and pinned twice) */
+const pathKey = p => /^([A-Za-z]:|\\)/.test(p) ? p.toLowerCase() : p;
+/* what is saved, as far as it can be read (a list that is not one, or an entry without its path, stopped the start),
+   each file once (a list saved before the case was ignored may name one twice) */
+const recentList = () => {
+  const l = R.load('sr.recent', []), seen = new Set();
+  return Array.isArray(l) ? l.filter(r => { if (!r || typeof r.path !== 'string' || !r.path) return false; const k = pathKey(r.path); if (seen.has(k)) return false; seen.add(k); return true; }) : [];
+};
 function addRecent(n) {
   if (!NATIVE || !n || !n.real) return;
-  const list = recentList().filter(r => r.path !== n.path);
+  const k = pathKey(n.path), list = recentList().filter(r => pathKey(r.path) !== k);
   list.unshift({ path: n.path, name: n.name, at: Date.now(), size: n.bytes || 0, mtime: n.mtime || 0 });
   R.save('sr.recent', list.slice(0, 16)); paintRecents();
 }
-function dropRecent(path) { if (!NATIVE) return; R.save('sr.recent', recentList().filter(r => r.path !== path)); paintRecents(); }
+function dropRecent(path) { if (!NATIVE) return; const k = pathKey(path); R.save('sr.recent', recentList().filter(r => pathKey(r.path) !== k)); paintRecents(); }
 
 /* ---------- places and drives ---------- */
 let PLACES = [], DRIVES = [];
@@ -470,7 +477,7 @@ function pinsList() {
   return (saved || []).filter(p => p && typeof p.path === 'string' && p.path).map(p => fsNode({ path: p.path, name: p.name, dir: !!p.dir }));
 }
 /* in the app by path: a file listed again may be another node for the same file (it was pinned twice) */
-const samePin = (a, b) => a === b || (NATIVE && !!a && !!b && a.path === b.path);
+const samePin = (a, b) => a === b || (NATIVE && !!a && !!b && pathKey(a.path) === pathKey(b.path));
 const isPinned = n => pinsList().some(x => samePin(x, n));
 function setPin(n, on) {
   const list = pinsList().filter(x => !samePin(x, n)); if (on) list.push(n);
