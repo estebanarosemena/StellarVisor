@@ -13,14 +13,29 @@ const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': 
 
 /* ---------- lines ---------- */
 const QP_LINE = /^[^:]*;(?:ENCODING=)?QUOTED-PRINTABLE[;:]/i;
+/* a logical line is kept as its pieces and joined once at its end: testing the line joined so far at each piece (a
+   photo is thousands of them) copied it again every time, and a 6 MB file of photos took over half a minute. Whether it
+   is quoted-printable is known from its start, up to its first ":" */
 function unfold(text) {
   const out = [];
+  let parts = null, head = '', qpl = false;
+  const add = s => {
+    parts.push(s);
+    if (head === null) return;
+    const c = s.indexOf(':');
+    head += c < 0 ? s : s.slice(0, c + 1);
+    qpl = QP_LINE.test(head);
+    if (c >= 0 || head.length > 8192) head = null;
+  };
+  /* the last piece with text ends in "=": a quoted-printable soft break */
+  const soft = () => { for (let k = parts.length - 1; k >= 0; k--) if (parts[k]) return parts[k].endsWith('=') ? k : -1; return -1; };
   for (const l of String(text).replace(/^\uFEFF/, '').split(/\r\n|\r|\n/)) {
-    const last = out.length - 1;
-    if (last >= 0 && QP_LINE.test(out[last]) && /=$/.test(out[last])) out[last] = out[last].slice(0, -1) + l.replace(/^[ \t]/, '');
-    else if (last >= 0 && /^[ \t]/.test(l)) out[last] += l.slice(1);
-    else out.push(l);
+    const k = parts && qpl ? soft() : -1;
+    if (k >= 0) { parts[k] = parts[k].slice(0, -1); add(l.replace(/^[ \t]/, '')); }
+    else if (parts && /^[ \t]/.test(l)) add(l.slice(1));
+    else { if (parts) out.push(parts.join('')); parts = []; head = ''; qpl = false; add(l); }
   }
+  if (parts) out.push(parts.join(''));
   return out;
 }
 /* group.NAME;params:value; a parameter without "=" (vCard 2.1's ;WORK;VOICE) is a TYPE */
@@ -157,11 +172,16 @@ const fold = s => String(s).toLowerCase().normalize('NFD').replace(/[\u0300-\u03
 const loc = () => (R.i18n ? R.i18n.locale : 'en-US');
 const ICON = n => (R.ic ? R.ic(n) : '');
 const avatar = (c, cls = '') => c.photo ? `<span class="vc-av ${cls}"><img src="${esc(c.photo)}" alt="" draggable="false"></span>` : `<span class="vc-av ${cls} h${hue(c.name)}" aria-hidden="true">${esc(initials(c.key))}</span>`;
-const letterOf = c => { const ch = fold(c.key).replace(/[^\p{L}\p{N}]/gu, '')[0] || '#'; return /\p{L}/u.test(ch) ? ch.toUpperCase() : '#'; };
+/* a contact's letter in the outline, worked out once per contact (the sort asks for it at every comparison) */
+const letterOf = c => { if (c.letter) return c.letter; const ch = fold(c.key).replace(/[^\p{L}\p{N}]/gu, '')[0] || '#'; return (c.letter = /\p{L}/u.test(ch) ? ch.toUpperCase() : '#'); };
+/* one collator per language for the sort (localeCompare with options builds a new one at every comparison: 5,000
+   contacts took seconds) */
+const COLL = new Map();
+const collator = () => { let c = COLL.get(loc()); if (!c) COLL.set(loc(), c = new Intl.Collator(loc(), { sensitivity: 'base', numeric: true })); return c; };
 const typeLabel = l => (l ? ({ Mobile: t('Mobile'), Home: R.tc('contact', 'Home'), Work: t('Work'), Fax: t('Fax'), Pager: t('Pager'), Main: t('Main'), Other: t('Other'), 'Home fax': t('Home fax'), 'Work fax': t('Work fax') }[l] || l) : '');
 function render(d, ctx) {
   const V = d.view, ui = d.ui || (d.ui = { q: '', sel: null, qr: false });
-  const sorted = V.sorted || (V.sorted = V.contacts.map((c, i) => Object.assign(c, { i })).sort((a, b) => (letterOf(a) === '#') - (letterOf(b) === '#') || a.key.localeCompare(b.key, loc(), { sensitivity: 'base', numeric: true })));
+  const C = collator(), sorted = V.sorted || (V.sorted = V.contacts.map((c, i) => Object.assign(c, { i })).sort((a, b) => (letterOf(a) === '#') - (letterOf(b) === '#') || C.compare(a.key, b.key)));
   const sel = ui.sel != null ? V.contacts[ui.sel] : null;
   ctx.body.className = 'pages';
   ctx.body.innerHTML = `<div class="pg md-body wide vcard-pg${sel ? ' has-sel' : ''}">
@@ -218,7 +238,7 @@ function paint(d, ctx, root) {
 }
 function detail(c, ui) {
   const bd = dateOf(c.bday), an = dateOf(c.anniversary);
-  const day = x => x && new Date(Date.UTC(x.y || 2000, x.m - 1, x.d, 12)).toLocaleDateString(loc(), { day: 'numeric', month: 'long', ...(x.y ? { year: 'numeric' } : {}), timeZone: 'UTC' });
+  const day = x => x && new Intl.DateTimeFormat(loc(), { day: 'numeric', month: 'long', ...(x.y ? { year: 'numeric' } : {}), timeZone: 'UTC' }).format(new Date(Date.UTC(x.y || 2000, x.m - 1, x.d, 12)));
   const age = bd && bd.y ? (() => { const n = new Date(); let a = n.getFullYear() - bd.y; if (n.getMonth() + 1 < bd.m || (n.getMonth() + 1 === bd.m && n.getDate() < bd.d)) a--; return a >= 0 && a < 130 ? a : null; })() : null;
   const row = (ic, label, inner) => `<div class="vc-row">${ICON(ic)}<div>${label ? `<small>${esc(label)}</small>` : ''}${inner}</div></div>`;
   let qr = '';

@@ -387,6 +387,14 @@ await test('contacts: vCard 2.1, 3.0 and 4.0', () => {
   ok(R.vcard.toCsv(v.contacts).includes('"Met at the design conference.\nLikes coffee, not tea."'), 'CSV');
   const qr = R.vcard.qrCard(ana); ok(qr.includes('TEL;TYPE=CELL:+34 600 123 456') && qr.includes('ADR:;;Calle Mayor 12\\, 3º B;Madrid;;28013;Spain') && !qr.includes('PHOTO'), 'the QR card');
 });
+await test('contacts: folded lines and quoted-printable soft breaks; a file of big photos reads quickly', () => {
+  const v = R.vcard.parse('BEGIN:VCARD\r\nVERSION:2.1\r\nNOTE;ENCODING=QUOTED-PRINTABLE;CHARSET=UTF-8:one =\r\ntwo=\r\n =C3=B1\r\nFN:Ana\r\n  Ruiz\r\nTITLE:a=\r\nb\r\nEND:VCARD\r\n').contacts[0];
+  ok(v.note === 'one twoñ' && v.fn === 'Ana Ruiz' && v.title === 'a=', `unfolded: ${JSON.stringify([v.note, v.fn, v.title])}`);
+  const b64 = 'QUJD'.repeat(19).replace(/$/, '\r\n ').repeat(4000);
+  const cards = Array.from({ length: 10 }, (_, i) => `BEGIN:VCARD\r\nVERSION:3.0\r\nFN:P${i}\r\nPHOTO;ENCODING=b;TYPE=JPEG:${b64}QUJD\r\nEND:VCARD`).join('\r\n');
+  const t0 = Date.now(), all = R.vcard.parse(cards).contacts;
+  ok(all.length === 10 && all[9].photo.length === 'data:image/jpeg;base64,'.length + 76 * 4000 + 4 && Date.now() - t0 < 1500, `${all.length} contacts, ${Date.now() - t0} ms`);
+});
 await test('qr: sizes, capacity and the fixed patterns', () => {
   ok(R.qr.matrix('a'.repeat(14), 'M').length === 21 && R.qr.matrix('a'.repeat(15), 'M').length === 25 && R.qr.matrix('a'.repeat(17), 'L').length === 21, 'version 1 holds 14 bytes at M and 17 at L');
   ok(R.qr.matrix('a'.repeat(2953), 'L').length === 177 && R.qr.matrix('a'.repeat(2954), 'L') === null, 'version 40 at L holds 2953 bytes');
