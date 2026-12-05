@@ -1309,6 +1309,13 @@ vm.runInContext(readFileSync(join(root, 'src/js', 'openapi.js'), 'utf8'), ctx, {
       ok(/\(circular\)/.test(html) && /other\.yaml#\/X/.test(html) && /in another file/.test(html), 'a cycle or another file not said');
     }
   });
+  await test('openapi: a property named __proto__ stays a property through allOf and the example', () => {
+    const doc = JSON.parse('{"openapi":"3.0.0","paths":{},"components":{"schemas":{"A":{"type":"object","properties":{"__proto__":{"type":"string"},"a":{"type":"integer"}}},"B":{"allOf":[{"$ref":"#/components/schemas/A"},{"properties":{"b":{"type":"boolean"}}}]}}}}');
+    const f = O.flat(doc, { $ref: '#/components/schemas/B' });
+    ok(Object.keys(f.properties).join() === '__proto__,a,b' && Object.getPrototypeOf(f.properties).type === undefined, `merged: ${Object.keys(f.properties)}`);
+    const ex = JSON.stringify(O.exampleOf(doc, { $ref: '#/components/schemas/B' }));
+    ok(ex === '{"__proto__":"string","a":0,"b":true}', `example ${ex}`);
+  });
   await test('openapi: the sample and a Swagger 2.0 document become their endpoints', () => {
     const doc = O.parse(R.DOCS['petstore.yaml'], 'petstore.yaml'), m = O.model(doc);
     ok(m.v3 && m.ops.length === 7 && m.schemas.length === 5 && m.servers.length === 2, `the sample: ${m.ops.length} endpoints, ${m.schemas.length} schemas`);

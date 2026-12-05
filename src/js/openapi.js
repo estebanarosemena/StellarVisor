@@ -447,6 +447,9 @@ function deref(doc, o) {
 const METHODS = ['get', 'put', 'post', 'delete', 'options', 'head', 'patch', 'trace'];
 const obj = v => (v && typeof v === 'object' && !Array.isArray(v) ? v : {});
 const arr = v => (Array.isArray(v) ? v : []);
+/* a property named __proto__ (a schema may have one) is kept as a key: plain assignment and Object.assign would make it the object's prototype */
+const setKey = (o, k, v) => { if (k === '__proto__') Object.defineProperty(o, k, { value: v, enumerable: true, writable: true, configurable: true }); else o[k] = v; return o; };
+const copy = (to, from) => { for (const k of Object.keys(from)) setKey(to, k, from[k]); return to; };
 const str = v => (v == null ? '' : typeof v === 'object' ? '' : String(v));
 function model(doc) {
   const v3 = !!doc.openapi, info = obj(doc.info);
@@ -479,7 +482,7 @@ function model(doc) {
         const consumes = arr(op.consumes).length ? arr(op.consumes) : arr(doc.consumes).length ? arr(doc.consumes) : [form.length ? 'application/x-www-form-urlencoded' : 'application/json'];
         if (body) o.body = { description: str(body.description), required: !!body.required, content: consumes.map(ct => [ct, { schema: body.schema }]) };
         else if (form.length) {
-          const props = {}; for (const p of form) props[p.name] = Object.assign({}, p, { in: undefined, name: undefined, required: undefined });
+          const props = {}; for (const p of form) setKey(props, String(p.name), Object.assign({}, p, { in: undefined, name: undefined, required: undefined }));
           o.body = { description: '', required: form.some(p => p.required), content: consumes.map(ct => [ct, { schema: { type: 'object', properties: props, required: form.filter(p => p.required).map(p => p.name) } }]) };
         }
         o.params = o.params.filter(p => p.in !== 'body' && p.in !== 'formData');
@@ -519,11 +522,11 @@ function flat(doc, sc, seen = new Set(), depth = 0, budget = { n: 0 }) {
   }
   if (!Array.isArray(sc.allOf)) return sc;
   const out = Object.assign({}, sc); delete out.allOf;
-  const props = Object.assign({}, obj(sc.properties)), req = new Set(arr(sc.required));
+  const props = copy({}, obj(sc.properties)), req = new Set(arr(sc.required));
   for (const part of sc.allOf) {
     const f = flat(doc, part, seen, depth + 1, budget);
     if (f.circular || f.external) { (out.alsoRefs = out.alsoRefs || []).push(f.circular || f.external); continue; }
-    Object.assign(props, obj(f.properties)); arr(f.required).forEach(x => req.add(x));
+    copy(props, obj(f.properties)); arr(f.required).forEach(x => req.add(x));
     for (const k of Object.keys(f)) if (!['properties', 'required', 'refName'].includes(k) && out[k] === undefined) out[k] = f[k];
   }
   if (Object.keys(props).length) out.properties = props;
@@ -548,7 +551,7 @@ function exampleOf(doc, sc, depth = 0, seen = new Set(), budget = { n: 0 }) {
   const alt = sc.oneOf || sc.anyOf; if (Array.isArray(alt) && alt.length) return exampleOf(doc, alt[0], depth + 1, seen, budget);
   const type = Array.isArray(sc.type) ? sc.type.find(x => x !== 'null') : sc.type;
   if (type === 'object' || sc.properties) {
-    const o = {}; for (const [k, p] of Object.entries(obj(sc.properties)).slice(0, 60)) { if (p && p.writeOnly === true && depth > 99) continue; o[k] = exampleOf(doc, p, depth + 1, seen, budget); }
+    const o = {}; for (const [k, p] of Object.entries(obj(sc.properties)).slice(0, 60)) { if (p && p.writeOnly === true && depth > 99) continue; setKey(o, k, exampleOf(doc, p, depth + 1, seen, budget)); }
     if (!sc.properties && sc.additionalProperties && typeof sc.additionalProperties === 'object') o.key = exampleOf(doc, sc.additionalProperties, depth + 1, seen, budget);
     return o;
   }
