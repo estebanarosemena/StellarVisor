@@ -249,7 +249,6 @@
   "Series {n}": "Série {n}",
   "A picture in a format StellarVisor can't show ({format})": "Uma imagem num formato que o StellarVisor não consegue mostrar ({format})",
   "A linked picture": "Uma imagem vinculada",
-  "Chart": "Gráfico",
   "This slide is damaged and could not be read.": "Este slide está danificado e não pôde ser lido.",
   "This is an old PowerPoint file (.ppt): StellarVisor reads .pptx.": "É um arquivo antigo do PowerPoint (.ppt): o StellarVisor lê .pptx.",
   "It isn't a valid presentation (it may be damaged, or an old .ppt with another name).": "Não é uma apresentação válida (pode estar danificada, ou ser um .ppt antigo com outro nome).",

@@ -34,9 +34,7 @@
   "Show the diagram": "显示图表",
   "Idea": "想法",
   "Ready?": "准备好了？",
-  "Yes": "是",
   "Ship": "发布",
-  "No": "否",
   "Polish": "打磨",
   "Diagrams": "图表",
   "Mermaid diagram": "Mermaid 图表",
@@ -48,6 +46,5 @@
   "Save as SVG or PNG": "另存为 SVG 或 PNG",
   "Drawn as you type": "边写边画",
   "On the sheet you like": "在你喜欢的页面上",
-  "vcard|Contact": "联系人",
   "{n} year": "{n} 岁"
 }

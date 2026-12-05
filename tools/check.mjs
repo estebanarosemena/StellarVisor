@@ -68,7 +68,20 @@ for (const ev of used) if (!files.has(ev) && !files.has(`${ev}_1`) && ev !== 'na
 // language has every key; a translation keeps the key's {placeholders} and HTML tags
 {
   const I18N = join(src, 'i18n'), LANGS = ['es', 'pt', 'it', 'fr', 'zh', 'ja', 'ru'];
-  const dict = lang => { const d = {}; if (!existsSync(join(I18N, lang))) return d; for (const f of readdirSync(join(I18N, lang))) if (f.endsWith('.json')) { try { Object.assign(d, JSON.parse(readFileSync(join(I18N, lang, f), 'utf8'))); } catch (e) { fail(`i18n/${lang}/${f} is not valid JSON: ${e.message}`); } } return d; };
+  /* a language's area files merged; a key two areas give different translations would depend on the merge order */
+  const dict = lang => {
+    const d = {}, from = {};
+    if (!existsSync(join(I18N, lang))) return d;
+    for (const f of readdirSync(join(I18N, lang))) if (f.endsWith('.json')) {
+      let part;
+      try { part = JSON.parse(readFileSync(join(I18N, lang, f), 'utf8')); } catch (e) { fail(`i18n/${lang}/${f} is not valid JSON: ${e.message}`); continue; }
+      for (const [k, v] of Object.entries(part)) {
+        if (k in d && d[k] !== v) fail(`i18n/${lang}: "${k.slice(0, 50)}" is translated differently in ${from[k]} and ${f} (keep one)`);
+        d[k] = v; from[k] = f;
+      }
+    }
+    return d;
+  };
   const es = dict('es');
   const keyRe = /\b(?:R\.)?t\(\s*(?:'((?:[^'\\]|\\.)*)'|"((?:[^"\\]|\\.)*)"|`((?:[^`\\$]|\\.)*)`)/g, ctxRe = /\bR\.tc\(\s*'([^']+)'\s*,\s*'((?:[^'\\]|\\.)*)'/g;
   const unesc = s => s.replace(/\\n/g, '\n').replace(/\\t/g, '\t').replace(/\\(['"`\\])/g, '$1');

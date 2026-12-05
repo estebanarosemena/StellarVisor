@@ -13,8 +13,10 @@ the same rules.
   `diagrams` (Mermaid diagrams, `js/diagram.js`), `media` (music and films: the Music and Videos viewers, their
   players `js/audio.js` and `js/video.js`), `devtools` (developer and system files: diffs, certificates, programs,
   event logs, web archives, OpenAPI and profiles, `js/devtools.js` and the viewers it lists, their catalog entries
-  too) and `making` (photos, 3D printing and charts: `js/photo.js`, `js/gcode.js`, `js/chart.js`). The list is `AREAS` in `js/i18n.js`. The same key may appear in
-  several areas; all files of a language are merged, so keep a repeated key's translation identical.
+  too) and `making` (photos, 3D printing and charts: `js/photo.js`, `js/gcode.js`, `js/chart.js`). The list is `AREAS` in `js/i18n.js`. All files of a
+  language are merged into one dictionary, so a key needs one entry only: if a text is already in an earlier area
+  (`common` first), don't repeat it. If it is repeated, its translation must be identical (`tools/check.mjs` fails
+  otherwise).
 - The app reads each language as one file, `src/i18n/<lang>.json`, made from the area files by
   `node tools/i18n-bundle.mjs` (one request before the first paint instead of fourteen). The area files stay the source:
   after changing one, run the tool; `tools/check.mjs` fails while a bundle is out of date.

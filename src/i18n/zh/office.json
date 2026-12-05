@@ -249,7 +249,6 @@
   "Series {n}": "系列 {n}",
   "A picture in a format StellarVisor can't show ({format})": "StellarVisor 无法显示此格式的图片（{format}）",
   "A linked picture": "链接的图片",
-  "Chart": "图表",
   "This slide is damaged and could not be read.": "此幻灯片已损坏，无法读取。",
   "This is an old PowerPoint file (.ppt): StellarVisor reads .pptx.": "这是旧版 PowerPoint 文件（.ppt）：StellarVisor 读取 .pptx。",
   "It isn't a valid presentation (it may be damaged, or an old .ppt with another name).": "这不是有效的演示文稿（可能已损坏，或是改了名字的旧版 .ppt）。",

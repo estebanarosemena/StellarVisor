@@ -249,7 +249,6 @@
   "Series {n}": "系列 {n}",
   "A picture in a format StellarVisor can't show ({format})": "StellarVisor が表示できない形式の画像（{format}）",
   "A linked picture": "リンクされた画像",
-  "Chart": "グラフ",
   "This slide is damaged and could not be read.": "このスライドは破損していて読み取れませんでした。",
   "This is an old PowerPoint file (.ppt): StellarVisor reads .pptx.": "古い PowerPoint ファイル（.ppt）です。StellarVisor は .pptx を読み取ります。",
   "It isn't a valid presentation (it may be damaged, or an old .ppt with another name).": "有効なプレゼンテーションではありません（破損しているか、名前を変えた古い .ppt かもしれません）。",
