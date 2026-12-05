@@ -206,6 +206,15 @@ await test('word: the sample reads with its headings, list and table', async () 
   ok(x.html.includes('class="dx-title"') && x.html.includes('<ul>') && x.html.includes('<thead>'), 'title, list or table header missing');
   ok(x.words > 60, `words: ${x.words}`);
 });
+await test('word: the main part is found from the package however its address is written, or where it usually is', async () => {
+  const W = 'xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"';
+  const pkg = target => `<?xml version="1.0"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="${target}"/></Relationships>`;
+  const body = t => `<?xml version="1.0"?><w:document ${W}><w:body><w:p><w:r><w:t>${t}</w:t></w:r></w:p></w:body></w:document>`;
+  for (const [target, name] of [['./word/main.xml', 'word/main.xml'], ['/Word/Main.xml', 'word/main.xml'], ['word/gone.xml', 'word/document.xml'], ['', 'word/document.xml']]) {
+    const x = await wordHtml(R.zip.make([['_rels/.rels', pkg(target)], [name, body('Found')]]));
+    ok(x.html.includes('Found'), `${target}: ${x.html}`);
+  }
+});
 await test('word: a note\'s number is raised once, and a link in a footnote is found in the footnotes\' own relationships', async () => {
   const W = 'xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"';
   const rels = '<?xml version="1.0"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId4" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/hyperlink" Target="https://example.com/" TargetMode="External"/></Relationships>';

@@ -94,7 +94,10 @@ async function toHtml(buf) {
   /* the main part is the one the package says it is */
   const pkg = xml(await z.text('_rels/.rels'));
   const mainRel = pkg && [...pkg.getElementsByTagName('Relationship')].find(r => /\/officeDocument$/.test(r.getAttribute('Type') || ''));
-  const main = mainRel ? mainRel.getAttribute('Target').replace(/^\//, '') : [...z.files.keys()].find(n => /^word\/document\d*\.xml$/.test(n)) || 'word/document.xml';
+  /* (its address from the package's root, also written "/word/..." or "./word/..."; one the package doesn't hold: the
+     usual part) */
+  const said = mainRel ? (mainRel.getAttribute('Target') || '').split('/').reduce((a, s) => (s === '..' ? a.pop() : s && s !== '.' && a.push(s), a), []).join('/') : '';
+  const main = said && z.files.has(said.toLowerCase()) ? said : [...z.files.keys()].find(n => /^word\/document\d*\.xml$/.test(n)) || 'word/document.xml';
   const dir = main.includes('/') ? main.slice(0, main.lastIndexOf('/') + 1) : '';
   const doc = xml(await z.text(main));
   if (!doc || doc.getElementsByTagName('parsererror').length) throw new Error('bad_docx');
