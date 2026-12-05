@@ -1386,6 +1386,20 @@ await test('reading positions: a window saves its own places over what the other
   ok(Object.keys(mergePos(null, { x: { p: 1, at: 1 } }, ['x'], 80)).join() === 'x', 'nothing saved yet');
   ok(!('y' in mergePos({ y: null, z: 'bad' }, {}, [], 80)), 'a broken entry stayed');
 });
+await test('recent files: a Windows path is one file whatever its letter case, a Linux path is not', () => {
+  /* the code itself, from "const pathKey" to "function addRecent" */
+  const app = readFileSync(join(root, 'src/js/app.js'), 'utf8'), code = app.slice(app.indexOf('const pathKey = '), app.indexOf('function addRecent'));
+  ok(code.includes('const recentList'), 'pathKey and recentList moved in app.js');
+  let saved = null;
+  const rc = { Array, Set, R: { load: () => saved } }; vm.createContext(rc); vm.runInContext(`${code}\nthis.pathKey = pathKey; this.recentList = recentList;`, rc);
+  const { pathKey, recentList } = rc;
+  ok(pathKey('C:\\Users\\Ana\\Notes.md') === pathKey('c:\\users\\ana\\notes.MD') && pathKey('\\\\nas\\Share\\A.txt') === pathKey('\\\\NAS\\share\\a.txt'), 'Windows paths by case');
+  ok(pathKey('/home/ana/Notes.md') !== pathKey('/home/ana/notes.md'), 'Linux paths keep their case');
+  saved = [{ path: 'C:\\D\\Notes.md', at: 2 }, { path: 'C:\\D\\notes.md', at: 1 }, { path: '/h/A' }, { path: '/h/a' }, null, { path: 7 }, { path: '' }];
+  const l = recentList();
+  ok(l.length === 3 && l[0].at === 2 && l[1].path === '/h/A' && l[2].path === '/h/a', `listed ${JSON.stringify(l)}`);
+  saved = { not: 'a list' }; ok(recentList().length === 0, 'a list that is not one');
+});
 await test('known files (app.js FS map): bounded, but never what is in use, the folder just read, or a folder twice', async () => {
   /* the code itself, from "const FS =" to "const nodeOf", with a bound of 2000 instead of 50 000 */
   const app = readFileSync(join(root, 'src/js/app.js'), 'utf8'), code = app.slice(app.indexOf('const FS = '), app.indexOf('const nodeOf')).replace(/const FS_MAX = \d+;/, 'const FS_MAX = 2000;');

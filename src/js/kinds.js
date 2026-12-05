@@ -20,7 +20,7 @@ Object.assign(R.ICONS, {
 {
   const FI = R.FILE_ICONS && R.FILE_ICONS.ext;
   if (FI) for (const [e, id] of Object.entries({ lnk: 'sv-shortcut', website: 'url', webloc: 'url', desktop: 'sv-shortcut', torrent: 'sv-torrent', midi: 'audio', rmi: 'audio', kar: 'audio', aifc: 'audio', pls: 'audio', xspf: 'audio', wpl: 'audio',
-    pcx: 'image', pam: 'image', hdr: 'image', qoi: 'image', psb: 'adobe-photoshop', off: '3d', tbz2: 'zip', tbz: 'zip', txz: 'zip', cpio: 'zip', xar: 'zip', lzh: 'zip', lha: 'zip' })) if (!FI[e]) FI[e] = id;
+    pcx: 'image', pam: 'image', hdr: 'image', qoi: 'image', psb: 'adobe-photoshop', off: '3d', tbz2: 'zip', tbz: 'zip', txz: 'zip', cpio: 'zip', xar: 'zip', lzh: 'zip', lha: 'zip', xpi: 'zip' })) if (!FI[e]) FI[e] = id;
 }
 
 /* ---------- the store's screenshots ---------- */
