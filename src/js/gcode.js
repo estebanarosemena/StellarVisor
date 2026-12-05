@@ -149,7 +149,8 @@ async function parse(input, pause) {
         if (ch >= 97 && ch <= 122) {
           const v = num(p + 1); p = numEnd;
           if (ch === 120) X = v; else if (ch === 121) Y = v; else if (ch === 122) Z = v; else if (ch === 101) E = v; else if (ch === 105) Ip = v; else if (ch === 106) Jp = v; else if (ch === 115) S = v;
-        } else p++;
+        } else if (b[p] === 40) { const q = b.indexOf(41, p); p = q < 0 || q >= codeEnd ? codeEnd : q + 1; }   /* "(a comment)" inside the line: its words aren't the move's */
+        else p++;
       }
       if (letter === 103) {
         if (code === 0 || code === 1 || code === 2 || code === 3) {
@@ -196,7 +197,10 @@ async function parse(input, pause) {
   if (info.fil == null && net > 0) { info.fil = net; info.filOurs = true; }
   if (!info.layerH && kept.length > 2) { const hs = kept.slice(1).map(l => l.h).filter(h => h > 0).sort((a, c) => a - c); info.layerH = hs[hs.length >> 1] || 0; info.layerOurs = true; }
   const bounds = Number.isFinite(minX) ? [minX, minY, maxX, maxY] : null;
-  return { xy: xy.subarray(0, n * 4), ty: ty.subarray(0, n), n, layers: kept, info, bounds, height: maxZ, typed, cut, lines };
+  /* the arrays doubled as they grew: with more than a quarter of them unused, the moves are kept in arrays of their own
+     size (a print of 2.2 million moves holds 37 MB instead of 71 MB while it is open) */
+  const fit = n * 4 < xy.length * .75;
+  return { xy: fit ? xy.slice(0, n * 4) : xy.subarray(0, n * 4), ty: fit ? ty.slice(0, n) : ty.subarray(0, n), n, layers: kept, info, bounds, height: maxZ, typed, cut, lines };
 }
 async function open(buf) {
   const g = await parse(buf, () => new Promise(r => setTimeout(r, 0)));

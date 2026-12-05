@@ -1771,6 +1771,9 @@ await test('catalog: each extension opens with the first viewer that lists it', 
     const last = rel.n - 1;
     ok(Math.abs(rel.xy[last * 4 + 2] - 25.4) < 1e-4 && rel.xy[2 * 4 + 1] === 0 && rel.xy[2 * 4 + 3] === 5, `relative and inches: ${[...rel.xy.slice(last * 4, last * 4 + 4)]}`);
     ok(rel.layers.length === 2, `layers by height: ${rel.layers.length}`);
+    /* a comment in parentheses inside a line (CNC style) holds no words of the move: its "e-1" isn't an extrusion */
+    const par = await G.parse(enc('M83\nG1 Z0.2\nG1 X10 Y0 E0.5 (outer e-1 x99)\nG1 X10 Y10 E0.5 (unclosed e-2\n'));
+    ok(par.n === 2 && par.ty[0] !== 0 && par.ty[1] !== 0 && par.xy[2] === 10 && par.layers.length === 1, `parentheses: ${par.n} moves, kinds ${[...par.ty]}, x ${par.xy[2]}`);
     ok(G.seconds('1d 2h 3m 4s') === 93784 && G.seconds('37m 2s') === 2222 && G.seconds('x') === null, 'durations');
     ok(G.typeOf('External perimeter') === 1 && G.typeOf('WALL-INNER') === 2 && G.typeOf('Sparse infill') === 3 && G.typeOf('Top surface') === 4 && G.typeOf('SKIRT') === 7 && G.typeOf('Support interface') === 6, 'line types');
     let threw = false; try { await G.open(new Uint8Array(5000).map((_, i) => (i * 31) & 255)); } catch { threw = true; }
