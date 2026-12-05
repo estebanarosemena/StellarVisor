@@ -323,6 +323,8 @@
  "{n} rows in “{name}”": "「{name}」の {n} 行",
  "Drag to turn · scroll to zoom · double-click to start over": "ドラッグで回転 · スクロールでズーム · ダブルクリックで最初に戻る",
  "triangles": "三角形",
+ "triangle": "三角形",
+ "The arrows turn it, + and − bring it closer or further, 0 starts over.": "矢印キーで回転、+ と − で近づけたり遠ざけたり、0 で最初に戻ります。",
  "dimensions": "寸法",
  "Can't show it in 3D": "3D で表示できません",
  "Image ready": "画像の準備ができました",

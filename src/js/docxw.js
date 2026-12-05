@@ -47,6 +47,8 @@ async function fromHtml(root, o = {}) {
     try {
       if (!embedded.has(img.src)) embedded.set(img.src, embed(img).catch(() => null));
       const id = await embedded.get(img.src); if (!id) return '';
+      /* a picture without a size of its own is measured once it is decoded, never written as 400 × 300 */
+      if (!img.getAttribute('width') && !img.naturalWidth && img.decode) await img.decode().catch(() => {});
       ++picN;
       const w = +img.getAttribute('width') || img.naturalWidth || img.width || 400, h = +img.getAttribute('height') || (img.naturalWidth ? Math.round(img.naturalHeight * w / img.naturalWidth) : 0) || img.height || 300, maxW = 6.0 * 914400;
       let cx = Math.round(w * 9525), cy = Math.round(h * 9525); if (cx > maxW) { cy = Math.round(cy * maxW / cx); cx = maxW; }
@@ -86,7 +88,9 @@ async function fromHtml(root, o = {}) {
     return out;
   };
   const align = el => { const a = (el.style && el.style.textAlign) || (el.getAttribute && el.getAttribute('align')) || ''; return /center/.test(a) ? 'center' : /right|end/.test(a) ? 'right' : /justify/.test(a) ? 'both' : ''; };
-  const para = (content, o2 = {}) => `<w:p><w:pPr>${o2.style ? `<w:pStyle w:val="${o2.style}"/>` : ''}${o2.num ? `<w:numPr><w:ilvl w:val="${o2.lvl || 0}"/><w:numId w:val="${o2.num}"/></w:numPr>` : ''}${o2.jc ? `<w:jc w:val="${o2.jc}"/>` : ''}</w:pPr>${content}</w:p>`;
+  /* a block's last line break draws no line on the sheet (an empty paragraph is <p><br></p> there, and the editor
+     makes them so): in Word it would be one more line, and each empty paragraph would come back twice as tall */
+  const para = (content, o2 = {}) => `<w:p><w:pPr>${o2.style ? `<w:pStyle w:val="${o2.style}"/>` : ''}${o2.num ? `<w:numPr><w:ilvl w:val="${o2.lvl || 0}"/><w:numId w:val="${o2.num}"/></w:numPr>` : ''}${o2.jc ? `<w:jc w:val="${o2.jc}"/>` : ''}</w:pPr>${content.replace(/<w:r><w:br\/><\/w:r>$/, '')}</w:p>`;
 
   /* the blocks, in order */
   const INLINE = /^(a|b|strong|i|em|u|s|strike|del|span|font|code|sup|sub|mark|br|img|small|q|cite|abbr|kbd)$/;
@@ -119,7 +123,8 @@ async function fromHtml(root, o = {}) {
       if (t === 'table' || (t === 'div' && n.querySelector(':scope > table'))) {
         const tbl = t === 'table' ? n : n.querySelector(':scope > table');
         const rows = [...tbl.querySelectorAll('tr')].filter(tr => tr.closest('table') === tbl);
-        const cols = Math.max(1, ...rows.map(tr => [...tr.children].filter(c => c.localName === 'td' || c.localName === 'th').reduce((s, c) => s + (+c.getAttribute('colspan') || 1), 0)));
+        /* (counted row by row, never spread into one call: a table of 200 000 rows would throw) */
+        const cols = rows.reduce((m, tr) => Math.max(m, [...tr.children].filter(c => c.localName === 'td' || c.localName === 'th').reduce((s, c) => s + (+c.getAttribute('colspan') || 1), 0)), 1);
         let xml = '<w:tbl><w:tblPr><w:tblStyle w:val="TableGrid"/><w:tblW w:w="0" w:type="auto"/><w:tblBorders>' + ['top', 'left', 'bottom', 'right', 'insideH', 'insideV'].map(s => `<w:${s} w:val="single" w:sz="4" w:space="0" w:color="BFBFBF"/>`).join('') + `</w:tblBorders></w:tblPr><w:tblGrid>${`<w:gridCol w:w="${Math.floor(9000 / cols)}"/>`.repeat(cols)}</w:tblGrid>`;
         for (const tr of rows) {
           const head = tr.closest('thead') || [...tr.children].every(c => c.localName === 'th');

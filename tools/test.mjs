@@ -147,6 +147,13 @@ await test('zip round trip with UTF-8 names', async () => {
   ok(await z.text('carpeta/datos.csv') === 'a,b\n1,2\n', 'csv differs');
   ok([...z.files.values()].some(f => f.name === 'Léeme.txt'), 'the name lost its accent');
 });
+await test('zip: two entries whose names differ only in case are both listed and read, each as itself', async () => {
+  const z = await R.zip.open(await R.zip.make([['README', 'upper'], ['readme', 'lower'], ['Docs/a.txt', 'one']]));
+  ok(z.all.length === 3 && z.all.map(f => f.name).join() === 'README,readme,Docs/a.txt', `entries: ${z.all.map(f => f.name).join()}`);
+  const dec = async f => new TextDecoder().decode(await z.read(f));
+  ok(await dec(z.all[0]) === 'upper' && await dec(z.all[1]) === 'lower', 'an entry was read as the other one');
+  ok(await z.text('docs/A.TXT') === 'one', 'a part asked for in another case was not found');
+});
 await test('zip: an archive with a long comment opens; a large file that is no archive is refused at once', async () => {
   const buf = new Uint8Array(await R.zip.make([['a.txt', 'hola']])), note = 60000, out = new Uint8Array(buf.length + note);
   out.set(buf); out.fill(65, buf.length); new DataView(out.buffer).setUint16(buf.length - 2, note, true);

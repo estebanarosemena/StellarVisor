@@ -331,6 +331,8 @@
  "{n} rows in “{name}”": "Строк в «{name}»: {n}",
  "Drag to turn · scroll to zoom · double-click to start over": "Перетаскивайте, чтобы вращать · колёсико — масштаб · двойной щелчок — сначала",
  "triangles": "треугольников",
+ "triangle": "треугольник",
+ "The arrows turn it, + and − bring it closer or further, 0 starts over.": "Стрелки вращают модель, + и − приближают и отдаляют, 0 — сначала.",
  "dimensions": "размеры",
  "Can't show it in 3D": "Не удаётся показать в 3D",
  "Image ready": "Изображение готово",

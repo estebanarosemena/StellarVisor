@@ -1591,27 +1591,34 @@ function renderDoc(animate) {
   requestAnimationFrame(spy);
 }
 /* pages: lay the blocks out in one page, then deal them into A4 pages (a heading never stays alone at a page's foot) */
-/* a list or a table that runs past the foot of the page (limit: the page's foot on screen) is cut after its last item
-   that fits; the rest goes into a copy of it right after (a numbered list keeps counting, a table repeats its header)
-   and is returned, to be laid out on the next page */
-function splitBlock(k, _, limit) {
+/* a list or a table that runs past the foot of the page is cut after its last item that fits; the rest goes into a copy
+   of it on the next page (a numbered list keeps counting, a table repeats its header), and is cut again there if it is
+   still taller than a page. Everything is measured in the one layout the blocks have before any of them moves: the cuts
+   are decided first and made at the end (cutting in place made the browser lay the whole document out again at each
+   cut: a Word document of 120 long tables took 12 s to deal). A continued piece is placed where its first item was,
+   less the header it repeats */
+function blockRows(k, box) {
   const isList = /^(UL|OL)$/.test(k.tagName), tbl = k.classList.contains('tbl') ? $('table', k) : null;
   if (!isList && !tbl) return null;
   const items = isList ? [...k.children].filter(c => c.tagName === 'LI') : [...tbl.querySelectorAll(':scope > tbody > tr, :scope > tr')];
-  let cut = 0; while (cut < items.length && items[cut].getBoundingClientRect().bottom <= limit) cut++;
-  if (cut === 0 || cut >= items.length) return null;
-  let rest;
-  if (isList) {
-    rest = k.cloneNode(false); rest.classList.add('cont');
-    if (k.tagName === 'OL') { const v = items[cut].value || (+(k.getAttribute('start') || 1) + cut); rest.setAttribute('start', v); }
-    items.slice(cut).forEach(li => rest.appendChild(li));
-  } else {
-    rest = k.cloneNode(false); rest.classList.add('cont');
-    const t2 = tbl.cloneNode(false); $$(':scope > thead', tbl).forEach(h => t2.appendChild(h.cloneNode(true)));
-    const tb = document.createElement('tbody'); items.slice(cut).forEach(tr => tb.appendChild(tr)); t2.appendChild(tb); rest.appendChild(t2);
-  }
-  k.after(rest);
-  return rest;
+  const tops = new Float64Array(items.length), bots = new Float64Array(items.length);
+  items.forEach((el, i) => { const r = el.getBoundingClientRect(); tops[i] = r.top - box.top; bots[i] = r.bottom - box.top; });
+  let hdr = 0; if (tbl) for (const h of tbl.querySelectorAll(':scope > thead')) hdr += h.getBoundingClientRect().height;
+  return { isList, tbl, items, tops, bots, hdr };
+}
+/* the copies holding a block's items from each cut on (cuts: the items' indexes, in order) */
+function cutBlock(k, rw, cuts) {
+  return cuts.map((c, j) => {
+    const end = j + 1 < cuts.length ? cuts[j + 1] : rw.items.length, rest = k.cloneNode(false); rest.classList.add('cont');
+    if (rw.isList) {
+      if (k.tagName === 'OL') rest.setAttribute('start', rw.items[c].value || (+(k.getAttribute('start') || 1) + c));
+      for (let i = c; i < end; i++) rest.appendChild(rw.items[i]);
+    } else {
+      const t2 = rw.tbl.cloneNode(false); $$(':scope > thead', rw.tbl).forEach(h => t2.appendChild(h.cloneNode(true)));
+      const tb = document.createElement('tbody'); for (let i = c; i < end; i++) tb.appendChild(rw.items[i]); t2.appendChild(tb); rest.appendChild(t2);
+    }
+    return rest;
+  });
 }
 function layoutPages(html, paged = md.paged, prep = null) {
   mdBody.className = `pages${paged ? ' paged' : ''}`;
@@ -1620,25 +1627,40 @@ function layoutPages(html, paged = md.paged, prep = null) {
   if (prep) prep(mdBody);
   const inner = $('.pg-in', mdBody), box = inner.getBoundingClientRect(), avail = box.height;
   if (!avail) return;
-  const pages = [[]]; let start = 0, brk = false;
-  for (let k = inner.firstElementChild, next; k; k = next) {
-    next = k.nextElementSibling;
+  const pages = [[]], rows = new Map(), cuts = new Map();
+  let start = 0, brk = false;
+  for (const k of [...inner.children]) {
     if (k.classList.contains('pbreak')) { brk = true; continue; }
-    const r = k.getBoundingClientRect(), top = r.top - box.top, bot = r.bottom - box.top, cur = pages[pages.length - 1];
-    /* what is split stays on this page (its first part fits by construction); the rest comes next */
-    let split = false;
-    if (!brk && bot - start > avail && avail - (top - start) > 80) { const rest = splitBlock(k, 0, box.top + start + avail - 6); if (rest) { next = rest; split = true; } }
-    if (cur.length && !split && (brk || bot - start > avail || (/^H[1-6]$/.test(k.tagName) && top - start > avail * .86))) { pages.push([]); start = top;
-      /* on its new page a long list or table may still be taller than the page: cut it again */
-      if (bot - start > avail) { const rest = splitBlock(k, 0, box.top + start + avail - 6); if (rest) next = rest; }
+    const r = k.getBoundingClientRect(), bot = r.bottom - box.top;
+    let top = r.top - box.top, from = 0, part = 0;
+    /* the item a piece (from its item `from`) is cut before, so that it ends above `limit`; -1: it isn't cut */
+    const cutAt = limit => {
+      let rw = rows.get(k); if (rw === undefined) rows.set(k, rw = blockRows(k, box));
+      if (!rw) return -1;
+      let c = from; while (c < rw.items.length && rw.bots[c] <= limit) c++;
+      return c === from || c >= rw.items.length ? -1 : c;
+    };
+    for (;;) {
+      /* what is cut stays on this page (its first part fits by construction); the rest comes next */
+      let cut = -1;
+      if (!brk && bot - start > avail && avail - (top - start) > 80) cut = cutAt(start + avail - 6);
+      if (cut < 0 && pages[pages.length - 1].length && (brk || bot - start > avail || (!part && /^H[1-6]$/.test(k.tagName) && top - start > avail * .86))) {
+        pages.push([]); start = top;
+        /* on its new page a long list or table may still be taller than the page: cut it again */
+        if (bot - start > avail) cut = cutAt(start + avail - 6);
+      }
+      brk = false;
+      pages[pages.length - 1].push([k, part]);
+      if (cut < 0) break;
+      (cuts.get(k) || cuts.set(k, []).get(k)).push(cut);
+      const rw = rows.get(k); top = rw.tops[cut] - rw.hdr; from = cut; part++;
     }
-    brk = false;
-    pages[pages.length - 1].push(k);
   }
+  const pieces = new Map(); cuts.forEach((cs, k) => pieces.set(k, [k, ...cutBlock(k, rows.get(k), cs)]));
   mdBody.innerHTML = '';
   pages.forEach((ks, i) => {
     const pg = document.createElement('div'); pg.className = 'pg md-body';
-    const pin = document.createElement('div'); pin.className = 'pg-in'; ks.forEach(k => pin.appendChild(k));
+    const pin = document.createElement('div'); pin.className = 'pg-in'; ks.forEach(([k, part]) => pin.appendChild(part ? pieces.get(k)[part] : k));
     pg.appendChild(pin); pg.insertAdjacentHTML('beforeend', `<span class="pn">${t('{n} of {total}', { n: i + 1, total: pages.length })}</span>`);
     mdBody.appendChild(pg);
   });
@@ -1936,8 +1958,9 @@ function renderImage() {
    modules, one file can be saved, or everything extracted into a new folder ---------- */
 async function openZip(buf) {
   const z = await R.zip.open(buf);
-  /* each entry is shown by its cleaned path (no '..', no drive letters, no characters Windows refuses) and read by its own */
-  const files = [...z.files.values()].filter(f => !f.name.endsWith('/') && !/(^|\/)__MACOSX\//.test(f.name)).map(f => ({ ...f, raw: f.name, name: zipPath(null, f.name) })).filter(f => f.name);
+  /* each entry is shown by its cleaned path (no '..', no drive letters, no characters Windows refuses) and read as its
+     own entry (raw), never by a name another entry may share */
+  const files = (z.all || [...z.files.values()]).filter(f => !f.name.endsWith('/') && !/(^|\/)__MACOSX\//.test(f.name)).map(f => ({ ...f, raw: f, name: zipPath(null, f.name) })).filter(f => f.name);
   /* two entries that clean to the same path (or that Windows sees as one: case) are both listed, opened and extracted */
   zipNames(files.map(f => f.name)).forEach((name, i) => { files[i].name = name; });
   return { z, files, cwd: '', total: files.reduce((s, f) => s + f.full, 0), packed: files.reduce((s, f) => s + f.size, 0) };
@@ -1974,8 +1997,8 @@ function renderZip() {
     <div class="zp-head"><nav class="zp-crumbs">${crumbs.map(([p, t], i) => `${i ? `<span class="sep">${ic('chev')}</span>` : ''}<button class="zp-cr${i === crumbs.length - 1 ? ' on' : ''}" data-zd="${esc(p)}">${i ? fic(R.fileIcon(t, true)) : fic(R.fileIcon(d.name))}<span>${esc(t)}</span></button>`).join('')}</nav>
       <span class="zp-sum">${nFiles(zv.files.length)} · ${R.bytes(zv.total)}</span></div>
     <div class="zp-list" role="list">
-      ${zv.cwd ? `<button class="zp-row up" data-zd="${esc(zv.cwd.split('/').slice(0, -2).join('/') + (zv.cwd.split('/').length > 2 ? '/' : ''))}">${ic('up')}<b>${t('Up one level')}</b><span></span><span></span><span></span></button>` : ''}
-      ${dirs.map(x => `<button class="zp-row" data-zd="${esc(zv.cwd + x.name + '/')}" role="listitem">${fic(R.fileIcon(x.name, true))}<b>${esc(x.name)}</b><span>${nFiles(x.count)}</span><span>${R.bytes(x.full)}</span><span></span></button>`).join('')}
+      ${zv.cwd ? `<div class="zp-row up" role="listitem" tabindex="0" data-zd="${esc(zv.cwd.split('/').slice(0, -2).join('/') + (zv.cwd.split('/').length > 2 ? '/' : ''))}">${ic('up')}<b>${t('Up one level')}</b><span></span><span></span><span></span></div>` : ''}
+      ${dirs.map(x => `<div class="zp-row" role="listitem" tabindex="0" data-zd="${esc(zv.cwd + x.name + '/')}">${fic(R.fileIcon(x.name, true))}<b>${esc(x.name)}</b><span>${nFiles(x.count)}</span><span>${R.bytes(x.full)}</span><span></span></div>`).join('')}
       ${files.map(f => { const k = R.kindFor(base(f)); return `<div class="zp-row file${k ? '' : ' none'}${f.locked ? ' locked' : ''}" role="listitem" tabindex="0" data-zp="${esc(f.name)}" title="${esc(f.name)}${k ? '' : ` · ${t("StellarVisor doesn't open this type yet; you can save it")}`}">${fic(R.fileIcon(base(f)))}<b>${esc(base(f))}</b><span>${f.locked ? t('Password protected') : date(f.when)}</span><span>${R.bytes(f.full)}</span><span class="zp-act">${NATIVE && !f.locked ? `<button class="tb" data-zsave="${esc(f.name)}" title="${t('Save this file…')}" aria-label="${t('Save this file')}">${ic('down')}</button>` : ''}</span></div>`; }).join('')}
       ${!dirs.length && !files.length ? `<div class="empty es es-sm"><b>${t('Empty folder')}</b></div>` : ''}
     </div></div>`;
@@ -2195,9 +2218,10 @@ function renderModel() {
   const d = md.doc, m = d.model;
   if (view3d) { view3d.destroy(); view3d = null; }
   mdBody.className = 'pages';
-  mdBody.innerHTML = `<div class="pdfv mdl-v"><canvas class="mdl" aria-label="${esc(d.name)}"></canvas><p class="mdl-hint">${t('Drag to turn · scroll to zoom · double-click to start over')}</p></div>`;
+  /* the keys it answers to (js/model.js) are said to a screen reader, as the hint says the mouse's */
+  mdBody.innerHTML = `<div class="pdfv mdl-v"><canvas class="mdl" aria-label="${esc(d.name)}" aria-describedby="mdlKeys"></canvas><p class="mdl-hint">${t('Drag to turn · scroll to zoom · double-click to start over')}<span id="mdlKeys" hidden>${t('The arrows turn it, + and − bring it closer or further, 0 starts over.')}</span></p></div>`;
   const fmt = v => readerFmt('dims', () => new Intl.NumberFormat(R.i18n.locale)).format(Math.round(v * 100) / 100);
-  md.stats = [[R.num(m.tris), t('triangles')], (dims => [dims, t('dimensions'), dims])(m.size.map(fmt).join(' × ')), [R.ext(d.name).toUpperCase(), t('format'), R.ext(d.name).toUpperCase()]];
+  md.stats = [[R.num(m.tris), m.tris === 1 ? t('triangle') : t('triangles')], (dims => [dims, t('dimensions'), dims])(m.size.map(fmt).join(' × ')), [R.ext(d.name).toUpperCase(), t('format'), R.ext(d.name).toUpperCase()]];
   try { view3d = R.model.mount($('.mdl', mdBody), m, getComputedStyle(R.ROOT).getPropertyValue('--accent').trim(), () => setTimeout(() => { if (md.doc === d) renderModel(); }, 400)); if (md.wire) view3d.wire(true); }
   catch (e) { mdBody.innerHTML = `<div class="empty es"><b>${t("Can't show it in 3D")}</b><p>${esc(docxErr(e))}</p></div>`; view3d = null; }
   const w = $('#tbWire'); if (w) { w.classList.toggle('on', !!md.wire); w.setAttribute('aria-pressed', !!md.wire); }
@@ -2252,9 +2276,10 @@ mdBody.addEventListener('click', e => {
   const s = e.target.closest('[data-mfsave]'); if (s) { e.stopPropagation(); saveAttachment(+s.dataset.mfsave); return; }
   const r = e.target.closest('[data-mf]'); if (r) openAttachment(+r.dataset.mf);
 });
-/* rows that open something (a file in an archive, an attachment) and a table's column headers work with Enter or Space too */
+/* rows that open something (a file or a folder in an archive, an attachment) and a table's column headers work with
+   Enter or Space too (an archive's rows are items of its list, not buttons, as a button can't be a list's item) */
 mdBody.addEventListener('keydown', e => {
-  if ((e.key === 'Enter' || e.key === ' ') && e.target.matches('[data-zp], [data-mf], .tv th[data-col]')) { e.preventDefault(); e.target.click(); }
+  if ((e.key === 'Enter' || e.key === ' ') && e.target.matches('[data-zp], .zp-row[data-zd], [data-mf], .tv th[data-col]')) { e.preventDefault(); e.target.click(); }
 });
 /* fonts: the font itself on the sheet, with your text at several sizes, its characters, its weights and its names */
 const fontErr = e => /font|decode|load|network|bounds|offset/i.test(errText(e)) || (e && /SyntaxError|NetworkError|RangeError/.test(e.name)) ? t("It isn't a valid font or it's damaged.") : errText(e);
@@ -2287,10 +2312,42 @@ function renderFont() {
 }
 /* books: one long sheet with a book's type; the place you got to is remembered (per file, on this PC) */
 const bookKey = d => d.node && d.node.real ? d.node.path : d.inZip ? `${docKey(d.inZip.doc)}:${d.inZip.path}` : d.name;
+/* the place is the block at the top of the screen, not a share of the sheet's height (pictures without a size change
+   that height as they arrive, and the place drifted): the id of its nearest ancestor that has one (a chapter, a
+   heading), the child indexes down to it from there, and how far into it the top of the screen is (a part of its
+   height, so another zoom or width lands on the same line). The share is kept too: older places, and the toast */
+const BOOK_LINE = 8;
+function bookAnchor() {
+  const root = $('.pg', mdBody); if (!root) return null;
+  const line = mdScroll.getBoundingClientRect().top + BOOK_LINE, room = mdScroll.clientHeight;
+  let el = root, id = '', path = [];
+  for (let depth = 0; depth < 24; depth++) {
+    const kids = el.children; let pick = -1;
+    for (let i = 0; i < kids.length; i++) { if (kids[i].getBoundingClientRect().bottom > line) { pick = i; break; } }
+    if (pick < 0) break;
+    el = kids[pick]; path.push(pick);
+    if (el.id) { id = el.id; path = []; }
+    const r = el.getBoundingClientRect();
+    if (r.top >= line || !el.firstElementChild || r.height < room / 2) break;
+  }
+  if (el === root) return null;
+  const r = el.getBoundingClientRect();
+  return { id, path, f: r.height > 0 ? +Math.max(0, Math.min(1, (line - r.top) / r.height)).toFixed(4) : 0 };
+}
+/* the block a saved place names, and the scroll that puts its line at the top again; null when the book has changed */
+function bookScrollTo(pos) {
+  if (!pos || !Array.isArray(pos.path)) return null;
+  let el = pos.id ? document.getElementById(pos.id) : $('.pg', mdBody);
+  if (!el || !mdBody.contains(el)) return null;
+  for (const i of pos.path) { const c = el.children[i]; if (!c) return null; el = c; }
+  const r = el.getBoundingClientRect(), line = mdScroll.getBoundingClientRect().top + BOOK_LINE;
+  return mdScroll.scrollTop + r.top + (+pos.f || 0) * r.height - line;
+}
 function saveBookPos() {
   const d = md.doc; if (!d || !d.book) return;
   const max = mdScroll.scrollHeight - mdScroll.clientHeight; if (max <= 0) return;
-  const all = R.load('sr.books', {}); all[bookKey(d)] = { p: +(mdScroll.scrollTop / max).toFixed(4), t: Date.now() };
+  const all = R.load('sr.books', {}), a = mdScroll.scrollTop > 0 ? bookAnchor() : null;
+  all[bookKey(d)] = Object.assign({ p: +(mdScroll.scrollTop / max).toFixed(4), t: Date.now() }, a ? { a } : {});
   const keys = Object.keys(all).sort((a, b) => all[b].t - all[a].t); keys.slice(60).forEach(k => delete all[k]);
   R.save('sr.books', all);
 }
@@ -2307,8 +2364,28 @@ function renderBook() {
   /* back where you left it */
   if (d.restored) return; d.restored = true;
   const pos = R.load('sr.books', {})[bookKey(d)];
-  if (pos && pos.p > .002) requestAnimationFrame(() => requestAnimationFrame(() => { mdScroll.scrollTop = pos.p * (mdScroll.scrollHeight - mdScroll.clientHeight); if (!d.posToast) { d.posToast = true; toast(t("You're where you left off"), { sub: t('{n} % of the book', { n: Math.round(pos.p * 100) }), sound: false, action: t('To the beginning'), onAction: () => mdScroll.scrollTo({ top: 0, behavior: 'smooth' }) }); } }));
+  if (pos && pos.p > .002) requestAnimationFrame(() => requestAnimationFrame(() => {
+    if (md.doc !== d || view !== 'md') return;
+    /* the sheet's entrance (each chapter rising, a little smaller) is ended first: a chapter thousands of pixels tall,
+       scaled, moves the place being measured by tens of pixels, and it is not seen from the middle of a book anyway */
+    mdBody.getAnimations({ subtree: true }).forEach(a => a.finish());
+    /* the block it was at; a place saved by an older version, or in a book that has changed, by its share of the height */
+    const at = bookScrollTo(pos.a);
+    mdScroll.scrollTop = at != null ? at : pos.p * (mdScroll.scrollHeight - mdScroll.clientHeight);
+    /* the pictures above it arrive in the next moments and push it down (the scroll's own anchoring misses those that
+       come while the sheet is still animating in): it is put back at each one, until you move or a few seconds pass */
+    if (at != null) bookHold = { d, a: pos.a, until: performance.now() + 4000 };
+    if (!d.posToast) { d.posToast = true; toast(t("You're where you left off"), { sub: t('{n} % of the book', { n: Math.round(pos.p * 100) }), sound: false, action: t('To the beginning'), onAction: () => { bookHold = null; mdScroll.scrollTo({ top: 0, behavior: 'smooth' }); } }); } }));
 }
+let bookHold = null;
+mdBody.addEventListener('load', e => {
+  const h = bookHold; if (!h || e.target.tagName !== 'IMG') return;
+  if (md.doc !== h.d || view !== 'md' || performance.now() > h.until) { bookHold = null; return; }
+  const at = bookScrollTo(h.a); if (at != null && Math.abs(at - mdScroll.scrollTop) > 1) mdScroll.scrollTop = at;
+}, true);
+/* (a key or a click anywhere counts: Page Down with the focus outside the book, a chapter chosen in the outline) */
+['wheel', 'touchstart'].forEach(ev => mdScroll.addEventListener(ev, () => { bookHold = null; }, { passive: true }));
+['keydown', 'pointerdown'].forEach(ev => addEventListener(ev, () => { bookHold = null; }, { capture: true, passive: true }));
 /* Word: the document turned into HTML when it opened, laid out on A4 pages (Word documents are always paged) */
 function renderDocx() {
   const d = md.doc, x = d.docx, editing = md.mode === 'edit';
@@ -2337,7 +2414,10 @@ function syncDocx() {
   const d = md.doc; if (!d || !d.docx || md.mode !== 'edit') return;
   const pg = $('.pg.wedit', mdBody); if (!pg) return;
   $$('font[size]', pg).forEach(f => { const s = document.createElement('span'); s.style.fontSize = `${{ 1: 8, 2: 10, 3: 12, 4: 14, 5: 18, 6: 24, 7: pg.dataset.size || 36 }[f.getAttribute('size')] || 12}pt`; s.append(...f.childNodes); f.replaceWith(s); });
-  $$('span', pg).forEach(s => { if (s.style.fontSize === 'xxx-large') s.style.fontSize = `${pg.dataset.size || 36}pt`; });
+  $$('span[style*="xxx-large"]', pg).forEach(s => { if (s.style.fontSize === 'xxx-large') s.style.fontSize = `${pg.dataset.size || 36}pt`; });
+  /* find's marks and page numbers are not the document's: taken out of a copy, made only when there are some (a long
+     document is not copied whole at every pause in the typing) */
+  if (!pg.querySelector('mark.hit, .pn')) { d.docx.html = pg.innerHTML; return; }
   const c = pg.cloneNode(true); $$('mark.hit', c).forEach(m => m.replaceWith(...m.childNodes)); $$('.pn', c).forEach(p => p.remove());
   d.docx.html = c.innerHTML;
 }
@@ -2371,7 +2451,7 @@ function wsel(kind, v) {
     /* the browser's own sizes are 1 to 7: mark with 7, then give those pieces the size in points */
     pg.dataset.size = v; document.execCommand('styleWithCSS', false, false); document.execCommand('fontSize', false, '7');
     $$('font[size="7"]', pg).forEach(f => { const s = document.createElement('span'); s.style.fontSize = `${v}pt`; s.append(...f.childNodes); f.replaceWith(s); });
-    $$('span', pg).forEach(s => { if (s.style.fontSize === 'xxx-large') s.style.fontSize = `${v}pt`; });
+    $$('span[style*="xxx-large"]', pg).forEach(s => { if (s.style.fontSize === 'xxx-large') s.style.fontSize = `${v}pt`; });
   }
   syncDocx(); markDirty();
 }
@@ -2787,7 +2867,9 @@ const fold1 = s => { if (!/[\u0130\u03a3]/.test(s)) return s.toLowerCase().repla
 function clearHits() {
   if (!hits.length) return;
   const parents = new Set();
-  hits.forEach(m => { if (m.isConnected) { parents.add(m.parentNode); m.replaceWith(document.createTextNode(m.textContent)); } });
+  /* a mark gives back what it holds, not only its text: in a Word document being edited, what was typed or formatted
+     inside a match (bold on part of it) stays */
+  hits.forEach(m => { if (m.isConnected) { parents.add(m.parentNode); m.replaceWith(...m.childNodes); } });
   parents.forEach(p => p.normalize());
   hits = []; hitI = -1;
 }
@@ -2898,7 +2980,8 @@ function exportHtml() {
   const body = R.md.render(d.src).html
     .replace(/<button class="check( on)?"[^>]*>[\s\S]*?<\/button>/g, (_, on) => `<input type="checkbox" disabled${on ? ' checked' : ''}>`)
     .replace(/(<img\b[^>]*?) data-src=/g, '$1 src=')
-    .replace(/href="#([^"]+)"/g, (all, h) => { const t = tocTarget(h); return t ? `href="#${t}"` : all; });
+    /* a link to a place in the page stays in the page (the sheet's links all open in a new tab) */
+    .replace(/href="#([^"]*)"(?: target="_blank" rel="noopener")?/g, (_, h) => `href="#${tocTarget(h) || h}"`);
   return `<!doctype html>\n<html lang="${R.i18n.lang}">\n<head>\n<meta charset="utf-8">\n<meta name="viewport" content="width=device-width,initial-scale=1">\n<title>${esc(title)}</title>\n<meta name="generator" content="StellarVisor ${R.VERSION}">\n<style>\n${EXPORT_CSS}\n</style>\n</head>\n<body>\n<main>\n${body}\n</main>\n</body>\n</html>\n`;
 }
 async function saveHtml() {
