@@ -756,7 +756,8 @@ fn main() {
         })
         .build(tauri::generate_context!())
         .expect("StellarVisor could not start")
-        /* the last window closed: the closing sound (sound.rs) finishes before the process ends */
+        /* the last window closed: a sound still playing (the click that closed it; there is no closing sound) ends
+           before the process does (sound.rs wait_quiet, 1.5 s at most) */
         .run(|app, event| {
             if let tauri::RunEvent::Exit = event {
                 app.state::<sound::Sounds>().wait_quiet(Duration::from_millis(1500));

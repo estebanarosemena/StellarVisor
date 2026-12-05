@@ -28,7 +28,8 @@ enum Msg {
 pub struct Sounds {
     tx: Mutex<Option<Sender<Msg>>>,
     clips: Mutex<HashMap<String, Arc<Clip>>>,
-    /// when the last sound asked for ends: the app waits for it before the process exits (the closing sound)
+    /// when the last sound asked for ends: the app waits for it before the process exits (there is no closing sound:
+    /// this is the click that closed the window, heard whole)
     busy: Mutex<Instant>,
     /// the audio device's answer, read by the first sound (the window is not held up waiting for the device)
     ready: Mutex<Option<Receiver<bool>>>,
@@ -75,7 +76,7 @@ impl Sounds {
         Ok(self.tx.lock().map_err(|_| "busy")?.clone())
     }
 
-    /// at exit: waits (up to `cap`) for what is playing to end, so the closing sound is heard whole after the window is gone
+    /// at exit: waits (up to `cap`) for what is playing to end, so it is heard whole after the window is gone
     pub fn wait_quiet(&self, cap: Duration) {
         let until = self.busy.lock().map(|b| *b).unwrap_or_else(|_| Instant::now());
         let now = Instant::now();
