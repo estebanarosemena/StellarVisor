@@ -41,8 +41,10 @@
 ; the MSI, for all users, removed only by an all-users install) is uninstalled silently first, keeping the settings,
 ; so there is one StellarVisor and its old uninstaller can't later delete the file types of this one (same ProgIDs).
 ;
-; /ALLUSERS and /CURRENTUSER choose the mode from the command line (silent installs default to the current user); an
-; existing all-users install is upgraded in place whichever is given (UsePreviousPrivileges).
+; /ALLUSERS and /CURRENTUSER choose the mode from the command line, and they win over everything: /CURRENTUSER on a PC
+; with an all-users install makes a second, per-user copy (Inno Setup reads the previous mode only without them). With
+; neither, an existing install keeps its mode (UsePreviousPrivileges), so an all-users one upgrades in place; a silent
+; first install with /SUPPRESSMSGBOXES is for the current user. The app's own updater passes the mode it runs in.
 ; The wizard follows the Windows display language (English, Spanish, Portuguese, Italian, French, Chinese, Japanese or
 ; Russian); /LANG=spanish (english, portuguese, italian, french, chinesesimplified, japanese, russian) forces one.
 ; Silent installs keep the previous choices, or use the defaults on a first install (StellarVisor is not opened at the
@@ -103,8 +105,8 @@ ShowLanguageDialog=no
 LanguageDetectionMethod=uilanguage
 UsePreviousLanguage=no
 ; per-user by default (no administrator rights, no UAC, installs into %LOCALAPPDATA%\Programs): the setup offers
-; "Install for me only (recommended)" or "for all users", and /ALLUSERS or /CURRENTUSER decide silently. An install
-; that already exists keeps its mode, so an all-users install upgrades in place.
+; "Install for me only (recommended)" or "for all users", and /ALLUSERS or /CURRENTUSER decide silently. Without
+; them, an install that already exists keeps its mode, so an all-users install upgrades in place.
 PrivilegesRequired=lowest
 PrivilegesRequiredOverridesAllowed=dialog commandline
 UsePreviousPrivileges=yes
