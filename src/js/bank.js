@@ -290,7 +290,7 @@ function render(d, ctx) {
   const ord = root.querySelector('[data-bkord]');
   if (ord) ord.addEventListener('change', () => { try { const N = parse(S.text, S.name, ord.value); N.text = S.text; N.name = S.name; d.view = N; } catch { /* the same file: it read before */ } R.sound && R.sound('tab_switch'); ctx.redraw(); });
   const q = root.querySelector('.bk-q input'); let qt = 0;
-  q.addEventListener('input', () => { clearTimeout(qt); qt = setTimeout(() => { ui.q = q.value; ui.more = 0; paint(d, ctx, root); }, 90); });
+  q.addEventListener('input', () => { clearTimeout(qt); qt = setTimeout(() => { if (!root.isConnected) return; ui.q = q.value; ui.more = 0; paint(d, ctx, root); }, 90); });
   root.addEventListener('click', e => {
     const tb = e.target.closest('[data-bktab]'); if (tb) { if (ui.tab === tb.dataset.bktab) return; ui.tab = tb.dataset.bktab; R.sound && R.sound('tab_switch'); root.querySelectorAll('[data-bktab]').forEach(b => { const on = b === tb; b.classList.toggle('on', on); b.setAttribute('aria-selected', on); }); R.oxml.seg(tb.parentElement); paint(d, ctx, root); ctx.top(); return; }
     const so = e.target.closest('[data-bksort]'); if (so) { const k = so.dataset.bksort; ui.dir = ui.sort === k ? -ui.dir : k === 'payee' ? 1 : -1; ui.sort = k; R.sound && R.sound('tab_switch'); paint(d, ctx, root); root.querySelector(`[data-bksort="${k}"]`)?.focus({ preventScroll: true }); return; }

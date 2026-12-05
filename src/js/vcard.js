@@ -176,7 +176,7 @@ function render(d, ctx) {
   const root = ctx.body.querySelector('.vcard-pg');
   paint(d, ctx, root);
   const q = root.querySelector('.vc-q input'); let qt = 0;
-  q.addEventListener('input', () => { clearTimeout(qt); qt = setTimeout(() => { ui.q = q.value; paint(d, ctx, root); ctx.top(); }, 80); });
+  q.addEventListener('input', () => { clearTimeout(qt); qt = setTimeout(() => { if (!root.isConnected) return; ui.q = q.value; paint(d, ctx, root); ctx.top(); }, 80); });
   /* a card or the close button draws the page again: the focus goes on to the card in the new drawing, so the keyboard
      carries on from where it was */
   const focusCard = i => { const el = ctx.body.querySelector(`[data-vc="${i}"]`); if (el) el.focus({ preventScroll: true }); };

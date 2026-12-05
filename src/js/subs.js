@@ -220,7 +220,7 @@ function render(d, ctx) {
   paint(d, ctx, root);
   /* search: as you type (a pause first on big files) */
   const q = root.querySelector('.sb-q input'); let qt = 0;
-  q.addEventListener('input', () => { clearTimeout(qt); qt = setTimeout(() => { ui.q = q.value; paint(d, ctx, root); ctx.top(); }, S.cues.length > 3000 ? 160 : 60); });
+  q.addEventListener('input', () => { clearTimeout(qt); qt = setTimeout(() => { if (!root.isConnected) return; ui.q = q.value; paint(d, ctx, root); ctx.top(); }, S.cues.length > 3000 ? 160 : 60); });
   root.querySelector('.sb-tl').addEventListener('click', e => {
     const box = e.currentTarget.querySelector('.sb-tl-in').getBoundingClientRect(), len = S.cues.reduce((m, c) => Math.max(m, c.end), 0) || 1;
     const at = Math.max(0, Math.min(1, (e.clientX - box.left) / box.width)) * len;
