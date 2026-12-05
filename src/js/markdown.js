@@ -73,7 +73,7 @@ function inline(s, refs = {}) {
   if (s.includes('](')) s = s.replace(LINK_RE, (_, t, u) => `${put(`<a href="${href(u)}" target="_blank" rel="noopener">`)}${t}${put('</a>')}`);
   const fns = refs.__fn || {};
   if (refs.__fn && s.includes('[^')) s = s.replace(/\[\^([^\]\s]{1,100})\]/g, (all, k) => { const f = fns[k.toLowerCase()]; if (!f) return all; if (!f.n) { refs.__fnN = (refs.__fnN || 0) + 1; f.n = refs.__fnN; } f.cites = (f.cites || 0) + 1; return put(`<sup class="fn" id="fnref-${f.id}${f.cites > 1 ? `-${f.cites}` : ''}"><a href="#fn-${f.id}">${f.n}</a></sup>`); });
-  const ref = k => refs[k.toLowerCase().replace(/\s+/g, ' ').trim()];
+  const ref = k => refs['l:' + k.toLowerCase().replace(/\s+/g, ' ').trim()];
   if (s.includes('][')) s = s.replace(/!\[([^\[\]]{0,1000})\]\[([^\[\]]{0,300})\]/g, (all, a, k) => { const u = ref(k || a); return u ? put(`<img alt="${flat(a)}" data-src="${safeUrl(esc(u))}">`) : all; });
   if (s.includes(']')) s = s.replace(/\[([^\[\]]{1,1000})\](?:\[([^\[\]]{0,300})\])?(?!\(|\u0001)/g, (all, t, k) => { const u = ref(k || t); return u ? `${put(`<a href="${safeUrl(esc(u))}" target="_blank" rel="noopener">`)}${t}${put('</a>')}` : all; });
   /* bare addresses become links */
@@ -120,14 +120,16 @@ function render(src, off = 0, ids = {}, depth = 0) {
   /* the notes are each document's own: a notebook draws its cells with one ids (js/ipynb.js), and each cell listed the
      notes of the cells before it again. Their ids stay apart (__fnIds) */
   if (depth === 0) { delete refs.__fn; refs.__fnN = 0; }
-  /* reference definitions anywhere in the document are known before the text is drawn */
+  /* reference definitions anywhere in the document are known before the text is drawn; a link's as "l:" + its label,
+     never one of the notes' own keys nor a property every object has ([constructor] was a link to a function's text,
+     and a link named [__fn] stopped the document from drawing) */
   let inFence = null;
   if (depth === 0) for (const l of lines) {
     const fm = FENCE.exec(l); if (fm) { if (!inFence) { inFence = fm[2][0]; continue; } if (l.trim()[0] === inFence) { inFence = null; continue; } }
     if (inFence) continue;
     const f = /^ {0,3}\[\^([^\]\s]{1,100})\]:\s*(.*)$/.exec(l);
     if (f) { const fn = refs.__fn || (refs.__fn = {}), used = refs.__fnIds || (refs.__fnIds = {}); let id = slug(f[1]), n = 1; while (used[id]) id = `${slug(f[1])}-${++n}`; used[id] = 1; fn[f[1].toLowerCase()] = { id, text: f[2] }; continue; }
-    const d = /^ {0,3}\[([^\]]{1,300})\]:\s*<?([^\s>]+)>?(?:\s+["'(].*["')])?\s*$/.exec(l); if (d) refs[d[1].toLowerCase().replace(/\s+/g, ' ').trim()] = d[2];
+    const d = /^ {0,3}\[([^\]]{1,300})\]:\s*<?([^\s>]+)>?(?:\s+["'(].*["')])?\s*$/.exec(l); if (d) refs['l:' + d[1].toLowerCase().replace(/\s+/g, ' ').trim()] = d[2];
   }
   const DEF = /^ {0,3}\[([^\]]{1,300})\]:\s*\S/;
   /* ids start with h- so a heading never takes the id of a piece of the app (#toc, #toasts...); repeats get -1, -2 as
@@ -210,7 +212,7 @@ function render(src, off = 0, ids = {}, depth = 0) {
     const all = Object.values(refs.__fn);
     for (let more = true; more;) { more = false; for (const f of all) if (f.n && f.html == null) { f.html = inline(f.text, refs); more = true; } }
     const used = all.filter(f => f.n).sort((a, b) => a.n - b.n);
-    if (used.length) out.push(`<ol class="footnotes">${used.map(f => `<li id="fn-${f.id}">${f.html} < class="fn-back" href="#fnref-${f.id}" aria-label="${esc(R.t('Back to the text'))}">↩</a></li>`).join('')}</ol>`);
+    if (used.length) out.push(`<ol class="footnotes">${used.map(f => `<li id="fn-${f.id}">${f.html} <a class="fn-back" href="#fnref-${f.id}" aria-label="${esc(R.t('Back to the text'))}">↩</a></li>`).join('')}</ol>`);
   }
   const words = depth ? 0 : (src.match(/[\p{L}\p{N}]+/gu) || []).length;
   return { html: out.join('\n'), toc, words, blocks: out };
