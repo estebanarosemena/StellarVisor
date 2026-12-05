@@ -219,6 +219,7 @@
  "You are on the latest version.": "Vous avez la dernière version.",
  "Update cancelled.": "Mise à jour annulée.",
  "The updater stopped answering. Try again later.": "Le programme de mise à jour ne répond plus. Réessayez plus tard.",
+ "The download stopped before it finished. Check your connection and try again.": "Le téléchargement s'est arrêté avant la fin. Vérifiez votre connexion et réessayez.",
  "Installing {v}. StellarVisor will open again in a moment…": "Installation de la {v}. StellarVisor va se rouvrir dans un instant…",
  "This only works inside the app.": "Cela ne fonctionne que dans l'application.",
  "Couldn't reach GitHub. Check your connection and try again.": "Impossible de joindre GitHub. Vérifiez votre connexion et réessayez.",

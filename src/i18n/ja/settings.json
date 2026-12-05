@@ -219,6 +219,7 @@
  "You are on the latest version.": "最新バージョンです。",
  "Update cancelled.": "更新をキャンセルしました。",
  "The updater stopped answering. Try again later.": "更新プログラムが応答しなくなりました。後でもう一度お試しください。",
+ "The download stopped before it finished. Check your connection and try again.": "ダウンロードが完了する前に止まりました。接続を確認して、もう一度お試しください。",
  "Installing {v}. StellarVisor will open again in a moment…": "{v} をインストールしています。StellarVisor はまもなく再び開きます…",
  "This only works inside the app.": "この機能はアプリ内でのみ利用できます。",
  "Couldn't reach GitHub. Check your connection and try again.": "GitHub に接続できませんでした。接続を確認して、もう一度お試しください。",

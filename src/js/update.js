@@ -210,6 +210,7 @@ function failView(text) {
 }
 const WHY = {
   hash: () => t('The download did not match the fingerprint published with the release, so it was not installed. Try again later.'),
+  incomplete: () => t('The download stopped before it finished. Check your connection and try again.'),
   signature: () => t("This update isn't signed by StellarVisor's author, so it wasn't installed."),
   mode: () => t("This copy can't install updates by itself: download the new version from its page."),
   noasset: () => t('This release has no automatic update for this copy; download it from its page.'),

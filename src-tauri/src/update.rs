@@ -435,7 +435,7 @@ pub struct Status {
     ver: String,
     got: u64,
     total: u64,
-    /// failed: mode, noasset, hash, signature, windows_open or error
+    /// failed: mode, noasset, hash, signature, incomplete (the connection ended early), windows_open or error
     why: String,
     error: String,
     ts: f64,
@@ -609,7 +609,7 @@ fn download(up: &Updater, stage: bool) -> Result<(), Fail> {
             }
             if length.is_some_and(|l| l != got) {
                 rm(&part);
-                return Err(Fail::Error(format!("the download stopped early ({got} of {total} bytes)")));
+                return Err(Fail::Why("incomplete"));
             }
             up.set("verify", &ver, |_| {});
             let digest = hex(&h.finalize());

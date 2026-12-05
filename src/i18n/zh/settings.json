@@ -219,6 +219,7 @@
   "You are on the latest version.": "已是最新版本。",
   "Update cancelled.": "已取消更新。",
   "The updater stopped answering. Try again later.": "更新程序没有响应。请稍后再试。",
+  "The download stopped before it finished. Check your connection and try again.": "下载在完成前中断了。请检查网络连接后重试。",
   "Installing {v}. StellarVisor will open again in a moment…": "正在安装 {v}。StellarVisor 稍后会重新打开…",
   "This only works inside the app.": "此功能只能在应用内使用。",
   "Couldn't reach GitHub. Check your connection and try again.": "无法连接到 GitHub。请检查网络连接后重试。",
