@@ -22,7 +22,8 @@ function amount(s) {
   if (/^[-+]/.test(v)) { neg = neg !== (v[0] === '-'); v = v.slice(1); }
   const lc = v.lastIndexOf(','), ld = v.lastIndexOf('.');
   if (lc > ld) v = /^\d{1,3}(,\d{3})+$/.test(v) && ld < 0 && !/,\d{1,2}$/.test(v) ? v.replace(/,/g, '') : v.replace(/\./g, '').replace(',', '.');
-  else v = v.replace(/,/g, '');
+  /* 1.234.567: dots that can only be thousands (two or more, each before three digits) */
+  else v = /^\d{1,3}(\.\d{3}){2,}$/.test(v) ? v.replace(/\./g, '') : v.replace(/,/g, '');
   if (!/^\d*\.?\d+$|^\d+\.$/.test(v)) return null;
   const n = parseFloat(v);
   return isFinite(n) ? (neg ? -n : n) : null;

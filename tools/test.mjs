@@ -1574,7 +1574,7 @@ for (const f of ['oxml.js', 'invoice.js', 'bank.js', 'ipynb.js', 'slides.js']) v
     ok(Q.order === 'dmy' && Q.accounts[0].id === 'Savings' && t0.date === '2024-01-31' && t0.splits.length === 2 && Q.accounts[0].txs[1].amount === 1000.5, 'qif');
     const csv = B.toCsv(Q.accounts[0].chrono.map(x => ({ x, a: Q.accounts[0] })), Q);
     ok(/^﻿?Date,Account,Payee/.test(csv) && csv.includes('2024-01-31,Savings,A,,Food | Fun,-5.00'), 'csv');
-    const amt = { '1,234.56': 1234.56, '1.234,56': 1234.56, '(12.50)': -12.5, '-12,5': -12.5, '12-': -12, '€ 3.50': 3.5, abc: null, '': null };
+    const amt = { '1,234.56': 1234.56, '1.234,56': 1234.56, '(12.50)': -12.5, '-12,5': -12.5, '12-': -12, '€ 3.50': 3.5, '1.234.567': 1234567, '-1.234.567,5': -1234567.5, '1.234': 1.234, abc: null, '': null };
     for (const [s, v] of Object.entries(amt)) ok(B.amount(s) === v, `amount ${s} -> ${B.amount(s)}`);
   });
   await test('bank: junk and other files fail with a message, never a hang', () => {
