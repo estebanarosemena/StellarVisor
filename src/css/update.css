@@ -67,6 +67,8 @@ html[data-int=min] .su-bar.indet span{animation:none;transform:none;width:100%;o
 .su-fail>svg{width:var(--ic-l);height:var(--ic-l);flex:none;color:var(--accent);margin-top:1px}
 .su-fail b{display:block;font-weight:500;margin-bottom:4px}
 .su-fail span{font-size:var(--fs-sm);color:var(--mute)}
+/* the engine's own words under the reason (js/update.js failView): small, selectable to copy into a report */
+.su-fail small.su-detail{display:block;margin-top:6px;font-size:var(--fs-cap);color:var(--faint);overflow-wrap:anywhere;user-select:text}
 /* Settings > Updates: what is waiting */
 .su-state:empty{display:none}
 .su-state{margin:4px 0 10px}

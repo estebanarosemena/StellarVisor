@@ -674,6 +674,16 @@ await test('update: which versions ask, install quietly or wait', () => {
   ok(d(r('1.16.1'), on, true) === 'ask' && d(r('2.0.0'), { skipVersion: '2.0.0' }, true) === 'ask', 'Check now always shows it');
   ok(d({ ok: false }, on, true) === 'none' && d({ ok: true, newer: false }, on, false) === 'none', 'nothing newer');
 });
+await test('update: an engine error is told in words whatever language Windows speaks', () => {
+  const k = R.update.errKind;
+  ok(k('https://api.github.com/repos/x/releases/latest: Dns Failed: resolve dns name \'api.github.com:443\': No se conoce ese host. (os error 11001)') === 'offline', 'DNS');
+  ok(k('https://github.com/x: Connection Failed: Connect error: Se ha intentado una operación de socket en una red no accesible. (os error 10051)') === 'offline', 'no network');
+  ok(k('Se ha forzado la interrupción de una conexión existente por el host remoto. (os error 10054)') === 'offline', 'connection reset mid-download');
+  ok(k('https://github.com/x: Connection Failed: Connect error: Un intento de conexión ha fallado... (os error 10060)') === 'timeout' && k('timed out reading response') === 'timeout', 'timeouts');
+  ok(k('No hay suficiente espacio en el disco. (os error 112)') === 'disk' && k('No space left on device (os error 28)') === 'disk', 'full disk');
+  ok(k('Acceso denegado. (os error 5)') === 'access' && k('El proceso no tiene acceso al archivo porque está siendo utilizado por otro proceso. (os error 32)') === 'access', 'access denied, file in use');
+  ok(k('download too large') === '' && k('') === '' && k(null) === '' && k('HTTP 404') === '', 'anything else stays as it is');
+});
 await test('update: release notes are text, not markup', () => {
   const h = R.update.notesHTML('### New\n\n- **Bold** `code` [link](https://x.y)\n- <img src=x onerror=alert(1)>\n\n### How to install\n\n- skipped');
   ok(h.includes('<h4>New</h4>') && h.includes('<b>Bold</b>') && h.includes('<code>code</code>') && !h.includes('href'), 'formatting');

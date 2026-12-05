@@ -67,7 +67,21 @@ function notesHTML(md) {
   return out.join('');
 }
 
-R.update = { kindOf, decide, notesHTML };
+/* what kind of failure an engine error is (update.rs passes on the network's and the disk's own text): 'timeout',
+   'offline', 'disk', 'access' or '' (anything else). Read from what doesn't change with the language Windows speaks:
+   ureq's kinds ("Dns Failed", "Connection Failed", "Network Error") and Windows' error numbers ("(os error 112)");
+   Linux's English names too. */
+const NET_CODES = new Set([1231, 1232, 10050, 10051, 10052, 10053, 10054, 10061, 10064, 10065, 11001, 11002, 11003, 11004]);
+function errKind(e) {
+  const s = String(e || ''), m = /\(os error (\d+)\)/.exec(s), n = m ? +m[1] : 0;
+  if (n === 10060 || n === 1460 || /\btimed? ?out\b/i.test(s)) return 'timeout';
+  if (/\b(Dns Failed|Connection Failed|Network Error|Proxy failed)\b/i.test(s) || NET_CODES.has(n)) return 'offline';
+  if (n === 112 || n === 39 || /No space left on device/i.test(s)) return 'disk';
+  if (n === 5 || n === 32 || /Permission denied/i.test(s)) return 'access';
+  return '';
+}
+
+R.update = { kindOf, decide, notesHTML, errKind };
 if (typeof document === 'undefined') return;  /* the unit tests load only the rules */
 
 /* icons this file draws (24-unit, one line, as core.js's) */
@@ -200,10 +214,11 @@ const say = (text, step = text) => {
   if (b) b.setAttribute('aria-valuetext', text);
   if (sr && step && sr.textContent !== step) sr.textContent = step;
 };
-function failView(text) {
+/* the reason in the user's language; the engine's own text (often English, or Windows' words) only as a small detail */
+function failView(text, detail) {
   running = false; if (!box) return;
   R.sound('error');
-  $('.su-body', box).innerHTML = `<div class="su-fail" role="alert">${ic('alert')}<div><b>${t('The update could not be installed')}</b><span>${esc(text)}</span></div></div>`;
+  $('.su-body', box).innerHTML = `<div class="su-fail" role="alert">${ic('alert')}<div><b>${t('The update could not be installed')}</b><span>${esc(text)}</span>${detail && detail !== text ? `<small class="su-detail">${esc(String(detail).slice(0, 300))}</small>` : ''}</div></div>`;
   $('.su-foot', box).innerHTML = `<div class="su-meta"></div><div class="su-acts"><button class="btn sec" data-su="page">${ic('external')}${t('Open the download page')}</button><button class="btn pri" data-su="close">${t('Close')}</button></div>`;
   closeX(true);
   $('[data-su="close"]', box).focus({ preventScroll: true });
@@ -216,7 +231,18 @@ const WHY = {
   noasset: () => t('This release has no automatic update for this copy; download it from its page.'),
   windows_open: () => t('Close the other StellarVisor windows first: updating closes them all.'),
 };
-const why = (w, e) => (WHY[w] || (() => e || t('Something went wrong.')))();
+const ERR = {
+  offline: () => t("Couldn't reach GitHub. Check your connection and try again."),
+  timeout: () => t('GitHub took too long to answer. Check your connection and try again later.'),
+  disk: () => t("There isn't enough free space on the disk for the update. Free some space and try again."),
+  access: () => t("Windows didn't let StellarVisor write the update's files. Try again in a moment, or download it from its page."),
+};
+/* [the sentence, the detail]: a reason the engine names, or its error put into words with its text as the detail */
+const why = (w, e) => {
+  if (w && Object.prototype.hasOwnProperty.call(WHY, w)) return [WHY[w](), ''];
+  const k = errKind(e);
+  return [k ? ERR[k]() : t('Something went wrong.'), e || ''];
+};
 
 async function start() {
   if (running || !invoke) return;
@@ -224,8 +250,13 @@ async function start() {
   if (R.unsaved && R.unsaved()) { R.toast(t('A document has unsaved changes'), { sub: t('Save it first: updating closes StellarVisor.'), sound: 'warning' }); return; }
   running = true;
   progressView(); stepTo('download'); bar(0, true);
+  /* this version already downloaded in the background and checked (staged): it installs from that file, with no new
+     request to GitHub, which may be out of reach now (the engine checks the file once more before it runs it) */
+  let v = null; try { v = info && info.latest ? await invoke('update_staged') : null; } catch { v = null; }
+  if (!box) { running = false; return; }
+  if (v && v === info.latest) { finish(v); return; }
   let r;
-  try { r = await invoke('update_download', { stage: false }); } catch (e) { failView(errText(e)); return; }
+  try { r = await invoke('update_download', { stage: false }); } catch (e) { failView(...why('', errText(e))); return; }
   const at = (r && r.ts) || Date.now() / 1000;
   let last = Date.now(), lastSt = '', again = 0;
   const poll = async () => {
@@ -242,11 +273,11 @@ async function start() {
       else if (s.st === 'staged') {
         /* a background download ended just before the click: once more, it reuses the checked file and ends "ready" */
         if (again++) { finish(s.ver); return; }
-        try { await invoke('update_download', { stage: false }); } catch (e) { failView(errText(e)); return; }
+        try { await invoke('update_download', { stage: false }); } catch (e) { failView(...why('', errText(e))); return; }
       }
       else if (s.st === 'uptodate') { running = false; close(); R.toast(t('You are on the latest version.')); return; }
       else if (s.st === 'cancelled') { running = false; close(); R.toast(t('Update cancelled.')); return; }
-      else if (s.st === 'failed') { failView(why(s.why, s.error)); return; }
+      else if (s.st === 'failed') { failView(...why(s.why, s.error)); return; }
     }
     if (Date.now() - last > 90000) { failView(t('The updater stopped answering. Try again later.')); return; }
     setTimeout(poll, 400);
@@ -257,7 +288,7 @@ async function finish(ver) {
   stepTo('install'); bar(1, true);
   say(t('Installing {v}. StellarVisor will open again in a moment…', { v: ver }));
   const c = $('[data-su="cancel"]', box); if (c) c.disabled = true;
-  try { await invoke('update_install', { route: null }); } catch (e) { failView(why(errText(e), errText(e))); return; }
+  try { await invoke('update_install', { route: null }); } catch (e) { failView(...why(errText(e), errText(e))); return; }
 }
 
 /* ---------- checking ---------- */
@@ -296,7 +327,7 @@ async function check(manual) {
   let r;
   try { r = await ask(); } catch (e) { if (manual) R.toast(t("Couldn't reach GitHub. Check your connection and try again."), { sub: errText(e), sound: 'error' }); return null; }
   last = r; R.save(LAST, { at: Date.now(), ok: !!r.ok }); paintSettings();
-  if (!r.ok) { if (manual) R.toast(t("Couldn't reach GitHub. Check your connection and try again."), { sound: 'error' }); return r; }
+  if (!r.ok) { if (manual) R.toast(errKind(r.error) === 'timeout' ? ERR.timeout() : t("Couldn't reach GitHub. Check your connection and try again."), { sound: 'error' }); return r; }
   if (!r.newer) { if (manual) R.toast(t('You are on the latest version.'), { sound: 'success' }); return r; }
   const d = decide(r, S(), manual);
   /* the quiet download waits until StellarVisor has been open a while (a program that downloads an installer seconds
