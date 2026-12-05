@@ -3,6 +3,34 @@
 All notable changes to StellarVisor. Versions follow [Semantic Versioning](https://semver.org): small fixes are
 patches (1.0.x), new things and medium changes are minor versions (1.x.0), and a big step is a major version (2.0.0).
 
+## [Unreleased]
+
+A fifth review round, from new angles: real-world files from other programs, flows that cross viewers, slow PCs.
+
+<!-- Round 5: each section adds its lines under the four headings below (user-facing, one line each where possible). -->
+
+### Faster
+- For contributors: `node tools/check.mjs` parses the scripts in its own process instead of starting Node 48 times
+  (about 51 s down to 6 s on a busy PC), and also catches a stray top-level `return` the webview would refuse.
+
+### Fixed
+- Updates: Cancel answers at once ("Stopping the download…") and can't be pressed twice; a connection that hung and
+  then gave up after Cancel is told as cancelled, not as "the download stopped before it finished".
+- Updates: a download cancelled while it was being checked, or an Update now that could not finish (another window
+  open), is no longer installed silently at the next start. Only a new-features version (x.Y.0) installs by itself
+  then, as Settings > Updates promises; a big version waits to be asked again.
+- README: the Markdown row listed `.txt` (it opens in Code and text) and left out `.mdown` and `.mkd`; `.yml` is
+  listed with the data files. The release notes no longer name the 1.20.0 installer.
+
+### Safer
+- Release signing: `tools/release-sign.mjs sign` and `pubkey` find the key where `keygen` put it
+  (`~/.stellarvisor-release/release-key.pem`) when no `--key` is given, and never print it; README and the workflow say
+  exactly who signs (the maintainer, on his PC; CI only if a `STELLARVISOR_RELEASE_KEY` secret existed, and none does).
+
+### Accessibility
+- The update window's Cancel keeps the keyboard once pressed (it is marked unavailable, not disabled), and screen
+  readers hear "Stopping the download…".
+
 ## [2.1.0] - 2026-12-05
 
 Four more review rounds over the whole app: big files open much faster, crafted files can no longer freeze a viewer,
