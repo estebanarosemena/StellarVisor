@@ -34,7 +34,9 @@ async function unzip(buf) {
   let e = b.length - 22; const stop = Math.max(0, e - 65535);
   while (e >= stop && dv.getUint32(e, true) !== 0x06054b50) e--;
   if (e < stop) throw new Error('not_zip');
-  const count = dv.getUint16(e + 10, true), files = new Map();
+  /* files: by name however it is written (a document's parts); all: every entry, also two whose names differ only in
+     their case (an archive made on Linux can hold README and readme: the archive viewer lists and reads both) */
+  const count = dv.getUint16(e + 10, true), files = new Map(), all = [];
   let p = dv.getUint32(e + 16, true);
   if (count === 0xFFFF || p === 0xFFFFFFFF) throw new Error('zip64');
   for (let i = 0; i < count && p + 46 <= b.length; i++) {
@@ -47,11 +49,13 @@ async function unzip(buf) {
     const nb = b.subarray(p + 46, p + 46 + nlen);
     let name; try { name = new TextDecoder('utf-8', { fatal: !(flags & 0x800) }).decode(nb); } catch { name = new TextDecoder('latin1').decode(nb); }
     const when = !date ? 0 : new Date(1980 + (date >> 9), ((date >> 5) & 15) - 1, date & 31, time >> 11, (time >> 5) & 63, (time & 31) * 2).getTime();
-    files.set(norm(name), { name: name.replace(/\\/g, '/'), method, size, full, off, when, crc, locked: !!(flags & 1) });
+    const f = { name: name.replace(/\\/g, '/'), method, size, full, off, when, crc, locked: !!(flags & 1) };
+    files.set(norm(name), f); all.push(f);
     p += 46 + nlen + xlen + clen;
   }
+  /* by its name, or by the entry itself (one of all) */
   const read = async name => {
-    const f = files.get(norm(name)); if (!f) return null;
+    const f = typeof name === 'object' ? name : files.get(norm(name)); if (!f) return null;
     if (f.full > PART_MAX || f.size === 0xFFFFFFFF) throw new Error('too_big_part');
     if (f.locked) throw new Error('locked');
     const start = f.off + 30 + dv.getUint16(f.off + 26, true) + dv.getUint16(f.off + 28, true), data = b.subarray(start, start + f.size);
@@ -62,7 +66,7 @@ async function unzip(buf) {
     return out;
   };
   const text = async name => { const d = await read(name); return d ? new TextDecoder().decode(d) : null; };
-  return { files, read, text };
+  return { files, all, read, text };
 }
 const CRC_T = new Uint32Array(256).map((_, n) => { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320 ^ (c >>> 1) : c >>> 1; return c >>> 0; });
 const crc32 = b => { let c = 0xFFFFFFFF; for (let i = 0; i < b.length; i++) c = CRC_T[(c ^ b[i]) & 255] ^ (c >>> 8); return (c ^ 0xFFFFFFFF) >>> 0; };

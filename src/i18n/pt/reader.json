@@ -337,6 +337,8 @@
  "{n} rows in “{name}”": "{n} linhas em “{name}”",
  "Drag to turn · scroll to zoom · double-click to start over": "Arraste para girar · role para ampliar · clique duplo para recomeçar",
  "triangles": "triângulos",
+ "triangle": "triângulo",
+ "The arrows turn it, + and − bring it closer or further, 0 starts over.": "As setas giram-no, + e − aproximam-no ou afastam-no, 0 recomeça.",
  "dimensions": "dimensões",
  "Can't show it in 3D": "Não é possível mostrar em 3D",
  "Image ready": "Imagem pronta",

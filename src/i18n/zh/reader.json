@@ -329,6 +329,8 @@
  "{n} rows in “{name}”": "“{name}”中有 {n} 行",
  "Drag to turn · scroll to zoom · double-click to start over": "拖动旋转 · 滚动缩放 · 双击复位",
  "triangles": "三角形",
+ "triangle": "三角形",
+ "The arrows turn it, + and − bring it closer or further, 0 starts over.": "方向键旋转，+ 和 − 拉近或推远，0 复位。",
  "dimensions": "尺寸",
  "Can't show it in 3D": "无法以 3D 显示",
  "Image ready": "图片已就绪",
