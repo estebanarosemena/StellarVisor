@@ -870,7 +870,10 @@ mark.hit.cur{background:var(--accent);color:var(--on-accent);box-shadow:0 0 0 2p
     width:auto!important;max-width:none!important;min-height:0!important;height:auto!important;padding:0!important;margin:0!important;background:#fff!important;border:0!important;box-shadow:none!important;color:#141A2A}
   body.printing .pages{display:block!important}
   body.printing .pages.paged .pg{break-after:page}
-  body.printing .pn,body.printing mark.hit{all:unset}
+  /* the sheet's page numbers count the screen's A4 pages, not the paper's (they printed as a stray line after each
+     page's text): left out */
+  body.printing .pn{display:none!important}
+  body.printing mark.hit{all:unset}
   body.printing .book .bk-ch{content-visibility:visible!important}
   body.printing .md-body pre{white-space:pre-wrap;break-inside:avoid}
   body.printing .md-body h1,body.printing .md-body h2,body.printing .md-body h3{break-after:avoid}
