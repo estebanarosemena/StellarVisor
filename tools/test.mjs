@@ -587,6 +587,11 @@ await test('video: a step of a frame lands on the next or the previous frame', (
   s = V.frameStep(0, 0, 25, -1, 10); ok(s.to === 0 && s.at === 0, 'before the first');
   s = V.frameStep(9.97, 9.96, 25, 1, 10); ok(s.to === 10 && Math.abs(s.at - 9.96) < 1e-9, `past the last ${JSON.stringify(s)}`);
   s = V.frameStep(2, null, 25, 1, NaN); ok(Math.abs(s.to - 2.04) < 1e-9, 'no length yet');
+  /* a frame held 0.4 s (variable frame rate), the clock inside it: back goes just before its start, not 1/fps back */
+  s = V.frameStep(1.6, 1.218, 30, -1, 10); ok(Math.abs(s.to - (1.218 - 1 / 60)) < 1e-9 && s.at === null, `back out of a long frame ${JSON.stringify(s)}`);
+  s = V.frameStep(0.3, 0.01, 30, -1, 10); ok(s.to === 0 && s.at === 0, 'back out of a long first frame');
+  s = V.frameStep(1.6, 1.218, 30, 1, 10); ok(Math.abs(s.to - (1.6 + 1 / 30)) < 1e-9 && s.at === null, 'on from inside a long frame');
+  s = V.frameStep(20, 1, 30, -1, 30); ok(Math.abs(s.to - (20 - 1 / 30)) < 1e-9 && s.at === null, 'a frame start far behind the clock is not trusted');
 });
 await test('video: MP4 chapters (Nero chpl and a QuickTime chapter track)', () => {
   const V = R.video, be = (n, w) => { const b = new Uint8Array(w); for (let i = w - 1; i >= 0; i--) { b[i] = n % 256; n = Math.floor(n / 256); } return b; };

@@ -61,10 +61,12 @@ html[data-lite="1"] .vp-ctl{-webkit-backdrop-filter:none;backdrop-filter:none;ba
 .vp-vol:hover .vp-vs,.vp-vol:focus-within .vp-vs,.vp-vs:active{width:84px;opacity:1;margin:0 6px 0 2px}
 .vp-vt{position:relative;display:block;width:100%;height:4px;border-radius:4px;background:var(--line2)}
 .vp-vf{position:absolute;left:0;top:0;bottom:0;width:calc(var(--v)*100%);border-radius:inherit;background:var(--ink)}
+.vp-vs:focus-visible{outline:2px solid var(--accent2);outline-offset:-2px;border-radius:var(--r-s)}
 .vp-vk{position:absolute;top:50%;left:calc(var(--v)*(100% - 12px));width:12px;height:12px;margin-top:-6px;border-radius:50%;background:var(--ink);box-shadow:0 1px 4px rgba(0,0,0,.4)}
 
 /* the timeline */
 .vp-seek{position:relative;height:18px;margin:0 6px;display:flex;align-items:center;cursor:pointer;touch-action:none;--p:0}
+.vp-seek:focus-visible{outline:2px solid var(--accent2);outline-offset:2px;border-radius:var(--r-s)}
 .vp-track{position:relative;flex:1;height:4px;border-radius:4px;background:var(--line2);transition:height calc(160ms*var(--f)) var(--e-out)}
 .vp-seek:hover .vp-track,.vp-seek.drag .vp-track{height:6px}
 .vp-buf{position:absolute;inset:0;border-radius:inherit;overflow:hidden}
