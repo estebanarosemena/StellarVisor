@@ -986,7 +986,7 @@ function pgDiscover() {
   const all = R.TOP.map(R.modById).filter(Boolean);
   const chart = `<section data-asm><div class="s-head"><div><h2>${t('All viewers')}</h2><p>${t('All {n} at a glance', { n: all.length })}</p></div>${sortCtl()}</div>
     <div class="mgrid">${sortMods(all).map(modCard).join('')}</div></section>`;
-  const editorial = `<section class="edit-card" data-asm data-detail="code"><div><span class="chip acc">${ic('code')}${t('For programmers')}</span><h2>${t('16 languages, one reader')}</h2>
+  const editorial = `<section class="edit-card" data-asm data-detail="code"><div><span class="chip acc">${ic('code')}${t('For programmers')}</span><h2>${t('50 languages, one reader')}</h2>
     <p>${t('Python, Rust, TypeScript, Go, C#, SQL and more, each with its own colors and line numbers. Switch to editing with one click and save with Ctrl S.')}</p><button class="btn pri" data-detail="code">${t('See {name}', { name: R.modById('code').name })}</button></div>
     <div class="ec-art">${R.LANGS.slice(0, 12).map((l, i) => `<span class="lgi" style="--i:${i}" title="${esc(l[1])}">${fic(R.fileIcon('x.' + l[4][0]))}</span>`).join('')}</div></section>`;
   return `<div class="st-head" data-asm><div><div class="eyebrow"><i></i>${today[0].toUpperCase() + today.slice(1)}</div><h1>${t('Discover')}</h1></div></div>

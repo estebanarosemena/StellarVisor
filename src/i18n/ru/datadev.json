@@ -1,0 +1,9 @@
+{
+  "Assembly": "Ассемблер",
+  "Opens code and text with the colors of its language and line numbers: 50 languages, plus plain text, logs and configuration. Switch to editing with one click and save with Ctrl S.": "Открывает код и текст с подсветкой языка и номерами строк: 50 языков, а также обычный текст, журналы и конфигурации. Переключайтесь на правку одним щелчком и сохраняйте через Ctrl S.",
+  "50 languages in color": "50 языков с подсветкой",
+  "50 languages": "50 языков",
+  "50 languages with their colors and line numbers, plus text, logs and configuration.": "50 языков с подсветкой и номерами строк, а также текст, журналы и конфигурации.",
+  "50 languages, one reader": "50 языков, одна программа",
+  "Dockerfile, Makefile, Terraform and more": "Dockerfile, Makefile, Terraform и другие"
+}

@@ -1,0 +1,9 @@
+{
+  "Assembly": "汇编",
+  "Opens code and text with the colors of its language and line numbers: 50 languages, plus plain text, logs and configuration. Switch to editing with one click and save with Ctrl S.": "以对应语言的配色和行号打开代码和文本：支持 50 种语言，以及纯文本、日志和配置文件。一键切换到编辑，按 Ctrl S 保存。",
+  "50 languages in color": "50 种语言彩色显示",
+  "50 languages": "50 种语言",
+  "50 languages with their colors and line numbers, plus text, logs and configuration.": "50 种语言，带语法颜色和行号，还支持文本、日志和配置文件。",
+  "50 languages, one reader": "50 种语言，一个阅读器",
+  "Dockerfile, Makefile, Terraform and more": "Dockerfile、Makefile、Terraform 等"
+}

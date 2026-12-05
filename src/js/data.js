@@ -276,6 +276,37 @@ R.LANGS = [
   ['lua', 'Lua', 'Lu', .12, ['lua']], ['php', 'PHP', 'Ph', .27, ['php']], ['kt', 'Kotlin', 'Kt', .3, ['kt']], ['swift', 'Swift', 'Sw', .32, ['swift']],
 ];
 R.LANG_TONE = ['amber', 'coral', 'sun', 'ice', 'steel', 'mint', 'coral', 'ice', 'coral', 'ice', 'amber', 'mint', 'ice', 'steel', 'sun', 'coral'];
+/* more languages in the Code viewer (their colours in js/markdown.js), and the build and schema files developers keep
+   beside their code: Dockerfile, Makefile and CMakeLists.txt are known by their whole name */
+{
+  R.LANGS.push(['rb', 'Ruby', 'Rb', .1, ['rb']], ['dart', 'Dart', 'Da', .1, ['dart']], ['scala', 'Scala', 'Sc', .1, ['scala', 'sc', 'sbt']], ['r', 'R', 'R', .1, ['r']],
+    ['julia', 'Julia', 'Jl', .1, ['jl']], ['zig', 'Zig', 'Zg', .1, ['zig', 'zon']], ['haskell', 'Haskell', 'Hs', .1, ['hs', 'lhs']], ['elixir', 'Elixir', 'Ex', .1, ['ex', 'exs']],
+    ['erlang', 'Erlang', 'Er', .1, ['erl', 'hrl']], ['clojure', 'Clojure', 'Cj', .1, ['clj', 'cljs', 'cljc', 'edn']], ['perl', 'Perl', 'Pl', .1, ['pl', 'pm']],
+    ['objc', 'Objective-C', 'OC', .1, ['m', 'mm']], ['matlab', 'MATLAB', 'Ml', .1, ['m']], ['fsharp', 'F#', 'F#', .1, ['fs', 'fsi', 'fsx']], ['groovy', 'Groovy', 'Gr', .1, ['groovy', 'gradle']],
+    ['vb', 'Visual Basic', 'VB', .1, ['vb', 'vbs', 'bas']], ['fortran', 'Fortran', 'F', .1, ['f90', 'f', 'f77', 'f95', 'f03', 'f08', 'for']], ['asm', R.t('Assembly'), 'As', .1, ['asm', 's', 'nasm']],
+    ['nim', 'Nim', 'Nm', .1, ['nim', 'nims', 'nimble']], ['ocaml', 'OCaml', 'ML', .1, ['ml', 'mli']], ['solidity', 'Solidity', 'So', .1, ['sol']], ['pascal', 'Pascal', 'Pa', .1, ['pas', 'dpr']],
+    ['gdscript', 'GDScript', 'Gd', .1, ['gd']], ['verilog', 'Verilog', 'Vl', .1, ['v', 'sv', 'svh']], ['vhdl', 'VHDL', 'VH', .1, ['vhd', 'vhdl']], ['ada', 'Ada', 'Ad', .1, ['adb', 'ads']],
+    ['bat', 'Batch', 'Bt', .1, ['bat', 'cmd']], ['proto', 'Protocol Buffers', 'Pb', .1, ['proto']], ['graphql', 'GraphQL', 'GQ', .1, ['graphql', 'gql']],
+    ['hcl', 'Terraform', 'Tf', .1, ['tf', 'tfvars', 'hcl']], ['nix', 'Nix', 'Nx', .1, ['nix']], ['docker', 'Dockerfile', 'Dk', .1, ['dockerfile']], ['make', 'Makefile', 'Mk', .1, ['mk', 'mak']],
+    ['cmake', 'CMake', 'CM', .1, ['cmake']]);
+  const code = R.MODS.find(m => m.id === 'code'), known = new Set(R.MODS.flatMap(m => m.ext));
+  for (const l of R.LANGS) for (const e of l[4]) if (!known.has(e)) { code.ext.push(e); known.add(e); }
+  /* project and configuration files, coloured as the closest language (XML, INI) */
+  for (const e of ['vue', 'svelte', 'astro', 'psm1', 'psd1', 'csproj', 'vbproj', 'fsproj', 'vcxproj', 'props', 'targets', 'sln', 'properties', 'editorconfig', 'gitattributes', 'dockerignore', 'npmrc', 'tscn', 'tres']) if (!known.has(e)) { code.ext.push(e); known.add(e); }
+  code.long = R.t('Opens code and text with the colors of its language and line numbers: 50 languages, plus plain text, logs and configuration. Switch to editing with one click and save with Ctrl S.');
+  code.feats[0] = R.t('50 languages in color');
+  code.feats.push(R.t('Dockerfile, Makefile, Terraform and more'));
+  SHOTS.code[1][0] = R.t('50 languages');
+  R.HERO.find(h => h.mod === 'code').sub = R.t('50 languages with their colors and line numbers, plus text, logs and configuration.');
+}
+/* a file known by its whole name (Dockerfile, Makefile, CMakeLists.txt...) is code */
+{
+  const NAMED = /^(?:(?:docker|container)file(?:\.[\w.-]+)?|(?:gnu)?makefile|jenkinsfile|vagrantfile|gemfile|rakefile|podfile|procfile|justfile)$/i;
+  const named = name => NAMED.test(String(name).replace(/^.*[\\/]/, ''));
+  const kindBefore = R.kindFor, modBefore = R.modFor;
+  R.kindFor = name => named(name) ? 'code' : kindBefore(name);
+  R.modFor = name => named(name) ? R.modById('code') : modBefore(name);
+}
 
 /* ---------- the sample disk (its names stay as they are: other code looks them up) ---------- */
 let nid = 0;
@@ -371,7 +402,7 @@ Drag the edge of the left panel to make it narrower, and hide it with \`Ctrl B\`
 | Viewer | Formats | Status |
 | --- | --- | --- |
 | Markdown | .md, .markdown | Included |
-| Code and text | 16 languages, .txt | Included |
+| Code and text | 50 languages, .txt | Included |
 | JSON and data | .json, .yaml, .toml, .xml | Included |
 | Tables | .csv, .tsv | Included |
 | Images | .png, .jpg, .webp, .gif, .svg | Included: edit and crop them |

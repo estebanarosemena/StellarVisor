@@ -20,7 +20,7 @@ const LANGS = [
   ['ru', 'Русский', 'Russian', 'ru-RU'],
 ];
 /* the dictionary files every language may have (a missing one stays in English) */
-const AREAS = ['common', 'shell', 'home', 'store', 'reader', 'viewers', 'settings', 'guide', 'privacy', 'diagrams', 'media', 'devtools', 'making', 'office'];
+const AREAS = ['common', 'shell', 'home', 'store', 'reader', 'viewers', 'settings', 'guide', 'privacy', 'diagrams', 'media', 'devtools', 'making', 'office', 'datadev'];
 const CODES = LANGS.map(l => l[0]);
 
 function systemLang() {

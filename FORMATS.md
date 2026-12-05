@@ -2,7 +2,7 @@
 
 # 📂 Everything StellarVisor opens
 
-StellarVisor has **31 viewers** for **166 kinds of file**, all included and offline.
+StellarVisor has **31 viewers** for **252 kinds of file**, all included and offline.
 Open a file from Windows (double click or *Open with*), drop it on the window, or find it in the explorer on the left.
 
 ## Documents
@@ -46,7 +46,7 @@ Open a file from Windows (double click or *Open with*), drop it on the window, o
 
 | Viewer | What it does | Extensions |
 |---|---|---|
-| **Code and text** | Code and text, with colors and line numbers.<br>16 languages in color<br>Line numbers<br>Plain text, logs and configuration | `.rs` `.py` `.js` `.mjs` `.cjs` `.jsx` `.ts` `.tsx` `.c` `.cpp` `.cc` `.h` `.hpp` `.cs` `.java` `.go` `.html` `.htm` `.css` `.scss` `.sql` `.sh` `.bash` `.zsh` `.ps1` `.bat` `.cmd` `.lua` `.php` `.kt` `.kts` `.swift` `.rb` `.txt` `.ini` `.cfg` `.conf` `.env` `.gitignore` |
+| **Code and text** | Code and text, with colors and line numbers.<br>50 languages in color<br>Line numbers<br>Plain text, logs and configuration | `.rs` `.py` `.js` `.mjs` `.cjs` `.jsx` `.ts` `.tsx` `.c` `.cpp` `.cc` `.h` `.hpp` `.cs` `.java` `.go` `.html` `.htm` `.css` `.scss` `.sql` `.sh` `.bash` `.zsh` `.ps1` `.bat` `.cmd` `.lua` `.php` `.kt` `.kts` `.swift` `.rb` `.txt` `.ini` `.cfg` `.conf` `.env` `.gitignore` `.dart` `.scala` `.sc` `.sbt` `.r` `.jl` `.zig` `.zon` `.hs` `.lhs` `.ex` `.exs` `.erl` `.hrl` `.clj` `.cljs` `.cljc` `.edn` `.pl` `.pm` `.m` `.mm` `.fs` `.fsi` `.fsx` `.groovy` `.gradle` `.vb` `.vbs` `.bas` `.f90` `.f` `.f77` `.f95` `.f03` `.f08` `.for` `.asm` `.s` `.nasm` `.nim` `.nims` `.nimble` `.ml` `.mli` `.sol` `.pas` `.dpr` `.gd` `.v` `.sv` `.svh` `.vhd` `.vhdl` `.adb` `.ads` `.proto` `.graphql` `.gql` `.tf` `.tfvars` `.hcl` `.nix` `.dockerfile` `.mk` `.mak` `.cmake` `.vue` `.svelte` `.astro` `.psm1` `.psd1` `.csproj` `.vbproj` `.fsproj` `.vcxproj` `.props` `.targets` `.sln` `.properties` `.editorconfig` `.gitattributes` `.dockerignore` `.npmrc` `.tscn` `.tres` |
 | **Diagrams** | Mermaid diagrams, drawn as you type.<br>Flowcharts, sequences, Gantt and more<br>Edit with the diagram beside it<br>Diagrams inside Markdown, too | `.mmd` `.mermaid` |
 | **Logs** | Each level in its color, with instant filters.<br>Colors by level<br>Filter by level and text<br>Traces stay with their error | `.log` |
 | **Diffs and patches** | See what a patch changes, file by file.<br>Side by side or unified<br>The colours of each language<br>The words that changed in a line | `.diff` `.patch` |
@@ -58,7 +58,7 @@ Open a file from Windows (double click or *Open with*), drop it on the window, o
 
 ## Code languages with colours
 
-Python (`.py`) · Rust (`.rs`) · JavaScript (`.js`) · TypeScript (`.ts`) · C and C++ (`.c` `.cpp` `.h`) · C# (`.cs`) · Java (`.java`) · Go (`.go`) · HTML (`.html`) · CSS (`.css`) · SQL (`.sql`) · Bash and PowerShell (`.sh` `.ps1`) · Lua (`.lua`) · PHP (`.php`) · Kotlin (`.kt`) · Swift (`.swift`)
+Python (`.py`) · Rust (`.rs`) · JavaScript (`.js`) · TypeScript (`.ts`) · C and C++ (`.c` `.cpp` `.h`) · C# (`.cs`) · Java (`.java`) · Go (`.go`) · HTML (`.html`) · CSS (`.css`) · SQL (`.sql`) · Bash and PowerShell (`.sh` `.ps1`) · Lua (`.lua`) · PHP (`.php`) · Kotlin (`.kt`) · Swift (`.swift`) · Ruby (`.rb`) · Dart (`.dart`) · Scala (`.scala` `.sc` `.sbt`) · R (`.r`) · Julia (`.jl`) · Zig (`.zig` `.zon`) · Haskell (`.hs` `.lhs`) · Elixir (`.ex` `.exs`) · Erlang (`.erl` `.hrl`) · Clojure (`.clj` `.cljs` `.cljc` `.edn`) · Perl (`.pl` `.pm`) · Objective-C (`.m` `.mm`) · MATLAB (`.m`) · F# (`.fs` `.fsi` `.fsx`) · Groovy (`.groovy` `.gradle`) · Visual Basic (`.vb` `.vbs` `.bas`) · Fortran (`.f90` `.f` `.f77` `.f95` `.f03` `.f08` `.for`) · Assembly (`.asm` `.s` `.nasm`) · Nim (`.nim` `.nims` `.nimble`) · OCaml (`.ml` `.mli`) · Solidity (`.sol`) · Pascal (`.pas` `.dpr`) · GDScript (`.gd`) · Verilog (`.v` `.sv` `.svh`) · VHDL (`.vhd` `.vhdl`) · Ada (`.adb` `.ads`) · Batch (`.bat` `.cmd`) · Protocol Buffers (`.proto`) · GraphQL (`.graphql` `.gql`) · Terraform (`.tf` `.tfvars` `.hcl`) · Nix (`.nix`) · Dockerfile (`.dockerfile`) · Makefile (`.mk` `.mak`) · CMake (`.cmake`)
 
 ---
 

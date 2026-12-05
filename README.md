@@ -65,7 +65,7 @@ moment.
 | Viewer | Opens | What you can do |
 | --- | --- | --- |
 | **Markdown** | `.md` `.markdown` `.txt` | Read it as GitHub shows it (lists with code inside, tables, inline HTML, footnotes, alerts) on a sheet (one endless sheet or A4 pages, Paper, Sepia or Night), edit it with one click (`Ctrl E`) and a format bar, tick tasks from the reading view, outline that follows you |
-| **Code** | 16 languages and plain text | Colours for each language, line numbers, edit and save |
+| **Code** | 50 languages (from C, Rust and Python to Haskell, Fortran, assembly and GDScript), Dockerfile, Makefile, CMake, Terraform, Protocol Buffers, GraphQL, MSBuild projects and plain text | Colours for each language, line numbers, edit and save |
 | **Diagrams** | `.mmd` `.mermaid` | Mermaid diagrams (flowcharts, sequence, class, state, ER, Gantt, pie, mind maps, timelines and more) drawn on the sheet in its colours; Edit puts the text beside the diagram, redrawn as you type, with a mistake shown where it is; save in place; save any diagram as SVG or PNG. ` ```mermaid ` blocks in Markdown are drawn too, each with its source a click away |
 | **JSON and data** | `.json` `.jsonc` `.yaml` `.toml` `.xml` | JSON as a tree you can fold, the rest with colours; an OpenAPI or Swagger document as an API reference (endpoints by tag, parameters, schemas, examples) with a switch back |
 | **Tables** | `.csv` `.tsv` | A table with a fixed header, sorted by any column; a chart of its columns (line, bars, dots or histogram) with your language's numbers and dates, saved as PNG |

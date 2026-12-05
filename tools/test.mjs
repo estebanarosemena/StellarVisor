@@ -1821,7 +1821,9 @@ await test('catalog: each extension opens with the first viewer that lists it', 
     const first = D.MODS.find(x => x.ext.includes(e));
     ok(D.modFor(`file.${e}`) === first && D.modFor(`FILE.${e.toUpperCase()}`) === first, `.${e}: ${(D.modFor(`file.${e}`) || {}).id} vs ${first.id}`);
   }
-  ok(D.modFor('Makefile') === null && D.modFor('') === null && D.modFor('a.nothing-here') === null, 'a name with no known extension');
+  ok(D.modFor('LICENSE') === null && D.modFor('') === null && D.modFor('a.nothing-here') === null, 'a name with no known extension');
+  /* a build file known by its whole name is code (Dockerfile, Makefile, CMakeLists.txt by its .txt) */
+  ok(D.modFor('Makefile').id === 'code' && D.kindFor('Dockerfile') === 'code' && D.kindFor('src/Dockerfile.dev') === 'code' && D.kindFor('CMakeLists.txt') === 'code' && D.modFor('Makefile.bak') === null, 'named build files');
   ok(D.modFor('.gitignore') === D.MODS.find(x => x.ext.includes('gitignore')) || D.modFor('.gitignore') === null, 'a dot file');
   ok(D.kindFor('notes.MD') === 'md' && D.kindFor('x.3mf') === 'model' && D.kindFor('part.gcode') === 'gcode' && D.kindFor('a.speedscope.json') === 'prof', 'kinds');
 });
