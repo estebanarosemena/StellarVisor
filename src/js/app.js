@@ -1204,7 +1204,7 @@ function storeShow(page, o = {}) {
     const a = document.activeElement, was = stPage.contains(a) && a.matches(':focus-visible') ? a : null, d = was ? was.dataset : {};
     const id = d.cinstall || d.cremove || d.crate;
     const same = !was ? null : was.matches('[data-ssort]') ? '[data-ssort]' : id ? `[data-cinstall="${CSS.escape(id)}"],[data-cremove="${CSS.escape(id)}"]`
-      : d.openmod || d.soon ? `[data-openmod="${CSS.escape(d.openmod || d.soon)}"],[data-soon="${CSS.escape(d.openmod || d.soon)}"]` : 'back' in d && st.mod ? `button[data-detail="${CSS.escape(st.mod.id)}"],[role=button][data-detail="${CSS.escape(st.mod.id)}"]` : null;
+      : d.openmod || d.soon ? `[data-openmod="${CSS.escape(d.openmod || d.soon)}"],[data-soon="${CSS.escape(d.openmod || d.soon)}"]` : 'back' in d && st.mod ? `:is(${st.backSel || 'button,[role=button]'})[data-detail="${CSS.escape(st.mod.id)}"]` : null;
     stPage.innerHTML = html; if (!o.keepScroll) stScroll.scrollTop = 0; requestAnimationFrame(shelfArrows);
     if (was) { const to = (same && $(same, stPage)) || $('.st-back', stPage); if (to) to.focus({ preventScroll: !!o.keepScroll || !('back' in d) }); }
   };
@@ -1221,6 +1221,10 @@ function openDetail(m, o = {}) {
   const back = view === 'store' ? (st.page === 'detail' ? st.back : st.page) : view;
   if (view === 'store' && st.page !== 'detail' && st.page !== 'search') st.nav = st.page;
   if (view !== 'store') st.nav = `cat:${m.cat}`;
+  /* which of the viewer's controls the keyboard opened it from (its card's name, a hero's See more): Back returns there,
+     not to the first one on the page */
+  const a = document.activeElement;
+  st.backSel = a && stPage.contains(a) && a.dataset.detail === m.id && a.classList.length ? `.${CSS.escape(a.classList[0])}` : '';
   storeShow('detail', { mod: m, file: o.file, back });
 }
 function storeBack() {
@@ -1566,18 +1570,19 @@ const refind = () => { if (findOn() && fq.value) requestAnimationFrame(() => run
 function renderDoc(animate) {
   const d = md.doc, k = d.kind;
   if (view3d) { view3d.destroy(); view3d = null; }
-  if (k !== 'pdf') R.pdf.close();
-  if (k !== 'comic') R.comic.close();  /* its pages' object URLs and the strip's watcher go at once */
+  /* (part: a viewer whose script is missing has nothing to let go, and the others still draw) */
+  if (k !== 'pdf') part('pdf', 'close');
+  if (k !== 'comic') part('comic', 'close');  /* its pages' object URLs and the strip's watcher go at once */
   if (k !== 'md') dropImgCache();      /* a Markdown document's pictures, read from the disk */
-  R.imgedit.unmount();  /* the image editor is drawn again by Edit */
+  part('imgedit', 'unmount');  /* the image editor is drawn again by Edit */
   stopMedia();  /* a player draws itself again (render), from where it was */
   if (md.iv) { md.iv.destroy(); md.iv = null; }
   jsonLazy = null;  /* the folded branches of the last JSON tree (and the values they hold) */
   md.toc = []; md.stats = [];
   if (k === 'md') {
     const r = R.md.render(d.src); md.toc = r.toc; md.words = r.words;
-    layoutPages(R.mmd.prep(r.html), md.paged, sizeImages); fixImages();
-    R.mmd.hydrate(mdBody, md.paged ? () => { if (md.doc === d && md.mode === 'read' && md.paged) renderDoc(false); } : null);  /* Mermaid blocks (js/diagram.js) */
+    layoutPages(R.mmd ? R.mmd.prep(r.html) : r.html, md.paged, sizeImages); fixImages();
+    part('mmd', 'hydrate', mdBody, md.paged ? () => { if (md.doc === d && md.mode === 'read' && md.paged) renderDoc(false); } : null);  /* Mermaid blocks (js/diagram.js) */
     md.stats = [[R.num(r.words || 0), t('words')], [`${r.words ? Math.max(1, Math.round(r.words / 200)) : 0} min`, t('to read')], [r.toc.length, r.toc.length === 1 ? t('section') : t('sections')]];
   } else if (devApi(d, k)) { /* an OpenAPI document: its API reference, or the tree or text with a switch (js/openapi.js) */ }
   else if (officeXml(d, k)) { /* an electronic invoice in XML: the invoice, or its text with a switch (js/invoice.js) */ }
