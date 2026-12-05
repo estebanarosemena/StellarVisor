@@ -168,6 +168,9 @@ input.au-vol::-moz-range-thumb{width:13px;height:13px;border:0;border-radius:50%
 .au-lines.plain p{margin:0;font-size:15px;line-height:1.75;color:var(--ink)}
 /* the folder */
 .au-songs{list-style:none;margin:0;padding:0;max-height:340px;overflow-y:auto;scrollbar-width:thin;scrollbar-color:var(--line2) transparent}
+/* a folder of thousands of songs: only the rows in view are laid out and painted (each is 38 px, as .au-song) */
+.au-songs>li{content-visibility:auto;contain-intrinsic-size:auto 38px}
+.au-song:focus-visible{outline-offset:-2px}   /* inside the row, which clips what is drawn outside it */
 .au-song{width:100%;height:38px;display:grid;grid-template-columns:26px minmax(0,1fr) auto;align-items:center;gap:10px;padding:0 10px;border-radius:var(--r-s);text-align:left;font-size:13.5px;color:var(--ink);
   transition:background-color calc(140ms*var(--f))}
 .au-song:hover{background:var(--raise2)}
