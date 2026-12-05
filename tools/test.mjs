@@ -2271,6 +2271,23 @@ for (const f of ['oxml.js', 'invoice.js', 'bank.js', 'ipynb.js', 'slides.js']) v
     const cc = R.diff.parse('diff --cc m.txt\n@@@ -1,2 -1,2 +1,3 @@@\n  one\n+ two\n -three\n').files[0];
     ok(/<tr class="df-eq"><td class="ln"><\/td>.*<td class="ln" data-n="1"><\/td>/.test(R.diff.rows(cc, true)), 'the new number on the right');
   });
+  await test('diff: changed words are found piece by piece, and the room shared by a hunk runs out at the same line', () => {
+    const J = x => JSON.stringify(x);
+    ok(J(R.diff.wordDiff('a b c d e', 'a b x d e')) === '[[[4,5]],[[4,5]]]', 'the middle of shared ends');
+    ok(J(R.diff.wordDiff('x x x', 'x x')) === '[[[3,5]],[]]', 'a repeated word');
+    ok(J(R.diff.wordDiff('f(a, b) + g(a, b)', 'f(a, c) + g(a, b)')) === '[[[5,6]],[[5,6]]]', 'the first of two alike halves');
+    /* 900 changed lines of 61 words: the room (8,000,000 cells) holds about 2,150 pairs of them, so a longer hunk stops
+       marking part way; drawn whole or a few rows at a time, the same lines are marked */
+    const long = k => Array.from({ length: 30 }, (_, j) => `w${(j * 7 + k) % 13}`).join(' ');
+    const L = []; for (let k = 0; k < 2400; k++) L.push(`-${long(k)} old`); for (let k = 0; k < 2400; k++) L.push(`+${long(k)} new`);
+    const p = `--- a/x.txt\n+++ b/x.txt\n@@ -1,2400 +1,2400 @@\n${L.join('\n')}\n`;
+    for (const split of [false, true]) {
+      const whole = R.diff.rows(R.diff.parse(p).files[0], split), f = R.diff.parse(p).files[0], c = { h: 0, k: 0, p: 0, s: false, n: 0 };
+      let s = ''; while (c.h < f.hunks.length) s += R.diff.rows(f, split, c, 700);
+      ok(s === whole, `split ${split}: the pieces make the same rows`);
+      const marked = (whole.match(/<mark class="dw">old<\/mark>/g) || []).length; ok(marked > 1000 && marked < 2400, `${marked} lines marked`);
+    }
+  });
   await test('model: a model none of whose coordinates is a number is refused', () => {
     let err = ''; try { R.model.open(new TextEncoder().encode('v nan nan nan\nv nan nan nan\nv nan nan nan\nf 1 2 3\n').buffer, 'x.obj'); } catch (e) { err = e.message; }
     ok(err === 'bad_model', `error: ${err}`);
