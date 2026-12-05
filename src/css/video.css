@@ -104,12 +104,13 @@ html[data-lite="1"] .vp-ctl{-webkit-backdrop-filter:none;backdrop-filter:none;ba
 /* the big button before the first play and at the end */
 .vp-big{position:absolute;z-index:3;left:50%;top:50%;width:84px;height:84px;margin:-42px 0 0 -42px;border-radius:50%;display:grid;place-items:center;color:var(--on-accent);
   background:linear-gradient(180deg,color-mix(in oklab,var(--accent) 86%,#fff),var(--accent) 65%);box-shadow:0 0 0 8px color-mix(in oklab,var(--accent) 22%,transparent),0 20px 50px -14px rgba(0,0,0,.8);
-  opacity:0;transform:scale(.8);pointer-events:none;transition:opacity calc(240ms*var(--f)),transform calc(420ms*var(--f)) var(--e-snap)}
+  opacity:0;transform:scale(.8);pointer-events:none;visibility:hidden;transition:opacity calc(240ms*var(--f)),transform calc(420ms*var(--f)) var(--e-snap),visibility 0s calc(240ms*var(--f))}
 .vp-big svg{width:34px;height:34px;margin-left:3px}
 .vp.ended .vp-big svg{margin-left:0}
 .vp-big:hover{transform:scale(1.06)}
 .vp-big:active{transform:scale(.96)}
-.vp.ask:not(.err):not(.offer) .vp-big,.vp.ended:not(.err) .vp-big{opacity:1;transform:none;pointer-events:auto}
+/* hidden it is out of the Tab order and of what a screen reader reads (visibility, once it has faded) */
+.vp.ask:not(.err):not(.offer) .vp-big,.vp.ended:not(.err) .vp-big{opacity:1;transform:none;pointer-events:auto;visibility:visible;transition-delay:0s}
 /* the sign in the middle when it plays or pauses */
 .vp-pop{position:absolute;z-index:3;left:50%;top:50%;width:76px;height:76px;margin:-38px 0 0 -38px;border-radius:50%;display:grid;place-items:center;color:#fff;background:rgba(6,8,14,.5);
   opacity:0;pointer-events:none;-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px)}

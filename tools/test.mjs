@@ -809,6 +809,36 @@ vm.runInContext(readFileSync(join(root, 'src/js', 'audio.js'), 'utf8'), ctx, { f
     ok(I.fmt === 'M4A (AAC)' && I.rate === 44100 && I.ch === 2, `stream ${I.fmt} ${I.rate} ${I.ch}`);
     ok(I.tags.title === 'Ánimo' && I.tags.artist === 'Pepa' && I.tags.track === '4/11' && I.tags.genre === 'Metal' && I.tags.pic && I.tags.pic.data.length === JPEG.length, 'ilst');
   });
+  await test('audio: real-world shapes (RF64, WAV over 4 GB, a giant cover, hi-res ALAC, ID3 genres)', async () => {
+    /* a big file without its bytes: the pieces given, zeros elsewhere */
+    const sparse = (size, ...pieces) => (s, n) => { const e = Math.min(size, s + n), o = new Uint8Array(Math.max(0, e - s)); for (const [at, b] of pieces) for (let i = Math.max(s, at); i < Math.min(e, at + b.length); i++) o[i - s] = b[i - at]; return Promise.resolve(o); };
+    const fmt = cat(le(1, 2), le(2, 2), le(48000), le(48000 * 4), le(4, 2), le(16, 2)), G = 2 ** 30;
+    const dl = 6 * G, size = 12 + 36 + 24 + 8 + dl;
+    const rf = cat(lat('RF64'), le(0xFFFFFFFF), lat('WAVE'), lat('ds64'), le(28), le((size - 8) % 2 ** 32), le(Math.floor((size - 8) / 2 ** 32)), le(dl % 2 ** 32), le(Math.floor(dl / 2 ** 32)), le(0), le(0), le(0), lat('fmt '), le(16), fmt, lat('data'), le(0xFFFFFFFF));
+    const I = await A.probe(sparse(size, [0, rf]), size);
+    ok(I.fmt === 'WAV' && I.rf64 === 'RF64' && I.rate === 48000 && I.dataAt === rf.length && I.dataLen === dl, `RF64: ${I.fmt} ${I.dataLen}`);
+    const dl2 = 5 * G + 400, size2 = 12 + 24 + 8 + dl2, w = cat(lat('RIFF'), le((size2 - 8) % 2 ** 32), lat('WAVE'), lat('fmt '), le(16), fmt, lat('data'), le(dl2 % 2 ** 32));
+    ok((await A.probe(sparse(size2, [0, w]), size2)).dataLen === dl2, 'a RIFF WAV over 4 GB whose size went round');
+    /* an ID3 tag of 50 MB (a giant cover) before the MP3: the stream is still found after it, the cut cover left out */
+    const big = 50 * 1048576, t2 = f23('TIT2', cat(Uint8Array.of(0), lat('Huge'))), tsz = 10 + t2.length + 10 + big;
+    const tag = cat(lat('ID3'), Uint8Array.of(3, 0, 0), ss(tsz - 10), t2, lat('APIC'), be(big), Uint8Array.of(0, 0, 0), lat('image/jpeg'), Uint8Array.of(0, 3, 0, 0xFF, 0xD8)), size3 = tsz + MP3.length;
+    const H = await A.probe(sparse(size3, [0, tag], [tsz, MP3]), size3);
+    ok(H.fmt === 'MP3' && H.rate === 44100 && H.audioAt === tsz && H.tags.title === 'Huge' && !H.tags.pic && H.id3.cutPic, `giant tag: ${H.fmt} ${H.rate} ${H.audioAt}/${tsz} ${!!H.tags.pic}`);
+    /* ALAC at 96 kHz / 24 bits: the sample entry's 16-bit rate can't say it, the alac box does */
+    const atom = (type, ...k) => { const body = cat(...k); return cat(be(8 + body.length), lat(type), body); };
+    const cookie = atom('alac', be(0), be(4096), Uint8Array.of(0, 24, 40, 10, 14, 2), be(255, 2), be(0), be(0), be(96000));
+    const entry = cat(be(36 + cookie.length), lat('alac'), new Uint8Array(6), Uint8Array.of(0, 1), new Uint8Array(8), Uint8Array.of(0, 2, 0, 16), new Uint8Array(4), be(0x77000000), cookie);
+    const m4a = cat(atom('ftyp', lat('M4A '), be(0)), atom('moov', atom('trak', atom('mdia', atom('minf', atom('stbl', atom('stsd', be(0), be(1), entry))))))), M = await A.probe(mem(m4a), m4a.length);
+    ok(M.fmt === 'ALAC' && M.rate === 96000 && M.bits === 24 && M.ch === 2, `ALAC ${M.rate} ${M.bits}`);
+    /* AIFF: the rate is an 80-bit float (44100: exponent 0x400E, mantissa 0xAC44…) */
+    const aif = cat(lat('FORM'), be(46), lat('AIFF'), lat('COMM'), be(18), be(2, 2), be(1000), be(16, 2), Uint8Array.of(0x40, 0x0E, 0xAC, 0x44, 0, 0, 0, 0, 0, 0), lat('SSND'), be(8), new Uint8Array(8));
+    const F = await A.probe(mem(aif), aif.length); ok(F.fmt === 'AIFF' && F.rate === 44100 && F.ch === 2 && F.bits === 16, `AIFF ${F.rate} ${F.ch} ${F.bits}`);
+    /* ID3 genres: several v2.3 references, v2.4's list of numbers and words, a UTF-16 list with a BOM on each value */
+    ok(A.genreOf('(17)(6)') === 'Rock / Grunge' && A.genreOf('(4)Eurodisco') === 'Eurodisco' && A.genreOf('((Parens)') === '(Parens)' && A.genreOf('(RX)') === 'Remix', 'v2.3 genre references');
+    const f4 = (id, d) => cat(lat(id), ss(d.length), Uint8Array.of(0, 0), d), b24 = cat(f4('TCON', cat(Uint8Array.of(3), lat('17\0Rock\0Electronic'))), f4('TPE1', cat(Uint8Array.of(1), Uint8Array.of(0xFF, 0xFE, 65, 0, 0, 0, 0xFF, 0xFE, 66, 0))));
+    const T4 = A.id3(cat(lat('ID3'), Uint8Array.of(4, 0, 0), ss(b24.length), b24)).tags;
+    ok(T4.genre === 'Rock / Electronic' && T4.artist === 'A / B', `v2.4 lists: ${JSON.stringify([T4.genre, T4.artist])}`);
+  });
   await test('audio: a WAV written with its tags, retagged with its samples untouched', async () => {
     const ch = [Float32Array.from({ length: 1000 }, (_, i) => Math.sin(i / 10)), Float32Array.from({ length: 1000 }, (_, i) => Math.cos(i / 10))];
     const w = A.wav(ch, 22050, { title: 'Té', artist: 'Ana', album: '', year: '2020', track: '1', genre: 'Pop', comment: '', pic: { mime: 'image/jpeg', data: JPEG } }, { a: 100, b: 600, sylt: [{ start: 0, text: 'la' }] });

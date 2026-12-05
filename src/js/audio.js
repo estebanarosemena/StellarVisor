@@ -54,7 +54,8 @@ const guess = b => { try { return new TextDecoder('utf-8', { fatal: true }).deco
 /* the zeros at the end cut off by a loop: /\0+$/ is tried from every zero of a long run (80 000 zeros followed by one
    letter took 18 s) */
 const trimNul = s => { let e = s.length; while (e && s.charCodeAt(e - 1) === 0) e--; return e === s.length ? s : s.slice(0, e); };
-const clean = s => trimNul(String(s || '')).replace(/\0/g, ' / ').replace(/[\u0001-\u0008\u000B\u000C\u000E-\u001F]/g, '').trim();
+/* (a byte-order mark goes too: each string of a UTF-16 frame with several values starts with its own) */
+const clean = s => trimNul(String(s || '')).replace(/\0/g, ' / ').replace(/[\u0001-\u0008\u000B\u000C\u000E-\u001F﻿]/g, '').trim();
 const concat = parts => { const n = parts.reduce((a, p) => a + p.length, 0), out = new Uint8Array(n); let o = 0; for (const p of parts) { out.set(p, o); o += p.length; } return out; };
 const enc8 = s => new TextEncoder().encode(String(s));
 const ascii = s => Uint8Array.from(String(s), c => c.charCodeAt(0) & 255);
@@ -66,11 +67,15 @@ const mimeOf = (b, m) => (b && b[0] === 0x89 && b[1] === 0x50 ? 'image/png' : b 
 
 /* ID3v1's genres (and Winamp's), for "(17)" and the number in ID3v1 */
 const GENRES = 'Blues|Classic Rock|Country|Dance|Disco|Funk|Grunge|Hip-Hop|Jazz|Metal|New Age|Oldies|Other|Pop|R&B|Rap|Reggae|Rock|Techno|Industrial|Alternative|Ska|Death Metal|Pranks|Soundtrack|Euro-Techno|Ambient|Trip-Hop|Vocal|Jazz+Funk|Fusion|Trance|Classical|Instrumental|Acid|House|Game|Sound Clip|Gospel|Noise|Alternative Rock|Bass|Soul|Punk|Space|Meditative|Instrumental Pop|Instrumental Rock|Ethnic|Gothic|Darkwave|Techno-Industrial|Electronic|Pop-Folk|Eurodance|Dream|Southern Rock|Comedy|Cult|Gangsta|Top 40|Christian Rap|Pop/Funk|Jungle|Native American|Cabaret|New Wave|Psychedelic|Rave|Showtunes|Trailer|Lo-Fi|Tribal|Acid Punk|Acid Jazz|Polka|Retro|Musical|Rock & Roll|Hard Rock|Folk|Folk-Rock|National Folk|Swing|Fast Fusion|Bebop|Latin|Revival|Celtic|Bluegrass|Avantgarde|Gothic Rock|Progressive Rock|Psychedelic Rock|Symphonic Rock|Slow Rock|Big Band|Chorus|Easy Listening|Acoustic|Humour|Speech|Chanson|Opera|Chamber Music|Sonata|Symphony|Booty Bass|Primus|Groove|Satire|Slow Jam|Club|Tango|Samba|Folklore|Ballad|Power Ballad|Rhythmic Soul|Freestyle|Duet|Punk Rock|Drum Solo|A Cappella|Euro-House|Dance Hall|Goa|Drum & Bass|Club-House|Hardcore|Terror|Indie|Britpop|Afro-Punk|Polsk Punk|Beat|Christian Gangsta Rap|Heavy Metal|Black Metal|Crossover|Contemporary Christian|Christian Rock|Merengue|Salsa|Thrash Metal|Anime|J-Pop|Synthpop'.split('|');
+/* ID3v2.3 writes "(17)", several as "(17)(6)", a refinement as "(4)Eurodisco" (the words win) and "((" for a "(" */
 function genreOf(s) {
   s = clean(s); if (!s) return '';
-  const m = /^\((\d+)\)(.*)$/.exec(s); if (m) return clean(m[2]) || GENRES[+m[1]] || m[1];
+  const refs = []; let m;
+  while ((m = /^\((\d+|RX|CR)\)/.exec(s))) { refs.push(m[1] === 'RX' ? 'Remix' : m[1] === 'CR' ? 'Cover' : GENRES[+m[1]] || m[1]); s = s.slice(m[0].length); }
+  if (s.startsWith('((')) s = s.slice(1);
+  if (refs.length) return clean(s) || [...new Set(refs)].join(' / ');
   if (/^\d+$/.test(s)) return GENRES[+s] || s;
-  if (s === '(RX)' || s === 'RX') return 'Remix'; if (s === '(CR)' || s === 'CR') return 'Cover';
+  if (s === 'RX') return 'Remix'; if (s === 'CR') return 'Cover';
   return s;
 }
 
@@ -119,7 +124,9 @@ function id3(b, T = blank()) {
     if (ver === 4) { const alt = be32(body, i + 4); if (alt !== len) { const ok = n => i + hl + n === body.length || validId(body, i + hl + n, 4) || (i + hl + n < body.length && !body[i + hl + n]); if (!ok(len) && ok(alt)) len = alt; } }
     const fl = ver === 2 ? 0 : body[i + 9];
     let d = body.subarray(i + hl, Math.min(body.length, i + hl + len));
+    const cut = i + hl + len > body.length;
     i += hl + len;
+    if (cut && (id === 'APIC' || id === 'PIC')) { out.cutPic = true; continue; }   /* a cover cut short (a tag too big to read whole) would show broken: read again when the tags are saved */
     if (ver === 3 && fl & 0xC0) continue;            /* compressed or encrypted */
     if (ver === 3 && fl & 0x20) d = d.subarray(1);   /* grouped: its group's number comes first (read as the text's encoding, kept on a retag) */
     if (ver === 4) {
@@ -144,7 +151,8 @@ function id3frame(id, d, T, ver = 4) {
     const v = id3text(d.subarray(1), e);
     if (id === 'TIT2') put(T, 'title', v); else if (id === 'TPE1') put(T, 'artist', v); else if (id === 'TALB') put(T, 'album', v);
     else if (id === 'TYER' || id === 'TDRC' || id === 'TDOR' || id === 'TORY') put(T, 'year', v);
-    else if (id === 'TRCK') put(T, 'track', v); else if (id === 'TCON') put(T, 'genre', genreOf(v));
+    else if (id === 'TRCK') put(T, 'track', v);
+    else if (id === 'TCON') put(T, 'genre', [...new Set(trimNul(v).split('\0').map(genreOf).filter(Boolean))].join(' / '));   /* 2.4: several, each maybe a number */
     else if (id === 'TPE2' && !T.artist) put(T, 'artist', v);
     return;
   }
@@ -291,6 +299,14 @@ function mp4(moov, I) {
       if (/^(mp4a|alac|Opus|fLaC|ac-3|ec-3)$/.test(code)) {
         I.fmt = { mp4a: 'M4A (AAC)', alac: 'ALAC', Opus: 'M4A (Opus)', fLaC: 'M4A (FLAC)', 'ac-3': 'AC-3', 'ec-3': 'E-AC-3' }[code];
         I.ch = be16(b, en + 24); I.bits = be16(b, en + 26); I.rate = be16(b, en + 32);
+        /* the entry's rate is 16 bits (96 kHz doesn't fit) and its size often says 16: ALAC's and FLAC's own boxes say
+           what the stream is (after the entry's 36 bytes, 16 or 36 more in QuickTime's versions 1 and 2) */
+        if (code === 'alac' || code === 'fLaC') {
+          const v = be16(b, en + 16), kids = { s: en + 36 + (v === 1 ? 16 : v === 2 ? 36 : 0), e: Math.min(stsd.e, en + be32(b, en)) };
+          const own = child(b, kids, code === 'alac' ? 'alac' : 'dfLa');
+          if (own && code === 'alac' && own.e - own.s >= 28) { const r = be32(b, own.s + 24); if (r) { I.rate = r; I.bits = b[own.s + 9] || I.bits; I.ch = b[own.s + 13] || I.ch; } }
+          else if (own && own.e - own.s >= 8 + 18) { const d = b.subarray(own.s + 8, own.e), r = (d[10] << 12) | (d[11] << 4) | (d[12] >> 4); if (r) { I.rate = r; I.ch = ((d[12] >> 1) & 7) + 1; I.bits = (((d[12] & 1) << 4) | (d[13] >> 4)) + 1; } }
+        }
         break;
       }
     }
@@ -358,30 +374,38 @@ async function probe(read, sz = 0) {
   try {
     let head = u8(await read(0, 262144));
     if (typeof sz === 'function') size = +sz() || 0;
-    let at = 0;
+    let at = 0, far = null;
     const tsz = id3size(head);
     if (tsz) {
       if (tsz > head.length && tsz < 48 * 1048576) head = u8(await read(0, tsz + 65536));
       I.id3 = id3(head.subarray(0, tsz), I.tags); at = tsz;
       /* more than one tag in a row (a tagger that added one in front) */
       for (let k = 0; k < 3 && id3size(head.subarray(at)); k++) { const n = id3size(head.subarray(at)); if (at + n > head.length) break; id3(head.subarray(at, at + n), I.tags); at += n; }
-      if (at + 4096 > head.length) { const more = u8(await read(at, 65536)); head = concat([head.subarray(0, at), more]); }
+      /* what follows the tag; past what was read (a tag too big to hold, a giant cover) it is read on its own */
+      if (at + 4096 > head.length) { const more = u8(await read(at, 65536)); if (at > head.length) far = more; else head = concat([head.subarray(0, at), more]); }
     }
     const m4 = str(head, at, 4), m8 = str(head, at + 8, 4);
-    if (m4 === 'fLaC') {
+    if (far) { if (frameInfo(far, 0, I)) I.audioAt += at; }   /* an MP3 or AAC stream, mostly */
+    else if (m4 === 'fLaC') {
       flac(head, at, I);
       if (I.need && I.need < 48 * 1048576) { head = u8(await read(0, I.need + 4096)); I.need = 0; I.tags.pic = null; flac(head, at, I); }
     } else if (m4 === 'OggS') {
       ogg(head, at, I);
       for (let k = 0; k < 6 && I.need && I.need < 24 * 1048576; k++) { head = u8(await read(0, I.need)); const need = I.need; I.need = 0; I.tags = blank(); ogg(head, at, I); if (I.need && I.need <= need) I.need = need * 2; }
-    } else if (m4 === 'RIFF' && m8 === 'WAVE') {
-      I.fmt = 'WAV';
+    } else if ((m4 === 'RIFF' || m4 === 'RF64' || m4 === 'BW64') && m8 === 'WAVE') {
+      /* RF64 and BW64 (broadcast WAVs over 4 GB): the real sizes are in the ds64 chunk that comes first */
+      I.fmt = 'WAV'; if (m4 !== 'RIFF') I.rf64 = m4;
       const total = Math.min(size || (8 + le32(head, at + 4)), 8 + le32(head, at + 4) || Infinity);
+      let ds64 = 0;
       for (let i = 12, guard = 0; guard < 500; guard++) {
         const h = i + 8 <= head.length ? head.subarray(i, i + 8) : u8(await read(i, 8)); if (h.length < 8) break;
         const id = str(h, 0, 4); let len = le32(h, 4);
+        if (id === 'data' && len === 0xFFFFFFFF && ds64) len = ds64;
         if (id === 'data' && (len === 0 || len === 0xFFFFFFFF || (size && i + 8 + len > size))) len = Math.max(0, (size || total) - i - 8);
+        /* a plain RIFF over 4 GB (written anyway by some programs): its data's size went round past 2^32 */
+        if (id === 'data' && size && size - i - 8 - len >= 4294967296) len += Math.floor((size - i - 8 - len) / 4294967296) * 4294967296;
         if (id === 'data') { I.dataAt = i + 8; I.dataLen = len; }
+        else if (id === 'ds64' && len >= 16 && i + 8 + len <= head.length) ds64 = le32(head, i + 16) + le32(head, i + 20) * 4294967296;
         else if (len < 48 * 1048576 && (id === 'fmt ' || id === 'LIST' || id === 'id3 ' || id === 'ID3 ')) {
           const d = i + 8 + len <= head.length ? head.subarray(i + 8, i + 8 + len) : u8(await read(i + 8, len));
           if (id === 'fmt ') { I.wfmt = le16(d, 0); I.ch = le16(d, 2); I.rate = le32(d, 4); I.bits = le16(d, 14); if (I.wfmt === 0xFFFE) I.wfmt = le16(d, 24); }
@@ -398,7 +422,12 @@ async function probe(read, sz = 0) {
         const id = str(head, i, 4), len = be32(head, i + 4);
         if (id === 'NAME') put(I.tags, 'title', guess(head.subarray(i + 8, i + 8 + len))); else if (id === 'AUTH') put(I.tags, 'artist', guess(head.subarray(i + 8, i + 8 + len)));
         else if (id === 'ID3 ' && i + 8 + len <= head.length) I.id3 = id3(head.subarray(i + 8, i + 8 + len), I.tags);
-        else if (id === 'COMM') { I.ch = be16(head, i + 8); I.bits = be16(head, i + 14); }
+        else if (id === 'COMM') {
+          I.ch = be16(head, i + 8); I.bits = be16(head, i + 14);
+          /* the rate: an 80-bit extended float (sign and exponent, then a 64-bit mantissa whose top 32 bits are enough) */
+          const ex = (be16(head, i + 16) & 0x7FFF) - 16383, r = be32(head, i + 18) * 2 ** (ex - 31);
+          if (r >= 1000 && r <= 1e6) I.rate = Math.round(r);
+        }
         i += 8 + len + (len & 1);
       }
     } else if (str(head, at + 4, 4) === 'ftyp') {
@@ -871,7 +900,8 @@ function stats(T) {
   return [[T.dur ? clock(T.dur) : '…', t('length')], [f, t('format'), facts(T).join(' · ')], [T.size ? R.bytes(T.size) : '—', t('size')]];
 }
 const tagsOf = T => (T.edit ? T.edit : (T.I ? T.I.tags : blank()));
-const canTag = T => !!(T.I && /^(MP3|WAV)$/.test(T.I.fmt));
+/* (an RF64 / BW64 WAV is read, not rewritten: its tags would need its 64-bit sizes kept) */
+const canTag = T => !!(T.I && /^(MP3|WAV)$/.test(T.I.fmt) && !T.I.rf64);
 const titleOf = T => tagsOf(T).title || stemOf(T.name);
 /* the cover on screen as a URL; only the current one is kept (a folder played through, or covers tried one after another
    while editing, would otherwise keep every picture) */
@@ -1348,11 +1378,13 @@ async function saveTrim(d, ctx) {
 }
 async function saveTags(d, ctx) {
   const T = d.view.track, I = T.I || {};
-  if (!canTag(T)) { toast(t('Tag editing for {fmt} files is coming', { fmt: I.fmt || extOf(T.name).toUpperCase() }), { sub: t('You can still trim the song and save the part you keep as a WAV.'), sound: 'unavailable' }); return null; }
+  if (!canTag(T)) { toast(t('Tag editing for {fmt} files is coming', { fmt: I.rf64 || I.fmt || extOf(T.name).toUpperCase() }), { sub: t('You can still trim the song and save the part you keep as a WAV.'), sound: 'unavailable' }); return null; }
   const tg = Object.assign({}, tagsOf(T));
   let bytes;
   try {
     const whole = await T.rd.all();
+    /* a cover too big to be read when the song opened (a tag over 48 MB): read now from the whole file, so the copy keeps it */
+    if (I.fmt === 'MP3' && I.id3 && I.id3.cutPic && !tg.pic && !I.tags.pic) { const n = id3size(whole); if (n) tg.pic = id3(whole.subarray(0, n)).tags.pic; }
     bytes = I.fmt === 'MP3' ? mp3Retag(whole, tg, I) : wavRetag(whole, tg, I.id3 && I.id3.ver >= 3 ? I.id3.frames : []);
     if ((T.size || 0) >= LIMIT_WHOLE) T.rd.drop();
     if (!bytes) throw new Error('not a WAV');

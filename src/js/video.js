@@ -488,7 +488,7 @@ function render(d, ctx) {
     paint(p);
   });
   on(v, 'durationchange', () => { if (Number.isFinite(v.duration) && v.duration && Math.abs(v.duration - S.dur) > .5) { S.dur = v.duration; $('.vp-dur').textContent = clock(S.dur); paintChapters(p); ctx.meta({ stats: stats(S) }); } });
-  on(v, 'play', () => { if (p.stepTo) { clearTimeout(p.stepTo.t); p.stepTo = null; } p.started = true; p.hid = 0; root.classList.remove('paused', 'ended', 'ask'); root.classList.add('playing'); hideCard(p, '.vp-resume'); paintPlay(p); loop(p); watchFrames(p); wake(p); });
+  on(v, 'play', () => { if (p.stepTo) { clearTimeout(p.stepTo.t); p.stepTo = null; } if (p.probe) { clearTimeout(p.probe.t); p.probe = null; } p.started = true; p.hid = 0; root.classList.remove('paused', 'ended', 'ask'); root.classList.add('playing'); hideCard(p, '.vp-resume'); paintPlay(p); loop(p); watchFrames(p); wake(p); });
   on(v, 'pause', () => { root.classList.add('paused'); root.classList.remove('playing'); paintPlay(p); keepPos(p, true); wake(p); });
   on(v, 'ended', () => { root.classList.add('ended'); paintPlay(p); if (p.ctx.progress) p.ctx.progress(1); forget(p); wake(p); });
   on(v, 'waiting', () => { $('.vp-spin').hidden = false; });
@@ -514,7 +514,9 @@ function render(d, ctx) {
   /* clicks: the picture plays and pauses, a double click is full screen */
   on(v, 'click', () => { if (p.justClosed) { p.justClosed = false; return; } toggle(p); });
   on(v, 'dblclick', () => full(p));
-  on($('.vp-big'), 'click', e => { if (e.detail) e.currentTarget.blur(); if (root.classList.contains('ended')) v.currentTime = 0; playNow(p); });
+  /* pressed from the keyboard, the focus goes to the player: the button hides as it plays (out of the Tab order), and
+     the focus would be lost with it */
+  on($('.vp-big'), 'click', e => { if (e.detail) e.currentTarget.blur(); else root.focus({ preventScroll: true }); if (root.classList.contains('ended')) v.currentTime = 0; playNow(p); });
   on(root, 'click', e => {
     const b = e.target.closest('[data-v]'); if (!b || !root.contains(b)) return;
     const a = b.dataset.v;
@@ -568,11 +570,24 @@ function skip(p, s) {
 }
 function step(p, dir) {
   const v = p.v; if (!v.paused) v.pause();
+  if (p.probe) return;   /* the frame on screen is being learnt: the step comes once it is */
+  /* no frame told of since the video loaded (or its first frame was shown before it was asked for): the step couldn't
+     check that the frame it brings is another one. A seek to where it stands shows the same frame again and says where
+     it starts (watchFrames, then the step); none within 400 ms, the step goes on as before */
+  if (p.frameT == null && v.requestVideoFrameCallback && !v.seeking) {
+    const q = p.probe = { dir, t: setTimeout(() => { if (p.probe === q) { p.probe = null; if (!p.gone && v.paused) stepNow(p, dir); } }, 400) };
+    v.currentTime = v.currentTime; watchFrames(p);
+    return;
+  }
+  stepNow(p, dir);
+}
+function stepNow(p, dir) {
+  const v = p.v;
   const from = p.frameT, s = frameStep(v.currentTime, p.frameT, p.S.fps, dir, v.duration);
   v.currentTime = s.to; p.frameT = s.at;   /* until the frame shown says where it really starts (watchFrames) */
   /* the frame the seek brings is checked to be another one (stepAgain), when the one on screen is known */
   if (p.stepTo) clearTimeout(p.stepTo.t);
-  p.stepTo = v.requestVideoFrameCallback && from != null ? { dir, from, n: 0, t: 0, since: Infinity } : null;
+  p.stepTo = v.requestVideoFrameCallback && from != null ? { dir, from, n: 0, t: 0, since: Infinity, pf: p.pf } : null;
   watchFrames(p);
   osd(p, dir > 0 ? t('Next frame') : t('Previous frame'));
 }
@@ -588,7 +603,7 @@ function stepAgain(p, at) {
   const f = 1 / (p.S.fps || 30), end = Number.isFinite(v.duration) && v.duration > 0 ? v.duration : Infinity;
   const to = clamp(v.currentTime + w.dir * f * 2 ** Math.max(0, w.n - 8), 0, end);
   if (++w.n > STEP_TRIES || Math.abs(to - v.currentTime) < 1e-6) { p.stepTo = null; return; }   /* the first or the last frame */
-  w.since = Infinity; v.currentTime = to; watchFrames(p);
+  w.since = Infinity; w.pf = p.pf; v.currentTime = to; watchFrames(p);
 }
 function speed(p, dir) {
   const v = p.v, i = SPEEDS.findIndex(x => x >= v.playbackRate - 1e-3), j = clamp((i < 0 ? 3 : i) + dir, 0, SPEEDS.length - 1);
@@ -730,11 +745,16 @@ function watchFrames(p) {
     let last = -1;
     p.onFrame = (now, m) => {
       p.frameCb = 0; if (p.gone) return;
-      /* only a frame handed to the screen once the step's seek is over says what it shows: one told of while the seek is
-         on its way, or before its seeked event, may still be an earlier one (judged the same, it made the step go on
-         past the next frame); the next one is awaited */
-      if (p.stepTo && v.paused && (v.seeking || m.presentationTime < p.stepTo.since)) { p.frameCb = v.requestVideoFrameCallback(p.onFrame); return; }
+      /* only a frame handed to the screen after the step's seek was asked for says what it shows: one told of while the
+         seek is on its way, or one already seen, may still be an earlier one (judged the same, it made the step go on
+         past the next frame); the next one is awaited. Which is newer is told by the count of frames shown
+         (presentedFrames): judged by the time of the seeked event, as it was, the seek's own frame (handed to the
+         screen a few ms before that event) never counted, so no step was ever checked and a long frame stopped every
+         step. Without the count, the time is still used */
+      const pf = m.presentedFrames, seen = p.pf; if (pf > (p.pf || 0)) p.pf = pf;
+      if (p.stepTo && v.paused && (v.seeking || (pf != null && p.stepTo.pf != null ? pf <= p.stepTo.pf || pf <= seen : m.presentationTime < p.stepTo.since))) { p.frameCb = v.requestVideoFrameCallback(p.onFrame); return; }
       p.frameT = m.mediaTime;
+      if (p.probe) { const q = p.probe; p.probe = null; clearTimeout(q.t); if (v.paused) { stepNow(p, q.dir); return; } }   /* learnt: the step asked for */
       if (p.stepTo) stepAgain(p, m.mediaTime);
       if (!S.fps && !v.paused) {
         if (last >= 0 && v.playbackRate === 1) p.deltas.push(m.mediaTime - last);
@@ -956,7 +976,7 @@ function unmount() {
      playing if it was */
   if (v.readyState >= 1 && (p.started || v.currentTime > 0)) { p.S.at = v.currentTime; p.S.playing = !v.paused && !v.ended; }
   p.gone = true; P = null;
-  cancelAnimationFrame(p.raf); clearTimeout(p.hideT); clearTimeout(p.osdT); if (p.stepTo) clearTimeout(p.stepTo.t);
+  cancelAnimationFrame(p.raf); clearTimeout(p.hideT); clearTimeout(p.osdT); if (p.stepTo) clearTimeout(p.stepTo.t); if (p.probe) clearTimeout(p.probe.t);
   if (p.frameCb && v.cancelVideoFrameCallback) v.cancelVideoFrameCallback(p.frameCb);
   p.offs.forEach(f => f()); removeEventListener('pagehide', p.onHide);
   if (HAS_DOM) {
