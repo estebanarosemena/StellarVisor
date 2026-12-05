@@ -2276,5 +2276,145 @@ for (const f of ['oxml.js', 'invoice.js', 'bank.js', 'ipynb.js', 'slides.js']) v
     ok(err === 'bad_model', `error: ${err}`);
   });
 }
+// ---------- office files, mail and markup (js/cfb.js, workbook.js, odt.js, msg.js, mbox.js, markup.js): what each reads, nothing a file says runs, junk is bounded ----------
+ctx.atob = atob; ctx.btoa = btoa; ctx.URL = URL;
+for (const f of ['oxml.js', 'cfb.js', 'workbook.js', 'odt.js', 'msg.js', 'mbox.js', 'markup.js']) vm.runInContext(readFileSync(join(root, 'src/js', f), 'utf8'), ctx, { filename: f });
+{
+  const u8 = s => new TextEncoder().encode(s);
+  const fails0 = async (fn) => { try { await fn(); return ''; } catch (e) { return e.message || String(e); } };
+  /* a small random generator, so a failure can be run again */
+  let seed = 7; const rnd = () => ((seed = (seed * 1103515245 + 12345) & 0x7fffffff) / 0x7fffffff);
+  await test('compound files: what is written is read back; damage throws or reads, never hangs', () => {
+    const big = new Uint8Array(9000).map((_, i) => i * 7 & 255);
+    const C = R.cfb.open(R.cfb.make([['Book', 'hello'], ['Folder/Inner', big], ['Folder/Deep/x', u8('deep')]]));
+    ok(new TextDecoder().decode(C.read('Book')) === 'hello' && C.read('Folder/Inner').every((b, i) => b === big[i]) && new TextDecoder().decode(C.read('Folder/Deep/x')) === 'deep', 'streams read back');
+    ok(C.children('Folder').map(e => e.name).sort().join() === 'Deep,Inner' && C.read('Nope') == null && !R.cfb.isCfb(u8('PK')), 'folders, a missing stream, the signature');
+    const good = R.cfb.make([['A', big], ['B', u8('b')]]), t0 = Date.now();
+    for (let n = 0; n < 300; n++) {
+      const b = good.slice(); for (let k = 0; k < 12; k++) b[Math.floor(rnd() * b.length)] = Math.floor(rnd() * 256);
+      try { const X = R.cfb.open(b); for (const e of X.entries) if (!e.dir) X.read(e); } catch { /* refused: fine */ }
+    }
+    ok(Date.now() - t0 < 8000, `300 damaged files took ${Date.now() - t0} ms`);
+  });
+  await test('workbooks: number and date formats as Excel shows them', () => {
+    const F = (v, c) => R.workbook.format(v, c, false).s;
+    const cases = [[1234.567, '#,##0.00', '1,234.57'], [0.256, '0.0%', '25.6%'], [-1234, '#,##0;(#,##0)', '(1,234)'], [12345, '0.00E+00', '1.23E+04'], [1.25, '# ?/?', '1 1/4'],
+      [5551234567, '(###) ###-####', '(555) 123-4567'], [1234567, '#,##0.0,,"M"', '1.2M'], [45000, 'yyyy-mm-dd', '2023-03-15'], [45000.75, 'yyyy-mm-dd hh:mm:ss', '2023-03-15 18:00:00'],
+      [45000, 'dd.mm.yyyy', '15.03.2023'], [45000, 'mmmm d, yyyy', 'March 15, 2023'], [0.5, 'h:mm AM/PM', '12:00 PM'], [1.5, '[h]:mm:ss', '36:00:00'], [60, 'yyyy-mm-dd', '1900-02-29'],
+      [100, '[$€-407]#,##0.00', '€100.00'], [150, '[>100]"big";"small"', 'big'], ['abc', '"Name: "@', 'Name: abc'], [true, 'General', 'TRUE'], [1234.5, 'General', '1234.5']];
+    for (const [v, c, want] of cases) { const got = F(v, c); ok(got === want, `${v} as ${c}: ${JSON.stringify(got)}, not ${JSON.stringify(want)}`); }
+    ok(R.workbook.format(-3, '0;[Red]-0').color === 'red' && R.workbook.colName(0) === 'A' && R.workbook.colName(27) === 'AB' && R.workbook.colNum('XFD') === 16383, 'colours, column names');
+    ok(R.workbook.shiftFormula('SUM(A1:B$2)+$C3', 2, 1) === 'SUM(B3:C$2)+$C5', R.workbook.shiftFormula('SUM(A1:B$2)+$C3', 2, 1));
+  });
+  await test('workbooks: an .xlsx keeps its sheets, values, formulas, merges and formats', async () => {
+    const WB = await R.workbook.open(R.workbook.sample('Budget.xlsx'), 'Budget.xlsx');
+    ok(WB.kind === 'xlsx' && WB.sheets.length >= 2 && WB.sheets[0].merges.length >= 1, `sheets ${WB.sheets.length}`);
+    const sh = WB.sheets[0], cells = [];
+    for (const row of sh.rows) if (row) for (const c of row) if (c) cells.push(c);
+    ok(cells.some(c => c.f && /SUM\(/i.test(c.f) && typeof c.v === 'number'), 'a SUM formula with its cached value');
+    ok(cells.some(c => /€/.test(R.workbook.cellText(WB, c).s)), `a euro amount: ${cells.map(c => R.workbook.cellText(WB, c).s).join(' | ').slice(0, 300)}`);
+    const csv = R.workbook.toCsv(WB, sh); ok(csv.split('\n').length >= 3 && !/undefined|NaN/.test(csv), csv.slice(0, 200));
+  });
+  await test('workbooks: OpenDocument repeats are bounded, spans merge, formulas read', async () => {
+    const T = 'xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0" xmlns:table="urn:oasis:names:tc:opendocument:xmlns:table:1.0" xmlns:text="urn:oasis:names:tc:opendocument:xmlns:text:1.0"';
+    const x = `<?xml version="1.0"?><office:document ${T}><office:body><office:spreadsheet><table:table table:name="Plan">
+      <table:table-row><table:table-cell office:value-type="string" table:number-columns-spanned="2"><text:p>Title &amp; &lt;b&gt;</text:p></table:table-cell><table:covered-table-cell/></table:table-row>
+      <table:table-row><table:table-cell office:value-type="float" office:value="2"><text:p>2</text:p></table:table-cell><table:table-cell table:formula="of:=[.A2]*3" office:value-type="float" office:value="6"><text:p>6</text:p></table:table-cell></table:table-row>
+      <table:table-row table:number-rows-repeated="1048000"><table:table-cell table:number-columns-repeated="16384" office:value-type="float" office:value="1"><text:p>1</text:p></table:table-cell></table:table-row>
+    </table:table></office:spreadsheet></office:body></office:document>`;
+    const t0 = Date.now(); const WB = await R.workbook.open(u8(x), 'x.fods'), sh = WB.sheets[0];
+    ok(Date.now() - t0 < 8000 && sh.cells <= 2e6 && sh.nr <= 1048576, `bounded: ${Date.now() - t0} ms, ${sh.cells} cells`);
+    ok(sh.name === 'Plan' && sh.rows[0][0].v === 'Title & <b>' && sh.merges.some(m => m[0] === 0 && m[1] === 0 && m[3] === 1), 'a span becomes a merge');
+    ok(sh.rows[1][1].v === 6 && /A2\*3/.test(sh.rows[1][1].f), `formula ${sh.rows[1][1].f}`);
+  });
+  await test('workbooks: an Excel 97-2003 sheet (BIFF8) reads its numbers, text and RK values', async () => {
+    const rec = (type, data) => { const b = new Uint8Array(4 + data.length), dv = new DataView(b.buffer); dv.setUint16(0, type, true); dv.setUint16(2, data.length, true); b.set(data, 4); return b; };
+    const le = (...parts) => { const out = []; for (const [n, v] of parts) { if (n === 8) { const f = new DataView(new ArrayBuffer(8)); f.setFloat64(0, v, true); out.push(...new Uint8Array(f.buffer)); } else for (let i = 0; i < n; i++) out.push((v >>> (8 * i)) & 255); } return Uint8Array.from(out); };
+    const str16 = s => Uint8Array.from([...le([2, s.length], [1, 0]), ...[...s].map(c => c.charCodeAt(0))]);
+    const bof = type => rec(0x0809, le([2, 0x0600], [2, type], [2, 0], [2, 0], [4, 0], [4, 0]));
+    const sheet = [bof(0x10), rec(0x0203, le([2, 0], [2, 0], [2, 0], [8, 3.5])), rec(0x0204, new Uint8Array([...le([2, 0], [2, 1], [2, 0]), ...str16('Café')])), rec(0x027E, le([2, 1], [2, 0], [2, 0], [4, (42 << 2) | 2])), rec(0x000A, new Uint8Array(0))];
+    const name = 'Data', glob0 = [bof(0x05), null, rec(0x000A, new Uint8Array(0))];
+    const bs = pos => rec(0x0085, new Uint8Array([...le([4, pos], [1, 0], [1, 0], [1, name.length], [1, 0]), ...[...name].map(c => c.charCodeAt(0))]));
+    const globLen = glob0[0].length + bs(0).length + glob0[2].length;
+    const parts = [glob0[0], bs(globLen), glob0[2], ...sheet], all = new Uint8Array(parts.reduce((s, p) => s + p.length, 0)); let o = 0; for (const p of parts) { all.set(p, o); o += p.length; }
+    const WB = await R.workbook.open(R.cfb.make([['Workbook', all]]), 'old.xls'), sh = WB.sheets[0];
+    ok(WB.kind === 'xls' && sh.name === 'Data' && sh.rows[0][0].v === 3.5 && sh.rows[0][1].v === 'Café' && sh.rows[1][0].v === 42, JSON.stringify(sh.rows));
+  });
+  await test('workbooks: junk is refused with a sentence, quickly', async () => {
+    const t0 = Date.now();
+    for (const b of [u8('hello'), new Uint8Array(0), u8('PK\u0003\u0004 not a zip'), R.cfb.make([['Other', 'x']])]) { const m = await fails0(() => R.workbook.open(b, 'x.xlsx')); ok(/valid spreadsheet/.test(m), `message: ${m}`); }
+    ok(Date.now() - t0 < 3000, 'quick');
+  });
+  await test('documents: OpenDocument, flat ODT and RTF become the Word reader’s HTML', async () => {
+    for (const name of ['Notes.odt', 'Notes.fodt', 'Notes.rtf']) {
+      const r = await R.docx.toHtml(R.docx.sample(name));
+      ok(r.toc.length >= 2 && /<ul><li>/.test(r.html) && /<table class="dx-tbl">/.test(r.html) && /href="https:\/\/example\.com\/notes"/.test(r.html), `${name}: ${r.html.slice(0, 300)}`);
+    }
+    const rtf = await R.docx.toHtml(R.docx.sample('x.rtf'));
+    ok(/<i>Rich Text<\/i>/.test(rtf.html) && /Café/.test(rtf.html) && /€/.test(rtf.html) && /<b>website<\/b>/.test(rtf.html), `RTF formatting: ${rtf.html}`);
+    const odt = await R.docx.toHtml(R.docx.sample('x.odt'));
+    ok(/<sup class="dx-fn">1<\/sup>/.test(odt.html) && /dx-notes/.test(odt.html) && /<b>OpenDocument<\/b>/.test(odt.html), 'a footnote and bold');
+  });
+  await test('documents: nothing an RTF or ODT says runs, and deep nesting is bounded', async () => {
+    const r = await R.docx.toHtml(u8('{\\rtf1 <script>alert(1)</script> {\\field{\\*\\fldinst HYPERLINK "javascript:alert(1)"}{\\fldrslt click}} <img src=x onerror=alert(1)>\\par}'));
+    ok(!/<script|<img|javascript:/i.test(r.html) && /&lt;script&gt;/.test(r.html) && /click/.test(r.html), r.html);
+    const t0 = Date.now(); const deep = await R.docx.toHtml(u8(`{\\rtf1 ${'{'.repeat(200000)}x${'}'.repeat(200000)}}`)); ok(Date.now() - t0 < 4000 && typeof deep.html === 'string', `deep: ${Date.now() - t0} ms`);
+    const NS = 'xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0" xmlns:text="urn:oasis:names:tc:opendocument:xmlns:text:1.0" xmlns:xlink="http://www.w3.org/1999/xlink"';
+    const o = await R.docx.toHtml(u8(`<?xml version="1.0"?><office:document ${NS}><office:body><office:text><text:p>&lt;script&gt;x<text:a xlink:href="javascript:alert(1)">bad</text:a><text:a xlink:href="data:text/html,x">worse</text:a></text:p></office:text></office:body></office:document>`));
+    ok(!/<script|javascript:|data:/i.test(o.html) && /bad/.test(o.html), o.html);
+    ok(/OpenDocument text/.test(await fails0(() => R.docx.toHtml(R.zip.make([['content.xml', '<x/>'], ['mimetype', 'application/vnd.oasis.opendocument.text']])))), 'a broken .odt says so');
+    ok(/old Word document/.test(await fails0(() => R.docx.toHtml(R.cfb.make([['WordDocument', new Uint8Array(10)]])))), 'a broken .doc says so');
+  });
+  await test('Outlook: a .msg gives its subject, people, date, body and attachments, the trackers left out', () => {
+    ctx.DOMParser = HtmlParser;
+    try {
+      const m = R.mail.open(R.msg.sample());
+      ok(m.subject === 'Release notes for Thursday' && m.from === 'Marta Gil <marta@example.com>' && m.to === 'Luis Pardo <luis@example.com>' && m.cc === 'Ana Ruiz <ana@example.com>', `${m.subject} / ${m.from} / ${m.to} / ${m.cc}`);
+      ok(m.date && m.date.toISOString() === '2026-11-30T08:45:00.000Z', String(m.date));
+      ok(m.files.length === 1 && m.files[0].name === 'Release checklist.md' && /notes from Monday/.test(m.html) && !/tracker\.example/.test(m.html), `files ${m.files.map(f => f.name)}; ${m.html}`);
+      const eml = R.mail.open(u8('Subject: Plain\r\n\r\nStill an .eml\r\n').buffer); ok(eml.subject === 'Plain' && /Still an \.eml/.test(eml.html), 'an .eml as before');
+      const body = 'Subject: From Apple\nContent-Type: text/plain\n\nHello from Apple Mail.\n', emlx = R.mail.open(u8(`${u8(body).length}\n${body}<?xml version="1.0"?><plist><dict/></plist>`).buffer);
+      ok(emlx.subject === 'From Apple' && /Hello from Apple Mail\./.test(emlx.html) && !/plist/.test(emlx.html), emlx.html);
+    } finally { delete ctx.DOMParser; }
+    const v = Uint8Array.from('2d0000002b0000004c5a4675f1c5c7a703000a00726370673132354232 0af32068656c090020627705b06c647d0a800fa0'.replace(/\s/g, '').match(/../g).map(h => parseInt(h, 16)));
+    ok(new TextDecoder().decode(R.msg.lzfu(v)) === '{\\rtf1\\ansi\\ansicpg1252\\pard hello world}\r\n', 'compressed RTF (the example of MS-OXRTFCP)');
+    ok(R.msg.deHtml(u8('{\\rtf1\\fromhtml1 {\\*\\htmltag64 <p>}\\htmlrtf {\\htmlrtf0 Caf\\\'e9\\htmlrtf}\\htmlrtf0 {\\*\\htmltag72 </p>}}')) === '<p>Café</p>', 'the HTML inside an RTF body');
+    const t0 = Date.now(); const junk = new Uint8Array(200000).map(() => Math.floor(rnd() * 256)); junk.set([0x2d, 0, 0, 0, 0xff, 0xff, 0xff, 0x0f, 0x4c, 0x5a, 0x46, 0x75]);
+    R.msg.lzfu(junk); ok(Date.now() - t0 < 3000, 'a lying size is bounded');
+  });
+  await test('mailboxes: split at their "From " lines, newest first, ">From " given back', () => {
+    const V = R.mbox.open(R.mbox.sample(), 'Travel.mbox');
+    ok(V.msgs.length === 4 && V.msgs[0].subject === 'Train tickets for Friday' && V.msgs[2].att && V.msgs.every(m => m.date), V.msgs.map(m => m.subject).join(' | '));
+    ok(/\nFrom the station/.test(new TextDecoder().decode(R.mbox.messageBytes(V.b, V.msgs[0].span))), 'the escaped line');
+    ctx.DOMParser = HtmlParser;
+    try { const m = R.mail.open(R.mbox.messageBytes(V.b, V.msgs[2].span).buffer); ok(m.files.length === 1 && m.files[0].name === 'costs.csv', 'an attachment inside the mailbox'); } finally { delete ctx.DOMParser; }
+    ok(/isn't a mailbox/.test((() => { try { R.mbox.open(u8('just text\nno messages here\n'), 'x.mbox'); return ''; } catch (e) { return e.message; } })()), 'a text without messages');
+    const many = 'From a@b Mon Jan  1 00:00:00 2024\nSubject: x\n\nbody\n\n'.repeat(20000), t0 = Date.now(); ok(R.mbox.open(u8(many), 'big.mbox').msgs.length === 20000 && Date.now() - t0 < 4000, `20 000 messages: ${Date.now() - t0} ms`);
+  });
+  await test('markup: reStructuredText, Org, AsciiDoc and LaTeX become Markdown with their headings', () => {
+    const md = k => { const V = R.markup.open(R.markup.sample(`x.${k}`), `x.${k}`); return R.md.render(k === 'rst' ? R.markup.rstToMd(V.text) : k === 'org' ? R.markup.orgToMd(V.text) : k === 'adoc' ? R.markup.adocToMd(V.text) : R.markup.texToMd(V.text)); };
+    const rst = md('rst'); ok(rst.toc.map(x => x.text).join('|') === 'StellarVisor in short|What it opens|A small example' && /<table/.test(rst.html) && /subprocess/.test(rst.html), rst.toc.map(x => x.text).join('|'));
+    const org = md('org'); ok(org.toc.length === 4 && /<table/.test(org.html) && /href="https:\/\/example.com\/hotel"/.test(org.html), org.toc.map(x => x.text).join('|'));
+    const adoc = md('adoc'); ok(adoc.toc[0].text === 'Release notes 2.1' && /<table/.test(adoc.html) && /notes\.adoc/.test(adoc.html), adoc.toc.map(x => x.text).join('|'));
+    const tex = md('tex'); ok(tex.toc.map(x => x.text).join('|') === 'Reading habits in the beta|Data|Results' && /<table/.test(tex.html) && /Fridays/.test(tex.html) && !/\\begin|\\section/.test(tex.html), tex.html.slice(0, 400));
+  });
+  await test('markup: nothing a markup file says runs, and junk is bounded', () => {
+    const bad = '<script>alert(1)</script> <img src=x onerror=alert(1)>';
+    const outs = [R.markup.rstToMd(`Title\n=====\n\n${bad}\n\n\`x <javascript:alert(1)>\`_\n\n.. raw:: html\n\n   <script>x</script>\n`), R.markup.orgToMd(`* ${bad}\n[[javascript:alert(1)][click]]\n`),
+      R.markup.adocToMd(`= ${bad}\n\nlink:javascript:alert(1)[click] pass:[<script>]\n`), R.markup.texToMd(`\\section{${bad}}\\href{javascript:alert(1)}{click}`)];
+    for (const m of outs) { const h = R.md.render(m).html; ok(!/<script|<img|<[^>]*\son\w+=|href="javascript/i.test(h), h); }
+    const t0 = Date.now();
+    for (const k of ['rstToMd', 'orgToMd', 'adocToMd', 'texToMd']) { R.markup[k]('{'.repeat(50000) + '\\textbf{'.repeat(2000) + '=\n'.repeat(20000)); R.markup[k](Array.from({ length: 200000 }, () => String.fromCharCode(32 + Math.floor(rnd() * 95))).join('')); }
+    R.markup.parseBib('@article{x,' + '{'.repeat(100000)); R.markup.parsePo('msgid "' + 'x\\'.repeat(100000));
+    ok(Date.now() - t0 < 10000, `junk took ${Date.now() - t0} ms`);
+  });
+  await test('BibTeX and gettext: references and translations as their files give them', () => {
+    const bib = R.markup.open(R.markup.sample('x.bib'), 'x.bib').bib;
+    ok(bib.length === 3 && bib[0].key === 'knuth84' && bib[0].fields.year === '1984' && R.markup.authors(bib[2].fields.author) === 'A. García, J. Müller, et al.' && R.markup.bibClean(bib[1].fields.title) === 'LaTeX: A Document Preparation System', JSON.stringify(bib.map(b => b.fields.title)));
+    const po = R.markup.open(R.markup.sample('es.po'), 'es.po').po;
+    ok(po.head.language === 'es' && po.entries.length === 5 && po.entries.filter(e => e.fuzzy).length === 1 && po.entries.filter(e => e.empty).length === 1 && po.entries.filter(e => e.obsolete).length === 1, JSON.stringify(po.entries.map(e => [e.id, e.fuzzy, e.empty, e.obsolete])));
+    ok(po.entries[2].plural === '{n} files' && po.entries[2].strs[1] === '{n} archivos' && po.entries[3].notes[0] === 'The button under the reader', 'plurals and notes');
+  });
+}
 if (fails.length) { console.error(`✗ ${fails.length} failed, ${passed} passed\n  ${fails.join('\n  ')}`); process.exit(1); }
 console.log(`✓ ${passed} unit tests passed`);
