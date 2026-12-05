@@ -243,8 +243,10 @@ function* reader(src) {
   const root = yield* components(src), vcal = root.kids.find(k => k.type === 'VCALENDAR') || root;
   const cal = { name: text(vcal, 'X-WR-CALNAME'), tz: text(vcal, 'X-WR-TIMEZONE'), zones: new Map(), vtz: vcal.kids.filter(k => k.type === 'VTIMEZONE'), events: [], todos: 0 };
   cal.todos = vcal.kids.filter(k => k.type === 'VTODO').length;
-  const when = (p, fallbackTz) => {
+  /* day: an all-day event Outlook wrote from midnight to midnight in a time zone (see below): its dates are days */
+  const when = (p, fallbackTz, day) => {
     if (!p) return null; const w = wall(p.value); if (!w) return null;
+    if (day) return { w: { ...w, h: 0, mi: 0, s: 0, date: true, z: false }, allDay: true, utc: Date.UTC(w.y, w.m - 1, w.d), zone: null, tzid: p.params.TZID || '' };
     if (w.date || /^DATE$/i.test(p.params.VALUE || '')) return { w, allDay: true, utc: Date.UTC(w.y, w.m - 1, w.d), zone: null };
     const zone = w.z ? UTC : p.params.TZID ? zoneFor(p.params.TZID, cal) || 'local' : fallbackTz ? zoneFor(fallbackTz, cal) || 'local' : 'local';
     return { w, allDay: false, utc: toUtc(w, zone), zone, tzid: w.z ? 'UTC' : p.params.TZID || '' };
@@ -252,19 +254,23 @@ function* reader(src) {
   let n = 0;
   for (const c of vcal.kids.filter(k => k.type === 'VEVENT')) {
     if (++n % 100 === 0) yield;
-    const s = when(prop(c, 'DTSTART'), cal.tz); if (!s) continue;
-    let e = when(prop(c, 'DTEND'), cal.tz);
+    /* Outlook and Exchange may write an all-day event as a time, midnight to midnight in a time zone, and say what it is
+       in a property of their own: it is shown as a day (not as an event from 0:00 to 0:00 that moves in another zone) */
+    const ds = prop(c, 'DTSTART'), dw = ds && wall(ds.value);
+    const day = !!dw && !dw.date && !dw.h && !dw.mi && !dw.s && /^TRUE$/i.test(text(c, 'X-MICROSOFT-CDO-ALLDAYEVENT'));
+    const s = when(ds, cal.tz, day); if (!s) continue;
+    let e = when(prop(c, 'DTEND'), cal.tz, day);
     if (!e) { const dur = duration(text(c, 'DURATION')); e = { ...s, utc: s.utc + (dur != null ? dur : s.allDay ? DAY : 0) }; }
     const org = prop(c, 'ORGANIZER'), rid = prop(c, 'RECURRENCE-ID');
     cal.events.push({
-      uid: text(c, 'UID'), title: text(c, 'SUMMARY'), place: text(c, 'LOCATION'), desc: text(c, 'DESCRIPTION'), url: text(c, 'URL'), status: text(c, 'STATUS').toUpperCase(),
+      uid: text(c, 'UID'), title: text(c, 'SUMMARY'), place: text(c, 'LOCATION'), desc: htmlText(text(c, 'DESCRIPTION')), url: text(c, 'URL'), status: text(c, 'STATUS').toUpperCase(),
       cats: props(c, 'CATEGORIES').map(p => unescape(p.value)).join(', '),
       start: s, end: e, len: Math.max(0, e.utc - s.utc), allDay: s.allDay,
       org: org ? { name: unescape(org.params.CN || ''), mail: org.value.replace(/^mailto:/i, '') } : null,
       who: props(c, 'ATTENDEE').map(a => ({ name: unescape(a.params.CN || ''), mail: a.value.replace(/^mailto:/i, ''), state: (a.params.PARTSTAT || '').toUpperCase(), role: (a.params.ROLE || '').toUpperCase() })),
-      rule: rule(prop(c, 'RRULE')), rdates: props(c, 'RDATE').flatMap(p => p.value.split(',').map(v => when({ value: v, params: p.params }, cal.tz))).filter(Boolean),
-      ex: new Set(props(c, 'EXDATE').flatMap(p => p.value.split(',').map(v => { const x = when({ value: v, params: p.params }, cal.tz); return x && x.utc; })).filter(v => v != null)),
-      rid: rid ? (when(rid, cal.tz) || {}).utc : null, raw: c.raw,
+      rule: rule(prop(c, 'RRULE')), rdates: props(c, 'RDATE').flatMap(p => p.value.split(',').map(v => when({ value: v, params: p.params }, cal.tz, day))).filter(Boolean),
+      ex: new Set(props(c, 'EXDATE').flatMap(p => p.value.split(',').map(v => { const x = when({ value: v, params: p.params }, cal.tz, day); return x && x.utc; })).filter(v => v != null)),
+      rid: rid ? (when(rid, cal.tz, day) || {}).utc : null, raw: c.raw,
     });
   }
   /* an occurrence moved or changed on its own (RECURRENCE-ID) takes the place of the one it replaces */
@@ -272,6 +278,20 @@ function* reader(src) {
   for (const ev of cal.events) if (ev.rid != null && ev.uid) { if (!moved.has(ev.uid)) moved.set(ev.uid, new Set()); moved.get(ev.uid).add(ev.rid); }
   for (const ev of cal.events) if (ev.rid == null && moved.has(ev.uid)) for (const u of moved.get(ev.uid)) ev.ex.add(u);
   return cal;
+}
+/* a description written in HTML (Google Calendar writes one so when it was given bold, lists or links) as the text it
+   shows: line breaks, list items, a link's text and its address; any other tag goes. A text with no such tag is kept */
+const ENT = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", nbsp: '\u00a0' };
+const unent = s => s.replace(/&(amp|lt|gt|quot|apos|nbsp|#\d{1,7}|#x[0-9a-f]{1,6});/gi, (m, e) => { const k = e.toLowerCase(); if (k in ENT) return ENT[k]; const n = k[1] === 'x' ? parseInt(k.slice(2), 16) : +k.slice(1); return n > 0 && n <= 0x10FFFF ? String.fromCodePoint(n) : m; });
+/* (a tag is a name and then a space, / or >: an address written <https://…>, as Outlook and Teams do, is no tag) */
+const TAG = /<\/?[a-z][a-z0-9]*(?=[\s/>])[^>]*>/gi;
+function htmlText(s) {
+  if (!/<(br|p|div|span|b|i|u|strong|em|ul|ol|li|a|font|html|body)\b[^<>]*>/i.test(s)) return s;
+  return unent(s.replace(/<a\b[^>]*?\bhref\s*=\s*(?:"([^"]*)"|'([^']*)')[^>]*>([\s\S]*?)<\/a\s*>/gi, (m, h1, h2, inner) => {
+    const href = h1 ?? h2, txt = inner.replace(TAG, '');
+    return /^(https?:|mailto:)/i.test(unent(href).trim()) && unent(txt).trim() !== unent(href).trim() ? `${txt} (${href})` : txt;
+  }).replace(/<br\s*\/?>/gi, '\n').replace(/<li\b[^>]*>/gi, '\n• ').replace(/<\/(p|div|ul|ol|h[1-6]|tr)\s*>/gi, '\n').replace(TAG, ''))
+    .replace(/[ \t]+\n/g, '\n').replace(/\n{3,}/g, '\n\n').trim();
 }
 /* P1DT2H30M, PT45M, -P1W -> ms */
 function duration(v) {
@@ -483,7 +503,7 @@ async function saveEvent(d, ctx, ev) {
 async function saveCsv(d, ctx) {
   await ctx.save(new TextEncoder().encode(toCsv(d.view)), `${stem(d)}.csv`, { name: 'CSV', extensions: ['csv'] }, 'text/csv');
 }
-function open(buf) { const dec = R.decodeText ? R.decodeText(buf) : { text: new TextDecoder().decode(buf) }; return parseSliced(dec.text); }
+function open(buf) { const dec = R.decodeText ? R.decodeText(buf, true) : { text: new TextDecoder().decode(buf) }; return parseSliced(dec.text); }
 
 /* ---------- the preview's sample: a team calendar around today ---------- */
 function sample() {

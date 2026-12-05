@@ -15,7 +15,23 @@ const extOf = n => { const m = /\.([^.]+)$/.exec(n || ''); return m ? m[1].toLow
 if (R.ICONS && !R.ICONS.undo) R.ICONS.undo = '<path d="M9.5 6.5 5 11l4.5 4.5"/><path d="M5 11h9.5a4.5 4.5 0 0 1 0 9H12"/>';
 
 /* ---------- the text of a file: UTF-8, UTF-16 (BOM or many zero bytes on one side) or Windows-1252 ---------- */
-function decode(buf) {
+/* folded (calendars and contacts): a long line cut into several by bytes, as some programs do, may part a character
+   in two ("\xC3", line break and space, "\xA9"); read as it is, the file isn't UTF-8 and every accent in it turned
+   into Windows-1252 nonsense. Those breaks are taken out first (only those: a byte of a character before the break,
+   another after the space), and the file is read as UTF-8 when it then is */
+const mendFolds = b => {
+  const out = new Uint8Array(b.length); let n = 0, cut = 0;
+  for (let i = 0; i < b.length; i++) {
+    const c = b[i];
+    if ((c === 13 || c === 10) && i && b[i - 1] >= 0x80) {
+      const j = c === 13 && b[i + 1] === 10 ? i + 2 : i + 1;
+      if ((b[j] === 32 || b[j] === 9) && b[j + 1] >= 0x80 && b[j + 1] < 0xC0) { i = j; cut++; continue; }
+    }
+    out[n++] = c;
+  }
+  return cut ? out.subarray(0, n) : null;
+};
+function decode(buf, folded) {
   const b = buf instanceof Uint8Array ? buf : new Uint8Array(buf);
   const dec = (enc, from = 0) => new TextDecoder(enc).decode(b.subarray(from));
   if (b[0] === 0xEF && b[1] === 0xBB && b[2] === 0xBF) return { text: dec('utf-8', 3), enc: 'UTF-8', bom: true };
@@ -26,6 +42,8 @@ function decode(buf) {
   if (n >= 8 && z1 > n / 6 && z0 < n / 100) return { text: dec('utf-16le'), enc: 'UTF-16 LE' };
   if (n >= 8 && z0 > n / 6 && z1 < n / 100) return { text: dec('utf-16be'), enc: 'UTF-16 BE' };
   try { return { text: new TextDecoder('utf-8', { fatal: true }).decode(b), enc: 'UTF-8' }; } catch { /* not UTF-8 */ }
+  const mended = folded && mendFolds(b);
+  if (mended) { try { return { text: new TextDecoder('utf-8', { fatal: true }).decode(mended), enc: 'UTF-8' }; } catch { /* not UTF-8 either */ } }
   try { return { text: dec('windows-1252'), enc: 'Windows-1252' }; } catch { return { text: dec('utf-8'), enc: 'UTF-8' }; }
 }
 
@@ -122,6 +140,8 @@ function parseLrc(text) {
 function detect(text, name) {
   const e = extOf(name);
   if (/^WEBVTT/.test(text)) return 'vtt';
+  /* an .srt with its times is one, even when someone in it says "Dialogue: …" at the start of a line */
+  if ((e === 'srt' || e === 'vtt') && /^[^\n]*-->/m.test(text) && !/^\s*\[Script Info\]/i.test(text)) return e;
   if (/^\s*\[Script Info\]/im.test(text) || /^Dialogue:/m.test(text)) return e === 'ssa' ? 'ssa' : 'ass';
   if (/-->/.test(text)) return e === 'vtt' ? 'vtt' : 'srt';
   if (e === 'lrc' || /^\s*\[\d{1,3}:\d{1,2}(?:[.:]\d+)?\]/m.test(text)) return 'lrc';

@@ -12,7 +12,9 @@ const t = (s, v) => R.t(s, v);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 const ICON = n => (R.ic ? R.ic(n) : '');
 
-const b64 = u => { let s = ''; for (let i = 0; i < u.length; i += 8192) s += String.fromCharCode(...u.subarray(i, i + 8192)); return btoa(s); };
+/* a picture's bytes as base64: the browser's own when it has it, else the e-mail reader's byte text (spreading 8 KB at a
+   time into String.fromCharCode took seconds for a big picture) */
+const b64 = u => (u.toBase64 ? u.toBase64() : btoa(R.mail.mime.latin1(u)));
 /* an address as the archive names it: no fragment, entities and %-escapes as the page wrote them */
 const norm = u => { let s = String(u || '').trim().replace(/&amp;/g, '&').replace(/#.*$/, ''); try { s = decodeURI(s); } catch { /* keep it */ } return s; };
 /* the page's own character set when its part doesn't name one: <meta charset> or http-equiv */
