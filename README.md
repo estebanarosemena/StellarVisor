@@ -5,13 +5,7 @@
 **A very light reader and editor for your files.**
 Markdown on a real sheet, Word documents and PDFs you can edit, presentations, notebooks, books, e-mails, archives, databases, code,
 logs, invoices, bank statements, certificates, fonts, subtitles, calendars, contacts, diagrams, 3D models and prints, your photos, your
-music and your videos: thirty-four viewers for more than 160 kinds of file, in one calm window.
-
-<!-- FOR THE MERGER (round 6): the new-type groups A (office/docs) and C (data/maps/code) change the counts in this
-README; they are left as group B set them, not guessed. After merging A and C, recount and update: "thirty-four
-viewers" and "more than 160 kinds of file" (the line above), "the thirty-four viewers" (the store picture's caption),
-"all thirty-four" (the Viewer store paragraph), the "What it opens" table and the Roadmap's ticked and open lists;
-the installer's kinds (packaging/StellarVisor.iss, 11 per column) too if a group added one. Then delete this note. -->
+music and your videos: forty-three viewers for more than 350 kinds of file, in one calm window.
 
 [![License: GPL v3](https://img.shields.io/badge/license-GPLv3-FF7A66.svg)](LICENSE)
 ![Windows | Linux](https://img.shields.io/badge/Windows%20%7C%20Linux-9ED6FF.svg)
@@ -29,7 +23,7 @@ the installer's kinds (packaging/StellarVisor.iss, 11 per column) too if a group
 </tr>
 <tr>
 <td align="center"><sub>Home: where you left off, a place to drop files, your recent files</sub></td>
-<td align="center"><sub>The Viewer store: the thirty-four viewers, all included</sub></td>
+<td align="center"><sub>The Viewer store: the forty-three viewers, all included</sub></td>
 </tr>
 <tr>
 <td colspan="2"><img src="docs/img/light.png" alt="Light mode: editing a Word document over StellarHub's daylight sky" width="100%"></td>
@@ -114,7 +108,7 @@ moment.
 | **Shortcuts** | `.lnk` `.url` `.website` `.webloc` `.desktop` | Where a shortcut leads, never followed: its target, arguments, start folder, icon, key, window and whether it asks for administrator rights, the drive and PC it was made on; a script host started with a command (PowerShell, `cmd`, `mshta`...) is pointed out |
 | **Torrents** | `.torrent` | What it would download, without downloading or contacting anything: every file and its size, trackers and web seeds, pieces, private or not, who made it and when, its info hash and magnet link to copy (v1, v2 and hybrid) |
 
-The **Viewer store** shows all thirty-four, each with what it does today and what comes next for it (SQL
+The **Viewer store** shows all forty-three, each with what it does today and what comes next for it (SQL
 queries, logs of several GB). Official viewers come with the app; *Viewers > Community* lists viewers
 other people make, from a public catalog on GitHub: each download is checked against the catalog and runs in a
 sandbox of its own.
