@@ -38,7 +38,10 @@ function components(text) {
     const p = line(l); if (!p) continue;
     const top = stack[stack.length - 1];
     if (p.name === 'BEGIN') { const c = { type: p.value.trim().toUpperCase(), props: [], kids: [], raw: [l] }; top.kids.push(c); stack.push(c); continue; }
-    if (p.name === 'END') { if (stack.length > 1) { top.raw.push(l); stack.pop(); stack[stack.length - 1].raw.push(...top.raw); } continue; }
+    /* a component's own lines go on into the one holding it (an alarm into its event, a rule into its time zone), so an
+       event or a zone can be saved whole; not into the calendar or the file: nothing needs them there, and a big
+       calendar's lines spread into one call were more arguments than a call takes (it wouldn't open past ~100 000 lines) */
+    if (p.name === 'END') { if (stack.length > 1) { top.raw.push(l); stack.pop(); const up = stack[stack.length - 1]; if (up.type !== 'ROOT' && up.type !== 'VCALENDAR') for (const x of top.raw) up.raw.push(x); } continue; }
     top.props.push(p); top.raw.push(l);
   }
   return root;
@@ -60,11 +63,23 @@ const WIN = { 'Pacific Standard Time': 'America/Los_Angeles', 'Mountain Standard
   'New Zealand Standard Time': 'Pacific/Auckland', 'South Africa Standard Time': 'Africa/Johannesburg', 'Egypt Standard Time': 'Africa/Cairo', 'UTC': 'UTC', 'Coordinated Universal Time': 'UTC' };
 const dtfs = new Map();
 function ianaOk(z) { try { new Intl.DateTimeFormat('en-US', { timeZone: z }); return true; } catch { return false; } }
-/* an IANA zone: its offset (minutes) at a UTC instant, from the system's data */
+/* an IANA zone: its offset (minutes) at a UTC instant, from the system's data. Asking the system is what costs (a
+   calendar of years asks it some hundred thousand times), so each UTC day is asked at its first and last second once:
+   the same offset at both is the day's (no zone changes its clocks twice in a day and back); a day with a change in
+   it is asked for each instant */
+const zoneDays = new Map();
 function iana(z) {
   let f = dtfs.get(z);
   if (!f) { f = new Intl.DateTimeFormat('en-US', { timeZone: z, hourCycle: 'h23', year: 'numeric', month: 'numeric', day: 'numeric', hour: 'numeric', minute: 'numeric', second: 'numeric' }); dtfs.set(z, f); }
-  return { name: z, offset: utc => { const p = {}; for (const x of f.formatToParts(new Date(utc))) p[x.type] = +x.value; return Math.round((Date.UTC(p.year, p.month - 1, p.day, p.hour % 24, p.minute, p.second) - Math.floor(utc / 1000) * 1000) / 60000); } };
+  const exact = utc => { const p = {}; for (const x of f.formatToParts(new Date(utc))) p[x.type] = +x.value; return Math.round((Date.UTC(p.year, p.month - 1, p.day, p.hour % 24, p.minute, p.second) - Math.floor(utc / 1000) * 1000) / 60000); };
+  let days = zoneDays.get(z); if (!days) zoneDays.set(z, days = new Map());
+  return { name: z, offset: utc => {
+    if (!isFinite(utc)) return exact(utc);
+    const k = Math.floor(utc / DAY);
+    let o = days.get(k);
+    if (o === undefined) { const a = exact(k * DAY), b = exact(k * DAY + DAY - 1000); o = a === b ? a : null; if (days.size > 50000) days.clear(); days.set(k, o); }
+    return o === null ? exact(utc) : o;
+  } };
 }
 const offMin = s => { const m = /^([+-])(\d{2})(\d{2})(\d{2})?$/.exec(String(s).trim()); return m ? (m[1] === '-' ? -1 : 1) * (+m[2] * 60 + +m[3]) : 0; };
 /* a VTIMEZONE from the file: each STANDARD/DAYLIGHT starts at its DTSTART and again each year by its RRULE (a month

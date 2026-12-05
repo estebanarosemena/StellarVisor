@@ -364,6 +364,14 @@ await test('calendar: one event as .ics and the list as CSV', () => {
   ok(/^BEGIN:VCALENDAR\r\n/.test(one) && one.includes('BEGIN:VEVENT') && one.split('\r\n').every(l => new TextEncoder().encode(l).length <= 75), 'a calendar of its own, folded at 75 bytes');
   ok(R.ical.parse(one).events.length === 1, 'it reads back');
   const csv = R.ical.toCsv(cal); ok(csv.split('\r\n')[0] === '﻿Title,Start,End,All day,Place,Organizer,Repeats,Description' && csv.includes('"Fifteen minutes: what we did, what we will do, what is in the way."'), 'CSV quoted');
+  const alarm = R.ical.parse('BEGIN:VCALENDAR\r\nBEGIN:VEVENT\r\nUID:a\r\nDTSTART:20260101T100000Z\r\nBEGIN:VALARM\r\nTRIGGER:-PT5M\r\nEND:VALARM\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n');
+  ok(alarm.events[0].raw.join('|') === 'BEGIN:VEVENT|UID:a|DTSTART:20260101T100000Z|BEGIN:VALARM|TRIGGER:-PT5M|END:VALARM|END:VEVENT', `an event keeps its alarm: ${alarm.events[0].raw.join('|')}`);
+});
+await test('calendar: a calendar of more than 150 000 lines opens', () => {
+  const ev = i => `BEGIN:VEVENT\r\nUID:${i}\r\nDTSTART:2026${String(1 + (i % 12)).padStart(2, '0')}10T100000Z\r\nSUMMARY:E${i}\r\nX-A:1\r\nX-B:2\r\nX-C:3\r\nX-D:4\r\nX-E:5\r\nEND:VEVENT`;
+  const big = `BEGIN:VCALENDAR\r\n${Array.from({ length: 16000 }, (_, i) => ev(i)).join('\r\n')}\r\nEND:VCALENDAR\r\n`;
+  let cal = null, err = ''; try { cal = R.ical.parse(big); } catch (e) { err = e.message; }
+  ok(cal && cal.events.length === 16000, `it threw: ${err}`);
 });
 await test('calendar: links in a description keep their whole address', () => {
   const h = R.ical.link('Join: <https://teams.example.com/l/meet?a=1&b=2>\n"https://q.example.com" and ana@example.com.');
