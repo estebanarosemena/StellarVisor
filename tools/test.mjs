@@ -364,6 +364,14 @@ await test('calendar: one event as .ics and the list as CSV', () => {
   ok(/^BEGIN:VCALENDAR\r\n/.test(one) && one.includes('BEGIN:VEVENT') && one.split('\r\n').every(l => new TextEncoder().encode(l).length <= 75), 'a calendar of its own, folded at 75 bytes');
   ok(R.ical.parse(one).events.length === 1, 'it reads back');
   const csv = R.ical.toCsv(cal); ok(csv.split('\r\n')[0] === '﻿Title,Start,End,All day,Place,Organizer,Repeats,Description' && csv.includes('"Fifteen minutes: what we did, what we will do, what is in the way."'), 'CSV quoted');
+  const alarm = R.ical.parse('BEGIN:VCALENDAR\r\nBEGIN:VEVENT\r\nUID:a\r\nDTSTART:20260101T100000Z\r\nBEGIN:VALARM\r\nTRIGGER:-PT5M\r\nEND:VALARM\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n');
+  ok(alarm.events[0].raw.join('|') === 'BEGIN:VEVENT|UID:a|DTSTART:20260101T100000Z|BEGIN:VALARM|TRIGGER:-PT5M|END:VALARM|END:VEVENT', `an event keeps its alarm: ${alarm.events[0].raw.join('|')}`);
+});
+await test('calendar: a calendar of more than 150 000 lines opens', () => {
+  const ev = i => `BEGIN:VEVENT\r\nUID:${i}\r\nDTSTART:2026${String(1 + (i % 12)).padStart(2, '0')}10T100000Z\r\nSUMMARY:E${i}\r\nX-A:1\r\nX-B:2\r\nX-C:3\r\nX-D:4\r\nX-E:5\r\nEND:VEVENT`;
+  const big = `BEGIN:VCALENDAR\r\n${Array.from({ length: 16000 }, (_, i) => ev(i)).join('\r\n')}\r\nEND:VCALENDAR\r\n`;
+  let cal = null, err = ''; try { cal = R.ical.parse(big); } catch (e) { err = e.message; }
+  ok(cal && cal.events.length === 16000, `it threw: ${err}`);
 });
 await test('calendar: links in a description keep their whole address', () => {
   const h = R.ical.link('Join: <https://teams.example.com/l/meet?a=1&b=2>\n"https://q.example.com" and ana@example.com.');
@@ -387,6 +395,14 @@ await test('contacts: vCard 2.1, 3.0 and 4.0', () => {
   ok(R.vcard.toCsv(v.contacts).includes('"Met at the design conference.\nLikes coffee, not tea."'), 'CSV');
   const qr = R.vcard.qrCard(ana); ok(qr.includes('TEL;TYPE=CELL:+34 600 123 456') && qr.includes('ADR:;;Calle Mayor 12\\, 3º B;Madrid;;28013;Spain') && !qr.includes('PHOTO'), 'the QR card');
 });
+await test('contacts: folded lines and quoted-printable soft breaks; a file of big photos reads quickly', () => {
+  const v = R.vcard.parse('BEGIN:VCARD\r\nVERSION:2.1\r\nNOTE;ENCODING=QUOTED-PRINTABLE;CHARSET=UTF-8:one =\r\ntwo=\r\n =C3=B1\r\nFN:Ana\r\n  Ruiz\r\nTITLE:a=\r\nb\r\nEND:VCARD\r\n').contacts[0];
+  ok(v.note === 'one twoñ' && v.fn === 'Ana Ruiz' && v.title === 'a=', `unfolded: ${JSON.stringify([v.note, v.fn, v.title])}`);
+  const b64 = 'QUJD'.repeat(19).replace(/$/, '\r\n ').repeat(4000);
+  const cards = Array.from({ length: 10 }, (_, i) => `BEGIN:VCARD\r\nVERSION:3.0\r\nFN:P${i}\r\nPHOTO;ENCODING=b;TYPE=JPEG:${b64}QUJD\r\nEND:VCARD`).join('\r\n');
+  const t0 = Date.now(), all = R.vcard.parse(cards).contacts;
+  ok(all.length === 10 && all[9].photo.length === 'data:image/jpeg;base64,'.length + 76 * 4000 + 4 && Date.now() - t0 < 1500, `${all.length} contacts, ${Date.now() - t0} ms`);
+});
 await test('qr: sizes, capacity and the fixed patterns', () => {
   ok(R.qr.matrix('a'.repeat(14), 'M').length === 21 && R.qr.matrix('a'.repeat(15), 'M').length === 25 && R.qr.matrix('a'.repeat(17), 'L').length === 21, 'version 1 holds 14 bytes at M and 17 at L');
   ok(R.qr.matrix('a'.repeat(2953), 'L').length === 177 && R.qr.matrix('a'.repeat(2954), 'L') === null, 'version 40 at L holds 2953 bytes');
@@ -404,6 +420,9 @@ await test('calendar: "last" and "2nd" are asked for with the weekday, so they c
     const r = R.ical.repeats(R.ical.rule({ value: 'FREQ=MONTHLY;BYDAY=-1MO,2SU' }));
     ok(seen.includes('mon|last {day}') && seen.includes('sun|{n}. {day}') && /Monday/.test(r), `asked: ${seen.join(', ')} → ${r}`);
   } finally { R.tc = tc; }
+  /* counted from the end: never "-2. Monday" */
+  const back = R.ical.repeats(R.ical.rule({ value: 'FREQ=MONTHLY;BYDAY=-2MO,-3FR' }));
+  ok(back.includes('second-to-last Monday') && back.includes('3. Friday from the end') && !/-\d/.test(back), `from the end: ${back}`);
 });
 
 // ---------- e-mails (js/mail.js): MIME parts and plain text ----------
@@ -416,6 +435,15 @@ await test('mail: plain text links, preamble and epilogue', () => {
   ok(!m.html.includes('Epilogue') && !m.html.includes('MIME message') && !m.html.includes('<p></p>') && !m.files.length, `preamble or epilogue taken for a part: ${m.html}`);
   const open = R.mail.open(enc('Content-Type: multipart/alternative; boundary=x\r\n\r\n--x\r\nContent-Type: text/plain\r\n\r\nNo closing boundary\r\n'));
   ok(open.html.includes('No closing boundary'), 'a message cut before its closing boundary keeps its last part');
+});
+await test('mail: a subject cut inside a character, and an attachment name in RFC 2231 pieces', () => {
+  const M = R.mail.mime, b = s => Buffer.from(s, 'latin1').toString('base64');
+  /* "Señor ñandú" as UTF-8, cut after the first byte of the first ñ */
+  const bytes = Buffer.from('Señor ñandú', 'utf8').toString('latin1'), cut = bytes.indexOf('\xc3') + 1;
+  ok(M.words(`=?UTF-8?B?${b(bytes.slice(0, cut))}?= =?utf-8?B?${b(bytes.slice(cut))}?=`) === 'Señor ñandú', M.words(`=?UTF-8?B?${b(bytes.slice(0, cut))}?= =?utf-8?B?${b(bytes.slice(cut))}?=`));
+  ok(M.words('=?iso-8859-1?Q?Caf=E9?= y =?utf-8?Q?t=C3=A9?=') === 'Café y té' && M.words('Plain') === 'Plain', M.words('=?iso-8859-1?Q?Caf=E9?= y =?utf-8?Q?t=C3=A9?='));
+  ok(M.param("attachment; filename*0*=UTF-8''Informe%20a%C3%B1o; filename*1*=%202026.pdf", 'filename') === 'Informe año 2026.pdf', M.param("attachment; filename*0*=UTF-8''Informe%20a%C3%B1o; filename*1*=%202026.pdf", 'filename'));
+  ok(M.param('attachment; filename*1="b.txt"; filename*0="a-"', 'filename') === 'a-b.txt' && M.param('inline; filename="x.png"', 'filename') === 'x.png' && M.param("a; filename*=utf-8''%C3%B1.pdf", 'filename') === 'ñ.pdf', 'pieces in order, the plain forms');
 });
 /* the browser's HTML parser, as much of it as the e-mail cleaner walks (nodes, their attributes and text), on the XML
    stub above; lent only while these tests run */
@@ -442,6 +470,16 @@ await test('web archives: a picture the page holds itself never opens an attribu
     ok(!/["'\s]on\w+=/i.test(v.html) && !v.html.includes('alert'), `an attribute escaped: ${v.html}`);
     ok(v.html.includes('src="data:image/png;base64,iVBORw0K"') && v.html.includes('src="data:image/png;base64,iVBORw0KGgo="') && v.shown === 1, `the page's own picture and the archive's: ${v.html}`);
   } finally { delete ctx.DOMParser; delete ctx.URL; }
+});
+vm.runInContext(readFileSync(join(root, 'src/js/epub.js'), 'utf8'), ctx, { filename: 'epub.js' });
+await test('books: the sheet reads a part\'s pictures first, in order, then keeps its tags, links and headings', async () => {
+  const d = new HtmlParser().parseFromString('<body><h1 id="t">Title</h1><p onclick="x()">Hi <img src="a.png" alt="A"/> <a href="#x"><img src="b.png"/>there</a></p><script><img src="no.png"/></script><div>two words<img src="c.png" alt="gone"/></div></body>');
+  const seen = [];
+  const sh = R.epub.sheet({ image: async el => { seen.push(el.getAttribute('src')); await null; return el.getAttribute('src') === 'a.png' ? 'blob:a' : el.getAttribute('src') === 'b.png' ? 'blob:b' : null; }, link: () => ({ id: 'c0-x' }) });
+  const html = await sh.walk(d.body, '', 'c0');
+  ok(seen.join() === 'a.png,b.png,c.png', `pictures asked for: ${seen}`);
+  ok(html === '<h1 id="c0-t">Title</h1><p>Hi <img src="blob:a" alt="A" draggable="false" loading="lazy"> <a href="#c0-x"><img src="blob:b" alt="" draggable="false" loading="lazy">there</a></p><p>two words<span class="img-off"><span>gone</span></span></p>', html);
+  ok(sh.words === 5 && sh.heads.length === 1 && sh.heads[0].id === 'c0-t', `words ${sh.words}, heads ${JSON.stringify(sh.heads)}`);
 });
 
 // ---------- the video player's pure parts (js/video.js): times, sidecar subtitles, cues, frame rate, MP4 chapters, WebM length ----------
@@ -1768,6 +1806,22 @@ for (const f of ['oxml.js', 'invoice.js', 'bank.js', 'ipynb.js', 'slides.js']) v
     ok(m.std === 'CFDI' && m.label === 'CFDI 4.0' && m.number === 'A-15' && m.currency === 'MXN' && m.stamp && m.stamp.uuid === 'ABC' && !bad(m), `cfdi ${bad(m)}`);
     ok(bad(I.parse(CFDI('240.00')).list[0]) === 'inclusive', 'cfdi: a total that is off');
   });
+  await test('invoice: sums are checked in the currency\'s own decimals (yen 0, dinar 3)', () => {
+    const U = (cur, price, tax, incl) => `<Invoice xmlns="urn:oasis:names:specification:ubl:schema:xsd:Invoice-2"><ID>1</ID><DocumentCurrencyCode>${cur}</DocumentCurrencyCode><TaxTotal><TaxAmount>${tax}</TaxAmount><TaxSubtotal><TaxableAmount>${price}</TaxableAmount><TaxAmount>${tax}</TaxAmount><TaxCategory><ID>S</ID><Percent>10</Percent></TaxCategory></TaxSubtotal></TaxTotal><LegalMonetaryTotal><LineExtensionAmount>${price}</LineExtensionAmount><TaxExclusiveAmount>${price}</TaxExclusiveAmount><TaxInclusiveAmount>${incl}</TaxInclusiveAmount><PayableAmount>${incl}</PayableAmount></LegalMonetaryTotal><InvoiceLine><ID>1</ID><InvoicedQuantity>1</InvoicedQuantity><LineExtensionAmount>${price}</LineExtensionAmount><Item><Name>x</Name><ClassifiedTaxCategory><ID>S</ID><Percent>10</Percent></ClassifiedTaxCategory></Item><Price><PriceAmount>${price}</PriceAmount></Price></InvoiceLine></Invoice>`;
+    ok(I.digitsOf('JPY') === 0 && I.digitsOf('KWD') === 3 && I.digitsOf('EUR') === 2 && I.digitsOf('') === 2 && I.digitsOf('???') === 2, 'the decimals of a currency');
+    const jp = I.parse(U('JPY', '1234', '123', '1357')).list[0];
+    ok(jp.checks.length >= 5 && !bad(jp), `a yen invoice whose 10 % of 1234 is 123: ${bad(jp)}`);
+    const kw = I.parse(U('KWD', '1.234', '0.123', '1.357')).list[0];
+    ok(kw.checks.length >= 5 && !bad(kw), `a dinar invoice to the mill: ${bad(kw)}`);
+    ok(bad(I.parse(U('KWD', '1.234', '0.123', '1.360')).list[0]).includes('inclusive'), 'three mills off is caught in dinars');
+    ok(!bad(I.parse(U('EUR', '12.34', '1.23', '13.57')).list[0]), 'euros as before');
+  });
+  await test('bank: balances keep a three-decimal currency\'s mills', () => {
+    const o = '<OFX><BANKMSGSRSV1><STMTTRNRS><STMTRS><CURDEF>KWD</CURDEF><BANKACCTFROM><ACCTID>1</ACCTID></BANKACCTFROM><BANKTRANLIST><STMTTRN><DTPOSTED>20260101</DTPOSTED><TRNAMT>-1.234</TRNAMT><NAME>A</NAME></STMTTRN><STMTTRN><DTPOSTED>20260102</DTPOSTED><TRNAMT>0.005</TRNAMT><NAME>B</NAME></STMTTRN></BANKTRANLIST><LEDGERBAL><BALAMT>10.001</BALAMT><DTASOF>20260103</DTASOF></LEDGERBAL></STMTRS></STMTTRNRS></BANKMSGSRSV1></OFX>';
+    const a = B.parse(o, 'k.ofx').accounts[0];
+    ok(a.chrono[0].bal === 9.996 && a.chrono[1].bal === 10.001 && a.open === 11.23, `balances ${a.chrono.map(x => x.bal)} from ${a.open}`);
+    ok(B.months(a.txs, 3)[0].out === 1.234 && B.toCsv(a.chrono.map(x => ({ x, a })), { accounts: [a] }).includes('-1.234'), 'months and CSV');
+  });
   await test('invoice: other XML and junk are not invoices; a .xsig that is not XML says so', () => {
     for (const s of ['', '<root/>', '<Invoice><cbc:ID>1', '\x00\x01garbage', '<Invoice><Note>x</Note></Invoice>', '<a>'.repeat(5000)]) ok(I.parse(s) == null, `took ${JSON.stringify(s.slice(0, 20))} for an invoice`);
     ok(I.isInvoice({ name: 'a.xml', src: CII('12.00') }) && !I.isInvoice({ name: 'a.xml', src: '<config/>' }) && !I.isInvoice({ name: 'a.json', src: CII('12.00') }), 'which .xml is an invoice');
@@ -1808,6 +1862,12 @@ for (const f of ['oxml.js', 'invoice.js', 'bank.js', 'ipynb.js', 'slides.js']) v
     ok(/<table/.test(N.cleanHtml('<table class="dataframe"><tr><td>1</td></tr></table>')), 'a pandas table stays');
     const a = N.ansi('\x1b[0;31mKeyError\x1b[0m: <x> \x1b[1;32mok\x1b[0m');
     ok(a.includes('<span class="a-r">KeyError</span>') && a.includes('&lt;x&gt;') && /a-g a-bold/.test(a), a);
+  });
+  await test('notebook: writes to one stream one after another are one text (a progress bar keeps its last state)', () => {
+    const outs = [...Array.from({ length: 2000 }, (_, i) => ({ output_type: 'stream', name: 'stdout', text: `\r${i}%` })), { output_type: 'stream', name: 'stdout', text: '\rdone\n' }, { output_type: 'stream', name: 'stderr', text: ['warn', 'ing\n'] }, { output_type: 'stream', name: 'stdout', text: 'after' }];
+    const h = N.outputs({ outputs: outs, count: 1 }, {});
+    ok((h.match(/<pre/g) || []).length === 3, `boxes: ${(h.match(/<pre/g) || []).length}`);
+    ok(/>done\n<\/pre>/.test(h) && !/1999%/.test(h) && /err">warning/.test(h) && />after<\/pre>$/.test(h), h.slice(0, 300));
   });
   await test('notebook: not JSON, not a notebook', () => {
     let err = ''; try { N.parse('{bad'); } catch (e) { err = e.message; } ok(/isn't valid JSON/.test(err), err);

@@ -1113,15 +1113,17 @@ function present(d, from = 0) {
   ov.innerHTML = `<div class="sl-stage"></div><div class="sl-hud"><button class="sl-hb" data-sh="prev" aria-label="${esc(t('Previous slide'))}">${R.ic ? R.ic('back') : '‹'}</button><span class="sl-hc"></span><button class="sl-hb" data-sh="next" aria-label="${esc(t('Next slide'))}">${R.ic ? R.ic('fwd') : '›'}</button><button class="sl-hb" data-sh="exit" aria-label="${esc(t('End the show (Esc)'))}">${R.ic ? R.ic('x') : '×'}</button></div><p class="sl-sr" aria-live="polite"></p>`;
   document.body.appendChild(ov);
   const stage = ov.querySelector('.sl-stage'), W = P(S.W), H = P(S.H);
+  /* a slide drawn to read its next one's pictures ahead is kept for when it comes (the last few) */
+  const boxes = new Map(), boxOf = i => { if (!boxes.has(i)) { boxes.set(i, slideBox(S, i)); if (boxes.size > 4) boxes.delete(boxes.keys().next().value); } return boxes.get(i); };
   const fit = () => { const k = Math.min(ov.clientWidth / W, ov.clientHeight / H); stage.style.setProperty('--k', k.toFixed(5)); stage.style.width = `${f2(W * k)}px`; stage.style.height = `${f2(H * k)}px`; };
   const draw = () => {
     if (end) { stage.innerHTML = `<div class="sl-end">${esc(t('End of the slide show. Click or press any key to leave.'))}</div>`; ov.querySelector('.sl-hc').textContent = ''; ov.querySelector('.sl-sr').textContent = t('End of the slide show.'); return; }
     const i = order[pos];
-    stage.innerHTML = slideBox(S, i); hydrate(S, stage);
+    stage.innerHTML = boxOf(i); hydrate(S, stage);
     ov.querySelector('.sl-hc').textContent = `${pos + 1} / ${order.length}`;
     ov.querySelector('.sl-sr').textContent = t('Slide {n} of {total}: {title}', { n: pos + 1, total: order.length, title: S.slides[i].title || '' });
     /* the next slide's pictures, read ahead */
-    if (order[pos + 1] != null) { const tmp = document.createElement('div'); tmp.innerHTML = slideBox(S, order[pos + 1]); for (const el of tmp.querySelectorAll('[data-part],[data-bgpart]')) urlOf(S, el.getAttribute('data-part') || el.getAttribute('data-bgpart')); }
+    if (order[pos + 1] != null) { const tmp = document.createElement('div'); tmp.innerHTML = boxOf(order[pos + 1]); for (const el of tmp.querySelectorAll('[data-part],[data-bgpart]')) urlOf(S, el.getAttribute('data-part') || el.getAttribute('data-bgpart')); }
   };
   const go = step => { if (end) { if (step > 0) return close(); end = false; pos = order.length - 1; draw(); return; } const np = pos + step; if (np >= order.length) { end = true; draw(); return; } if (np < 0) return; pos = np; draw(); };
   let idle = 0;
@@ -1160,7 +1162,7 @@ function present(d, from = 0) {
     const el = document.getElementById(`sl-${i}`); if (el) el.scrollIntoView({ block: d.ui && d.ui.mode === 'grid' ? 'center' : 'start' });
     if (back && back.isConnected) back.focus({ preventScroll: true });
   }
-  show = { close };
+  show = { close, d };
   addEventListener('keydown', key, true); addEventListener('resize', fit);
   ov.addEventListener('click', click); ov.addEventListener('contextmenu', ctxm); ov.addEventListener('mousemove', wake);
   document.addEventListener('fullscreenchange', fs);
@@ -1179,7 +1181,7 @@ addEventListener('keydown', e => {
 }, true);
 function free(d) {
   const S = d && d.view; if (!S) return;
-  if (show) show.close();
+  if (show && show.d === d) show.close();
   if (d.obs) d.obs.forEach(o => o.disconnect());
   for (const u of S.made) URL.revokeObjectURL(u);
   S.made = []; S.urls.clear(); S.gen = (S.gen || 0) + 1;

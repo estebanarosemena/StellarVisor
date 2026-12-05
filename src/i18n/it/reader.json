@@ -242,6 +242,8 @@
  "Every {n} years": "Ogni {n} anni",
  "last {day}": "{day} (ultimo)",
  "{n}. {day}": "{n}° {day}",
+ "second-to-last {day}": "{day} (penultimo)",
+ "{n}. {day} from the end": "{n}° {day} dalla fine",
  "once": "una volta",
  "{n} times": "{n} volte",
  "until {date}": "fino al {date}",

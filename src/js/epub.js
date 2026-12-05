@@ -26,28 +26,49 @@ const UNWRAP = new Set(['div', 'span', 'section', 'article', 'aside', 'header', 
 const VOID = new Set(['br', 'hr']);
 
 /* the sheet of a book, built from its documents (EPUB chapters, MOBI and FB2 parts: js/ebook.js): each DOM rebuilt
-   with the kept tags; hooks.image(el, from) gives an image's URL, hooks.link(el, from) where a link goes ({ ext } or
-   { id }), both read from the book itself. sheet.words and sheet.heads grow as the parts are walked. */
+   with the kept tags; hooks.image(el, from) gives an image's URL (or a promise of it), hooks.link(el, from) where a
+   link goes ({ ext } or { id }; at once, never a promise), both read from the book itself. sheet.words and sheet.heads
+   grow as the parts are walked. A part's pictures are read first, one after the other; the walk then runs straight
+   through (an await at every element cost a promise each: a long book has hundreds of thousands) */
+const SKIP = new Set(['script', 'style', 'head', 'title', 'link', 'meta', 'iframe', 'object', 'embed', 'form', 'input', 'button', 'template']);
 function sheet(hooks) {
   const sh = { words: 0, heads: [] };
-  const walk = async (node, from, cid) => {
+  /* the pictures the walk will show, in the order it meets them: img and image, and the images inside an svg */
+  const pictures = async (root, from) => {
+    const found = [];
+    const look = node => {
+      for (const n of node.childNodes) {
+        if (n.nodeType !== 1) continue;
+        const tag = n.localName.toLowerCase();
+        if (SKIP.has(tag)) continue;
+        if (tag === 'img' || tag === 'image') found.push(n);
+        else if (tag === 'svg') found.push(...byLocal(n, 'image'));
+        else look(n);
+      }
+    };
+    look(root);
+    const urls = new Map();
+    for (const n of found) urls.set(n, await hooks.image(n, from));
+    return urls;
+  };
+  const walk = (node, from, cid, pic) => {
     let out = '';
     for (const n of node.childNodes) {
       if (n.nodeType === 3) { const t = n.nodeValue; out += esc(t); sh.words += (t.match(/[\p{L}\p{N}]+/gu) || []).length; continue; }
       if (n.nodeType !== 1) continue;
       const tag = n.localName.toLowerCase();
-      if (tag === 'script' || tag === 'style' || tag === 'head' || tag === 'title' || tag === 'link' || tag === 'meta' || tag === 'iframe' || tag === 'object' || tag === 'embed' || tag === 'form' || tag === 'input' || tag === 'button' || tag === 'template') continue;
+      if (SKIP.has(tag)) continue;
       const own = n.getAttribute('id');
       const anchor = own ? `<span id="${cid}-${safeId(own)}"></span>` : '';
       if (tag === 'img' || tag === 'image') {
-        const url = await hooks.image(n, from);
+        const url = pic.get(n);
         const alt = n.getAttribute('alt') || '';
         out += anchor + (url ? `<img src="${url}" alt="${esc(alt)}" draggable="false" loading="lazy">` : alt ? `<span class="img-off"><span>${esc(alt)}</span></span>` : '');
         continue;
       }
-      if (tag === 'svg') { for (const im of byLocal(n, 'image')) { const url = await hooks.image(im, from); if (url) out += `<img src="${url}" alt="" draggable="false" loading="lazy">`; } continue; }
+      if (tag === 'svg') { for (const im of byLocal(n, 'image')) { const url = pic.get(im); if (url) out += `<img src="${url}" alt="" draggable="false" loading="lazy">`; } continue; }
       if (tag === 'a') {
-        const t = await hooks.link(n, from), inner = await walk(n, from, cid);
+        const t = hooks.link(n, from), inner = walk(n, from, cid, pic);
         if (t && t.ext) out += `${anchor}<a href="${esc(t.ext)}" target="_blank" rel="noopener">${inner}</a>`;
         else if (t && t.id) out += `${anchor}<a href="#${esc(t.id)}">${inner}</a>`;
         else out += anchor + inner;
@@ -55,7 +76,7 @@ function sheet(hooks) {
       }
       if (KEEP.has(tag)) {
         if (VOID.has(tag)) { out += `${anchor}<${tag}>`; continue; }
-        const inner = await walk(n, from, cid);
+        const inner = walk(n, from, cid, pic);
         if (/^h[1-6]$/.test(tag)) {
           const text = n.textContent.replace(/\s+/g, ' ').trim();
           if (text) { const id = own ? `${cid}-${safeId(own)}` : `${cid}-h${sh.heads.length}`; sh.heads.push({ id, lv: +tag[1], text }); out += `<${tag} id="${esc(id)}">${inner}</${tag}>`; continue; }
@@ -64,11 +85,11 @@ function sheet(hooks) {
         out += `${anchor}<${tag}${span}>${inner}</${tag}>`;
         continue;
       }
-      if (UNWRAP.has(tag) || !KEEP.has(tag)) { const inner = await walk(n, from, cid); out += anchor + (tag === 'div' || tag === 'section' || tag === 'article' ? (/<(p|h\d|ul|ol|blockquote|table|figure|pre|dl|hr|div)\b/.test(inner) ? inner : inner.trim() ? `<p>${inner}</p>` : '') : inner); }
+      if (UNWRAP.has(tag) || !KEEP.has(tag)) { const inner = walk(n, from, cid, pic); out +=anchor + (tag === 'div' || tag === 'section' || tag === 'article' ? (/<(p|h\d|ul|ol|blockquote|table|figure|pre|dl|hr|div)\b/.test(inner) ? inner : inner.trim() ? `<p>${inner}</p>` : '') : inner); }
     }
     return out;
   };
-  sh.walk = walk;
+  sh.walk = async (node, from, cid) => walk(node, from, cid, await pictures(node, from));
   return sh;
 }
 /* what the reader gets: the TOC keeps the entries that point at an anchor on the sheet; without one, the headings */

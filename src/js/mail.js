@@ -15,7 +15,20 @@ const qp = (s, header) => bytesOf((header ? s.replace(/_/g, ' ') : s).replace(/=
 /* =?utf-8?B?...?= and =?iso-8859-1?Q?...?= in headers */
 /* a header written as raw UTF-8 (read here byte by byte) is read again as UTF-8 */
 const raw8 = s => { if (!/[-ÿ]/.test(s)) return s; try { return new TextDecoder('utf-8', { fatal: true }).decode(bytesOf(s)); } catch { return s; } };
-const words = s => raw8(String(s || '')).replace(/\?=\s+=\?/g, '?==?').replace(/=\?([^?]+)\?([BbQq])\?([^?]*)\?=/g, (_, cs, enc, t) => decodeText(/b/i.test(enc) ? b64(t) : qp(t, true), cs.replace(/\*.*/, '')));
+/* encoded words side by side in the same character set are one text: their bytes are joined before they are read (a
+   mailer may cut a long subject in the middle of a character, and each half alone reads as "\ufffd") */
+const ENC_WORD = /=\?([^?]+)\?([BbQq])\?([^?]*)\?=/g;
+const words = s => raw8(String(s || '')).replace(/\?=\s+=\?/g, '?==?').replace(/(?:=\?[^?]+\?[BbQq]\?[^?]*\?=)+/g, run => {
+  let out = '', cs = null, bytes = [];
+  const flush = () => { if (!bytes.length) return; const all = new Uint8Array(bytes.reduce((n, b) => n + b.length, 0)); let at = 0; for (const b of bytes) { all.set(b, at); at += b.length; } out += decodeText(all, cs); bytes = []; };
+  for (const [, c, enc, t] of run.matchAll(ENC_WORD)) {
+    const set = c.replace(/\*.*/, '').toLowerCase();
+    if (set !== cs) { flush(); cs = set; }
+    bytes.push(/b/i.test(enc) ? b64(t) : qp(t, true));
+  }
+  flush();
+  return out;
+});
 
 /* headers (a header can go on over several lines) and the body, of a whole message or of one part */
 function split(raw) {
@@ -24,7 +37,22 @@ function split(raw) {
   for (const line of head.replace(/\r?\n[ \t]+/g, ' ').split(/\r?\n/)) { const i = line.indexOf(':'); if (i > 0) { const k = line.slice(0, i).trim().toLowerCase(); if (!(k in h)) h[k] = line.slice(i + 1).trim(); } }
   return { h, body };
 }
-const param = (v, name) => { const m = new RegExp(`(?:^|;)\\s*${name}\\*?=\\s*(?:"([^"]*)"|([^;\\s]*))`, 'i').exec(v || ''); if (!m) return ''; let t = m[1] ?? m[2] ?? ''; const ext = /^([^']*)'[^']*'(.*)$/.exec(t); if (ext) { try { t = decodeURIComponent(ext[2]); } catch {} } return words(t); };
+/* a parameter of a header (name="a.pdf", name*=utf-8''%C3%B1.pdf); a long one may come in numbered pieces (RFC 2231:
+   name*0*=utf-8''%C3%B1; name*1*=.pdf), joined in their order and read in the character set the first one names */
+const param = (v, name) => {
+  v = v || '';
+  const pieces = [...v.matchAll(new RegExp(`(?:^|;)\\s*${name}\\*(\\d{1,3})(\\*?)=\\s*(?:"([^"]*)"|([^;\\s]*))`, 'gi'))].map(m => ({ n: +m[1], ext: !!m[2], t: m[3] ?? m[4] ?? '' })).sort((a, b) => a.n - b.n);
+  if (pieces.length) {
+    let cs = 'utf-8', raw = '';
+    pieces.forEach((p, i) => {
+      let t = p.t;
+      if (p.ext) { const m = i === 0 && /^([^']*)'[^']*'(.*)$/.exec(t); if (m) { cs = m[1] || cs; t = m[2]; } t = t.replace(/%([0-9A-Fa-f]{2})/g, (_, h) => String.fromCharCode(parseInt(h, 16))); }
+      raw += t;
+    });
+    return pieces[0].ext ? decodeText(bytesOf(raw), cs) : words(raw);
+  }
+  const m = new RegExp(`(?:^|;)\\s*${name}\\*?=\\s*(?:"([^"]*)"|([^;\\s]*))`, 'i').exec(v); if (!m) return ''; let t = m[1] ?? m[2] ?? ''; const ext = /^([^']*)'[^']*'(.*)$/.exec(t); if (ext) { try { t = decodeURIComponent(ext[2]); } catch {} } return words(t);
+};
 
 /* every leaf part of the message, in order */
 function parts(raw, out = [], depth = 0) {
@@ -107,7 +135,9 @@ function open(buf) {
   const blob = p => { const u = URL.createObjectURL(new Blob([p.data], { type: p.type })); urls.push(u); return u; };
   const byCid = new Map(all.filter(p => p.cid).map(p => [p.cid, p]));
   const usedCid = new Set();
-  const cidUrl = id => { let p = byCid.get(id); if (!p) { try { p = byCid.get(decodeURIComponent(id)); } catch { /* not encoded */ } } if (!p || !/^image\//.test(p.type)) return null; usedCid.add(p); return blob(p); };
+  /* a picture shown several times (a logo in the header and the footer) is one object URL */
+  const cidBlob = new Map();
+  const cidUrl = id => { let p = byCid.get(id); if (!p) { try { p = byCid.get(decodeURIComponent(id)); } catch { /* not encoded */ } } if (!p || !/^image\//.test(p.type)) return null; usedCid.add(p); if (!cidBlob.has(p)) cidBlob.set(p, blob(p)); return cidBlob.get(p); };
   const htmls = all.filter(p => p.type === 'text/html' && !p.attach && !p.name), texts = all.filter(p => p.type === 'text/plain' && !p.attach && !p.name);
   let body = '', blocked = 0;
   if (htmls.length) for (const p of htmls) { const c = clean(decodeText(p.data, p.charset), cidUrl); body += c.html; blocked += c.blocked; }
@@ -140,5 +170,5 @@ function sample() {
 
 R.mail = { open, sample };
 /* the MIME reader and the cleaner, lent to web archives (js/mht.js) */
-R.mail.mime = { split, parts, clean, decodeText, words, latin1 };
+R.mail.mime = { split, parts, clean, decodeText, words, latin1, param };
 })();

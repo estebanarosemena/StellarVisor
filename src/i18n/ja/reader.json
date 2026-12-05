@@ -242,6 +242,8 @@
  "Every {n} years": "{n} 年ごと",
  "last {day}": "最終{day}",
  "{n}. {day}": "第 {n} {day}",
+ "second-to-last {day}": "最後から2番目の{day}",
+ "{n}. {day} from the end": "最後から {n} 番目の{day}",
  "once": "1 回",
  "{n} times": "{n} 回",
  "until {date}": "{date} まで",

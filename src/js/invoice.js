@@ -14,7 +14,21 @@ const t = (s, v) => R.t(s, v);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 const X = () => R.oxml;
 const num = s => { if (s == null) return null; const v = String(s).trim().replace(/\s/g, ''); if (!v || !/^[-+]?(\d+\.?\d*|\.\d+)([eE][-+]?\d+)?$/.test(v)) return null; return +v; };
-const r2 = n => Math.round((n + Math.sign(n) * 1e-9) * 100) / 100;
+/* an amount rounded to a number of decimals (the nudge keeps 1.005 from becoming 1.00) */
+const round = (n, dp = 2) => { const k = 10 ** dp; return Math.round((n + Math.sign(n) * 1e-9) * k) / k; };
+/* the decimals a currency's amounts have (yen 0, euro 2, Kuwaiti dinar 3), from the system's own currency data and
+   kept; a missing or unknown code: 2. The checks round to them and allow half of one (or a little over one) of them */
+const DIGITS = new Map();
+function digitsOf(cur) {
+  const c = String(cur || '').trim().toUpperCase();
+  let d = DIGITS.get(c);
+  if (d == null) {
+    d = 2;
+    if (/^[A-Z]{3}$/.test(c)) { try { d = new Intl.NumberFormat('en-US', { style: 'currency', currency: c }).resolvedOptions().maximumFractionDigits; } catch { /* not a currency the system knows */ } }
+    DIGITS.set(c, d);
+  }
+  return d;
+}
 const sum = a => a.reduce((s, x) => s + (x || 0), 0);
 
 /* ---------- which standard: the root element's local name (and, for UBL and CII, what the file says it follows) ---------- */
@@ -288,9 +302,13 @@ function parse(text) {
 }
 
 /* ---------- the checks: what the file states against what its parts add up to ---------- */
-const close = (a, b, tol = .005) => Math.abs(a - b) <= tol + 1e-9;
 function check(inv) {
   const out = [], T = inv.totals, cur = inv.currency;
+  /* in the currency's own minor unit: a sum may be off by half of one (rounding), a line or a tax by a little over one.
+     (A yen or won invoice that writes its totals with cents anyway is checked to the cents it writes.) */
+  const own0 = digitsOf(cur), stated = Object.values(T).filter(v => typeof v === 'number').map(v => (String(v).split('.')[1] || '').length);
+  const dp = own0 < 2 ? Math.max(own0, Math.min(2, Math.max(0, ...stated))) : own0, unit = 10 ** -dp, HALF = unit / 2, ONE = unit * 1.1, r2 = n => round(n, dp);
+  const close = (a, b, tol = HALF) => Math.abs(a - b) <= tol + unit * 1e-7;
   const add = (ok, key, v, line) => out.push({ ok, key, v, line });
   /* the lines: quantity by price (per its base quantity), less its allowances and plus its charges */
   inv.lines.forEach((l, i) => {
@@ -298,7 +316,7 @@ function check(inv) {
     if (l.qty == null || l.price == null || l.net == null) return;
     const exp = r2(l.qty * l.price / (l.base || 1) - (l.allow || 0) + (l.charge || 0));
     /* (CFDI rounds a line's amount to the decimals its price has, within a margin: a cent either way is accepted) */
-    const ok = close(exp, l.net, inv.std === 'CFDI' ? .011 : .011);
+    const ok = close(exp, l.net, ONE);
     if (!ok) l.bad = true;
     add(ok, 'line', { n: l.id || i + 1, exp, got: l.net, cur }, i);
   });
@@ -318,7 +336,7 @@ function check(inv) {
     const f = x.quota != null ? x.quota : x.rate != null ? x.rate / 100 : null;
     if (f == null || x.base == null || x.amount == null) continue;
     const exp = r2(x.base * f);
-    add(close(exp, x.amount, .011), 'tax', { name: x.name, rate: x.quota != null ? R.num(x.quota, 2) : `${R.num(x.rate, x.rate % 1 ? 2 : 0)} %`, base: x.base, exp, got: x.amount, cur });
+    add(close(exp, x.amount, ONE), 'tax', { name: x.name, rate: x.quota != null ? R.num(x.quota, 2) : `${R.num(x.rate, x.rate % 1 ? 2 : 0)} %`, base: x.base, exp, got: x.amount, cur });
   }
   /* UBL and CII: each VAT category's base is its lines and its allowances and charges (EN 16931, BR-S-08 and the like) */
   if ((inv.std === 'UBL' || inv.std === 'CII') && inv.lines.length && own.length) {
@@ -336,7 +354,7 @@ function check(inv) {
       const same = inv.lineTaxes.filter(o => o.withheld === x.withheld && o.name === x.name && o.factor === x.factor && (x.withheld && x.rate == null || o.rate === x.rate) && (o.quota ?? null) === (x.quota ?? null));
       if (!same.length) continue;
       const exp = r2(sum(same.map(o => o.amount || 0)));
-      add(close(exp, x.amount, .011), 'cfdiTax', { name: x.name, exp, got: x.amount, cur });
+      add(close(exp, x.amount, ONE), 'cfdiTax', { name: x.name, exp, got: x.amount, cur });
     }
     if (T.allowances != null) { const d = r2(sum(inv.lines.map(l => l.disc || 0))); add(close(d, T.allowances), 'cfdiDisc', { exp: d, got: T.allowances, cur }); }
   }
@@ -346,7 +364,7 @@ function check(inv) {
   /* what it comes to: the base, its taxes and less what is withheld */
   const excl = T.exclusive ?? exclusive, tax = T.tax ?? taxSum, wh = T.withheld ?? heldSum;
   const incl = r2(excl + tax - wh);
-  if (T.inclusive != null) add(close(incl, T.inclusive, inv.std === 'CFDI' ? .011 : .005), 'inclusive', { exp: incl, got: T.inclusive, cur });
+  if (T.inclusive != null) add(close(incl, T.inclusive, inv.std === 'CFDI' ? ONE : HALF), 'inclusive', { exp: incl, got: T.inclusive, cur });
   const total = T.inclusive ?? incl;
   if (inv.std === 'Facturae') {
     const outst = r2(total - (T.subsidies || 0) - (T.prepaid || 0));
@@ -399,7 +417,12 @@ function checkText(c) {
 /* ---------- on the sheet ---------- */
 const loc = () => (R.i18n ? R.i18n.locale : 'en-US');
 const ICON = n => (R.ic ? R.ic(n) : '');
-const day = s => { const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(s || ''); if (!m) return esc(s || ''); return esc(new Date(Date.UTC(+m[1], +m[2] - 1, +m[3], 12)).toLocaleDateString(loc(), { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' })); };
+const DAYF = new Map();
+const day = s => {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(s || ''); if (!m) return esc(s || '');
+  let f = DAYF.get(loc()); if (!f) DAYF.set(loc(), f = new Intl.DateTimeFormat(loc(), { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' }));
+  return esc(f.format(new Date(Date.UTC(+m[1], +m[2] - 1, +m[3], 12))));
+};
 /* number formatters by language and options, kept: making one costs about a hundred times what using it does, and an
    invoice with many lines writes several numbers on each */
 const fmts = new Map();
@@ -578,5 +601,5 @@ function sample() {
   return new TextEncoder().encode(x).buffer;
 }
 
-R.invoice = { sniff, parse, check, open, render, sample, isInvoice, backBar, of };
+R.invoice = { sniff, digitsOf, parse, check, open, render, sample, isInvoice, backBar, of };
 })();
