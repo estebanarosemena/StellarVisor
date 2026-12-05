@@ -273,12 +273,14 @@ function render(d, ctx) {
   }
   function scale() {
     if (!V.geo) return;
-    const lat = unprojY(Math.min(1, Math.max(0, cam.y))), mpp = Math.cos(rad(lat)) * 2 * Math.PI * EARTH / cam.s, unit = ui.imp ? .3048 : 1;
-    const want = mpp * 110 / unit, p = 10 ** Math.floor(Math.log10(want)), nice = [1, 2, 5, 10].map(k => k * p).filter(k => k <= want).pop() || p;
+    const lat = unprojY(Math.min(1, Math.max(0, cam.y))), mpp = Math.cos(rad(lat)) * 2 * Math.PI * EARTH / cam.s, wantM = mpp * 110;
+    /* a round length in the unit that reads best: feet or miles, metres or kilometres */
+    const unit = ui.imp ? (wantM / 1609.344 >= .2 ? 1609.344 : .3048) : (wantM >= 1000 ? 1000 : 1);
+    const want = wantM / unit, p = 10 ** Math.floor(Math.log10(want)), nice = [1, 2, 5, 10].map(k => k * p).filter(k => k <= want).pop() || p;
     const px = nice * unit / mpp, x = W - px - 16, y = H - 16;
     g.strokeStyle = C.ink; g.lineWidth = 2; g.beginPath(); g.moveTo(x, y - 5); g.lineTo(x, y); g.lineTo(x + px, y); g.lineTo(x + px, y - 5); g.stroke();
     g.fillStyle = C.ink; g.font = '600 11px Onest, system-ui, sans-serif'; g.textAlign = 'center';
-    g.fillText(lenText(nice * unit, ui.imp), x + px / 2, y - 7); g.textAlign = 'left';
+    g.fillText(`${D().num(nice, nice < 1 ? Math.min(4, Math.ceil(-Math.log10(nice))) : 0)} ${{ 1609.344: 'mi', .3048: 'ft', 1000: 'km', 1: 'm' }[unit]}`, x + px / 2, y - 7); g.textAlign = 'left';
   }
   function feature(i, on) {
     const p = P[i]; if (!onScreen(p.bb)) return;

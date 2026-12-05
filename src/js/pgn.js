@@ -217,8 +217,8 @@ function render(d, ctx) {
       <aside class="cg-side">
         <div class="dd-kvs">${dd.kv(t('Event'), tag(g, 'Event'))}${dd.kv(t('Place'), tag(g, 'Site'))}${dd.kv(t('Date'), tag(g, 'Date').replace(/\.\?\?/g, ''))}${dd.kv(t('Round'), tag(g, 'Round'))}${dd.kv(t('Result'), `${res} · ${RES()[res] || ''}`)}${dd.kv(t('Opening'), [tag(g, 'ECO'), tag(g, 'Opening'), tag(g, 'Variation')].filter(Boolean).join(' · '))}${dd.kv(t('Time control'), tag(g, 'TimeControl'), true)}</div>
         ${g.intro ? `<p class="cg-intro">${esc(g.intro)}</p>` : ''}
-        <ol class="cg-moves"></ol>
         <p class="cg-comment" aria-live="polite"></p>
+        <ol class="cg-moves"></ol>
       </aside>
     </div></div>`;
   const root = ctx.body.querySelector('.cg-pg'), board = root.querySelector('.cg-board'), list = root.querySelector('.cg-moves'), at = root.querySelector('.cg-at'), note = root.querySelector('.cg-comment');
